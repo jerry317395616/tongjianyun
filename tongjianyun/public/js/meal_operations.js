@@ -81,8 +81,6 @@
 	}});
 	frappe.ui.form.on(publication,{refresh(frm) {
 		if(frm.doc.docstatus!==1||!frm.doc.public_key) return;
-		const url=new URL("/meal_family",location.origin);url.searchParams.set("key",frm.doc.public_key);
-		frm.add_custom_button("家长只读版",()=>window.open(url.href,"_blank","noopener,noreferrer"));
 		if(!frm.doc.meal_week) frm.add_custom_button("登记到园交接",()=>frappe.new_doc(delivery,{company:frm.doc.company,canteen:frm.doc.canteen,publication:frm.doc.name}));
 	}});
 })();
