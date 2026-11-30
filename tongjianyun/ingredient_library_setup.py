@@ -4,7 +4,7 @@ import json
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-from frappe.utils.nestedset import get_root_of
+from frappe.utils.nestedset import rebuild_tree
 
 from tongjianyun.canteen_ops.navigation import install_navigation
 from tongjianyun.dish_library import DEFAULT_DISH_GROUP
@@ -64,9 +64,12 @@ def install():
 
 
 def ensure_food_masters(_args=None):
-    root = get_root_of("Item Group")
+    root = frappe.db.get_value("Item Group", {"is_group": 1, "parent_item_group": ["is", "not set"]},
+                               "name", order_by="lft asc")
     if not root:
-        return
+        root = _initial_item_group_root()
+        if not root:
+            return
     for group in sorted(CLASSIFIED_GROUPS | {DEFAULT_DISH_GROUP}):
         if not frappe.db.exists("Item Group", group):
             frappe.get_doc({"doctype": "Item Group", "item_group_name": group,
@@ -74,6 +77,29 @@ def ensure_food_masters(_args=None):
     if not frappe.db.exists("UOM", "份"):
         frappe.get_doc({"doctype": "UOM", "uom_name": "份",
                         "enabled": 1, "must_be_whole_number": 1}).insert()
+
+
+def _initial_item_group_root():
+    """Handle Education installing its fee leaf before the ERPNext setup wizard runs."""
+    if (frappe.db.get_single_value("System Settings", "setup_complete")
+            or frappe.db.exists("Company") or frappe.db.exists("Item")):
+        return
+    groups = frappe.get_all("Item Group", fields=["name", "parent_item_group", "is_group"], limit=2)
+    root = frappe.get_doc({"doctype": "Item Group", "item_group_name": frappe._("All Item Groups"), "is_group": 1})
+    if not groups:
+        return root.insert().name
+    if (len(groups) != 1 or groups[0].name != "Fee Component"
+            or groups[0].parent_item_group or groups[0].is_group):
+        return
+
+    # ItemGroup.validate would attach every new node to the lone leaf. Insert the
+    # missing root and rebuild the two-node tree, keeping the fee record and its links.
+    root.set_user_and_timestamp()
+    root.db_insert()
+    frappe.db.set_value("Item Group", groups[0].name, {"parent_item_group": root.name, "old_parent": root.name})
+    rebuild_tree("Item Group")
+    frappe.clear_document_cache("Item Group")
+    return root.name
 
 
 def _install_layout():

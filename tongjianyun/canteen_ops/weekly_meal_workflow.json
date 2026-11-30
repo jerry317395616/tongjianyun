@@ -1,0 +1,614 @@
+{
+  "format_version": 3,
+  "workflow_states": [
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "准备中",
+      "style": "Info"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "待食谱审核",
+      "style": "Info"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "待库存核对",
+      "style": "Warning"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "采购与备料中",
+      "style": "Warning"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "供餐执行中",
+      "style": "Info"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "待供餐方食谱公示",
+      "style": "Info"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "成品交接中",
+      "style": "Info"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "待周核验",
+      "style": "Warning"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "供餐已核验",
+      "style": "Success"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "待全部办结",
+      "style": "Warning"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "待归档复核",
+      "style": "Warning"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "已归档",
+      "style": "Success"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "已撤销归档",
+      "style": "Warning"
+    }
+  ],
+  "workflow_actions": [
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "开始园内供餐"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "开始园外供餐"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "核对已审核食谱"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "库存充足，开始供餐"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "按缺口采购备料"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "确认备料，开始供餐"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "按已公示菜单交接"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "送交园内周核验"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "送交园外周核验"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "退回补办日结"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "退回补办交接"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "核验本周供餐"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "办理剩余业务"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "送交归档复核"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "退回补办归档依据"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "核实全部业务并归档"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "撤销归档并修订"
+    }
+  ],
+  "target_doctype": {
+    "doctype": "DocType",
+    "name": "Tongjianyun Weekly Meal Service",
+    "module": "Tongjianyun",
+    "custom": 1,
+    "is_submittable": 1,
+    "track_changes": 1,
+    "allow_rename": 0,
+    "autoname": "format:MEAL-SERVICE-{YYYY}-{#####}",
+    "fields": [
+      {
+        "fieldname": "company",
+        "label": "园所",
+        "fieldtype": "Link",
+        "options": "Company",
+        "reqd": 1,
+        "in_list_view": 1
+      },
+      {
+        "fieldname": "canteen",
+        "label": "食堂",
+        "fieldtype": "Link",
+        "options": "Tongjianyun Canteen",
+        "reqd": 1,
+        "in_list_view": 1
+      },
+      {
+        "fieldname": "week_start",
+        "label": "供餐周周一",
+        "fieldtype": "Date",
+        "reqd": 1,
+        "in_list_view": 1
+      },
+      {
+        "fieldname": "term_project",
+        "label": "学期膳食项目",
+        "fieldtype": "Link",
+        "options": "Tongjianyun Meal Term Project",
+        "reqd": 1
+      },
+      {
+        "fieldname": "service_mode",
+        "label": "供餐方式",
+        "fieldtype": "Select",
+        "options": "自主经营\n委托承包\n园外供餐",
+        "reqd": 1
+      },
+      {
+        "fieldname": "workflow_state",
+        "label": "周流程状态",
+        "fieldtype": "Link",
+        "options": "Workflow State",
+        "read_only": 1,
+        "no_copy": 1,
+        "in_list_view": 1
+      },
+      {
+        "fieldname": "return_reason",
+        "label": "退回原因",
+        "fieldtype": "Small Text",
+        "depends_on": "eval:['待周核验','待归档复核'].includes(doc.workflow_state) || doc.return_reason"
+      },
+      {
+        "fieldname": "review_requested_by",
+        "label": "本次送核人",
+        "fieldtype": "Link",
+        "options": "User",
+        "read_only": 1,
+        "no_copy": 1
+      },
+      {
+        "fieldname": "menu_ready",
+        "label": "菜单依据有效",
+        "fieldtype": "Check",
+        "read_only": 1,
+        "default": "0",
+        "no_copy": 1
+      },
+      {
+        "fieldname": "service_ready",
+        "label": "应供餐次已办结",
+        "fieldtype": "Check",
+        "read_only": 1,
+        "default": "0",
+        "no_copy": 1
+      },
+      {
+        "fieldname": "week_verified",
+        "label": "周核验依据有效",
+        "fieldtype": "Check",
+        "read_only": 1,
+        "default": "0",
+        "no_copy": 1
+      },
+      {
+        "fieldname": "stock_route",
+        "label": "备料核对结果",
+        "fieldtype": "Data",
+        "read_only": 1,
+        "no_copy": 1,
+        "depends_on": "eval:doc.service_mode!='园外供餐' && doc.stock_route"
+      },
+      {
+        "fieldname": "evidence_note",
+        "label": "当前办理依据",
+        "fieldtype": "Small Text",
+        "read_only": 1,
+        "no_copy": 1
+      },
+      {
+        "fieldname": "pending_kitchen_day",
+        "label": "待补日结",
+        "fieldtype": "Link",
+        "read_only": 1,
+        "no_copy": 1,
+        "options": "Meal Kitchen Day",
+        "depends_on": "eval:doc.pending_kitchen_day"
+      },
+      {
+        "fieldname": "archive_ready",
+        "label": "本周应办已全部核实",
+        "fieldtype": "Check",
+        "read_only": 1,
+        "no_copy": 1,
+        "default": "0"
+      },
+      {
+        "fieldname": "archive_requested_by",
+        "label": "归档送核人",
+        "fieldtype": "Link",
+        "options": "User",
+        "read_only": 1,
+        "no_copy": 1
+      },
+      {
+        "fieldname": "archive_proof",
+        "label": "归档依据摘要",
+        "fieldtype": "Data",
+        "hidden": 1,
+        "read_only": 1,
+        "no_copy": 1
+      },
+      {
+        "fieldname": "archive_checklist",
+        "label": "本周业务核验清单",
+        "fieldtype": "HTML"
+      },
+      {
+        "fieldname": "amended_from",
+        "label": "原周总单",
+        "fieldtype": "Link",
+        "options": "Tongjianyun Weekly Meal Service",
+        "read_only": 1,
+        "no_copy": 1,
+        "print_hide": 1
+      },
+      {
+        "fieldname": "archive_recheck",
+        "label": "归档后有业务变更",
+        "fieldtype": "Check",
+        "read_only": 1,
+        "allow_on_submit": 1,
+        "no_copy": 1,
+        "default": "0",
+        "depends_on": "eval:doc.docstatus==1 && doc.archive_recheck"
+      }
+    ],
+    "permissions": [
+      {
+        "role": "System Manager",
+        "read": 1,
+        "write": 0,
+        "create": 0,
+        "delete": 0,
+        "submit": 0,
+        "cancel": 0,
+        "amend": 0,
+        "email": 0,
+        "export": 0,
+        "print": 0,
+        "share": 0,
+        "report": 0
+      },
+      {
+        "role": "膳食业务经办员",
+        "read": 1,
+        "create": 1,
+        "write": 1,
+        "amend": 1
+      },
+      {
+        "role": "膳食园方负责人",
+        "read": 1,
+        "write": 1,
+        "submit": 1,
+        "cancel": 1
+      }
+    ]
+  },
+  "workflow": {
+    "doctype": "Workflow",
+    "workflow_name": "本周供餐",
+    "document_type": "Tongjianyun Weekly Meal Service",
+    "workflow_state_field": "workflow_state",
+    "is_active": 0,
+    "override_status": 0,
+    "send_email_alert": 0,
+    "enable_action_confirmation": 1,
+    "states": [
+      {
+        "state": "准备中",
+        "doc_status": "0",
+        "allow_edit": "膳食业务经办员",
+        "send_email": 0,
+        "message": "核对本周食堂、供餐方式、学期和负责人。",
+        "workflow_builder_id": "1"
+      },
+      {
+        "state": "待食谱审核",
+        "doc_status": "0",
+        "allow_edit": "膳食业务经办员",
+        "send_email": 0,
+        "message": "在周食谱中完成审核。",
+        "workflow_builder_id": "2"
+      },
+      {
+        "state": "待库存核对",
+        "doc_status": "0",
+        "allow_edit": "膳食业务经办员",
+        "send_email": 0,
+        "message": "按有效餐次核对原料仓已到货且可用的合格库存。",
+        "workflow_builder_id": "3"
+      },
+      {
+        "state": "采购与备料中",
+        "doc_status": "0",
+        "allow_edit": "膳食业务经办员",
+        "send_email": 0,
+        "message": "缺口按原采购申请、订单、配送与验收办理；首个供餐日备齐即可开始供餐。",
+        "workflow_builder_id": "4"
+      },
+      {
+        "state": "供餐执行中",
+        "doc_status": "0",
+        "allow_edit": "膳食业务经办员",
+        "send_email": 0,
+        "message": "按供餐日逐餐登记、办理库存单、复核日结。",
+        "workflow_builder_id": "5"
+      },
+      {
+        "state": "待供餐方食谱公示",
+        "doc_status": "0",
+        "allow_edit": "膳食业务经办员",
+        "send_email": 0,
+        "message": "登记并提交本周供餐方菜单公示。",
+        "workflow_builder_id": "6"
+      },
+      {
+        "state": "成品交接中",
+        "doc_status": "0",
+        "allow_edit": "膳食业务经办员",
+        "send_email": 0,
+        "message": "逐餐接收，拒收后跟进补送并重新登记。",
+        "workflow_builder_id": "7"
+      },
+      {
+        "state": "待周核验",
+        "doc_status": "0",
+        "allow_edit": "膳食园方负责人",
+        "send_email": 0,
+        "message": "独立复核各日或各餐凭据。园内还需核对厨房周核销。",
+        "workflow_builder_id": "8",
+        "update_field": "review_requested_by",
+        "update_value": "frappe.session.user",
+        "evaluate_as_expression": 1
+      },
+      {
+        "state": "供餐已核验",
+        "doc_status": "0",
+        "allow_edit": "膳食业务经办员",
+        "send_email": 0,
+        "message": "供餐已核验。继续办理本周随餐、安全与结算事项。",
+        "workflow_builder_id": "9"
+      },
+      {
+        "state": "待全部办结",
+        "doc_status": "0",
+        "allow_edit": "膳食业务经办员",
+        "send_email": 0,
+        "message": "按清单补齐适用业务。跨月对账可在账期结束后办理。",
+        "workflow_builder_id": "10"
+      },
+      {
+        "state": "待归档复核",
+        "doc_status": "0",
+        "allow_edit": "膳食园方负责人",
+        "send_email": 0,
+        "message": "独立复核全部适用事项及原单后归档。",
+        "workflow_builder_id": "11"
+      },
+      {
+        "state": "已归档",
+        "doc_status": "1",
+        "allow_edit": "膳食园方负责人",
+        "send_email": 0,
+        "message": "已保存本次核验依据。原单变更后可核对差异并更正。",
+        "workflow_builder_id": "12"
+      },
+      {
+        "state": "已撤销归档",
+        "doc_status": "2",
+        "allow_edit": "膳食园方负责人",
+        "send_email": 0,
+        "message": "保留原记录。通过修订建立替代总单并重新审核。",
+        "workflow_builder_id": "13"
+      }
+    ],
+    "transitions": [
+      {
+        "state": "准备中",
+        "action": "开始园内供餐",
+        "next_state": "待食谱审核",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.service_mode in (\"自主经营\", \"委托承包\")",
+        "workflow_builder_id": "action-1"
+      },
+      {
+        "state": "准备中",
+        "action": "开始园外供餐",
+        "next_state": "待供餐方食谱公示",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.service_mode == \"园外供餐\"",
+        "workflow_builder_id": "action-2"
+      },
+      {
+        "state": "待食谱审核",
+        "action": "核对已审核食谱",
+        "next_state": "待库存核对",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.menu_ready == 1",
+        "workflow_builder_id": "action-3"
+      },
+      {
+        "state": "待库存核对",
+        "action": "库存充足，开始供餐",
+        "next_state": "供餐执行中",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.menu_ready == 1 and doc.stock_route == \"全周已备齐\"",
+        "workflow_builder_id": "action-4"
+      },
+      {
+        "state": "待库存核对",
+        "action": "按缺口采购备料",
+        "next_state": "采购与备料中",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.menu_ready == 1 and doc.stock_route in (\"首日已备齐\", \"待补料\")",
+        "workflow_builder_id": "action-5"
+      },
+      {
+        "state": "采购与备料中",
+        "action": "确认备料，开始供餐",
+        "next_state": "供餐执行中",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.menu_ready == 1 and doc.stock_route in (\"全周已备齐\", \"首日已备齐\")",
+        "workflow_builder_id": "action-6"
+      },
+      {
+        "state": "待供餐方食谱公示",
+        "action": "按已公示菜单交接",
+        "next_state": "成品交接中",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.menu_ready == 1",
+        "workflow_builder_id": "action-7"
+      },
+      {
+        "state": "供餐执行中",
+        "action": "送交园内周核验",
+        "next_state": "待周核验",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.service_mode in (\"自主经营\", \"委托承包\") and doc.menu_ready == 1 and doc.service_ready == 1",
+        "workflow_builder_id": "action-8"
+      },
+      {
+        "state": "成品交接中",
+        "action": "送交园外周核验",
+        "next_state": "待周核验",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.service_mode == \"园外供餐\" and doc.menu_ready == 1 and doc.service_ready == 1",
+        "workflow_builder_id": "action-9"
+      },
+      {
+        "state": "待周核验",
+        "action": "退回补办日结",
+        "next_state": "供餐执行中",
+        "allowed": "膳食园方负责人",
+        "allow_self_approval": 0,
+        "condition": "doc.service_mode in (\"自主经营\", \"委托承包\") and doc.review_requested_by and doc.review_requested_by != frappe.session.user and doc.owner != frappe.session.user and doc.return_reason and doc.return_reason.strip()",
+        "workflow_builder_id": "action-10"
+      },
+      {
+        "state": "待周核验",
+        "action": "退回补办交接",
+        "next_state": "成品交接中",
+        "allowed": "膳食园方负责人",
+        "allow_self_approval": 0,
+        "condition": "doc.service_mode == \"园外供餐\" and doc.review_requested_by and doc.review_requested_by != frappe.session.user and doc.owner != frappe.session.user and doc.return_reason and doc.return_reason.strip()",
+        "workflow_builder_id": "action-11"
+      },
+      {
+        "state": "待周核验",
+        "action": "核验本周供餐",
+        "next_state": "供餐已核验",
+        "allowed": "膳食园方负责人",
+        "allow_self_approval": 0,
+        "condition": "doc.menu_ready == 1 and doc.service_ready == 1 and doc.week_verified == 1 and doc.review_requested_by and doc.review_requested_by != frappe.session.user and doc.owner != frappe.session.user",
+        "workflow_builder_id": "action-12"
+      },
+      {
+        "state": "供餐已核验",
+        "next_state": "待全部办结",
+        "action": "办理剩余业务",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "",
+        "workflow_builder_id": "action-13"
+      },
+      {
+        "state": "待全部办结",
+        "next_state": "待归档复核",
+        "action": "送交归档复核",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.archive_ready == 1",
+        "workflow_builder_id": "action-14"
+      },
+      {
+        "state": "待归档复核",
+        "next_state": "待全部办结",
+        "action": "退回补办归档依据",
+        "allowed": "膳食园方负责人",
+        "allow_self_approval": 0,
+        "condition": "doc.archive_requested_by and doc.archive_requested_by != frappe.session.user and doc.owner != frappe.session.user and doc.return_reason and doc.return_reason.strip()",
+        "workflow_builder_id": "action-15"
+      },
+      {
+        "state": "待归档复核",
+        "next_state": "已归档",
+        "action": "核实全部业务并归档",
+        "allowed": "膳食园方负责人",
+        "allow_self_approval": 0,
+        "condition": "doc.archive_requested_by and doc.archive_requested_by != frappe.session.user and doc.owner != frappe.session.user and doc.archive_ready == 1",
+        "workflow_builder_id": "action-16"
+      },
+      {
+        "state": "已归档",
+        "next_state": "已撤销归档",
+        "action": "撤销归档并修订",
+        "allowed": "膳食园方负责人",
+        "allow_self_approval": 0,
+        "condition": "",
+        "workflow_builder_id": "action-17"
+      }
+    ],
+    "workflow_data": "[{\"id\":\"1\",\"type\":\"state\",\"position\":{\"x\":60,\"y\":360}},{\"id\":\"2\",\"type\":\"state\",\"position\":{\"x\":565,\"y\":120}},{\"id\":\"3\",\"type\":\"state\",\"position\":{\"x\":1070,\"y\":120}},{\"id\":\"4\",\"type\":\"state\",\"position\":{\"x\":1580,\"y\":0}},{\"id\":\"5\",\"type\":\"state\",\"position\":{\"x\":2090,\"y\":225}},{\"id\":\"6\",\"type\":\"state\",\"position\":{\"x\":565,\"y\":590}},{\"id\":\"7\",\"type\":\"state\",\"position\":{\"x\":2090,\"y\":590}},{\"id\":\"8\",\"type\":\"state\",\"position\":{\"x\":2630,\"y\":420}},{\"id\":\"9\",\"type\":\"state\",\"position\":{\"x\":3150,\"y\":420}},{\"id\":\"action-1\",\"type\":\"action\",\"position\":{\"x\":305,\"y\":135},\"data\":{\"from_id\":\"1\",\"to_id\":\"2\"}},{\"id\":\"action-2\",\"type\":\"action\",\"position\":{\"x\":305,\"y\":590},\"data\":{\"from_id\":\"1\",\"to_id\":\"6\"}},{\"id\":\"action-3\",\"type\":\"action\",\"position\":{\"x\":800,\"y\":120},\"data\":{\"from_id\":\"2\",\"to_id\":\"3\"}},{\"id\":\"action-4\",\"type\":\"action\",\"position\":{\"x\":1480,\"y\":265},\"data\":{\"from_id\":\"3\",\"to_id\":\"5\"}},{\"id\":\"action-5\",\"type\":\"action\",\"position\":{\"x\":1300,\"y\":0},\"data\":{\"from_id\":\"3\",\"to_id\":\"4\"}},{\"id\":\"action-6\",\"type\":\"action\",\"position\":{\"x\":1840,\"y\":80},\"data\":{\"from_id\":\"4\",\"to_id\":\"5\"}},{\"id\":\"action-7\",\"type\":\"action\",\"position\":{\"x\":1250,\"y\":590},\"data\":{\"from_id\":\"6\",\"to_id\":\"7\"}},{\"id\":\"action-8\",\"type\":\"action\",\"position\":{\"x\":2350,\"y\":270},\"data\":{\"from_id\":\"5\",\"to_id\":\"8\"}},{\"id\":\"action-9\",\"type\":\"action\",\"position\":{\"x\":2350,\"y\":555},\"data\":{\"from_id\":\"7\",\"to_id\":\"8\"}},{\"id\":\"action-10\",\"type\":\"action\",\"position\":{\"x\":2340,\"y\":72},\"data\":{\"from_id\":\"8\",\"to_id\":\"5\"}},{\"id\":\"action-11\",\"type\":\"action\",\"position\":{\"x\":2340,\"y\":795},\"data\":{\"from_id\":\"8\",\"to_id\":\"7\"}},{\"id\":\"action-12\",\"type\":\"action\",\"position\":{\"x\":2880,\"y\":420},\"data\":{\"from_id\":\"8\",\"to_id\":\"9\"}},{\"id\":\"10\",\"type\":\"state\",\"position\":{\"x\":3650,\"y\":420}},{\"id\":\"11\",\"type\":\"state\",\"position\":{\"x\":4150,\"y\":420}},{\"id\":\"12\",\"type\":\"state\",\"position\":{\"x\":4650,\"y\":420}},{\"id\":\"13\",\"type\":\"state\",\"position\":{\"x\":5150,\"y\":420}},{\"id\":\"action-13\",\"type\":\"action\",\"position\":{\"x\":3400,\"y\":420},\"data\":{\"from_id\":\"9\",\"to_id\":\"10\"}},{\"id\":\"action-14\",\"type\":\"action\",\"position\":{\"x\":3900,\"y\":420},\"data\":{\"from_id\":\"10\",\"to_id\":\"11\"}},{\"id\":\"action-15\",\"type\":\"action\",\"position\":{\"x\":3900,\"y\":680},\"data\":{\"from_id\":\"11\",\"to_id\":\"10\"}},{\"id\":\"action-16\",\"type\":\"action\",\"position\":{\"x\":4400,\"y\":420},\"data\":{\"from_id\":\"11\",\"to_id\":\"12\"}},{\"id\":\"action-17\",\"type\":\"action\",\"position\":{\"x\":4900,\"y\":420},\"data\":{\"from_id\":\"12\",\"to_id\":\"13\"}}]"
+  }
+}

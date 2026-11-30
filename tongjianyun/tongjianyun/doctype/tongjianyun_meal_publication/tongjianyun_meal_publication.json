@@ -63,7 +63,8 @@
    "label": "家长查看码",
    "fieldtype": "Data",
    "read_only": 1,
-   "no_copy": 1
+   "no_copy": 1,
+   "hidden": 1
   },
   {
    "fieldname": "public_menu",
@@ -78,18 +79,19 @@
    "label": "公示版本",
    "fieldtype": "Int",
    "read_only": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "hidden": 1
   },
   {
    "fieldname": "change_notice",
    "label": "最近变更通知",
    "fieldtype": "Small Text",
-   "read_only": 1
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "section_company",
-   "fieldtype": "Section Break",
-   "label": "供餐公示"
+   "fieldtype": "Section Break"
   },
   {
    "fieldname": "column_operator_name",
@@ -98,31 +100,63 @@
   {
    "fieldname": "section_origins",
    "fieldtype": "Section Break",
-   "label": "食材与菜单"
+   "label": "食材与菜单",
+   "hidden": 1
   },
   {
    "fieldname": "section_public_key",
    "fieldtype": "Section Break",
-   "label": "发布信息"
+   "label": "发布信息",
+   "hidden": 1
+  },
+  {
+   "fieldname": "publication_heading",
+   "fieldtype": "HTML",
+   "label": "公示概览"
+  },
+  {
+   "fieldname": "publication_body",
+   "fieldtype": "Section Break",
+   "label": ""
+  },
+  {
+   "fieldname": "source_summary",
+   "fieldtype": "HTML",
+   "label": "来源食谱"
+  },
+  {
+   "fieldname": "public_information",
+   "fieldtype": "HTML",
+   "label": "公开供餐信息"
+  },
+  {
+   "fieldname": "family_preview",
+   "fieldtype": "HTML",
+   "label": "家长视图预览"
   }
  ],
  "field_order": [
   "section_company",
+  "publication_heading",
+  "publication_body",
+  "source_summary",
   "company",
   "canteen",
   "week_start",
   "meal_week",
-  "column_operator_name",
+  "public_information",
   "operator_name",
-  "public_revision",
-  "change_notice",
-  "section_origins",
   "origins",
   "additives",
   "meals",
+  "column_operator_name",
+  "family_preview",
+  "section_origins",
   "section_public_key",
   "public_key",
-  "public_menu"
+  "public_menu",
+  "public_revision",
+  "change_notice"
  ],
  "permissions": [
   {

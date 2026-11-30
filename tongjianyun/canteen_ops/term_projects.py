@@ -91,6 +91,10 @@ def _progress(term, schedule):
         confirmed = {getdate(day.meal_date) for day in kitchen_days if day.docstatus == 1}
         steps = [{"kind": kind, "due": service["due"][kind], "complete": complete, "status": status}
                  for kind, (complete, status) in zip(KINDS, _week_steps(week, confirmed, request, len(allowed)), strict=True)]
+        if week and week.docstatus == 1 and not allowed and not request:
+            from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates
+            if confirmed_suspension_dates(frappe.get_doc(WEEK, week.name)):
+                steps[1].update(complete=True, status="整周停供，无采购需求")
         if not week and matches[monday][1]:
             steps[0]["status"] = "待确认食谱"
         rows.append(dict(monday=str(monday), first=service["days"][0], last=service["days"][-1],

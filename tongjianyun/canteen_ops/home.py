@@ -8,7 +8,7 @@ from frappe.utils import getdate
 from tongjianyun import meal_kitchen
 from tongjianyun.meal_adjustments import get_effective_meals
 from tongjianyun import meal_ledger
-from tongjianyun.canteen_ops import common
+from tongjianyun.canteen_ops import common, home_tasks
 from tongjianyun.canteen_ops.meal_operations import PUBLIC, DELIVERY as HANDOVER
 from tongjianyun.canteen_ops.task_menus import WeekMenus
 
@@ -78,7 +78,9 @@ def _internal(site, monday, dates, today):
                 status = "待确认"
                 action = dict(kind="kitchen", label="开始登记", week=week.name, date=date)
             days[date].append(dict(slot=entry["slot"], menu=entry["reason"] if stopped else entry["menu"],
-                                   planned=entry["planned"], actual=entry["actual"], status=status, action=action))
+                                   planned=entry["planned"], actual=entry["actual"], status=status, action=action,
+                                   stop_confirmation=(home_tasks.form(common.DAY,ctx.day.name,"确认停供",view="meals",slot=entry["slot"])
+                                                      if stopped and writable and not multiple and entry["actual"] is None else None)))
     return days, menu_action, "", closed
 
 
@@ -134,56 +136,68 @@ def _day_status(rows, date, today, weekend):
     return "供餐中" if date == today else "待确认" if date < today else "已编排"
 
 
-def _todos(site, selected, today, meals):
-    cutoff = min(selected, today)
+def personal_work(site, today, meals):
+    q = home_tasks.WorkQueue(today)
     scope = {"company": site.company, "canteen": site.name}
-    user = frappe.session.user
-    roles = common.roles()
-    due = []
-    def add(date, title, action):
-        due.append(dict(date=str(date), title=title, action=action))
-
-    if frappe.has_permission(common.FINDING, "write"):
-        for r in _list(common.FINDING, {**scope, "docstatus": ["<", 2], "progress": ["in", ["待整改", "待复核"]],
-                       "due_date": ["<=", cutoff]}, ["name", "finding_title", "progress", "assigned_to", "due_date"]):
-            review = r.progress == "待复核"
-            allowed = (r.assigned_to != user and roles & (common.REGULATORS | {"System Manager"})) if review else (r.assigned_to == user or "System Manager" in roles)
-            if allowed and frappe.has_permission(common.FINDING, "write", doc=r.name):
-                add(r.due_date, r.finding_title, _form(common.FINDING, r.name, "去复查" if review else "去整改"))
-    for r in _list(common.TASK, {**scope, "docstatus": 0, "assigned_to": user, "due_date": ["<=", cutoff]},
+    weeks = home_tasks.scoped_weeks(site)
+    home_tasks.buying_tasks(q, site, weeks)
+    home_tasks.stock_tasks(q, site, weeks)
+    home_tasks.receipt_tasks(q, site)
+    home_tasks.kitchen_tasks(q, site, weeks)
+    for week in weeks:
+        if week.docstatus or not frappe.has_permission(common.WEEK, "read", doc=week.name):
+            continue
+        own = q.user == week.owner
+        if week.stock_reviewed and (own or frappe.has_permission(common.WEEK, "submit", doc=week.name)):
+            q.add((common.WEEK,week.name), "审核周食谱", _form(common.WEEK,week.name,"查看进度" if own else "审核食谱"),
+                  waiting=own, detail=f"{week.week_start} 起 · 周食谱待复核", date=week.week_start, priority=15)
+        elif own and frappe.has_permission(common.WEEK, "write", doc=week.name):
+            q.add((common.WEEK,week.name), "继续编排周食谱", _form(common.WEEK,week.name,"编排食谱"),
+                  detail=f"{week.week_start} 起 · 食谱草稿", date=week.week_start)
+    for r in _list(common.FINDING, {**scope, "docstatus": ["<", 2], "progress": ["in", ["待整改", "待复核"]]},
+                   ["name", "finding_title", "progress", "assigned_to", "due_date"]):
+        review = r.progress == "待复核"
+        own = r.assigned_to == q.user
+        allowed = (q.roles & (common.REGULATORS | {"System Manager"})) if review else (own or "System Manager" in q.roles)
+        if frappe.has_permission(common.FINDING,"write",doc=r.name) and (allowed or review and own):
+            wait = bool(review and own)
+            q.add((common.FINDING,r.name),r.finding_title,_form(common.FINDING,r.name,"查看进度" if wait else "去复查" if review else "去整改"),
+                  detail=r.progress, date=r.due_date, deadline=True, waiting=wait, priority=16)
+    for r in _list(common.TASK, {**scope, "docstatus": 0, "assigned_to": q.user, "due_date": ["<=", today]},
                    ["name", "task_kind", "due_date", "management_task"]):
-        if frappe.has_permission(common.TASK, "write", doc=r.name):
-            if r.management_task and frappe.db.get_value("Task", r.management_task, "status") in ("Completed", "Cancelled"):
-                continue
-            add(r.due_date, r.task_kind, _form(common.TASK, r.name, "去办理"))
-    if frappe.has_permission(common.RECEIVING, "read") and frappe.has_permission(common.RECEIVING, "write"):
-        deliveries = _list(common.DELIVERY, {**scope, "docstatus": 1, "progress": ["in", ["配送", "到货"]],
-                           "expected_on": ["<=", cutoff]}, ["name", "supplier", "expected_on"])
-        if deliveries:
-            # A receipt hidden by a user permission must not cause a second 'unreceived' prompt.
-            receipts = {r.delivery:r for r in frappe.get_all(common.RECEIVING, filters={**scope,
-                "delivery": ["in", [d.name for d in deliveries]], "docstatus": ["<", 2]}, fields=["delivery","name","docstatus"])}
-            for d in deliveries:
-                receipt = receipts.get(d.name)
-                if receipt and (receipt.docstatus or not frappe.has_permission(common.RECEIVING, "write", doc=receipt.name)):
-                    continue
-                if receipt:
-                    action = _form(common.RECEIVING, receipt.name, "去验收")
-                elif frappe.has_permission(common.RECEIVING, "create"):
-                    action = dict(kind="receive", delivery=d.name, label="扫码验收")
-                else:
-                    continue
-                add(d.expected_on, f"{d.supplier} · 配送验收", action)
-    if selected <= today:
-        for meal in meals:
-            action = meal["action"]
-            if action and action["label"] in ("确认供餐", "开始登记", "登记交接"):
-                add(selected, meal["slot"] + ("到园交接" if action["kind"] == "handover" else "供餐人数确认"), action)
-    return sorted(due, key=lambda item: item["date"])
+        if frappe.has_permission(common.TASK,"write",doc=r.name) and not (r.management_task and
+                frappe.db.get_value("Task",r.management_task,"status") in ("Completed","Cancelled")):
+            q.add((common.TASK,r.name),r.task_kind,_form(common.TASK,r.name,"去办理"),date=r.due_date,
+                  detail=r.name,deadline=True)
+    if frappe.has_permission(common.RECEIVING,"create"):
+        for d in _list(common.DELIVERY,{**scope,"docstatus":1,"progress":["in",["配送","到货"]],
+                                        "expected_on":["<=",today]},["name","supplier","expected_on"]):
+            if not frappe.db.exists(common.RECEIVING,{"delivery":d.name,"docstatus":["<",2]}):
+                q.add((common.DELIVERY,d.name),"核对到货配送",dict(kind="receive",delivery=d.name,label="扫码验收"),
+                      date=d.expected_on,detail=f"{d.supplier} · {d.name}",group="stock",priority=9)
+    for m in meals:
+        if m.get("stop_confirmation"):
+            q.add(("meal",today,m["slot"]), "确认"+m["slot"]+"停供",m["stop_confirmation"],
+                  detail=m["menu"],date=today,priority=24)
+            continue
+        a = m["action"]
+        if a and a["label"] in ("确认供餐","开始登记","登记交接"):
+            external = a["kind"] == "handover"
+            # A supervisor with incidental write access sees review work first.
+            a = dict(a,slot=m["slot"],view="meals",label="登记交接" if external else "登记供餐")
+            q.add(("meal",today,m["slot"]),m["slot"]+"到园交接" if external else "登记"+m["slot"]+"供餐人数",a,
+                  detail=(m["menu"] if external else f'{m["slot"]} · 计划供餐 {m["planned"]} 人 · 实际人数待填'),
+                  date=today,priority=17 + meal_kitchen.SLOTS.index(m["slot"]) / 10)
+    from tongjianyun.canteen_ops.service_flow import signoff_tasks
+    signoff_tasks(q, site)
+    home_tasks.settlement_tasks(q,site)
+    home_tasks.personal_drafts(q,site)
+    return q.result()
 
 
 @frappe.whitelist(methods=["GET"])
-def dashboard(service_date=None, company=None, canteen=None):
+def dashboard(service_date=None, company=None, canteen=None, queue_scope="canteen"):
+    common.require(queue_scope in ("all", "canteen"), "请选择有效的待办范围。")
     today = str(getdate())
     selected = getdate(service_date or today)
     monday = selected - timedelta(days=selected.weekday())
@@ -199,8 +213,8 @@ def dashboard(service_date=None, company=None, canteen=None):
     site = next((s for s in sites if s.name == canteen), None)
     company = company or (site.company if site else default if default in companies else next(iter(companies), None))
     site = site or next((s for s in sites if s.company == company), None)
-    result = dict(sites=sites, today=today, date=str(selected), company=company, canteen=None,
-                  rows=[], todos=[], days=[], menu=None, note="当前账号暂无可查看的食堂。")
+    result = dict(sites=sites, queue_scope=queue_scope, today=today, date=str(selected), company=company, canteen=None,
+                  rows=[], todos=[], waiting=[], roles=home_tasks.role_labels(common.roles()), days=[], menu=None, note="当前账号暂无可查看的食堂。")
     if not site:
         return result
     common.linked(common.CANTEEN, site.name)
@@ -209,6 +223,29 @@ def dashboard(service_date=None, company=None, canteen=None):
     days, menu, note, closed = load(site, monday, dates, today)
     rows = days[str(selected)]
     result.update(canteen=site.name, external=external, rows=rows, menu=menu, note=note,
-        todos=_todos(site, str(selected), today, rows), days=[dict(date=date, status="已日结" if date in closed else _day_status(days[date], date, today, i>=5))
+        days=[dict(date=date, status="已日结" if date in closed else _day_status(days[date], date, today, i>=5))
         for i,date in enumerate(dates)])
+    current_date = getdate(today)
+    monday_today = current_date - timedelta(days=current_date.weekday())
+    queues = {"todos": [], "waiting": []}
+    today_by_site = {}
+    for scope in (sites if queue_scope == "all" else [site]):
+        if scope.name == site.name and today in days:
+            current = days[today]
+        else:
+            current_loader = _external if scope.service_mode == "园外供餐" else _internal
+            current = current_loader(scope, monday_today, [today], today)[0][today]
+        today_by_site[scope.name] = current
+        work = personal_work(scope, today, current)
+        for bucket, entries in queues.items():
+            for row in work[bucket]:
+                row["canteen"] = scope.name
+                row["action"].update(company=scope.company, canteen=scope.name)
+                if queue_scope == "all" and len(sites) > 1:
+                    row["detail"] = " · ".join(filter(None, [scope.canteen_name, row["detail"]]))
+                entries.append(row)
+    for bucket, entries in queues.items():
+        result[bucket] = sorted(entries, key=lambda row: home_tasks.task_order(row,today))
+    context_site = result["todos"][0]["canteen"] if result["todos"] else site.name
+    result["today_meals"] = today_by_site[context_site]
     return result

@@ -1,0 +1,607 @@
+"""Personal work queue for the meal workspace. Discovery is read-only; forms enforce transitions."""
+
+import frappe
+from frappe.utils import flt, getdate, get_datetime
+
+from tongjianyun import meal_kitchen
+from tongjianyun.canteen_ops import common
+from tongjianyun.canteen_ops.meal_operations import (
+    DELIVERY as HANDOVER,
+    FEEDBACK,
+    SAFETY,
+    HANDOVER as DIET_HANDOVER,
+)
+from tongjianyun.canteen_ops.task_menus import resolve
+
+
+def visible(dt, filters, fields=("name",)):
+    if not frappe.has_permission(dt, "read"):
+        return []
+    return frappe.get_list(dt, filters=filters, fields=list(fields), limit_page_length=0, order_by="name")
+
+
+def form(dt, name, label, **location):
+    return dict(kind="form", doctype=dt, name=name, label=label, **location)
+
+
+def role_labels(roles):
+    if frappe.session.user == "Administrator":
+        return ["系统管理员"]
+    labels = [
+        (("Purchase Manager",), "采购审核员"),
+        (("Stock Manager",), "库存主管"),
+        (("食谱审核员",), "食谱审核员"),
+        (("Stock User", "膳食业务经办员"), "厨房经办"),
+        (("Accounts Manager",), "财务审核"),
+        (("食谱编排员",), "食谱编排员"),
+        (("膳食班级教师",), "班级教师"),
+        (("膳食保健员",), "保健员"),
+        (("膳食安全员",), "安全员"),
+        (("膳食园方负责人",), "园方负责人"),
+        (("膳食供应商",), "供应商"),
+        (common.REGULATORS, "监管人员"),
+        (("System Manager",), "系统管理员"),
+    ]
+    return [
+        label
+        for keys, label in labels
+        if roles.intersection(keys)
+        and not (label == "厨房经办" and "Stock Manager" in roles and "膳食业务经办员" not in roles)
+    ]
+
+
+def scoped_weeks(site):
+    # Resolve ownership internally even for buyers without access to the recipe document.
+    # Never use the user's filtered list of canteens to disambiguate legacy warehouses.
+    sites = frappe.get_all(
+        common.CANTEEN,
+        filters={"company": site.company, "disabled": 0},
+        fields=["name", "raw_warehouse", "kitchen_warehouse"],
+    )
+    weeks = frappe.get_all(
+        common.WEEK,
+        filters={"company": site.company, "docstatus": ("<", 2)},
+        fields=[
+            "name",
+            "custom_tjy_canteen",
+            "raw_material_warehouse",
+            "kitchen_warehouse",
+            "week_start",
+            "stock_reviewed",
+            "docstatus",
+            "owner",
+            "material_request",
+        ],
+    )
+    legacy = [w.name for w in weeks if not w.custom_tjy_canteen]
+    choices = {}
+    if legacy:
+        for task in frappe.get_all(
+            common.TASK,
+            filters={"company": site.company, "meal_week": ("in", legacy), "docstatus": ("<", 2)},
+            fields=["meal_week", "canteen", "docstatus", "menu_confirmed"],
+        ):
+            choices.setdefault(task.meal_week, []).append(task)
+    return [
+        w
+        for w in weeks
+        if w.custom_tjy_canteen == site.name
+        or (not w.custom_tjy_canteen and resolve(site.name, sites, [w], choices.get(w.name, []))[0])
+    ]
+
+
+def task_order(row, today):
+    overdue = row["deadline"] and row["date"] and row["date"] < today
+    return (not overdue, row["priority"], row["date"], row["title"])
+
+
+class WorkQueue:
+    def __init__(self, today):
+        self.today = today
+        self.user = frappe.session.user
+        self.roles = common.roles()
+        self.rows = {}
+
+    def add(
+        self,
+        key,
+        title,
+        action,
+        *,
+        detail="",
+        group="kitchen",
+        date=None,
+        waiting=False,
+        context=None,
+        priority=30,
+        deadline=False,
+    ):
+        row = dict(
+            title=title,
+            action=action,
+            date=str(date or ""),
+            detail=detail,
+            group=group,
+            waiting=bool(waiting),
+            context=context,
+            priority=priority,
+            deadline=deadline,
+        )
+        self.rows.setdefault(key, row)
+
+    def result(self):
+        rows = sorted(self.rows.values(), key=lambda row: task_order(row, self.today))
+        return dict(
+            todos=[r for r in rows if not r["waiting"]],
+            waiting=[r for r in rows if r["waiting"]],
+            roles=role_labels(self.roles),
+        )
+
+
+def buying_tasks(q, site, weeks):
+    names = [w.name for w in weeks if w.docstatus == 1]
+    if not names:
+        return
+    managers = bool(q.roles & {"System Manager", "Purchase Manager"})
+    buyers = managers or "膳食业务经办员" in q.roles
+    mr = "Material Request"
+    po = "Purchase Order"
+    if frappe.has_permission(mr, "read"):
+        candidates = visible(
+            mr,
+            {
+                "company": site.company,
+                "docstatus": 0,
+                "material_request_type": "Purchase",
+                "custom_meal_superseded_by": ("is", "not set"),
+            },
+            ["name", "owner", "schedule_date"],
+        )
+        sources = {w.material_request for w in weeks if w.docstatus == 1 and w.material_request}
+        if candidates:
+            plans = frappe.get_all(
+                "Production Plan",
+                filters={"custom_meal_week": ("in", names), "company": site.company},
+                pluck="name",
+            )
+            if plans:
+                sources.update(
+                    frappe.get_all(
+                        "Material Request Item",
+                        filters={
+                            "parenttype": mr,
+                            "parent": ("in", [r.name for r in candidates]),
+                            "production_plan": ("in", plans),
+                        },
+                        pluck="parent",
+                    )
+                )
+        for row in candidates:
+            own = row.owner == q.user
+            if (
+                row.name not in sources
+                or not (own or managers)
+                or not frappe.has_permission(mr, "read" if own else "submit", doc=row.name)
+            ):
+                continue
+            doc = frappe.get_doc(mr, row.name)
+            items = [
+                (i.item_name or i.item_code, f"{flt(i.qty):g} {frappe._(i.uom or '')}") for i in doc.items
+            ]
+            q.add(
+                (mr, row.name),
+                "审核食材采购申请",
+                form(mr, row.name, "查看申请" if own else "审核申请"),
+                group="buying",
+                waiting=own,
+                date=row.schedule_date,
+                priority=10,
+                detail=f"{row.name} · {len(items)} 行采购明细",
+                context={"title": "申请明细预览", "rows": items[:4]},
+            )
+    for row in visible(
+        po,
+        {"company": site.company, "custom_meal_week": ("in", names), "docstatus": 0},
+        ["name", "owner", "supplier", "schedule_date"],
+    ):
+        if not buyers and row.owner != q.user:
+            continue
+        doc = frappe.get_doc(po, row.name)
+        if not doc.has_permission("read"):
+            continue
+        confirmed = (frappe.parse_json(doc.custom_meal_quote_snapshot or "{}") or {}).get(
+            "confirmed"
+        ) is True
+        quoted = doc.items and all(i.supplier_quotation for i in doc.items)
+        own = doc.owner == q.user
+        if confirmed:
+            label, title = "审核订单", "审核采购订单"
+            actionable = managers and doc.has_permission("submit")
+        elif quoted:
+            label, title = "核对报价", "确认供应商报价"
+            actionable = managers and not own and doc.has_permission("write")
+        else:
+            if not own:
+                continue
+            from tongjianyun.meal_order_quotation import status as invitation_status
+
+            invitation = invitation_status(doc.name)
+            received = any(quote.docstatus == 1 for quote in invitation.get("quotes", []))
+            awaiting = invitation.get("submitted") and not invitation.get("outdated") and not received
+            title = "等待供应商报价" if awaiting else "应用供应商报价" if received else "跟进采购订单报价"
+            label = "查看报价进度" if awaiting else "办理报价"
+            actionable = not awaiting and buyers and doc.has_permission("write")
+        if actionable or own:
+            q.add(
+                (po, row.name),
+                title,
+                form(po, row.name, label if actionable else "查看进度"),
+                group="buying",
+                waiting=not actionable,
+                date=row.schedule_date,
+                priority=12,
+                detail=f"{doc.supplier_name or row.supplier} · {row.name}",
+                context={
+                    "title": "订单明细预览",
+                    "rows": [
+                        (i.item_name or i.item_code, f"{flt(i.qty):g} {frappe._(i.uom or '')}")
+                        for i in doc.items[:4]
+                    ],
+                },
+            )
+
+
+def stock_tasks(q, site, weeks):
+    names = [w.name for w in weeks if w.docstatus == 1]
+    if not names:
+        return
+    dt = "Stock Entry"
+    drafts = visible(
+        dt,
+        {
+            "company": site.company,
+            "docstatus": 0,
+            "custom_meal_week": ("in", names),
+            "custom_meal_action": ("in", ["领用", "耗用"]),
+            "custom_meal_kitchen_day": ("is", "set"),
+        },
+        [
+            "name",
+            "owner",
+            "custom_meal_action",
+            "custom_meal_kitchen_day",
+            "custom_meal_week",
+            "posting_date",
+        ],
+    )
+    for r in drafts:
+        own = r.owner == q.user
+        if not own and not q.roles.intersection(meal_kitchen.MANAGER_ROLES):
+            continue
+        day = r.custom_meal_kitchen_day
+        if (
+            not frappe.has_permission(common.WEEK, "read", doc=r.custom_meal_week)
+            or not frappe.has_permission(common.DAY, "read", doc=day)
+            or not frappe.has_permission(dt, "read" if own else "submit", doc=r.name)
+        ):
+            continue
+        origin = frappe.db.get_value(common.DAY, day, ["docstatus", "company", "meal_week"], as_dict=True)
+        if (
+            not origin
+            or origin.docstatus
+            or (origin.company, origin.meal_week) != (site.company, r.custom_meal_week)
+        ):
+            continue
+        issue = r.custom_meal_action == "领用"
+        action = form(
+            common.DAY,
+            day,
+            "查看进度" if own else "核对调拨" if issue else "核对耗用",
+            view="prep" if issue else "ledger",
+            entry=r.name,
+            operation=r.custom_meal_action,
+        )
+        q.add(
+            (dt, r.name),
+            "审核厨房领用" if issue else "审核食材耗用",
+            action,
+            detail=r.name,
+            group="stock",
+            waiting=own,
+            priority=14,
+            date=r.posting_date,
+            context={
+                "title": "库存单据",
+                "rows": [
+                    ("业务", r.custom_meal_action),
+                    ("业务日期", str(r.posting_date)),
+                    ("单号", r.name),
+                ],
+            },
+        )
+
+
+def receipt_tasks(q, site):
+    dt = common.RECEIVING
+    for r in visible(
+        dt,
+        {"company": site.company, "canteen": site.name, "docstatus": 0},
+        ["name", "inspector", "supplier", "arrived_at"],
+    ):
+        own = r.inspector == q.user
+        doc = frappe.get_doc(dt, r.name)
+        if not doc.has_permission("read"):
+            continue
+        writable = doc.has_permission("write")
+        reviewer = doc.has_permission("submit")
+        if not own and not reviewer and not writable:
+            continue
+        if getdate(r.arrived_at) > getdate(q.today):
+            continue
+        doc.onload()
+        inspection = (doc.get_onload() or {}).get("inspection", {})
+        policy = inspection.get("policy") or {}
+        pending = issues = unchecked = 0
+        for i in doc.items:
+            accepted, rejected, expected = flt(i.accepted_qty), flt(i.rejected_qty), flt(i.expected_qty)
+            reason = (i.reason or "").strip()
+            registered = (
+                min(accepted, rejected) >= 0
+                and accepted + rejected <= expected + 1e-9
+                and (abs(accepted - expected) < 1e-9 or reason not in ("", "待现场核对"))
+            )
+            pending += not registered
+            details = inspection["by_line"].get(i.delivery_item, {})
+            issues += bool(
+                i.delivery_note_exception
+                or details.get("issues")
+                or (
+                    "issues" not in details
+                    and i.evidence_status not in (None, "", "已核对", "票证齐全，待人工核实")
+                )
+            )
+            covered = (
+                doc.verified_delivery_note in (details.get("notes_covering_all_rules") or [])
+                and not i.delivery_note_exception
+            )
+            if accepted > 0 and not i.evidence_verified and not covered:
+                unchecked += 1
+        ready = (
+            bool(doc.items)
+            and not pending
+            and not issues
+            and not unchecked
+            and bool(policy)
+            and (not policy.get("require_photo") or doc.photo)
+            and (not policy.get("require_location") or doc.position)
+        )
+        independent = policy.get("require_dual_review") and own
+        wait = bool(ready and own and (independent or not reviewer))
+        if not (
+            wait
+            or ready
+            and reviewer
+            and not independent
+            or not ready
+            and writable
+            and (own or not r.inspector)
+        ):
+            continue
+        label = "查看验收" if wait else "复核入库" if ready else "继续验收"
+        q.add(
+            (dt, r.name),
+            "复核到货验收" if ready else "核对到货验收",
+            form(dt, r.name, label),
+            detail=f"{r.supplier} · {len(doc.items)} 行配送明细",
+            group="stock",
+            waiting=wait,
+            priority=8,
+            date=get_datetime(r.arrived_at).date(),
+            context={
+                "title": "本次验收",
+                "rows": [
+                    ("配送明细", f"{len(doc.items)} 行"),
+                    ("待填数量", f"{pending} 行"),
+                    ("票证异常", f"{issues} 行"),
+                ],
+            },
+        )
+
+
+def kitchen_tasks(q, site, weeks):
+    from tongjianyun.canteen_ops.safety import sample_scope_dishes
+
+    names = [w.name for w in weeks if w.docstatus == 1]
+    if not names:
+        return
+    days = visible(
+        common.DAY,
+        {"meal_week": ("in", names), "company": site.company, "meal_date": q.today, "docstatus": 0},
+    )
+    for r in days:
+        day = frappe.get_doc(common.DAY, r.name)
+        if not day.has_permission("read") or not frappe.has_permission(
+            common.WEEK, "read", doc=day.meal_week
+        ):
+            continue
+        if frappe.has_permission(common.SAMPLE, "create"):
+            week = frappe.get_doc(common.WEEK, day.meal_week)
+            existing = frappe.get_all(
+                common.SAMPLE,
+                filters={"meal_day": day.name, "docstatus": ("<", 2)},
+                fields=["meal_type", "dish"],
+            )
+            for m in day.meals:
+                if not m.actual_confirmed or not m.actual_headcount:
+                    continue
+                needed = sample_scope_dishes(day, week, m.meal_type) - {
+                    x.dish for x in existing if x.meal_type == m.meal_type
+                }
+                if (
+                    needed
+                    and frappe.has_permission("BOM", "read")
+                    and frappe.has_permission("Production Plan", "read")
+                ):
+                    q.add(
+                        ("sample", day.name, m.meal_type),
+                        m.meal_type + "成品留样",
+                        dict(kind="sample", label="去留样", day=day.name, slot=m.meal_type),
+                        detail=f"{len(needed)} 道成品待登记",
+                        date=q.today,
+                        priority=18,
+                    )
+        if not q.roles.intersection(
+            {"Stock User", "膳食业务经办员", *meal_kitchen.MANAGER_ROLES}
+        ) or not all(m.actual_confirmed for m in day.meals):
+            continue
+        try:
+            ledger = meal_kitchen.get_kitchen_ledger(day.name)
+        except frappe.PermissionError:
+            continue
+        except frappe.ValidationError:
+            if day.has_permission("write"):
+                q.add(
+                    ("ledger", day.name),
+                    "核对厨房库存流水",
+                    form(common.DAY, day.name, "查看流水", view="ledger"),
+                    detail=day.name,
+                    date=q.today,
+                    priority=16,
+                )
+            continue
+        if (
+            ledger["carry_required"]
+            and not ledger["carry_confirmation_current"]
+            and day.has_permission("write")
+        ):
+            q.add(
+                ("count", day.name),
+                "清点厨房余料",
+                form(common.DAY, day.name, "去盘点", view="ledger"),
+                detail=day.name,
+                date=q.today,
+                priority=19,
+            )
+        if ledger["can_close"]:
+            own = q.user in (day.owner, ledger["carry_reviewer"])
+            if own or (q.roles.intersection(meal_kitchen.MANAGER_ROLES) and day.has_permission("submit")):
+                q.add(
+                    ("close", day.name),
+                    "复核厨房日结",
+                    form(common.DAY, day.name, "查看进度" if own else "复核日结", view="close"),
+                    detail=day.name,
+                    waiting=own,
+                    date=q.today,
+                    priority=20,
+                )
+
+
+def personal_drafts(q, site):
+    from tongjianyun.canteen_ops.navigation import GROUPS
+
+    names = {dt: label for _, _, rows in GROUPS for kind, dt, label, _ in rows if kind == "DocType"}
+    # Open documents owned by the operator, and explicit native assignments in this canteen.
+    scoped = {
+        dt for dt in names if frappe.get_meta(dt).has_field("canteen") and frappe.has_permission(dt, "read")
+    }
+    assigned = (
+        visible(
+            "ToDo",
+            {"allocated_to": q.user, "status": "Open", "reference_type": ("in", list(scoped))},
+            ["reference_type", "reference_name", "date"],
+        )
+        if scoped
+        else []
+    )
+    for r in assigned:
+        if not r.reference_name or r.reference_type in (common.FINDING, common.TASK, common.RECEIVING):
+            continue
+        doc = (
+            frappe.get_doc(r.reference_type, r.reference_name)
+            if frappe.db.exists(r.reference_type, r.reference_name)
+            else None
+        )
+        if (
+            doc
+            and doc.canteen == site.name
+            and not doc.docstatus
+            and doc.has_permission("read")
+            and doc.has_permission("write")
+        ):
+            q.add(
+                (doc.doctype, doc.name),
+                "办理" + names[doc.doctype],
+                form(doc.doctype, doc.name, "去办理"),
+                date=r.date,
+                deadline=bool(r.date),
+                detail=doc.name,
+                priority=20,
+            )
+    for dt in (FEEDBACK, SAFETY, DIET_HANDOVER, HANDOVER, common.COMPANION, common.SAMPLE):
+        if dt not in scoped:
+            continue
+        for r in visible(dt, {"canteen": site.name, "owner": q.user, "docstatus": 0}, ["name", "creation"]):
+            if frappe.has_permission(dt, "write", doc=r.name):
+                q.add(
+                    (dt, r.name),
+                    "继续填写" + names[dt],
+                    form(dt, r.name, "继续填写"),
+                    detail=r.name,
+                    date=getdate(r.creation),
+                    priority=35,
+                )
+
+
+def settlement_tasks(q, site):
+    supplier = common.restricted_supplier()
+    scope = {"company": site.company, "canteen": site.name, "docstatus": 0}
+    if supplier:
+        for row in visible(common.DELIVERY, scope, ["name", "progress", "expected_on"]):
+            if row.progress in ("待接单", "已接单", "备货", "分拣") and frappe.has_permission(
+                common.DELIVERY, "write", doc=row.name
+            ):
+                q.add(
+                    (common.DELIVERY, row.name),
+                    "办理供应商配送",
+                    form(common.DELIVERY, row.name, "查看配送"),
+                    detail=f"{row.name} · {row.progress}",
+                    group="stock",
+                    date=row.expected_on,
+                )
+    for dt, title in ((common.STATEMENT, "供应商对账单"), (common.VOUCHER, "会计凭证申请")):
+        for row in visible(dt, scope):
+            doc = frappe.get_doc(dt, row.name)
+            if not doc.has_permission("read"):
+                continue
+            own = doc.owner == q.user
+            if supplier:
+                if dt == common.STATEMENT and not doc.supplier_confirmed_at and doc.has_permission("write"):
+                    q.add(
+                        (dt, doc.name),
+                        "确认供应商对账单",
+                        form(dt, doc.name, "核对明细"),
+                        group="buying",
+                        detail=doc.name,
+                    )
+                continue
+            reviewer = (
+                frappe.db.get_value(common.POLICY, doc.policy, "finance_reviewer") if doc.policy else None
+            )
+            ready = (
+                (doc.supplier_confirmed_at or doc.supplier_statement_no and doc.supplier_response)
+                if dt == common.STATEMENT
+                else doc.evidence
+            )
+            approve = ready and (not reviewer or reviewer == q.user) and doc.has_permission("submit")
+            wait = own and ready and not approve
+            if approve or wait or own and doc.has_permission("write"):
+                label = "查看进度" if wait else "去复核" if approve else "继续办理"
+                q.add(
+                    (dt, doc.name),
+                    ("复核" if approve or wait else "办理") + title,
+                    form(dt, doc.name, label),
+                    group="buying",
+                    waiting=wait,
+                    detail=doc.name,
+                    priority=22,
+                )

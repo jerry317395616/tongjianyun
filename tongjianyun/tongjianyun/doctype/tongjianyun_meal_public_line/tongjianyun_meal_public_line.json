@@ -23,12 +23,38 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "reqd": 1
+  },
+  {
+   "fieldname": "planned_portions",
+   "label": "本餐计划份数",
+   "fieldtype": "Int",
+   "non_negative": 1,
+   "in_list_view": 1,
+   "allow_on_submit": 1,
+   "description": "同一餐次的多道菜共用一份计划数量。"
+  },
+  {
+   "fieldname": "reduced_portions",
+   "label": "核准减餐份数",
+   "fieldtype": "Int",
+   "non_negative": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "portion_basis",
+   "label": "份数核定依据",
+   "fieldtype": "Small Text",
+   "allow_on_submit": 1,
+   "description": "填写经批准的减餐或历史计划凭据编号。"
   }
  ],
  "field_order": [
   "service_date",
   "meal_type",
-  "menu"
+  "menu",
+  "planned_portions",
+  "reduced_portions",
+  "portion_basis"
  ],
  "permissions": [],
  "istable": 1,

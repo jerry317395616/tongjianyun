@@ -1,6 +1,7 @@
 import frappe
 from frappe.utils import getdate
 
+from tongjianyun.canteen_ops.meal_portion_check import portion_totals
 from tongjianyun.canteen_ops.common import CANTEEN, TERM
 from tongjianyun.canteen_ops.meal_operations import PUBLIC, DELIVERY
 
@@ -9,17 +10,20 @@ def external(site):
     return frappe.db.get_value(CANTEEN, site, "service_mode") == "园外供餐"
 
 
-def evidence(company, canteen, monday):
-    names = frappe.get_all(PUBLIC,filters={"company":company,"canteen":canteen,"week_start":monday,"docstatus":1,
-                           "meal_week":["is","not set"]},pluck="name",limit=2)
+def delivery_evidence(company, canteen, monday):
+    names = frappe.get_all(PUBLIC, filters={"company": company, "canteen": canteen, "week_start": monday,
+                           "docstatus": 1, "meal_week": ["is", "not set"]}, pluck="name", limit=2)
     if len(names) != 1:
-        return None, set(), set()
-    menu = frappe.get_doc(PUBLIC,names[0])
-    expected = {(getdate(r.service_date),r.meal_type) for r in menu.meals}
-    accepted = {(getdate(r.service_date),r.meal_type) for r in frappe.get_all(DELIVERY,filters={
-        "company":company,"canteen":canteen,"publication":menu.name,"result":"接收","docstatus":1},
-        fields=["service_date","meal_type"])}
-    return menu, expected, accepted
+        return None, {}
+    menu = frappe.get_doc(PUBLIC, names[0])
+    deliveries = frappe.get_all(DELIVERY, filters={"company": company, "canteen": canteen, "publication": menu.name,
+                                "result": "接收", "docstatus": 1}, fields=["service_date", "meal_type", "portions"])
+    return menu, portion_totals(menu.meals, deliveries)
+
+
+def evidence(company, canteen, monday):
+    menu, totals = delivery_evidence(company, canteen, monday)
+    return menu, set(totals), {key for key, issue in totals.items() if not issue}
 
 
 def progress(term, schedule):

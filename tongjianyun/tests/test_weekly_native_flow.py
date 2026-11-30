@@ -1,0 +1,57 @@
+import json
+from pathlib import Path
+import unittest
+
+
+class WeeklyNativeFlowTests(unittest.TestCase):
+    def test_saved_graph_matches_executable_definition(self):
+        spec = Path(__file__).resolve().parents[1] / "canteen_ops/weekly_meal_workflow.json"
+        workflow = json.loads(spec.read_text(encoding="utf-8"))["workflow"]
+        states = {r["workflow_builder_id"]: r["state"] for r in workflow["states"]}
+        edges = {r["workflow_builder_id"]: (r["state"], r["next_state"]) for r in workflow["transitions"]}
+        nodes = json.loads(workflow["workflow_data"])
+        self.assertEqual({n["id"] for n in nodes}, set(states) | set(edges))
+        for node in nodes:
+            if node["type"] == "action":
+                data = node["data"]
+                self.assertEqual(edges[node["id"]], (states[data["from_id"]], states[data["to_id"]]))
+        self.assertFalse(workflow["is_active"])
+        self.assertEqual({r["state"] for r in workflow["states"] if r["doc_status"] == "1"}, {"已归档"})
+        for row in workflow["transitions"]:
+            if row["state"] in ("待周核验", "待归档复核"):
+                self.assertFalse(row["allow_self_approval"])
+                self.assertEqual(row["allowed"], "膳食园方负责人")
+
+        self.assertEqual({r["next_state"] for r in workflow["transitions"] if r["state"] == "已归档"}, {"已撤销归档"})
+        for step in ("供餐已核验", "待全部办结", "待归档复核"):
+            self.assertIn(step, states.values())
+        for row in workflow["transitions"]:
+            if row["next_state"] in ("待归档复核", "已归档"):
+                self.assertIn("doc.archive_ready == 1", row["condition"])
+
+    def test_workflow_roles_separate_creation_and_final_submission(self):
+        spec = Path(__file__).resolve().parents[1] / "canteen_ops/weekly_meal_workflow.json"
+        grants = {p["role"]: p for p in json.loads(spec.read_text(encoding="utf-8"))["target_doctype"]["permissions"]}
+        self.assertTrue(grants["膳食业务经办员"]["create"])
+        self.assertFalse(grants["膳食业务经办员"].get("submit"))
+        self.assertTrue(grants["膳食园方负责人"]["submit"])
+        self.assertFalse(grants["膳食园方负责人"].get("create"))
+
+    def test_external_meal_is_counted_once_across_dishes_and_delivery_batches(self):
+        from datetime import date
+        from tongjianyun.canteen_ops.meal_portion_check import portion_totals
+
+        day = date(2026, 11, 23)
+        def row(**values):
+            return dict(service_date=day, meal_type="午餐", **values)
+        menu = [row(planned_portions=30), row(planned_portions=30)]
+        def gap(receipts):
+            return portion_totals(menu, receipts)[day, "午餐"]
+        self.assertTrue(gap([row(portions=10)]))
+        self.assertFalse(gap([row(portions=10), row(portions=20)]))
+        self.assertTrue(gap([row(portions=31)]))
+        menu[0]["reduced_portions"] = 5
+        self.assertFalse(gap([row(portions=25)]))
+        menu[0]["planned_portions"] = 40
+        self.assertTrue(gap([row(portions=25)]))
+        self.assertTrue(portion_totals([row()], [row(portions=30)])[day, "午餐"])

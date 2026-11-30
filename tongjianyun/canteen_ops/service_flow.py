@@ -1,0 +1,771 @@
+"""One weekly canteen workflow. Follow operational links; leave posting to their owning forms."""
+from datetime import timedelta
+
+import frappe
+from frappe.utils import getdate, flt, escape_html
+
+from tongjianyun.canteen_ops import common as c, home_tasks, meal_operations as ops
+from tongjianyun.canteen_ops.finance import STATEMENT_ITEM
+from tongjianyun.canteen_ops.service_calendar import effective_dates, confirmed_suspension_dates
+from tongjianyun.canteen_ops.task_menus import WeekMenus
+from tongjianyun.canteen_ops.term_projects import _covered_by_stock
+
+SERVICE = "Tongjianyun Weekly Meal Service"
+REQUEST, ORDER = "Material Request", "Purchase Order"
+RFQ, QUOTE = "Request for Quotation", "Supplier Quotation"
+RECEIPT, INVOICE, STOCK = "Purchase Receipt", "Purchase Invoice", "Stock Entry"
+LABELS = {
+    SERVICE: "本周供餐", c.TERM: "学期项目", c.TASK: "每周任务", c.WEEK: "周食谱",
+    ops.PUBLIC: "食谱公示", REQUEST: "采购申请", ORDER: "采购订单", RFQ: "询价",
+    QUOTE: "供应商报价", c.DELIVERY: "配送批次", c.RECEIVING: "扫码验收", RECEIPT: "采购收货",
+    c.DAY: "逐餐供餐与日结", STOCK: "库存单", ops.DELIVERY: "成品交接", c.SAMPLE: "食品留样",
+    c.COMPANION: "陪餐评价", ops.HANDOVER: "特殊餐交接", ops.FEEDBACK: "班级反馈",
+    ops.SAFETY: "安全检查", ops.OPINION: "家长意见", c.FINDING: "监管整改",
+    c.STATEMENT: "供应商对账单", INVOICE: "采购发票", c.VOUCHER: "当周凭证申请",
+}
+EXTRA_FIELDS = {
+    SERVICE: ["workflow_state", "stock_route"], c.TERM: ["project_title"], c.TASK: ["task_kind", "assigned_to"],
+    c.DAY: ["meal_date"], ORDER: ["supplier", "per_received"], c.DELIVERY: ["supplier", "progress"],
+    ops.DELIVERY: ["service_date", "meal_type", "result", "publication"], c.FINDING: ["progress"],
+    c.STATEMENT: ["supplier", "from_date", "to_date"], INVOICE: ["status"], STOCK: ["custom_meal_kitchen_day"],
+}
+
+
+def monday_of(value):
+    day = getdate(value)
+    return day - timedelta(days=day.weekday())
+
+
+def one_of(values):
+    return ("in", list(set(values) - {None, ""}))
+
+
+def active(**filters):
+    return {"docstatus": ("<", 2), **filters}
+
+
+def keys(doctype, filters, field="name"):
+    if any(isinstance(value, tuple) and value[0] == "in" and not value[1] for value in filters.values()):
+        return []
+    return list(dict.fromkeys(value for value in frappe.get_all(doctype, filters=filters, pluck=field, limit_page_length=0) if value))
+
+
+def by(dt, field, values, output="name", **scope):
+    return keys(dt, active(**{field: one_of(values), **scope}), output)
+
+
+def children(dt, parenttype, field, values, output):
+    return by(dt, field, values, output, parenttype=parenttype)
+
+
+weekly_permission_query = ops.permission_query(SERVICE)
+
+
+def site_for_user(name):
+    c.permission(isinstance(name, str) and bool(name) and bool(home_tasks.visible(c.CANTEEN, {"name": name, "disabled": 0})))
+    return c.linked(c.CANTEEN, name)
+
+
+def weekly_links(site, monday):
+    scope = {"company": site.company, "canteen": site.name}
+    end = monday + timedelta(days=6)
+    dated = {"service_date": ("between", [monday, end]), **scope}
+    links = {}
+    links[SERVICE] = keys(SERVICE, active(week_start=monday, **scope)) if frappe.db.exists("DocType", SERVICE) else []
+    links[c.TERM] = keys(c.TERM, active(from_date=("<=", end), to_date=(">=", monday), **scope))
+    links[c.TASK] = keys(c.TASK, active(week_start=monday, **scope))
+    outside = site.service_mode == "园外供餐"
+    chosen, _ = WeekMenus(site.company, [monday]).match(site.name, monday) if not outside else (None, [])
+    links[c.WEEK] = [chosen.name] if chosen else []
+    links[ops.PUBLIC] = keys(ops.PUBLIC, active(week_start=monday, meal_week=("is", "not set"), **scope)) if outside else by(ops.PUBLIC, "meal_week", links[c.WEEK], **scope)
+    links[ops.DELIVERY] = by(ops.DELIVERY, "publication", links[ops.PUBLIC], **scope) if outside else []
+    weeks = links[c.WEEK]
+    company = {"company": site.company}
+    plans = by("Production Plan", "custom_meal_week", weeks, **company)
+    requests = set(by(c.WEEK, "name", weeks, "material_request"))
+    changes = by("Meal Plan Adjustment", "meal_week", weeks)
+    requests.update(by("Meal Plan Adjustment", "name", changes, "material_request"))
+    requests.update(by(REQUEST, "custom_meal_adjustment", changes))
+    requests.update(children("Material Request Item", REQUEST, "production_plan", plans, "parent"))
+    links[REQUEST] = by(REQUEST, "name", requests, **company)
+    links[ORDER] = by(ORDER, "custom_meal_week", weeks, **company)
+    source_orders = children("Purchase Order Item", ORDER, "material_request", links[REQUEST], "parent")
+    links[ORDER] = sorted(set(links[ORDER]) | set(by(ORDER, "name", source_orders, **company)))
+    orders = links[ORDER]
+    links[RFQ] = by(RFQ, "custom_tjy_source_order", orders, **company)
+    quotes = set(children("Purchase Order Item", ORDER, "parent", orders, "supplier_quotation"))
+    quotes.update(children("Supplier Quotation Item", QUOTE, "request_for_quotation", links[RFQ], "parent"))
+    links[QUOTE] = by(QUOTE, "name", quotes, **company)
+    links[c.DELIVERY] = by(c.DELIVERY, "purchase_order", orders, **scope)
+    links[c.RECEIVING] = by(c.RECEIVING, "delivery", links[c.DELIVERY], **scope)
+    receipts = by(c.RECEIVING, "name", links[c.RECEIVING], "purchase_receipt", **scope)
+    receipts = by(RECEIPT, "name", receipts, **company)
+    links[RECEIPT] = receipts + by(RECEIPT, "return_against", receipts, **company)
+    statements = children(STATEMENT_ITEM, c.STATEMENT, "purchase_receipt", receipts, "parent")
+    links[c.STATEMENT] = by(c.STATEMENT, "name", statements, **scope)
+    invoices = keys(STATEMENT_ITEM, active(parenttype=c.STATEMENT, parent=one_of(links[c.STATEMENT]), purchase_receipt=one_of(receipts)), "purchase_invoice")
+    if outside and links[ops.DELIVERY]:
+        from tongjianyun.canteen_ops.weekly_settlement import HANDOVER_FIELD, invoice_rows
+        if frappe.get_meta("Purchase Invoice Item").has_field(HANDOVER_FIELD):
+            invoices += [line.parent for lines in invoice_rows(links[ops.DELIVERY]).values() for line in lines]
+    links[INVOICE] = by(INVOICE, "name", invoices, **company)
+    links[c.DAY] = by(c.DAY, "meal_week", weeks, **company)
+    links[STOCK] = sorted(set(by(STOCK, "custom_meal_kitchen_day", links[c.DAY], **company)) |
+                          set(by(STOCK, "custom_meal_week", weeks, **company)))
+    for dt in (c.SAMPLE, c.COMPANION):
+        links[dt] = sorted(set(by(dt, "meal_day", links[c.DAY], **scope) + by(dt, "external_handover", links[ops.DELIVERY], **scope)))
+    links[ops.FEEDBACK] = sorted(set(by(ops.FEEDBACK, "meal_week", weeks, **scope) + by(ops.FEEDBACK, "publication", links[ops.PUBLIC], **scope)))
+    for dt in (ops.HANDOVER, ops.SAFETY):
+        links[dt] = keys(dt, active(**dated))
+    links[ops.OPINION] = by(ops.OPINION, "publication", links[ops.PUBLIC], **scope)
+    links[c.VOUCHER] = keys(c.VOUCHER, active(posting_date=("between", [monday, end]), **scope))
+    findings = set()
+    for dt in (ops.OPINION, ops.SAFETY):
+        findings.update(by(dt, "name", links[dt], "finding"))
+    for dt in (c.RECEIVING, c.DELIVERY, ops.SAFETY, ops.OPINION, ops.DELIVERY, c.DAY, c.WEEK, c.SAMPLE, c.COMPANION, ops.FEEDBACK, ops.HANDOVER, ORDER, RECEIPT, c.STATEMENT, c.VOUCHER):
+        findings.update(by(c.FINDING, "source", links[dt], source_type=dt, **scope))
+    links[c.FINDING] = by(c.FINDING, "name", findings, **scope)
+    return links
+
+
+def readable(links):
+    result = {}
+    for dt, names in links.items():
+        result[dt] = []
+        if not names or not frappe.has_permission(dt, "read"):
+            continue
+        fields = ["name", "docstatus", *EXTRA_FIELDS.get(dt, [])]
+        for row in home_tasks.visible(dt, {"name": one_of(names)}, fields):
+            if frappe.has_permission(dt, "read", doc=row.name):
+                result[dt].append(row)
+    return result
+
+
+def record(dt, row):
+    status = "已提交" if row.docstatus else "草稿" if frappe.get_meta(dt).is_submittable else "已登记"
+    detail = [str(row[f]) for f in EXTRA_FIELDS.get(dt, []) if row.get(f) and f not in ("per_received", "custom_meal_kitchen_day", "publication")]
+    return dict(doctype=dt, name=row.name, label=LABELS[dt], status=status, detail=" · ".join(detail))
+
+
+def stage(title, role, instruction, rows, *types, status=None):
+    refs = [record(dt, r) for dt in types for r in rows.get(dt, [])]
+    return dict(title=title, role=role, instruction=instruction, records=refs,
+                status=status or (f"{len(refs)} 份可见记录" if refs else "暂无可见记录"))
+
+
+def weekly_stages(site, monday, rows):
+    out = []
+    def add(title, role, text, *types, status=None):
+        out.append(stage(title, role, text, rows, *types, status=status))
+    external = site.service_mode == "园外供餐"
+    add("学期安排与本周任务", "园方负责人 · 各任务负责人", "核对供餐日历，打开任务查看负责人、期限和办理依据。", c.TERM, c.TASK)
+    add("确认菜单与公示", "食谱经办 · 食谱审核员", "核对餐次、人数及停餐安排，审核后公示。" if not external else "核对供餐方本周菜单，按公示餐次办理交接。", c.WEEK, ops.PUBLIC)
+    menu = frappe.get_doc(c.WEEK, rows[c.WEEK][0].name) if rows[c.WEEK] else None
+    if external:
+        pubs = [r for r in rows[ops.PUBLIC] if r.docstatus == 1]
+        status = "待核对供餐菜单"
+        if len(pubs) == 1:
+            expected = {(str(m.service_date), m.meal_type) for m in frappe.get_doc(ops.PUBLIC, pubs[0].name).meals}
+            accepted = {(str(m.service_date), m.meal_type) for m in rows[ops.DELIVERY] if m.docstatus == 1 and m.result == "接收" and m.publication == pubs[0].name}
+            status = f"已接收 {len(expected & accepted)} / {len(expected)} 餐" if expected else "公示未列餐次"
+        add("到园成品交接", "供餐方 · 园方接收人", "按餐确认实收份数，拒收后跟进补送。", ops.DELIVERY, status=status)
+    else:
+        covered = menu and menu.docstatus == 1 and _covered_by_stock(menu.procurement_snapshot) and not rows[REQUEST]
+        add("库存核对与采购申请", "采购经办 · 采购审核员", "核对库存，缺口从周食谱生成申请，由另一位审核人提交。", REQUEST,
+            status="已核对 · 无需采购" if covered else None)
+        add("下单与供应商报价", "采购经办 · 供应商 · 采购审核员", "按申请生成订单，供应商填价，审核员确认报价并提交订单。", ORDER, RFQ, QUOTE)
+        orders = [r for r in rows[ORDER] if r.docstatus == 1]
+        rejected = keys("Tongjianyun Canteen Receiving Item", {"parenttype": c.RECEIVING, "parent": one_of([r.name for r in rows[c.RECEIVING] if r.docstatus]), "docstatus": 1, "rejected_qty": (">", 0)})
+        closed = sum(flt(r.per_received) >= 100 for r in orders)
+        shipping = f"已收齐 {closed} / {len(orders)} 单" if orders else None
+        if rejected:
+            shipping = f"{shipping or '验收记录'} · 有 {len(rejected)} 行拒收记录"
+        add("分批配送与验收入库", "供应商 · 验收员 · 库存主管", "订单可分批送货。逐批核对实收，跟进缺货、拒收、退货及补送。", c.DELIVERY, c.RECEIVING, RECEIPT, status=shipping)
+        expected = effective_dates(menu) if menu and menu.docstatus == 1 else set()
+        closed_days = {getdate(r.meal_date) for r in rows[c.DAY] if r.docstatus == 1}
+        add("厨房执行与日结", "厨房经办 · 库存主管", "按日领料、登记各餐实际人数、耗用与余料，再独立复核日结。", c.DAY, STOCK,
+            status=f"已日结 {len(expected & closed_days)} / {len(expected)} 个应供日" if expected else None)
+    add("随餐登记", "保健员 · 陪餐人 · 班级教师", "按实际餐次办理留样、陪餐、特殊餐交接和班级反馈。", c.SAMPLE, c.COMPANION, ops.HANDOVER, ops.FEEDBACK)
+    add("安全检查与整改", "安全员 · 责任人 · 复核人", "检查和家长意见中的问题跟随原整改记录，办理后可回看结果。", ops.SAFETY, ops.OPINION, c.FINDING)
+    state = rows[SERVICE][0].workflow_state if rows[SERVICE] else None
+    add("本周核验", "经办员 · 园方负责人", "园外按应供餐次核对接收凭据。" if external else "从周食谱办理厨房周核销，核对日结及库存、采购来源。",
+        SERVICE, *( () if external else (c.WEEK,) ), status=state or ("厨房已周核销" if menu and menu.kitchen_reconciled else "核对本周依据"))
+    add("对账与财务", "供应商 · 财务审核", "对账按收货明细归周，同一张月结单可关联多个供餐周。当周凭证按记账日列示。" if not external else "园外按接收份数、合同单价与财务发票核对，按账期跟踪结清。", c.STATEMENT, INVOICE, c.VOUCHER)
+    by_title = {item["title"]: item for item in out}
+    def offer(title, action):
+        by_title[title].setdefault("actions", []).append(action)
+    scope = {"company": site.company, "canteen": site.name}
+    if not external:
+        if menu:
+            offer("确认菜单与公示", home_tasks.form(c.WEEK, menu.name, "办理周食谱"))
+            if menu.docstatus == 1:
+                offer("库存核对与采购申请", home_tasks.form(c.WEEK, menu.name, "查看采购需求与操作"))
+                if not frappe.db.exists(ops.PUBLIC, {**scope, "meal_week":menu.name, "docstatus":("<",2)}) and frappe.has_permission(ops.PUBLIC, "create"):
+                    offer("确认菜单与公示", dict(kind="new", doctype=ops.PUBLIC, label="编制公示", defaults={**scope, "week_start": str(monday), "meal_week":menu.name}))
+            for order in orders:
+                if flt(order.per_received) < 100 and order.supplier and frappe.has_permission(c.DELIVERY, "create"):
+                    offer("分批配送与验收入库", dict(kind="new", doctype=c.DELIVERY, label="登记配送 · "+order.name,
+                          defaults={**scope, "purchase_order":order.name, "supplier":order.supplier}))
+        elif frappe.has_permission(c.WEEK, "create"):
+            selected, options = WeekMenus(site.company, [monday]).match(site.name, monday)
+            if not selected and not options:
+                offer("确认菜单与公示", dict(kind="new", doctype=c.WEEK, label="编排周食谱", defaults={"company":site.company,
+                      "custom_tjy_canteen":site.name, "week_start":str(monday), "raw_material_warehouse":site.raw_warehouse, "kitchen_warehouse":site.kitchen_warehouse}))
+    elif not rows[ops.PUBLIC] and frappe.has_permission(ops.PUBLIC, "create"):
+        if not frappe.db.exists(ops.PUBLIC, {**scope, "week_start":monday, "docstatus":("<",2), "meal_week":("is","not set")}):
+            offer("确认菜单与公示", dict(kind="new", doctype=ops.PUBLIC, label="登记供餐方菜单", defaults={**scope, "week_start":str(monday)}))
+    return out
+
+
+def _candidate_weeks(doc):
+    """Reverse the same document links as the forward view, including statement line ownership."""
+    dt, name = doc.doctype, doc.name
+    monday = doc.get("week_start")
+    date = doc.get("service_date") or doc.get("meal_date") or doc.get("posting_date")
+    if dt in (SERVICE, c.TASK, ops.PUBLIC, c.WEEK):
+        return {getdate(monday)} if monday else set()
+    if dt == c.TERM:
+        first = monday_of(doc.from_date)
+        return {first + timedelta(weeks=i) for i in range((getdate(doc.to_date) - first).days // 7 + 1)}
+    if dt in (c.DAY, ops.DELIVERY, c.SAMPLE, c.COMPANION, ops.HANDOVER, ops.FEEDBACK, ops.SAFETY, ops.OPINION, c.VOUCHER):
+        return {getdate(date) - timedelta(days=getdate(date).weekday())} if date else set()
+    orders, receipts, kitchens, requests, week_names = [], [], [], [], set()
+    if dt == c.FINDING:
+        sources = [(dt2, n) for dt2 in (ops.OPINION, ops.SAFETY) for n in by(dt2, "finding", [name])]
+        if doc.source_type in LABELS and doc.source_type != c.FINDING and doc.source:
+            sources.append((doc.source_type, doc.source))
+        return {week for kind, key in set(sources) if frappe.db.exists(kind, key)
+                for week in _candidate_weeks(frappe.get_doc(kind, key))}
+    if dt == c.STATEMENT:
+        receipts = [row.purchase_receipt for row in doc.items]
+    elif dt == INVOICE:
+        receipts = children(STATEMENT_ITEM, c.STATEMENT, "purchase_invoice", [name, doc.get("return_against")], "purchase_receipt")
+        handovers = [r.get("custom_tjy_meal_handover") for r in doc.items]
+        outside_dates = by(ops.DELIVERY, "name", handovers, "service_date")
+        if outside_dates and not receipts:
+            return {monday_of(day) for day in outside_dates}
+    elif dt == RECEIPT:
+        receipts = [doc.return_against or name]
+    elif dt == REQUEST:
+        requests = [name]
+    elif dt == ORDER:
+        orders = [name]
+    elif dt == RFQ:
+        orders = [doc.custom_tjy_source_order]
+    elif dt == QUOTE:
+        rfqs = children("Supplier Quotation Item", QUOTE, "parent", [name], "request_for_quotation")
+        orders = by(RFQ, "name", rfqs, "custom_tjy_source_order")
+        orders += children("Purchase Order Item", ORDER, "supplier_quotation", [name], "parent")
+    elif dt == STOCK:
+        kitchens = [doc.custom_meal_kitchen_day]
+    deliveries = by(c.RECEIVING, "purchase_receipt", receipts, "delivery")
+    if dt == c.DELIVERY:
+        deliveries.append(name)
+    elif dt == c.RECEIVING:
+        deliveries.append(doc.delivery)
+    orders += by(c.DELIVERY, "name", deliveries, "purchase_order")
+    week_names.update(by(ORDER, "name", orders, "custom_meal_week"))
+    week_names.update(by(c.DAY, "name", kitchens, "meal_week"))
+    if requests:
+        plans = children("Material Request Item", REQUEST, "parent", requests, "production_plan")
+        week_names.update(by("Production Plan", "name", plans, "custom_meal_week"))
+        week_names.update(by(c.WEEK, "material_request", requests))
+    return {getdate(day) for day in by(c.WEEK, "name", week_names, "week_start")}
+
+
+@frappe.whitelist(methods=["GET"])
+def sources(doctype, name):
+    c.permission(isinstance(doctype, str) and doctype in LABELS and isinstance(name, str) and bool(name))
+    doc = c.linked(doctype, name)
+    sites = home_tasks.visible(c.CANTEEN, {"disabled": 0, "company": doc.company}, ["name", "canteen_name", "company", "service_mode"])
+    if doc.get("canteen"):
+        sites = [s for s in sites if s.name == doc.canteen]
+    result = []
+    if doc.docstatus == 2:
+        return result
+    for week in sorted(_candidate_weeks(doc), reverse=True):
+        for site in sites:
+            if not frappe.has_permission(c.CANTEEN, "read", doc=site.name):
+                continue
+            if doctype == c.TERM or name in weekly_links(site, week).get(doctype, []):
+                result.append(dict(canteen=site.name, label=site.canteen_name, week=str(week)))
+    return result
+
+
+def resources():
+    from urllib.parse import urlencode
+    from tongjianyun.standard_recipe_setup import DISH_OPTIONS
+    from tongjianyun.canteen_ops.navigation import GROUPS, INGREDIENT_URL
+    groups = []
+    for title, _, entries in GROUPS:
+        items = []
+        for kind, key, label, _ in entries:
+            if kind == "Report":
+                if not frappe.get_cached_doc("Report", key).is_permitted():
+                    continue
+            elif not frappe.has_permission("Item" if key == INGREDIENT_URL else key, "read"):
+                continue
+            if key == "Item":
+                kind, key = "URL", "/desk/膳食与食堂/item/view/list?" + urlencode(DISH_OPTIONS)
+            items.append(dict(kind=kind, key=key, label=label))
+        if items:
+            groups.append(dict(title=title, items=items))
+    return groups
+
+
+@frappe.whitelist(methods=["GET"])
+def overview(canteen, week):
+    site = site_for_user(canteen)
+    monday = getdate(week)
+    monday -= timedelta(days=monday.weekday())
+    rows = readable(weekly_links(site, monday))
+    steps = weekly_stages(site, monday, rows)
+    from tongjianyun.canteen_ops import home
+    today = str(getdate())
+    today_in_week = monday <= getdate(today) <= monday + timedelta(days=6)
+    loader = home._external if site.service_mode == "园外供餐" else home._internal
+    meals = loader(site, monday, [today], today)[0][today] if today_in_week else []
+    work = home.personal_work(site, today, meals)
+    local = {(dt, row.name) for dt, records in rows.items() for row in records}
+    def relevant(task):
+        action = task["action"]
+        pair = action_source(action)
+        return pair in local
+    mine = [t for t in work["todos"] if relevant(t)]
+    waiting = [t for t in work["waiting"] if relevant(t)]
+    parent = rows[SERVICE][0] if rows[SERVICE] else None
+    if rows[c.WEEK] and not rows[REQUEST] and not rows[ORDER]:
+        doc = frappe.get_doc(c.WEEK, rows[c.WEEK][0].name)
+        if doc.docstatus == 1 and _covered_by_stock(doc.procurement_snapshot):
+            for step in steps:
+                if step["title"] in ("下单与供应商报价", "分批配送与验收入库"):
+                    step["status"] = "按已审核食谱无需新申请，实物以备料核对为准"
+    if parent and parent.stock_route:
+        for step in steps:
+            if step["title"] == "库存核对与采购申请":
+                step["status"] = parent.stock_route
+    approval = bool(frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}))
+    weekly_actions = []
+    if approval:
+        if parent and not parent.docstatus and frappe.has_permission(SERVICE, "write", doc=parent.name):
+            term = frappe.db.get_value(SERVICE, parent.name, "term_project")
+            weekly_actions.append(dict(kind="prepare", term=term, label="办理本周供餐 · "+parent.workflow_state))
+        elif parent:
+            weekly_actions.append(home_tasks.form(SERVICE, parent.name, "查看本周总单"))
+        elif not parent and frappe.has_permission(SERVICE, "create"):
+            for term in rows[c.TERM]:
+                if term.docstatus == 1:
+                    weekly_actions.append(dict(kind="prepare", term=term.name, label="建立本周总记录 · "+(term.project_title or term.name)))
+    return dict(canteen=site.name, company=site.company, label=site.canteen_name, week=str(monday), end=str(monday + timedelta(days=6)),
+                mode=site.service_mode, steps=steps, resources=resources(), mine=mine, waiting=waiting,
+                approvals=approval, weekly_actions=weekly_actions,
+                preview_terms=[dict(name=r.name, title=r.project_title or r.name) for r in rows[c.TERM] if r.docstatus == 1],
+                can_design="System Manager" in c.roles() and frappe.has_permission("Workflow", "read", doc="本周供餐"))
+
+
+def validate_service(doc, method=None):
+    """Recheck the underlying evidence in the same transaction as any native transition."""
+    from tongjianyun import meal_kitchen
+    from tongjianyun.canteen_ops.outside_meals import delivery_evidence
+    c.permission(bool(frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1})),
+                 "本周供餐总审批尚未启用。可从工作台查看进度及办理原单。")
+    site = site_for_user(doc.canteen)
+    monday = getdate(doc.week_start)
+    c.require(site.company == doc.company and monday.weekday() == 0, "请选择本园食堂及供餐周的周一。")
+    c.lock_company(site.company)
+    duplicates = c.locked_rows(SERVICE, {"company": site.company, "canteen": site.name, "week_start": monday,
+        "docstatus": ("<", 2), "name": ("!=", doc.name or "")}, ["name"])
+    c.require(not duplicates, "本食堂已有同一周的总记录，请打开原记录。")
+    before = doc.get_doc_before_save()
+    previous = before.workflow_state if before else "准备中"
+    state = doc.workflow_state or "准备中"
+    if before:
+        c.require(all(before.get(k) == doc.get(k) for k in ("company", "canteen", "term_project"))
+                  and getdate(before.week_start) == monday, "已建立的周总记录不能更换园所、食堂、学期或周次。")
+        if previous != "准备中":
+            c.require(before.service_mode == site.service_mode, "供餐方式已变更，请先核对本周已办理记录。")
+    else:
+        c.require(state == "准备中", "周总记录须从准备中开始。")
+    doc.service_mode = site.service_mode
+    doc.review_requested_by = before.review_requested_by if before else None
+    term = c.linked(c.TERM, doc.term_project)
+    c.require(term.company == site.company and term.canteen == site.name and term.docstatus == 1
+              and getdate(term.from_date) <= monday + timedelta(days=6) and getdate(term.to_date) >= monday,
+              "请选择覆盖本周的已提交学期项目。")
+    doc.menu_ready = doc.service_ready = doc.week_verified = 0
+    doc.stock_route = doc.pending_kitchen_day = None
+    doc.evidence_note = ""
+    if site.service_mode == "园外供餐":
+        pub, totals = delivery_evidence(site.company, site.name, monday)
+        expected = set(totals)
+        doc.menu_ready = int(bool(pub and expected))
+        missing = sorted(key for key, issue in totals.items() if issue)
+        doc.service_ready = doc.week_verified = int(bool(expected and not missing and max(day for day, _ in expected) <= getdate()))
+        if not doc.menu_ready:
+            doc.evidence_note = "请核对本周唯一有效的供餐方食谱公示和应供餐次。"
+        elif missing:
+            day, meal = missing[0]
+            doc.evidence_note = f"{day} {meal} · {totals[day, meal]}。请核对交接、补送或经批准的减餐。"
+        else:
+            doc.evidence_note = "应收餐次已全部接收。" if doc.service_ready else "请在最后一个应供餐日结束后送核。"
+    else:
+        match, _ = WeekMenus(site.company, [monday], lock=True).match(site.name, monday)
+        doc.evidence_note = "请先核对本食堂、本周的食谱归属并完成食谱审核。"
+        if match and match.docstatus == 1:
+            week = c.linked(c.WEEK, match.name, lock=True)
+            doc.menu_ready = 1
+            expected = effective_dates(week, lock=True)
+            days = c.locked_rows(c.DAY, {"meal_week": week.name, "company": site.company, "docstatus": ("<", 2)},
+                                 ["name", "meal_date", "docstatus"])
+            closed = {getdate(r.meal_date) for r in days if r.docstatus == 1}
+            missing = sorted(expected - closed)
+            suspended = confirmed_suspension_dates(week, lock=True) if not expected else set()
+            covered = expected or suspended
+            doc.service_ready = int(bool(covered and not missing and max(covered) <= getdate()))
+            if missing:
+                day = missing[0]
+                doc.evidence_note = f"{day}（周{'一二三四五六日'[day.weekday()]}）尚未日结。"
+                doc.pending_kitchen_day = next((r.name for r in days if getdate(r.meal_date) == day), None)
+            elif suspended:
+                doc.evidence_note = "整周停供依据已核实。" if doc.service_ready else "最后一个计划供餐日结束后可送核。"
+            elif not expected:
+                doc.evidence_note = "本周未找到有效供餐日，请核对实际供餐安排。"
+            elif not doc.service_ready:
+                doc.evidence_note = "请在最后一个应供餐日结束后送核。"
+            else:
+                doc.evidence_note = "应供日均已日结，请办理厨房周核销。"
+            if state in ("待库存核对", "采购与备料中") or previous in ("待库存核对", "采购与备料中"):
+                from tongjianyun.canteen_ops.weekly_service_stock import readiness
+                if suspended:
+                    doc.stock_route, stock_note = "全周已备齐", "已审核食谱全部停餐，无备料需求。"
+                else:
+                    doc.stock_route, stock_note = readiness(week, site, expected, days)
+                if state == "供餐执行中":
+                    doc.evidence_note += " " + stock_note
+                else:
+                    doc.evidence_note = stock_note
+            if week.kitchen_reconciled and doc.service_ready:
+                try:
+                    meal_kitchen.verify_week_kitchen_reconciled(week, lock=True)
+                except frappe.ValidationError as error:
+                    # A changed proof must block final approval but still allow a return for correction.
+                    frappe.clear_last_message()
+                    doc.evidence_note = f"请复查厨房周核销。{error}"
+                else:
+                    doc.week_verified = 1
+                    doc.evidence_note = "应供日均已日结，厨房周核销依据已复核。"
+    doc.archive_recheck = before.get("archive_recheck") if before else 0
+    doc.archive_ready = 0
+    doc.archive_requested_by = before.get("archive_requested_by") if before else None
+    doc.archive_proof = before.get("archive_proof") if before else None
+    if state in ("待全部办结", "待归档复核", "已归档") or previous == "待归档复核":
+        from tongjianyun.canteen_ops.weekly_obligations import assess
+        checklist = assess(doc, site)
+        doc.archive_ready = int(checklist.complete and doc.week_verified)
+        pending = [r for r in checklist.public_rows() if r["missing"]]
+        doc.evidence_note = ("待办理：" + "、".join(r["features"][0] for r in pending)) if pending else doc.evidence_note
+        if previous != state and state == "已归档":
+            c.require(doc.archive_ready, doc.evidence_note)
+            doc.archive_proof = checklist.digest()
+    if state != previous:
+        from frappe.model.workflow import is_transition_condition_satisfied
+        workflow = frappe.get_cached_doc("Workflow", "本周供餐")
+        transition = next((r for r in workflow.transitions if r.state == previous and r.next_state == state
+                           and r.allowed in c.roles()), None)
+        c.permission(bool(transition), "请由本环节授权人员执行有效的流程动作。")
+        if previous == "待周核验":
+            c.permission(doc.review_requested_by and frappe.session.user not in (doc.owner, doc.review_requested_by),
+                         "本周须由创建人、送核人以外的园方负责人独立核验。")
+            if state != "供餐已核验":
+                c.require((doc.return_reason or "").strip(), "请填写本次退回原因。")
+        c.require(is_transition_condition_satisfied(transition, doc), escape_html(doc.evidence_note or "当前依据不满足该流程动作。"))
+        if previous == "待归档复核":
+            c.permission(doc.archive_requested_by and frappe.session.user not in (doc.owner, doc.archive_requested_by),
+                         "归档须由创建人、归档送核人以外的园方负责人复核。")
+            if state == "待全部办结":
+                c.require((doc.return_reason or "").strip(), "请填写退回原因。")
+        if state == "待归档复核":
+            doc.archive_requested_by, doc.return_reason = frappe.session.user, None
+        if state == "待周核验":
+            doc.review_requested_by, doc.return_reason = frappe.session.user, None
+    c.require((doc.docstatus == 1) == (state == "已归档"), "请通过本周供餐工作流办理最终提交。")
+
+def action_source(action):
+    kind = action.get("kind")
+    if kind == "form":
+        return action.get("doctype"), action.get("name")
+    for field, dt in (("week", c.WEEK), ("publication", ops.PUBLIC), ("delivery", c.DELIVERY), ("day", c.DAY)):
+        if action.get(field):
+            return dt, action[field]
+    return None
+
+
+@frappe.whitelist(methods=["POST"])
+def prepare_week(canteen, week, term_project):
+    """Create once or refresh the native weekly document when that workflow is active."""
+    c.permission(frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}),
+                 "周总审批暂未启用。")
+    site = site_for_user(canteen)
+    monday = getdate(week)
+    c.require(monday.weekday() == 0, "请选择本周的周一。")
+    common_scope = {"company": site.company, "canteen": site.name, "week_start": monday}
+    c.lock_company(site.company)
+    names = c.locked_rows(SERVICE, {**common_scope, "docstatus": ("<", 2)}, ["name"])
+    c.require(len(names) <= 1, "本周有重复总记录，请先核对。")
+    if names:
+        doc = c.linked(SERVICE, names[0].name, lock=True)
+        c.require(doc.term_project == term_project, "已有周总记录的学期与所选学期不同，请核对归属。")
+        if not doc.docstatus and doc.has_permission("write"):
+            doc.save()
+        return doc.name
+    c.permission(frappe.has_permission(SERVICE, "create"))
+    return frappe.get_doc({"doctype": SERVICE, **common_scope, "term_project": term_project,
+                           "service_mode": site.service_mode, "workflow_state": "准备中"}).insert().name
+
+
+@frappe.whitelist(methods=["POST"])
+def pending_day(name):
+    from tongjianyun.meal_kitchen import get_kitchen_day
+
+    doc = c.linked(SERVICE, name)
+    site = site_for_user(doc.canteen)
+    c.require(site.company == doc.company and site.service_mode != "园外供餐" and doc.workflow_state == "供餐执行中",
+              "请从园内供餐执行中的周总记录办理日结。")
+    c.lock_company(site.company)
+    match, _ = WeekMenus(site.company, [getdate(doc.week_start)], lock=True).match(site.name, getdate(doc.week_start))
+    c.require(match and match.docstatus == 1, "请先核对已提交的本周食谱。")
+    week = c.linked(c.WEEK, match.name)
+    rows = c.locked_rows(c.DAY, {"company": site.company, "meal_week": week.name, "docstatus": ("<", 2)},
+                         ["name", "meal_date", "docstatus"])
+    missing = effective_dates(week, lock=True) - {getdate(r.meal_date) for r in rows if r.docstatus == 1}
+    if missing:
+        day = min(missing)
+        draft = next((r.name for r in rows if getdate(r.meal_date) == day), None)
+        return c.linked(c.DAY, draft).name if draft else get_kitchen_day(week.name, day)["name"]
+
+
+def signoff_tasks(queue, site):
+    if not frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}):
+        return
+    rows = home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name, "docstatus": 0},
+                              ["name", "owner", "week_start", "workflow_state", "review_requested_by", "archive_requested_by"])
+    if "膳食园方负责人" in queue.roles:
+        for archived in home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name,
+                "docstatus": 1, "workflow_state": "已归档", "archive_recheck": 1}, ["name", "week_start"]):
+            queue.add((SERVICE, archived.name), "复查归档后业务变更",
+                      home_tasks.form(SERVICE, archived.name, "核对归档依据"), date=archived.week_start,
+                      detail="对照本周清单核实变更，必要时撤销归档并修订。", priority=16)
+    for row in rows:
+        if not frappe.has_permission(SERVICE, "read", doc=row.name):
+            continue
+        review = row.workflow_state in ("待周核验", "待归档复核")
+        responsible = "膳食园方负责人" if review else "膳食业务经办员"
+        mine = responsible in queue.roles and frappe.has_permission(SERVICE, "write", doc=row.name)
+        if review:
+            requester = row.archive_requested_by if row.workflow_state == "待归档复核" else row.review_requested_by
+            mine = mine and queue.user not in (row.owner, requester)
+            if row.workflow_state == "待归档复核":
+                mine = mine and frappe.has_permission(SERVICE, "submit", doc=row.name)
+        if mine or queue.user in (row.owner, row.review_requested_by):
+            queue.add((SERVICE, row.name), "复核本周供餐" if review else "办理本周供餐",
+                      home_tasks.form(SERVICE, row.name, "办理周核验" if mine and review else "查看周总记录"),
+                      detail=f"{row.week_start} · {row.workflow_state}", date=row.week_start,
+                      priority=16 if review else 36, waiting=not mine)
+
+
+def validate_archive_cancel(doc, method=None):
+    before = doc.get_doc_before_save()
+    c.permission(frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1})
+                 and before and before.workflow_state == "已归档" and doc.workflow_state == "已撤销归档"
+                 and "膳食园方负责人" in c.roles() and frappe.session.user != doc.owner,
+                 "请由独立园方负责人使用原生撤销归档动作。")
+    site = site_for_user(doc.canteen)
+    c.require(site.company == doc.company, "请核对归档总单所属园所。")
+    c.lock_company(doc.company)
+
+
+def _menu_scope(week):
+    """Resolve older menus by the same canteen ownership rules used by the weekly form."""
+    monday = getdate(week.week_start)
+    if week.get("custom_tjy_canteen"):
+        return week.custom_tjy_canteen, monday
+    index = WeekMenus(week.company, [monday])
+    owners = [site.name for site in index.sites if (match := index.match(site.name, monday)[0]) and match.name == week.name]
+    c.require(len(owners) == 1, "请先在本周膳食任务中确认食谱归属，再提交。")
+    return owners[0], monday
+
+
+def _request_weeks(requests):
+    names = set(by(c.WEEK, "material_request", requests))
+    names.update(by("Meal Plan Adjustment", "material_request", requests, "meal_week"))
+    adjustments = by(REQUEST, "name", requests, "custom_meal_adjustment")
+    names.update(by("Meal Plan Adjustment", "name", adjustments, "meal_week"))
+    plans = children("Material Request Item", REQUEST, "parent", requests, "production_plan")
+    names.update(by("Production Plan", "name", plans, "custom_meal_week"))
+    return names
+
+
+def _order_weeks(orders):
+    return set(by(ORDER, "name", orders, "custom_meal_week")) | _request_weeks(
+        children("Purchase Order Item", ORDER, "parent", orders, "material_request"))
+
+
+def bind_order_week(doc, method=None):
+    """Bind a purchase order inherited from meal request lines before pricing and validation."""
+    requests = {r.material_request for r in (doc.get("items") or []) if r.get("material_request")}
+    if not requests:
+        return
+    origins = _request_weeks(requests)
+    if not origins:
+        return
+    c.require(len(origins) == 1 and (not doc.get("custom_meal_week") or doc.custom_meal_week in origins),
+              "订单与采购申请的供餐周须一致，不同供餐周请分单。")
+    doc.custom_meal_week = origins.pop()
+
+
+def _operational_weeks(doc):
+    dt = doc.doctype
+    if dt == c.WEEK:
+        return {_menu_scope(doc)}
+    if dt == c.STATEMENT:
+        receipts = [r.purchase_receipt for r in doc.items]
+        week_names = set()
+        for receipt in set(receipts):
+            batch = by(c.RECEIVING, "purchase_receipt", [receipt], "delivery")
+            origin = _order_weeks(by(c.DELIVERY, "name", batch, "purchase_order"))
+            c.require(origin, "对账收货明细缺少来源供餐周，请先核对扫码验收及采购订单。")
+            week_names.update(origin)
+    elif dt == REQUEST:
+        week_names = _request_weeks([doc.name])
+        week_names.update(by("Production Plan", "name", [r.production_plan for r in doc.items], "custom_meal_week"))
+        week_names.update(by("Meal Plan Adjustment", "name", [doc.get("custom_meal_adjustment")], "meal_week"))
+    elif dt == ORDER:
+        week_names = _request_weeks([r.material_request for r in doc.get("items") or []])
+        explicit = doc.get("custom_meal_week")
+        c.require(not explicit or not week_names or week_names == {explicit}, "订单的供餐周与采购申请来源不一致。")
+        if week_names:
+            c.require(len(week_names) == 1, "不同供餐周的采购申请须分别生成膳食订单。")
+            doc.custom_meal_week = next(iter(week_names))
+        elif explicit:
+            week_names.add(explicit)
+    elif dt == STOCK:
+        week_names = set(by(c.DAY, "name", [doc.get("custom_meal_kitchen_day")], "meal_week"))
+        explicit = doc.get("custom_meal_week")
+        c.require(not explicit or not week_names or week_names == {explicit}, "库存单的供餐周与厨房执行单不一致。")
+        if explicit:
+            week_names.add(explicit)
+    elif dt in (c.RECEIVING, c.DELIVERY):
+        order = doc.purchase_order if dt == c.DELIVERY else frappe.db.get_value(c.DELIVERY, doc.delivery, "purchase_order")
+        week_names = _order_weeks([order])
+    elif dt == c.DAY:
+        week_names = [doc.meal_week]
+    else:
+        date = doc.get("week_start") or doc.get("service_date") or doc.get("meal_date")
+        return {(doc.canteen, monday_of(date))} if doc.get("canteen") and date else set()
+    scopes = set()
+    for name in set(week_names) - {None, ""}:
+        week = frappe.get_doc(c.WEEK, name)
+        c.require(week.company == doc.company, "来源供餐周与本单园所不一致。")
+        route = _menu_scope(week)
+        c.require(not doc.get("canteen") or doc.canteen == route[0], "来源供餐周与本单食堂不一致。")
+        scopes.add(route)
+    return scopes
+
+
+def guard_source_submit(doc, method=None):
+    """When enabled, require the owning week and an open processing stage on normal entry points."""
+    if not frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}):
+        return
+    routes = _operational_weeks(doc)
+    if not routes:
+        markers = ("custom_meal_action", "custom_meal_kitchen_day", "custom_meal_week", "custom_meal_adjustment",
+                   "custom_meal_superseded_by", "custom_meal_replaces", "custom_meal_quote_snapshot")
+        c.require(doc.doctype in (REQUEST, ORDER, STOCK) and not any(doc.get(k) for k in markers),
+                  "本张膳食单据缺少所属供餐周，请核对来源单据后提交。")
+        return
+    c.lock_company(doc.company)
+    for canteen, monday in sorted(routes):
+        parent = frappe.db.get_value(SERVICE, {"canteen": canteen, "company": doc.company, "week_start": monday,
+                                              "docstatus": ("<", 2)}, "workflow_state", for_update=True)
+        c.require(parent, f"请先建立 {monday} 的本周供餐总单。")
+        late = {"待周核验", "供餐已核验", "待全部办结", "待归档复核"}
+        stock = {"待库存核对", "采购与备料中", "供餐执行中"}
+        if doc.doctype == c.WEEK:
+            allowed = {"待食谱审核"}
+        elif doc.doctype == ops.PUBLIC:
+            allowed = {"待食谱审核", "待供餐方食谱公示"} | stock | {"成品交接中"}
+        elif doc.doctype in (REQUEST, ORDER, c.DELIVERY, c.RECEIVING, STOCK, c.STATEMENT):
+            allowed = stock
+        elif doc.doctype in (c.TASK, ops.SAFETY):
+            allowed = stock | {"待食谱审核", "待供餐方食谱公示", "成品交接中"}
+        else:
+            allowed = {"供餐执行中", "成品交接中"}
+        c.require(parent in allowed | late,
+                  f"{monday} 周总单当前为「{parent}」，请先办理对应流程阶段。已归档业务请先办理修订。")
+
+
+def flag_archived_evidence(doc, method=None):
+    """Flag a signed week for a fresh comparison without changing its approval or its signature."""
+    if not frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}):
+        return
+    company = doc.get("company")
+    if not company or not frappe.db.exists(SERVICE, {"company": company, "docstatus": 1, "workflow_state": "已归档"}):
+        return
+    dt = doc.doctype
+    if dt in (ops.DIET, c.CREDENTIAL, c.POLICY, c.TRAINING, "Tongjianyun Canteen Staffing Rule"):
+        old = doc.get_doc_before_save()
+        for version in (doc, old):
+            if not version:
+                continue
+            canteen = version.get("canteen") or frappe.db.get_value(c.CANTEEN, {
+                "company": version.company, "canteen_name": version.get("canteen_name")}, "name")
+            start = version.get("from_date") or version.get("start_date") or version.get("training_date")
+            end = version.get("to_date") or version.get("end_date") or version.get("training_date")
+            if canteen and start and end:
+                archive = {"company": version.company, "canteen": canteen, "workflow_state": "已归档",
+                           "docstatus": 1, "week_start": ("between", [monday_of(start), getdate(end)])}
+                for name in frappe.get_all(SERVICE, filters=archive, pluck="name"):
+                    frappe.db.set_value(SERVICE, name, "archive_recheck", 1, update_modified=False)
+        return
+    if dt == "Payment Entry":
+        invoices = {r.reference_name for r in doc.references if r.reference_doctype == INVOICE}
+    elif dt == "Journal Entry":
+        invoices = {r.reference_name for r in doc.accounts if r.reference_type == INVOICE and r.reference_name}
+        invoices.discard(None)
+    elif dt == INVOICE:
+        invoices = {doc.name, doc.get("return_against")} - {None, ""}
+    else:
+        invoices = set()
+    weeks = set()
+    for inv in invoices:
+        if frappe.db.exists(INVOICE, inv):
+            invoice = frappe.get_doc(INVOICE, inv)
+            weeks.update(_candidate_weeks(invoice))
+            for row in invoice.items:
+                src = row.get("custom_tjy_meal_handover")
+                if src:
+                    date = frappe.db.get_value(ops.DELIVERY, src, "service_date")
+                    if date:
+                        weeks.add(monday_of(date))
+    if dt in LABELS:
+        weeks.update(_candidate_weeks(doc))
+    if dt == ops.OPINION and doc.publication:
+        weeks.add(getdate(frappe.db.get_value(ops.PUBLIC, doc.publication, "week_start")))
+    for monday in weeks:
+        scope = {"company": company, "week_start": monday, "workflow_state": "已归档", "docstatus": 1}
+        if doc.get("canteen"):
+            scope["canteen"] = doc.canteen
+        for row in frappe.get_all(SERVICE, filters=scope, fields=["name", "canteen"]):
+            linked = weekly_links(frappe.get_doc(c.CANTEEN, row.canteen), monday)
+            # Cancelled records drop out of the active graph. Direct canteen scope, or the
+            # originating order/menu/invoice, identifies their week.
+            origins = {doc.name, doc.get("custom_meal_week"), doc.get("meal_week"), doc.get("purchase_order"),
+                       doc.get("return_against"), doc.get("custom_meal_kitchen_day")} - {None, ""}
+            belongs = bool(doc.get("canteen") or any(origins.intersection(names) for names in linked.values())
+                           or invoices.intersection(linked[INVOICE]))
+            if not belongs and invoices:
+                handovers = {r.get("custom_tjy_meal_handover") for inv in invoices if frappe.db.exists(INVOICE, inv)
+                             for r in frappe.get_doc(INVOICE, inv).items}
+                belongs = bool(handovers.intersection(linked[ops.DELIVERY]))
+            if belongs:
+                frappe.db.set_value(SERVICE, row.name, "archive_recheck", 1, update_modified=False)

@@ -133,3 +133,57 @@ button.mh-selected { background:var(--tint); box-shadow:inset 0 3px var(--green)
   .mh-panel-head h2 { font-size:16px; }
 }
 @media (prefers-reduced-motion:reduce) { .mh-grid { transition:none; } }
+
+.mh-title-line h1 {font-size:clamp(29px,3vw,45px);letter-spacing:-.035em;color:var(--ink);font-weight:720}
+.mh-identity,.mh-account,.mh-account>span:last-child,.mh-eyebrow,.mh-queue-tabs,.mh-task-symbol,.mh-context dt,.mh-row-btn,.mh-primary {display:flex;align-items:center}
+.mh-identity,.mh-account {gap:12px}
+.mh-account>span:last-child {flex-direction:column;align-items:flex-start;line-height:1.4}
+.mh-account strong {font-size:14px}.mh-account small {font-size:12px;color:var(--muted);max-width:28em}
+.mh-avatar {display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--tint);color:var(--green);font-weight:700}
+.mh-toolbar {margin-top:12px}.mh-header {padding-bottom:16px}
+.mh-grid {grid-template-columns:minmax(0,1.6fr) minmax(250px,1fr);align-items:start;gap:16px}
+.mh-priority {--hero-art:url('/assets/tongjianyun/images/meal-home-kitchen.webp');position:relative;isolation:isolate;grid-column:1/-1;overflow:hidden;border-radius:17px;
+  background:light-dark(#edf2e6,#20372d);border:1px solid light-dark(#dbe5d5,#314636)}
+.mh-art-stock {--hero-art:url('/assets/tongjianyun/images/meal-home-stock.webp')}
+.mh-art-buying {--hero-art:url('/assets/tongjianyun/images/meal-home-buying.webp')}
+.mh-priority::after {content:"";position:absolute;z-index:-1;inset:0 0 0 23%;background-image:var(--hero-art);background-size:cover;background-position:center right;mask-image:linear-gradient(to right,transparent 0%,#000 43%);opacity:.95}
+.mh-priority-copy {width:65%;padding:clamp(19px,2.5vw,34px);min-height:200px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.mh-eyebrow {gap:7px;color:light-dark(#905126,#f0bd90);font-size:14px;font-weight:650}
+.mh-priority h2 {font-size:clamp(24px,2.6vw,39px);font-weight:710;line-height:1.3;letter-spacing:-.03em;margin:10px 0 0;color:light-dark(#173c29,#e4f4e8);overflow-wrap:anywhere}
+.mh-priority p {margin:7px 0 0;font-size:14px;color:light-dark(#485949,#d1e2d4);overflow-wrap:anywhere}
+button.mh-primary {margin-top:17px;display:inline-flex;gap:12px;min-height:40px;padding:8px 18px;border-radius:8px;font-weight:650;background:#205b42;color:white}
+button.mh-primary:hover {background:#144c35}
+.mh-queue-tabs {gap:18px;padding:0 20px;border-bottom:1px solid var(--line);min-height:58px}
+button.mh-queue-tab {padding:17px 0 13px;border-bottom:3px solid transparent;color:var(--muted);font-weight:550;font-size:16px}
+button.mh-queue-tab[aria-pressed="true"] {color:var(--green);border-color:var(--green);font-weight:700}
+.mh-queue-tab span {display:inline-block;font-size:12px;padding:1px 7px;border-radius:12px;background:var(--surface);font-variant-numeric:tabular-nums}
+.mh-queue-tab[aria-pressed="true"] span {background:var(--tint)}
+.mh-worklist {padding:0 18px;margin:0;list-style:none}
+.mh-worklist li {display:grid;align-items:center;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.mh-worklist li:last-child {border-bottom:0}
+.mh-task-symbol {background:var(--tint);color:var(--green);justify-content:center;width:34px;height:34px;border-radius:9px}
+.mh-task-symbol.mh-overdue {background:var(--rose);color:var(--red)}
+.mh-task-text {min-width:0}.mh-task-text strong,.mh-task-text small {display:block;overflow-wrap:anywhere}
+.mh-task-text small {margin-top:2px;color:var(--muted);font-size:12px}
+.mh-task-text small b {color:var(--red);font-weight:500}
+button.mh-row-btn {min-height:34px;padding:5px 9px;gap:3px;color:var(--green);border:1px solid var(--line);border-radius:7px;white-space:nowrap;font-size:13px}
+button.mh-row-btn:hover {background:var(--tint)}.mh-row-btn .mh-icon {width:13px}
+.mh-context dl {margin:0;padding:0 18px 8px}.mh-context dl>div {display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:11px 0}
+.mh-context dt {gap:8px}.mh-context dd {margin:0;font-weight:620;text-align:right;overflow-wrap:anywhere}
+.mh-context dt .mh-icon {color:var(--green)}.mh-meals {grid-column:1/-1}
+@container meal-home (max-width:740px) {
+  .mh-grid {align-items:stretch}.mh-todos {order:0}.mh-account small {max-width:14em}
+  .mh-priority-copy {width:72%;padding:20px;min-height:174px}
+}
+@container meal-home (max-width:510px) {
+  .mh-identity,.mh-account {gap:6px}.mh-avatar {display:none}.mh-account small {max-width:10em;font-size:10px}
+  .mh-priority::after {left:26%;opacity:.48;mask-image:linear-gradient(to right,transparent 6%,#000 92%)}
+  .mh-priority-copy {width:88%;min-height:160px;padding:16px}.mh-priority p {font-size:13px}
+  .mh-worklist {padding:0 12px}.mh-worklist li {gap:7px;grid-template-columns:24px minmax(0,1fr) auto}.mh-task-symbol {width:24px;height:28px}
+  .mh-queue-tabs {padding:0 12px}.mh-row-btn .mh-icon {display:none}
+}
+
+
+.mh-queue-scope {margin-left:auto;max-width:45%}
+.mh-queue-scope select {min-height:32px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 5px;max-width:100%;font-size:12px}
+@container meal-home (max-width:510px) {.mh-queue-tabs {gap:8px;flex-wrap:wrap}.mh-queue-scope {margin:4px 0 4px auto}.mh-queue-tab {white-space:nowrap}}

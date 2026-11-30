@@ -110,14 +110,14 @@ def _employment(employee, date):
     return employee.status == "Active"
 
 
-def _history(employees):
+def _history(employees, list_records=_list, get_record=_doc):
     result = defaultdict(list)
     if not employees:
         return result
     for dt, date_field, child in (("Employee Promotion", "promotion_date", "promotion_details"),
                                   ("Employee Transfer", "transfer_date", "transfer_details")):
-        for token in _list(dt, {"employee": ("in", list(employees)), "docstatus": 1}, ["name", date_field]):
-            doc = _doc(dt, token.name)
+        for token in list_records(dt, {"employee": ("in", list(employees)), "docstatus": 1}, ["name", date_field]):
+            doc = get_record(dt, token.name)
             if doc:
                 for row in doc.get(child, []):
                     if row.get("fieldname") == "designation":
@@ -147,21 +147,26 @@ class StaffLine:
 
 
 class Roster:
-    def __init__(self, company, start, end, now):
+    def __init__(self, company, start, end, now, *, weekly_evidence=False):
         self.start, self.end, self.now = start, end, now
         self.slots = defaultdict(list)
         self.attendance = defaultdict(list)
         self.staff = {}
         self.shifts = {}
-        self.staff_allowed = all(frappe.has_permission(dt, "read") for dt in (SHIFT, "Shift Type", "Employee"))
-        self.attendance_allowed = self.staff_allowed and frappe.has_permission(ATTENDANCE, "read")
+        # Weekly verification reads source facts internally after the canteen scope check.
+        # The personnel report still applies the viewing user's HR permissions.
+        query = frappe.get_all if weekly_evidence else frappe.get_list
+        list_records = (lambda dt, filters, fields: query(dt, filters=filters, fields=fields, limit_page_length=0)) if weekly_evidence else _list
+        self.get_record = frappe.get_doc if weekly_evidence else _doc
+        self.staff_allowed = weekly_evidence or all(frappe.has_permission(dt, "read") for dt in (SHIFT, "Shift Type", "Employee"))
+        self.attendance_allowed = self.staff_allowed and (weekly_evidence or frappe.has_permission(ATTENDANCE, "read"))
         from frappe.permissions import get_user_permissions
 
         restrictions = get_user_permissions(frappe.session.user)
-        self.limited = any(restrictions.get(dt) for dt in ("Employee", SHIFT, ATTENDANCE))
+        self.limited = not weekly_evidence and any(restrictions.get(dt) for dt in ("Employee", SHIFT, ATTENDANCE))
         if not self.staff_allowed:
             return
-        assignments = frappe.get_list(
+        assignments = query(
             SHIFT, filters=[["company", "=", company], ["docstatus", "=", 1], ["start_date", "<=", end + timedelta(days=1)]],
             or_filters=[["end_date", "is", "not set"], ["end_date", ">=", start - timedelta(days=1)]],
             fields=["name", "employee", "department", "shift_type", "shift_location", "status", "start_date", "end_date", "modified"],
@@ -170,18 +175,18 @@ class Roster:
         employees = {row.employee for row in assignments}
         if not employees:
             return
-        for row in _list("Employee", {"name": ("in", list(employees))},
+        for row in list_records("Employee", {"name": ("in", list(employees))},
                          ["name", "department", "designation", "status", "date_of_joining", "relieving_date"]):
             self.staff[row.name] = row
-        self.shifts = {row.name: row for row in _list("Shift Type", {"name": ("in", list({a.shift_type for a in assignments}))},
+        self.shifts = {row.name: row for row in list_records("Shift Type", {"name": ("in", list({a.shift_type for a in assignments}))},
                                                       ["name", "start_time", "end_time"])}
         if self.attendance_allowed and self.staff:
             filters = {"company": company, "employee": ("in", list(self.staff)), "docstatus": 1,
                        "attendance_date": ("between", (start - timedelta(days=1), end + timedelta(days=1)))}
             fields = ["name", "employee", "shift", "attendance_date", "status", "in_time", "out_time", "working_hours"]
-            for row in _list(ATTENDANCE, filters, fields):
+            for row in list_records(ATTENDANCE, filters, fields):
                 self.attendance[(row.employee, getdate(row.attendance_date), row.shift)].append(row)
-        self.changes = _history(self.staff)
+        self.changes = _history(self.staff, list_records, self.get_record)
         self._expand(assignments)
 
     def _expand(self, assignments):
@@ -220,7 +225,7 @@ class Roster:
         if not self.staff_allowed:
             return StaffLine(dict(counts, **dict.fromkeys(ROLLUP[1:]), plan_gap=None, actual_gap=None,
                                   status="排班权限待核对", assignments=[], attendance=[]))
-        shift = self.shifts.get(rule.shift_type) or _doc("Shift Type", rule.shift_type)
+        shift = self.shifts.get(rule.shift_type) or self.get_record("Shift Type", rule.shift_type)
         if not shift:
             return StaffLine(dict(counts, **dict.fromkeys(ROLLUP[1:]), plan_gap=None, actual_gap=None,
                                   status="班次资料待核对", assignments=[], attendance=[]))

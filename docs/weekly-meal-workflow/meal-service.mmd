@@ -1,0 +1,58 @@
+flowchart TB
+    A["学期膳食项目<br/>确定食堂、供餐日和负责人"] --> W["本周供餐<br/>生成每周膳食任务"]
+    B["基础资料与规则<br/>食材、菜品、岗位、证照、特殊膳食、采购规则"] -.提供依据.-> W
+    W --> M{"本食堂如何供餐？"}
+
+    M -->|自主经营或园内委托承包| P["编排周食谱 · 审核<br/>核对人数、停餐和采购需求"]
+    P -->|审核通过| I{"合格库存够用吗？"}
+    P -.公示给家长.-> PUB["食谱公示"]
+    I -->|有缺口| O["采购申请 → 审核 → 订单草稿<br/>供应商报价 → 确认并提交订单"]
+    O --> D["供应商分批配送<br/>扫码验收、记录合格与拒收数量"]
+    D -->|合格部分入库| K["厨房领用备料"]
+    D -->|拒收或缺货| R["处理差异、退换或补送"]
+    R -->|补送批次| D
+    I -->|库存足够| K
+    K --> S["园内逐餐供餐<br/>登记实供人数或确认停餐"]
+    S --> J["登记耗用、退料或损耗<br/>盘点余料 → 复核日结"]
+    J -->|应结供餐日均已日结| H["厨房周核销"]
+
+    M -->|园外供餐| E["登记并公示供餐方食谱"]
+    E --> T["到园成品交接<br/>按日期、餐次登记接收或拒收"]
+    T -->|拒收| X["供餐方处置、补送后重新交接"]
+    X --> T
+    T -->|接收| U["园外餐供餐<br/>按公示餐次核对交接完成情况"]
+
+    S -.按餐开展.-> C["食品留样、陪餐登记与评价<br/>特殊餐交接、班级进餐反馈"]
+    U -.按餐开展.-> C
+    H --> END["供餐已核验"]
+    U -->|应接收餐次已交接| END
+
+    D -->|合格收货明细| F["按供应商、按周或按月对账<br/>处理争议 → 财务审核 → 跟踪结算"]
+    PUB -.家长意见.-> Q["检查与整改<br/>发现问题 → 指派 → 整改 → 复核销项"]
+    E -.家长意见.-> Q
+    C -.现场问题.-> Q
+    END -.供餐记录.-> L["膳食台账、批次追溯、质量与经营分析"]
+    F -.财务记录.-> L
+    END --> ALL["待全部办结"]
+    C --> ALL
+    Q --> ALL
+    F --> ALL
+    ALL -->|全部适用依据齐备| REVIEW["待归档复核"]
+    REVIEW -->|退回补办| ALL
+    REVIEW -->|独立复核| ARCHIVE["已归档"]
+    ARCHIVE -->|撤销归档并修订| W
+
+    classDef plan fill:#edf5f1,stroke:#719b88,color:#173f30
+    classDef core fill:#24543f,stroke:#24543f,color:#ffffff
+    classDef choice fill:#fff4d9,stroke:#bd8e37,color:#553c0c
+    classDef internal fill:#f5faf6,stroke:#8cb49b,color:#1c422d
+    classDef external fill:#edf6fa,stroke:#85adbe,color:#224658
+    classDef exception fill:#fff0e9,stroke:#c68265,color:#733d2a
+    classDef oversight fill:#f5f1f9,stroke:#ad9bbc,color:#4d3b5f
+    class A,B plan
+    class W,END core
+    class M,I choice
+    class P,PUB,O,D,K,S,J,H internal
+    class E,T,U external
+    class R,X exception
+    class C,F,Q,L oversight

@@ -9,14 +9,16 @@
    "label": "园所",
    "fieldtype": "Link",
    "options": "Company",
-   "reqd": 1
+   "reqd": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "canteen",
    "label": "食堂",
    "fieldtype": "Link",
    "options": "Tongjianyun Canteen",
-   "reqd": 1
+   "reqd": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "publication",
@@ -27,16 +29,17 @@
   },
   {
    "fieldname": "service_date",
-   "label": "日期",
+   "label": "供餐日期",
    "fieldtype": "Date",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "meal_type",
    "label": "餐次",
    "fieldtype": "Select",
-   "options": "早餐\n早点\n午餐\n午点\n晚餐",
+   "options": "\n早餐\n早点\n午餐\n午点\n晚餐",
    "reqd": 1,
    "in_list_view": 1
   },
@@ -50,7 +53,7 @@
   },
   {
    "fieldname": "batch",
-   "label": "配送批次",
+   "label": "随餐配送批次",
    "fieldtype": "Data",
    "reqd": 1
   },
@@ -62,25 +65,26 @@
   },
   {
    "fieldname": "arrived_at",
-   "label": "到园时间",
+   "label": "实际到园时间",
    "fieldtype": "Datetime",
    "reqd": 1
   },
   {
    "fieldname": "served_at",
-   "label": "食用时间",
-   "fieldtype": "Datetime"
+   "label": "实际食用时间",
+   "fieldtype": "Datetime",
+   "depends_on": "eval:doc.result == \"接收\" || !!doc.served_at"
   },
   {
    "fieldname": "portions",
-   "label": "到园份数",
+   "label": "实际到园份数",
    "fieldtype": "Int",
    "reqd": 1,
    "in_list_view": 1
   },
   {
    "fieldname": "result",
-   "label": "验收结果",
+   "label": "交接结论",
    "fieldtype": "Select",
    "options": "\n接收\n拒收",
    "reqd": 1,
@@ -89,19 +93,22 @@
   {
    "fieldname": "exception",
    "label": "差异或拒收处置",
-   "fieldtype": "Small Text"
+   "fieldtype": "Small Text",
+   "mandatory_depends_on": "eval:doc.result == \"拒收\"",
+   "depends_on": "eval:!!doc.result || !!doc.exception"
   },
   {
    "fieldname": "receiver",
    "label": "现场确认人",
    "fieldtype": "Link",
    "read_only": 1,
-   "options": "User"
+   "options": "User",
+   "depends_on": "eval:!!doc.receiver"
   },
   {
    "fieldname": "section_company",
    "fieldtype": "Section Break",
-   "label": "供餐与配送"
+   "label": "核对本餐"
   },
   {
    "fieldname": "column_meal_type",
@@ -110,31 +117,65 @@
   {
    "fieldname": "section_prepared_at",
    "fieldtype": "Section Break",
-   "label": "到园交接"
+   "label": "到园实收"
   },
   {
    "fieldname": "column_portions",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "handover_header",
+   "fieldtype": "HTML",
+   "label": "交接概览"
+  },
+  {
+   "fieldname": "menu_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "meal_preview",
+   "fieldtype": "HTML",
+   "label": "本餐应交菜品"
+  },
+  {
+   "fieldname": "decision_section",
+   "fieldtype": "Section Break",
+   "label": "交接结论"
+  },
+  {
+   "fieldname": "decision_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "time_note",
+   "fieldtype": "HTML",
+   "label": "交接时间核对"
   }
  ],
  "field_order": [
+  "handover_header",
   "section_company",
   "company",
   "canteen",
   "publication",
-  "service_date",
   "column_meal_type",
+  "service_date",
   "meal_type",
   "supplier",
-  "batch",
+  "menu_section",
+  "meal_preview",
   "section_prepared_at",
+  "batch",
+  "portions",
+  "column_portions",
   "prepared_at",
   "arrived_at",
-  "served_at",
-  "column_portions",
-  "portions",
+  "decision_section",
   "result",
   "exception",
+  "decision_column",
+  "served_at",
+  "time_note",
   "receiver"
  ],
  "permissions": [

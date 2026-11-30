@@ -13,7 +13,7 @@ def install():
     assets = Path(__file__).resolve().parents[1] / "public"
     values = {
         "private": 0,
-        "html": '<main class="tjy-food-home" aria-label="食堂工作台"><p role="status">正在加载供餐安排…</p></main>',
+        "html": '<main class="tjy-food-home" aria-label="我的工作台"><p role="status">正在加载我的工作台…</p></main>',
         "style": (assets / "css/meal_home.css").read_text(encoding="utf-8"),
         "script": (assets / "js/meal_home.js").read_text(encoding="utf-8"),
     }

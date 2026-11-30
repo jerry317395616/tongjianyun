@@ -191,6 +191,9 @@ def verify():
     data = _existing_data()
     if not all(data.values()):
         raise RuntimeError("The demo seed did not finish.")
+    food_root = frappe.db.get_value("Item Group", "粮油及主食", "parent_item_group")
+    if not food_root or not frappe.db.get_value("Item Group", food_root, "is_group"):
+        raise RuntimeError("The standard ingredient categories need a parent group.")
     week = frappe.get_doc(WEEK, data["meal_week"])
     if week.docstatus != 1 or len(week.meals) != 25 or any(row.planned_headcount != 12 for row in week.meals):
         raise RuntimeError("The submitted demo menu does not contain the expected roster and meals.")

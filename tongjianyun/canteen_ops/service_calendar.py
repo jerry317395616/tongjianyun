@@ -43,6 +43,20 @@ def effective_dates(week, lock=False):
     return {getdate(row.meal_date) for row in get_effective_meals(week, lock=lock) if not row.service_suspended}
 
 
+def confirmed_suspension_dates(week, lock=False):
+    from tongjianyun.meal_adjustments import get_effective_meals
+    from tongjianyun.meal_planning import SLOTS
+
+    if not week or week.docstatus != 1:
+        return set()
+    dates = scheduled_dates(week)
+    meals = get_effective_meals(week, lock=lock)
+    if not dates or any(not row.service_suspended for row in meals):
+        return set()
+    stopped = {(getdate(row.meal_date), row.meal_type) for row in meals if (row.suspension_reason or "").strip()}
+    return dates if all((day, slot) in stopped for day in dates for slot in SLOTS) else set()
+
+
 def task_dates(week, planned):
     return set(planned) & effective_dates(week) if week and week.docstatus == 1 else set(planned)
 

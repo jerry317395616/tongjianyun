@@ -1,13 +1,81 @@
 import hashlib
 import json
 import secrets
+from datetime import timedelta
+from io import BytesIO
+from urllib.parse import urlencode
 
 import frappe
 from frappe.rate_limiter import rate_limit
-from frappe.utils import today
+from frappe.utils import get_url, getdate, today
 
-from tongjianyun.canteen_ops.common import WEEK, require
-from tongjianyun.canteen_ops.meal_operations import OPINION, PUBLIC, menu_lines
+from tongjianyun.canteen_ops.common import CANTEEN, WEEK, permission, require
+from tongjianyun.canteen_ops.meal_operations import OPINION, PUBLIC, menu_lines, permitted
+
+
+@frappe.whitelist(methods=["GET"])
+def publication_source(company, canteen, meal_week=None):
+    """Resolve the public-facing menu exactly as publication validation will."""
+    scope = frappe.get_doc({"doctype": PUBLIC, "company": company, "canteen": canteen, "meal_week": meal_week})
+    permission(frappe.has_permission(PUBLIC, "read") and permitted(scope))
+    site = frappe.db.get_value(CANTEEN, canteen, ["company", "disabled", "service_mode", "canteen_name"], as_dict=True)
+    require(site and site.company == company and not site.disabled, "请选择本园所的启用食堂。")
+    result = dict(canteen_name=site.canteen_name, service_mode=site.service_mode, meals=[])
+    if meal_week:
+        week = frappe.get_doc(WEEK, meal_week)
+        week.check_permission("read")
+        require(week.company == company and week.docstatus == 1, "请选择本园所已审核的周食谱。")
+        result.update(start=str(week.week_start), title=week.title, meals=menu_lines(scope))
+    return result
+
+
+@frappe.whitelist(methods=["GET"])
+def upcoming_publications():
+    permission(frappe.has_permission(PUBLIC, "read"))
+    day = getdate(today())
+    monday = day - timedelta(days=day.weekday())
+    weeks = [monday, monday + timedelta(days=7)]
+    dates = ["in", weeks]
+    rows = frappe.get_list(PUBLIC, filters={"week_start": dates, "docstatus": ["<", 2]},
+                           fields=["name", "company", "canteen", "week_start", "meal_week", "docstatus", "public_key"],
+                           limit_page_length=0)
+    existing = {(r.canteen, r.week_start) for r in rows}
+    if frappe.has_permission(PUBLIC, "create") and frappe.has_permission(WEEK, "read"):
+        sources = frappe.get_list(WEEK, filters={"week_start": dates, "docstatus": 1},
+                                  fields=["name", "company", "custom_tjy_canteen", "week_start"], limit_page_length=0)
+        for source in sources:
+            site = source.custom_tjy_canteen
+            candidate = frappe._dict(doctype=PUBLIC, company=source.company, canteen=site,
+                                     week_start=source.week_start, meal_week=source.name)
+            if site and (site, source.week_start) not in existing and permitted(frappe.get_doc(dict(candidate))):
+                rows.append(candidate)
+    for row in rows:
+        row["period_label"] = "本周" if getdate(row.week_start) == monday else "下周"
+    return sorted(rows, key=lambda row: (row.week_start, row.company, row.canteen))
+
+
+@frappe.whitelist(methods=["GET"])
+def download_qr(name):
+    import pyqrcode
+    from PIL import Image, ImageDraw
+
+    pub = frappe.get_doc(PUBLIC, name)
+    pub.check_permission("read")
+    require(pub.docstatus == 1 and pub.public_key, "请先发布食谱。")
+    _published(pub.public_key)
+    url = get_url("/meal_family") + "?" + urlencode({"key": pub.public_key})
+    matrix = pyqrcode.create(url, error="M").code
+    size = len(matrix) + 8
+    image = Image.new("1", (size, size), color=1)
+    ink = ImageDraw.Draw(image)
+    for y, row in enumerate(matrix, 4):
+        for x, dark in enumerate(row, 4):
+            if dark:
+                ink.point((x, y), fill=0)
+    buffer = BytesIO()
+    image.resize((size * 10, size * 10), Image.Resampling.NEAREST).save(buffer, format="PNG")
+    frappe.local.response.update(type="download", filename=f"meal-menu-{pub.week_start}.png",
+                                 filecontent=buffer.getvalue(), content_type="image/png")
 
 
 def _published(key):

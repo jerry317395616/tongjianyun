@@ -1,0 +1,62 @@
+/* Business views extend Desk controls and use the module palette in both themes. */
+.tjy-meal-desk .tjy-overview.tjy-work {
+	display:block; position:relative; margin:0 0 16px; overflow:hidden;
+	border:1px solid var(--tjy-edge); border-radius:16px; background:var(--tjy-surface);
+}
+.tjy-work-hero {
+	display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px 32px;
+	padding:clamp(18px,2vw,30px); background:linear-gradient(110deg,var(--tjy-pale),var(--tjy-surface) 76%);
+}
+.tjy-work-intro {flex:2 1 330px; min-width:0}
+.tjy-work-context {display:flex; flex-wrap:wrap; align-items:center; gap:7px; color:var(--tjy-accent); font-size:13px; font-weight:600}
+.tjy-work-icon {display:inline-flex; align-items:center}
+.tjy-work-icon svg {width:18px;height:18px;--icon-stroke:currentColor;--icon-fill:transparent}
+.tjy-work-separator {border-inline-start:1px solid var(--tjy-edge);padding-inline-start:8px; color:var(--text-muted);font-weight:450}
+.tjy-work-hero h2 {font-size:clamp(23px,2.1vw,32px);line-height:1.24;letter-spacing:.02em;color:var(--tjy-ink);font-weight:680;margin:8px 0 6px}
+.tjy-work-hero p {max-width:51em; font-size:14px; line-height:1.7; color:var(--text-color); margin:0; overflow-wrap:anywhere}
+.tjy-work-metrics {display:flex;gap:18px;align-items:flex-start;margin:0;flex:0 1 auto;flex-wrap:wrap}
+.tjy-work-metrics > div {padding-inline-start:14px; border-inline-start:1px solid var(--tjy-edge)}
+.tjy-work-metrics dt {font-size:12px;color:var(--text-muted);font-weight:500}
+.tjy-work-metrics dd {margin:3px 0 0;font-size:clamp(19px,1.8vw,27px);font-weight:650;color:var(--tjy-ink);line-height:1.25;font-variant-numeric:tabular-nums}
+.tjy-work-metrics dd small {font-size:12px;font-weight:500;margin-inline-start:4px}
+.tjy-work-metrics [data-tone="attention"] dd {color:var(--orange-700,#965319)}
+.tjy-work-tools,.tjy-work-jumps {display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.tjy-work-tools {padding:10px clamp(14px,2vw,28px);border-top:1px solid var(--tjy-edge)}
+.tjy-work-jumps {margin-inline-start:auto}
+.tjy-work-button {border:1px solid var(--tjy-edge);color:var(--tjy-ink);border-radius:8px;background:var(--tjy-surface);padding:6px 12px;min-height:35px;font-weight:550;line-height:1.4;font-size:13px;cursor:pointer}
+.tjy-work-button:hover,.tjy-work-button[aria-pressed=true] {background:var(--tjy-pale);border-color:var(--tjy-accent);color:var(--tjy-accent)}
+.tjy-work-button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--tjy-accent)}
+.tjy-work-button:focus-visible {outline:2px solid var(--tjy-accent);outline-offset:2px}
+.tjy-work-button.is-primary {background:var(--tjy-accent);color:var(--tjy-surface);border-color:var(--tjy-accent)}
+.tjy-work-jumps .tjy-work-button {background:transparent;border-color:transparent;color:var(--text-muted);padding-inline:7px}
+.tjy-work-jumps .tjy-work-button:hover {color:var(--tjy-accent);background:var(--tjy-pale)}
+.tjy-work-status,.tjy-work-section-hint {font-size:13px;line-height:1.6;color:var(--text-muted)}
+.tjy-work-section-hint {margin:0; padding:6px 16px 2px; text-align:start}
+.form-section.collapsed > .tjy-work-section-hint,.form-section:has(> .section-head.collapsed) > .tjy-work-section-hint {display:none}
+.tjy-meal-desk .form-layout .tjy-work-section > .section-head {scroll-margin-top:65px}
+.tjy-meal-desk .layout-main-section:has(> .report-wrapper[style*="display: none"]) > .tjy-overview.tjy-work[data-mode=report] {display:block}
+@container(max-width:780px) {.tjy-work-metrics {gap:14px}.tjy-work-jumps {margin-inline-start:0}.tjy-work-button {min-height:39px}.tjy-work-hero {gap:14px}}
+@media(max-width:650px) {
+	.tjy-work-hero {display:block;padding:17px}.tjy-work-metrics {margin-top:12px;gap:12px}
+	.tjy-work-metrics dd {font-size:20px}.tjy-work-tools {padding:10px 14px}
+	.tjy-work-button {min-height:42px}.tjy-work-hero p {font-size:13px}
+}
+@media print {.tjy-meal-desk .tjy-overview.tjy-work,.tjy-work-section-hint {display:none!important}}
+
+.tjy-work-hero .tjy-work-art {width:72px;min-width:72px;border-radius:12px;opacity:.94}
+.tjy-work-hero .tjy-work-metrics {order:1}
+.tjy-work-choices {display:flex;gap:5px;flex-wrap:wrap}
+.tjy-work-choices .tjy-work-button {flex:1 1 auto;font-size:13px;padding:6px 10px}
+.tjy-choice-input select,.tjy-choice-input .select-icon {display:none}
+.tjy-work-section > .section-head {border-start-start-radius:10px;border-start-end-radius:10px}
+@container(max-width:970px) {.tjy-work-hero .tjy-work-art {display:none}}
+@media(max-width:650px) {.tjy-work-hero .tjy-work-art {display:none}}
+
+/* Reserve space for link suggestions so the footer stays still on selection or blur. */
+.tjy-work-lookup .modal-body {
+	min-height: min(52vh, 315px);
+}
+.tjy-work-lookup .awesomplete > ul:not([hidden]) {
+	max-height: min(30vh, 180px);
+	overflow-y: auto;
+}
