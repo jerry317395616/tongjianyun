@@ -238,10 +238,35 @@ class Publication(Operation):
             require(self.flags.service_mode == "园外供餐" and self.meals, "园内供餐请引用审核后的周食谱。")
             require(all(start <= getdate(r.service_date) <= start + timedelta(days=6) for r in self.meals),
                     "配送菜品须在本周范围内。")
+            from tongjianyun.canteen_ops.meal_portion_check import planned_counts
+            require(not any(r.get("reduced_portions") for r in self.meals), "公示原计划请填写应供份数，发布后可由负责人核定减餐。")
+            if self.docstatus == 1:
+                require(all(n > 0 for n in planned_counts(self.meals).values()), "请为每个配送餐次填写一致的正整数计划份数。")
         self.public_revision = 1 if self.docstatus == 1 else 0
         self.change_notice = None
         self.public_key = secrets.token_urlsafe(32) if self.docstatus == 1 else None
         self.public_menu = frappe.as_json(menu_lines(self)) if self.docstatus == 1 else None
+
+
+    def before_update_after_submit(self):
+        old = self.get_doc_before_save()
+        fields = ("planned_portions", "reduced_portions", "portion_basis")
+        before = {r.name: r for r in old.meals}
+        changed = [r for r in self.meals if r.name in before and any(r.get(k) != before[r.name].get(k) for k in fields)]
+        if not changed:
+            return
+        lock_company(self.company)
+        permission(not self.meal_week and permitted(self) and "膳食园方负责人" in frappe.get_roles()
+                   and frappe.session.user != self.owner, "份数变更须由公示创建人以外的园方负责人核定。")
+        for r in changed:
+            previous = before[r.name].planned_portions
+            require(r.planned_portions > 0 and (not previous or r.planned_portions == previous)
+                    and 0 <= (r.reduced_portions or 0) <= r.planned_portions and (r.portion_basis or "").strip(),
+                    "保留原计划份数，并填写批准的减餐份数及依据。旧公示可据原始凭据补录计划。")
+        from tongjianyun.canteen_ops.meal_portion_check import portion_totals
+        totals = portion_totals(self.meals, [])
+        touched = {(getdate(r.service_date), r.meal_type) for r in changed}
+        require(all(not totals[k].startswith("请") for k in touched), "同一餐次的计划和减餐份数须一致。")
 
 
 class FamilyOpinion(Operation):

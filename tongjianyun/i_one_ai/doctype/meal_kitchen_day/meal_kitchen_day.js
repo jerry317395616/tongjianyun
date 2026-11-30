@@ -69,7 +69,16 @@
 					this.carryNotes = undefined;
 				}
 				this.ledger = ledger;
+				const target = frappe.tjyKitchenOpen;
+				if (target?.name === this.name) {
+					delete frappe.tjyKitchenOpen;
+					this.frm.fields_dict.ledger_html.tab?.set_active();
+					this.view = target.view;
+					if (slots.includes(target.slot)) this.meal = target.slot;
+				}
 				this.draw();
+				if (target?.name === this.name && target.entry)
+					this.openStockReview(target.entry, target.operation);
 			} catch (e) {
 				if (token !== this.sequence || this.frm.doc.name !== this.name) return;
 				this.ledger = null;

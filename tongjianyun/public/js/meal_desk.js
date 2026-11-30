@@ -223,12 +223,16 @@
 			frappe.tjyMealOverview.clear(report.page.main?.[0]);
 			await onload?.call(this,report);
 			report.page.set_title(title);
+			if (frappe.get_route()[1]===name && frappe.tjyMealWorkflows?.reports[title]) frappe.tjyMealOverview.report(report,title);
 			if (name === "Tongjianyun Meal Quality Indicators" && !report.get_filter_value("canteen")) {
 				const company = frappe.defaults.get_user_default("Company");
 				const filters = {disabled:0};
 				if (company) filters.company = company;
 				const sites = await frappe.db.get_list("Tongjianyun Canteen", {filters,fields:["name"],order_by:"canteen_name asc",limit:1});
-				if (sites.length && !report.get_filter_value("canteen")) await report.set_filter_value("canteen",sites[0].name);
+				if (sites.length && frappe.get_route()[1]===name && !report.get_filter_value("canteen")) {
+					// A Link validates asynchronously. Let it finish before Desk starts the first query.
+					await report.get_filter("canteen").set_value(sites[0].name);
+				}
 			}
 		};
 		settings.formatter = function(value,row,col,data,standard,...rest) {
@@ -257,6 +261,8 @@
 		if (!titleFor(frm.doctype)) return;
 		syncScope();
 		const doc = frm.doc;
+		const title=titleFor(frm.doctype);
+		if (frappe.tjyMealWorkflows?.records[title]) frappe.tjyMealOverview.form(frm,title,{});
 		const links = Object.values(frm.fields_dict).filter(c => c.df.fieldtype === "Link" && !c.df.hidden && c.get_value?.() && targets.has(c.df.options));
 		const cells = [];
 		for (const control of Object.values(frm.fields_dict)) {
@@ -306,7 +312,28 @@
 	function purchaseOrderLink(name) {
 		return "/desk/膳食与食堂/purchase-order/" + (name ? encodeURIComponent(name) : "view/list") + "?layout=" + encodeURIComponent(purchaseOrderLayout);
 	}
-	frappe.tjyMealDesk = {installLists, registerReport, purchaseOrderLayout, purchaseOrderLink};
+	const openServiceFlow = async args => {
+        await frappe.require("/assets/tongjianyun/js/meal_service_flow.js");
+        return frappe.tjyMealFlow.open(args);
+    };
+    const flowForms = new Set(["Meal Planning Week","Meal Kitchen Day","Tongjianyun Weekly Meal Service",
+            "Tongjianyun Meal Publication","Tongjianyun Meal Weekly Task","Tongjianyun Meal Term Project",
+            "Tongjianyun Canteen Delivery","Tongjianyun Canteen Receiving","Tongjianyun Canteen Reconciliation",
+            "Tongjianyun Meal Delivery Handover","Tongjianyun Meal Class Feedback","Tongjianyun Food Sample",
+            "Tongjianyun Meal Companion","Tongjianyun Meal Diet Handover","Tongjianyun Meal Family Opinion",
+            "Tongjianyun Meal Safety Check","Tongjianyun Canteen Finding","Tongjianyun Canteen Finance Request"]);
+    const flowTypes = new Set([...flowForms, "Purchase Order", "Stock Entry", "Material Request", "Purchase Receipt", "Purchase Invoice", "Supplier Quotation", "Request for Quotation"]);
+    function flowSource(action) {
+        if (action.kind === "form") {
+            return flowTypes.has(action.doctype) ? {doctype:action.doctype,name:action.name} : null;
+        }
+        for (const [key,doctype] of [["week","Meal Planning Week"],["day","Meal Kitchen Day"],
+            ["delivery","Tongjianyun Canteen Delivery"],["publication","Tongjianyun Meal Publication"]]) {
+            if (action[key]) return {doctype,name:action[key]};
+        }
+        return null;
+    }
+    frappe.tjyMealDesk = {installLists, registerReport, purchaseOrderLayout, purchaseOrderLink, openServiceFlow, flowSource};
 	frappe.router.on("change",syncScope);
 	const formTimers = new WeakMap();
 	const requiredTimers = new WeakMap();
@@ -315,13 +342,20 @@
 		formTimers.set(frm, setTimeout(() => { formatForm(frm).catch(console.error); }, 80));
 	}
 	$(document).on("form-refresh.tjyMealDesk",(_event,frm) => {
-		if (!titleFor(frm.doctype)) return;
+		const scope = frappe.get_route();
+        const dt = frm.doctype;
+        const orderView = dt === "Purchase Order" && (frappe.router.doctype_layout || new URLSearchParams(location.search).get("layout")) === purchaseOrderLayout;
+        if (!frm.is_new() && scope[0] === "Form" && (flowForms.has(dt) || orderView)) {
+            frm.add_custom_button("本周供餐流程", () => openServiceFlow({doctype:dt, name:frm.doc.name}), "关联业务");
+        }
+        if (!titleFor(frm.doctype)) return;
 		$(frm.wrapper).off("grid-row-render.tjyMealDesk shown.bs.tab.tjyMealDesk").on("grid-row-render.tjyMealDesk shown.bs.tab.tjyMealDesk",() => queueForm(frm));
 		$(frm.wrapper).off(".tjyRequired");
-		if (frm.is_new()) $(frm.wrapper).on("input.tjyRequired change.tjyRequired", ".frappe-control", () => {
+		const workflow=frappe.tjyMealWorkflows?.records[titleFor(frm.doctype)];
+		if (frm.is_new() || workflow) $(frm.wrapper).on("input.tjyRequired change.tjyRequired", ".frappe-control", () => {
 			clearTimeout(requiredTimers.get(frm));
 			requiredTimers.set(frm,setTimeout(()=>{
-				if (window.cur_frm===frm && frappe.get_route()[0]==="Form" && frm.is_new()) frappe.tjyMealOverview.form(frm,titleFor(frm.doctype),{});
+				if (window.cur_frm===frm && frappe.get_route()[0]==="Form" && (frm.is_new() || workflow)) frappe.tjyMealOverview.form(frm,titleFor(frm.doctype),{});
 			},120));
 		});
 		queueForm(frm);

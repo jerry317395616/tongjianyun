@@ -33,7 +33,7 @@ const dayLabels = ["周一","周二","周三","周四","周五","周六","周日
 const dateLabel = day => day ? `${Number(day.slice(5,7))}月${Number(day.slice(8,10))}日` : "";
 const stateTone = state => ({"已确认":"good","已日结":"good","已接收":"good","已确认零供餐":"good","供餐中":"current","已编排":"planned","待交接":"amber","待确认":"amber","待编排":"amber","待核对":"risk","已拒收":"risk","部分拒收":"risk"})[state] || "quiet";
 const pill = state => `<span class="mh-pill mh-${stateTone(state)}"><i></i>${esc(state)}</span>`;
-let model, requestId=0, expanded=false, actions=[];
+let model, requestId=0, expanded=false, waitingTab=false, actions=[];
 function actionButton(action, style="mh-link", prefix="",suffix="") {
   if (!action) return '<span class="mh-dash">—</span>';
   const id=actions.push(action)-1;
@@ -62,27 +62,50 @@ function meals() {
     ${rows?`<div class="mh-scroll" tabindex="0" aria-label="餐次和供餐明细"><table><thead><tr><th>餐次</th><th>今日菜品</th>${model.external?"":"<th class='mh-num'>计划人数</th>"}<th class="mh-num">${model.external?"到园份数":"实供人数"}</th><th>进度</th><th class="mh-rowaction">操作</th></tr></thead><tbody>${rows}</tbody></table></div>`:
     `<div class="mh-empty">${icon("kitchen")}<strong>${esc(model.note || "当天暂无供餐安排")}</strong>${model.menu?actionButton(model.menu):""}</div>`}</section>`;
 }
+function account() {
+  const name=frappe.boot.user?.full_name || frappe.session.user;
+  return `<div class="mh-account"><span class="mh-avatar" aria-hidden="true">${esc(Array.from(name)[0])}</span><span><strong>${esc(name)}</strong><small>${esc((model.roles || []).join(" · "))}</small></span></div>`;
+}
+function priority(task) {
+  const theme=task?.group || (model.roles?.includes("采购审核员") ? "buying" : model.roles?.includes("库存主管") ? "stock" : "kitchen");
+  const text=task ? task.title : model.canteen ? "当前待办已清空" : "暂无可查看的食堂";
+  const detail=task?.detail || (model.waiting?.length ? `另有 ${model.waiting.length} 项正在等待他人处理。` : "");
+  return `<section class="mh-priority mh-art-${theme}"><div class="mh-priority-copy">
+    <div class="mh-eyebrow">${icon(task?"clock":"check")}${task?"优先处理":"我的待办"}</div><h2>${esc(text)}</h2>
+    ${detail?`<p>${esc(detail)}</p>`:""}${task?actionButton(task.action,"mh-primary","",icon("arrow")):""}</div></section>`;
+}
 function todos() {
-  const all=model.todos;
-  const show=expanded?all:all.slice(0,4);
-  const html=show.map(t=>{
-    const late=t.date<model.today;
-    return `<li><div class="mh-task-main"><span class="mh-flag ${late?"mh-late":""}">${late?"逾期":"今天"}</span><span class="mh-task-title">${esc(t.title)}</span></div><div class="mh-task-foot"><span>${icon("clock")}${dateLabel(t.date)}</span>${actionButton(t.action,"mh-link","",icon("chevron"))}</div></li>`;
+  const all=waitingTab?(model.waiting || []):model.todos;
+  const shown=expanded?all:all.slice(0,5);
+  const html=shown.map(t=>{
+    const source=frappe.tjyMealDesk?.flowSource(t.action);
+    const late=!waitingTab && t.deadline && t.date && t.date<model.today;
+    return `<li><span class="mh-task-symbol ${late?"mh-overdue":""}">${icon(waitingTab?"clock":late?"calendar":"checklist")}</span>
+      <div class="mh-task-text"><strong>${esc(t.title)}</strong><small>${late?`<b>已逾期 · ${dateLabel(t.date)}</b>　`:""}${esc(t.detail || "")}</small></div>
+      ${source?actionButton({...source,kind:"source-flow",label:"来源流程"},"mh-link"):""}${actionButton(t.action,"mh-row-btn","",icon("chevron"))}</li>`;
   }).join("");
-  return `<section class="mh-panel mh-todos"><div class="mh-panel-head"><h2>${icon("checklist")}待我处理 <span class="mh-count">${all.length}</span></h2>${model.date<model.today?'<span class="mh-meta">截至'+dateLabel(model.date)+'</span>':""}</div>
-    ${html?`<ul class="mh-task-list">${html}</ul>`:`<div class="mh-empty"><span class="mh-clear">${icon("check")}</span><strong>暂无待处理事项</strong></div>`}
-    ${all.length>4?`<button type="button" class="mh-more" data-cmd="expand" aria-expanded="${expanded}">${expanded?"收起待办":`查看全部 ${all.length} 项`}${icon("down")}</button>`:""}</section>`;
+  const tab=(key,label,count,on)=>`<button type="button" data-cmd="${key}" aria-pressed="${on}" class="mh-queue-tab">${label} <span>${count}</span></button>`;
+  return `<section class="mh-panel mh-todos" aria-label="个人事项"><div class="mh-queue-tabs">${tab("mine","我的待办",model.todos.length,!waitingTab)}${tab("waiting","等待他人",(model.waiting || []).length,waitingTab)}${model.sites.length>1?`<label class="mh-queue-scope"><select data-field="queue_scope" aria-label="待办范围">${option("all","全部授权食堂",model.queue_scope)}${option("canteen","当前食堂",model.queue_scope)}</select></label>`:""}</div>
+    ${html?`<ul class="mh-worklist">${html}</ul>`:`<div class="mh-empty"><span class="mh-clear">${icon("check")}</span><strong>${waitingTab?"暂无等待他人处理的事项":"当前待办已清空"}</strong></div>`}
+    ${all.length>5?`<button type="button" class="mh-more" data-cmd="expand" aria-expanded="${expanded}">${expanded?"收起":`查看全部 ${all.length} 项`}${icon("down")}</button>`:""}</section>`;
+}
+function context(task) {
+  const preview=task?.context;
+  const rows=preview?.rows || (model.today_meals || []).map(m=>[m.slot,m.status]);
+  return `<section class="mh-panel mh-context"><div class="mh-panel-head"><h2>${icon(preview?"checklist":"spoon")}${esc(preview?.title || "今日餐次")}</h2></div>
+    ${rows.length?`<dl>${rows.map(([label,value])=>`<div><dt>${!preview?icon(slotIcons[label]):""}${esc(label)}</dt><dd>${preview?esc(value):pill(value)}</dd></div>`).join("")}</dl>`:'<div class="mh-empty">今日暂无可查看的供餐安排</div>'}</section>`;
 }
 function calendar() {
   if (!model.days.length) return "";
   const tiles=model.days.map((d,i)=>`<button type="button" data-date="${esc(d.date)}" class="mh-day ${d.date===model.date?"mh-selected":""}" aria-pressed="${d.date===model.date}" aria-label="${esc(d.date+" "+dayLabels[i]+" "+d.status)}"><span class="mh-day-name">${dayLabels[i]}${d.date===model.today?'<b class="mh-now">今</b>':""}</span><span class="mh-day-date">${d.date.slice(5).replace("-",".")}</span>${pill(d.status)}</button>`).join("");
-  return `<section class="mh-panel mh-week"><div class="mh-panel-head"><h2>${icon("calendar")}本周供餐 <span class="mh-meta">${dateLabel(model.days[0].date)} – ${dateLabel(model.days[6].date)}</span></h2>${model.menu?actionButton(model.menu,"mh-link","",icon("arrow")):""}</div>
+  return `<section class="mh-panel mh-week"><div class="mh-panel-head"><h2>${icon("calendar")}本周供餐 <span class="mh-meta">${dateLabel(model.days[0].date)} – ${dateLabel(model.days[6].date)}</span></h2><button type="button" class="mh-link" data-cmd="flow">查看总流程</button>${model.menu?actionButton(model.menu,"mh-link","",icon("arrow")):""}</div>
     <div class="mh-days">${tiles}</div></section>`;
 }
 function render() {
   actions=[];
-  root.innerHTML=`<header class="mh-header"><div class="mh-title-line"><h1>食堂工作台</h1><button class="mh-refresh" type="button" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button></div>${model.sites.length?filters():""}</header>
-    <div class="mh-grid" aria-live="polite">${meals()}${todos()}${calendar()}</div>`;
+  const first=model.todos[0];
+  root.innerHTML=`<header class="mh-header"><div class="mh-title-line"><h1>我的工作台</h1><div class="mh-identity">${account()}<button class="mh-refresh" type="button" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button></div></div>${model.sites.length?filters():""}</header>
+    <div class="mh-grid" aria-live="polite">${priority(first)}${todos()}${context(first)}${calendar()}${model.canteen?meals():""}</div>`;
   const week=root.querySelector(".mh-days"), selected=week?.querySelector(".mh-selected");
   if(selected && week.scrollWidth>week.clientWidth) week.scrollLeft=Math.max(0,selected.getBoundingClientRect().right-week.getBoundingClientRect().right+8);
 }
@@ -90,16 +113,16 @@ async function load(args={},restore=false,focus=null) {
   const version=++requestId;
   root.setAttribute("aria-busy","true");
   try {
-    const res=await frappe.call({method:"tongjianyun.canteen_ops.home.dashboard", type:"GET", args});
+    const res=await frappe.call({method:"tongjianyun.canteen_ops.home.dashboard", type:"GET", args:{queue_scope:model?.queue_scope || "all",...args}});
     if (version!==requestId || !root.isConnected) return;
     model=res.message;
     if (restore) {
       let stored;
       try { stored=JSON.parse(sessionStorage.getItem(pref)); } catch {}
-      if (stored && model.sites.some(s=>s.name===stored.canteen && s.company===stored.company) && model.canteen!==stored.canteen)
-        return await load({company:stored.company,canteen:stored.canteen,service_date:model.date});
+      if (stored && model.sites.some(s=>s.name===stored.canteen && s.company===stored.company) && (model.canteen!==stored.canteen || (stored.queue_scope && stored.queue_scope !== model.queue_scope)))
+        return await load({company:stored.company,canteen:stored.canteen,queue_scope:stored.queue_scope || "all",service_date:model.date});
     }
-    try { sessionStorage.setItem(pref,JSON.stringify({company:model.company,canteen:model.canteen})); } catch {}
+    try { sessionStorage.setItem(pref,JSON.stringify({company:model.company,canteen:model.canteen,queue_scope:model.queue_scope})); } catch {}
     expanded=false;
     render();
     if (focus) root.querySelector(focus)?.focus({preventScroll:true});
@@ -113,10 +136,17 @@ function choose(date,focus) {
   return load({company:model.company,canteen:model.canteen,service_date:date},false,focus);
 }
 async function act(a) {
-  if(a.kind==="form") return frappe.set_route("Form",a.doctype,a.name);
+  if(a.kind==="source-flow") return frappe.tjyMealDesk.openServiceFlow({doctype:a.doctype,name:a.name,act});
+  if(a.kind==="form") {
+    if(a.doctype==="Purchase Order") return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(a.name));
+    if(a.doctype==="Meal Kitchen Day" && a.view) frappe.tjyKitchenOpen={...a};
+    return frappe.set_route("Form",a.doctype,a.name);
+  }
+  if(a.kind==="sample") return frappe.new_doc("Tongjianyun Food Sample",{company:a.company || model.company,canteen:a.canteen || model.canteen,meal_day:a.day,meal_type:a.slot});
   if(a.kind==="reason") return frappe.msgprint({title:"停供原因",message:esc(a.reason)});
   if(a.kind==="kitchen") {
     const res=await frappe.call({method:"tongjianyun.meal_kitchen.get_kitchen_day",type:"POST",args:{week_name:a.week,meal_date:a.date},freeze:true});
+    if (a.view) frappe.tjyKitchenOpen={...a,name:res.message.name};
     return frappe.set_route("Form","Meal Kitchen Day",res.message.name);
   }
   if(a.kind==="receive") {
@@ -130,9 +160,9 @@ async function act(a) {
     d.set_secondary_action_label("扫码");
     return d.show();
   }
-  if(a.kind==="handover") return frappe.new_doc("Tongjianyun Meal Delivery Handover",{company:model.company,canteen:model.canteen,publication:a.publication,service_date:a.date,meal_type:a.slot});
+  if(a.kind==="handover") return frappe.new_doc("Tongjianyun Meal Delivery Handover",{company:a.company || model.company,canteen:a.canteen || model.canteen,publication:a.publication,service_date:a.date,meal_type:a.slot});
   if(a.kind==="handovers") {
-    frappe.route_options={company:model.company,canteen:model.canteen,publication:a.publication,service_date:a.date,meal_type:a.slot};
+    frappe.route_options={company:a.company || model.company,canteen:a.canteen || model.canteen,publication:a.publication,service_date:a.date,meal_type:a.slot};
     return frappe.set_route("List","Tongjianyun Meal Delivery Handover");
   }
 }
@@ -142,6 +172,8 @@ root.addEventListener("change",event=>{
   const args={company:model.company,canteen:model.canteen,service_date:model.date};
   if(field==="company") {args.company=event.target.value;delete args.canteen;}
   if(field==="canteen") args.canteen=event.target.value;
+  if(field==="company" || field==="canteen") args.queue_scope="canteen";
+  if(field==="queue_scope") args.queue_scope=event.target.value;
   if(field==="date") args.service_date=event.target.value;
   load(args,false,`[data-field="${field}"]`);
 });
@@ -155,9 +187,13 @@ root.addEventListener("click",event=>{
   if(el.dataset.action!==undefined) return act(actions[Number(el.dataset.action)]);
   if(el.dataset.date) return choose(el.dataset.date,`[data-date="${el.dataset.date}"]`);
   switch(el.dataset.cmd){
+    case "flow": return frappe.tjyMealDesk.openServiceFlow({canteen:model.canteen,week:model.date,act});
     case "today": return choose(model.today,'[data-cmd="today"]');
     case "refresh": return choose(model.date,'[data-cmd="refresh"]');
     case "retry": return load({},true);
+    case "mine":
+    case "waiting":
+      waitingTab=el.dataset.cmd==="waiting";expanded=false;render();root.querySelector(`[data-cmd="${el.dataset.cmd}"]`)?.focus({preventScroll:true});break;
     case "expand": expanded=!expanded;render();root.querySelector('[data-cmd="expand"]')?.focus({preventScroll:true});break;
   }
 });

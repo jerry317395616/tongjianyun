@@ -1,0 +1,47 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Weekly Duty",
+ "module": "Tongjianyun",
+ "istable": 1,
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "due_date",
+  "kind",
+  "employee",
+  "reference"
+ ],
+ "fields": [
+  {
+   "fieldname": "due_date",
+   "label": "应办日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "应办事项",
+   "fieldtype": "Select",
+   "options": "培训\n会计凭证",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "employee",
+   "label": "参训人员",
+   "fieldtype": "Link",
+   "options": "Employee",
+   "depends_on": "eval:doc.kind=='培训'",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reference",
+   "label": "培训主题或凭证业务编号",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "in_list_view": 1
+  }
+ ],
+ "permissions": []
+}

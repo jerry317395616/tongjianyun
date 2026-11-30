@@ -9,8 +9,8 @@ app_description = "幼儿园膳食、采购与食堂管理"
 app_email = "admin@example.com"
 app_license = "mit"
 required_apps = ["erpnext"]
-app_include_js = ["/assets/tongjianyun/js/meal_overview.js?v=20261127.kitchen1", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261127.lots2"]
-app_include_css = ["/assets/tongjianyun/css/meal_desk.css?v=20261124.7", "/assets/tongjianyun/css/canteen_policy.css?v=20261127.2", "/assets/tongjianyun/css/canteen_delivery.css?v=20261127.lots2", "/assets/tongjianyun/css/canteen_receiving.css?v=20261127.manifest1", "/assets/tongjianyun/css/kitchen_day.css?v=20261128.4"]
+app_include_js = ["/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261128.2", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261128.work2", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261129.flow1"]
+app_include_css = ["/assets/tongjianyun/css/meal_desk.css?v=20261124.7", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261127.2", "/assets/tongjianyun/css/canteen_delivery.css?v=20261127.lots2", "/assets/tongjianyun/css/canteen_receiving.css?v=20261127.manifest1", "/assets/tongjianyun/css/kitchen_day.css?v=20261128.4"]
 app_home = "/desk/tongjianyun/query-report/Tongjianyun%20Weekly%20Menu"
 app_logo_url = "/assets/tongjianyun/images/tongjianyun-logo-20261029.svg"
 add_to_apps_screen = [{"name": app_name, "title": app_title, "route": app_home, "logo": app_logo_url}]
@@ -27,6 +27,7 @@ after_migrate = [
     "tongjianyun.canteen_ops.setup.install_project_fields",
     "tongjianyun.canteen_ops.setup.install_public_notice_field",
     "tongjianyun.meal_order_quotation.install",
+    "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow",
 ]
 after_install = [*after_migrate]
 setup_wizard_success = "tongjianyun.ingredient_library_setup.ensure_food_masters"
@@ -108,7 +109,8 @@ doc_events = {
     },
     "Stock Entry": {"before_submit": "tongjianyun.canteen_ops.inventory.check_stock_entry",
                     "before_cancel": "tongjianyun.canteen_ops.inventory.check_cancel"},
-    "Purchase Invoice": {"before_submit": "tongjianyun.canteen_ops.finance.check_invoice"},
+    "Purchase Invoice": {"before_submit": ["tongjianyun.canteen_ops.finance.check_invoice",
+                                         "tongjianyun.canteen_ops.weekly_settlement.confirm_portions"]},
     "Journal Entry": {"before_submit": "tongjianyun.canteen_ops.finance.check_journal"},
     "BOM": {
         "validate": ["tongjianyun.meal_portions.protect_recipe", "tongjianyun.standard_recipes.validate_recipe"],
@@ -179,3 +181,38 @@ fixtures = _core.fixtures
 before_install = [_core.before_install, before_install]
 after_install = [_core.after_install, *after_install]
 after_migrate = [_core.after_migrate, *after_migrate]
+
+doc_events["Tongjianyun Weekly Meal Service"] = {"validate": "tongjianyun.canteen_ops.service_flow.validate_service",
+    "before_cancel": "tongjianyun.canteen_ops.service_flow.validate_archive_cancel"}
+
+# The native designer owns the workflow graph. The weekly form links to operational evidence.
+# Only meal-linked native documents are subject to the enabled weekly workflow.
+_weekly_sources = ("Meal Planning Week", "Tongjianyun Meal Publication", "Material Request", "Purchase Order",
+                "Tongjianyun Canteen Delivery", "Tongjianyun Canteen Receiving", "Stock Entry", "Meal Kitchen Day",
+                "Tongjianyun Meal Delivery Handover", "Tongjianyun Food Sample", "Tongjianyun Meal Companion",
+                "Tongjianyun Meal Class Feedback", "Tongjianyun Meal Diet Handover", "Tongjianyun Meal Safety Check",
+                "Tongjianyun Meal Weekly Task", "Tongjianyun Canteen Reconciliation")
+for _source in _weekly_sources:
+    _events = doc_events.setdefault(_source, {})
+    _existing = _events.get("before_submit", [])
+    _events["before_submit"] = ["tongjianyun.canteen_ops.service_flow.guard_source_submit",
+                                *([_existing] if isinstance(_existing, str) else _existing)]
+
+for _source in (*_weekly_sources, "Tongjianyun Meal Family Opinion",
+                "Tongjianyun Canteen Finding", "Tongjianyun Canteen Finance Request", "Purchase Receipt",
+                "Purchase Invoice", "Payment Entry", "Journal Entry", "Tongjianyun Meal Diet Arrangement",
+                "Tongjianyun Canteen Credential", "Tongjianyun Canteen Policy", "Tongjianyun Canteen Training",
+                "Tongjianyun Canteen Staffing Rule"):
+    for _event in ("on_update", "on_update_after_submit", "on_cancel"):
+        _events = doc_events.setdefault(_source, {})
+        _existing = _events.get(_event, [])
+        _events[_event] = [*([_existing] if isinstance(_existing, str) else _existing),
+                           "tongjianyun.canteen_ops.service_flow.flag_archived_evidence"]
+
+doc_events["Purchase Order"] = _combine_hooks(doc_events.get("Purchase Order", {}), {
+    "before_validate": "tongjianyun.canteen_ops.service_flow.bind_order_week"})
+permission_query_conditions["Tongjianyun Weekly Meal Service"] = "tongjianyun.canteen_ops.service_flow.weekly_permission_query"
+has_permission["Tongjianyun Weekly Meal Service"] = "tongjianyun.canteen_ops.meal_operations.permitted"
+
+doctype_js["Tongjianyun Weekly Meal Service"] = "public/js/weekly_meal_service.js"
+doctype_js["Workflow"] = _combine_hooks(doctype_js, {"Workflow": "public/js/meal_workflow_form.js"})["Workflow"]

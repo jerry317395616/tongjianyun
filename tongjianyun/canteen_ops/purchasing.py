@@ -26,6 +26,7 @@ class Policy(Handler):
     def validate(self):
         doc = self.doc
         dates(doc.from_date, doc.to_date)
+        self.validate_weekly_duties()
         require(doc.evidence_rules, "请至少维护一条验收必需票证规则。")
         pairs = [(row.item_group or "", row.evidence_type) for row in doc.evidence_rules]
         require(len(set(pairs)) == len(pairs), "食材分类与票证类型的组合不可重复。")
@@ -36,6 +37,32 @@ class Policy(Handler):
         require(decimal(doc.sample_min_weight) >= 125 and decimal(doc.sample_keep_hours) >= 48,
                 "成品留样下限为每种125克、专柜冷藏48小时；可以设置更严格的标准。")
         attached_file(doc, doc.report_template)
+
+    def validate_weekly_duties(self):
+        doc = self.doc
+        duties = set()
+        for row in doc.get("weekly_duties") or []:
+            require(getdate(doc.from_date) <= getdate(row.due_date) <= getdate(doc.to_date), "计划事项日期须在规则有效期内。")
+            row.reference = (row.reference or "").strip()
+            require(row.reference, "请填写培训主题或凭证业务编号。")
+            if row.kind == "培训":
+                require(row.employee and frappe.db.get_value("Employee", row.employee, "company") == doc.company,
+                        "培训计划须选择本园员工。")
+            else:
+                row.employee = None
+            key = (row.kind, row.due_date, row.employee, row.reference)
+            require(key not in duties, "同日相同的计划事项重复。")
+            duties.add(key)
+
+    def before_update_after_submit(self):
+        doc = self.doc
+        old = doc.get_doc_before_save()
+        def entries(rows):
+            return {(r.name, getdate(r.due_date), r.kind, r.employee or "", r.reference) for r in rows}
+        lock_company(doc.company)
+        self.validate_weekly_duties()
+        require(entries(old.weekly_duties).issubset(entries(doc.weekly_duties)),
+                "已生效的计划事项须保留；调整原计划请按规则修订。")
 
     def before_submit(self):
         doc = self.doc

@@ -4,7 +4,6 @@ import json
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-from frappe.utils.nestedset import get_root_of
 
 from tongjianyun.canteen_ops.navigation import install_navigation
 from tongjianyun.dish_library import DEFAULT_DISH_GROUP
@@ -64,7 +63,9 @@ def install():
 
 
 def ensure_food_masters(_args=None):
-    root = get_root_of("Item Group")
+    # Education may already have created a leaf before ERPNext's setup wizard creates the root group.
+    root = frappe.db.get_value("Item Group", {"is_group": 1, "parent_item_group": ["is", "not set"]},
+                               "name", order_by="lft asc")
     if not root:
         return
     for group in sorted(CLASSIFIED_GROUPS | {DEFAULT_DISH_GROUP}):

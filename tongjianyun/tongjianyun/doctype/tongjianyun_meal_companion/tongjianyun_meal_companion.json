@@ -69,25 +69,28 @@
  ],
  "is_submittable": 1,
  "field_order": [
+  "companion_summary",
   "section_company",
+  "source_switch",
   "company",
   "canteen",
-  "external_handover",
   "column_meal_day",
+  "external_handover",
   "meal_day",
   "meal_date",
   "meal_type",
   "section_companion",
-  "companion",
-  "attended_at",
-  "column_evaluation",
   "evaluation",
   "feedback",
+  "column_evaluation",
+  "attended_at",
+  "companion",
   "section_photo",
   "photo",
   "video",
-  "attested",
   "remarks",
+  "section_confirmation",
+  "attested",
   "amended_from"
  ],
  "fields": [
@@ -129,7 +132,7 @@
    "fieldtype": "Select",
    "reqd": 1,
    "in_list_view": 1,
-   "options": "早餐\n早点\n午餐\n午点\n晚餐"
+   "options": "\n早餐\n早点\n午餐\n午点\n晚餐"
   },
   {
    "fieldname": "companion",
@@ -143,7 +146,8 @@
    "fieldname": "attended_at",
    "label": "实际陪餐时间",
    "fieldtype": "Datetime",
-   "reqd": 1
+   "reqd": 1,
+   "description": "填写供餐当天实际参加陪餐的时间。"
   },
   {
    "fieldname": "evaluation",
@@ -151,7 +155,7 @@
    "fieldtype": "Select",
    "reqd": 1,
    "in_list_view": 1,
-   "options": "满意\n需改进\n发现食品安全问题"
+   "options": "\n满意\n需改进\n发现食品安全问题"
   },
   {
    "fieldname": "feedback",
@@ -171,7 +175,7 @@
   },
   {
    "fieldname": "attested",
-   "label": "本人确认以上记录",
+   "label": "我已参加本餐陪餐，并核对以上记录",
    "fieldtype": "Check"
   },
   {
@@ -197,7 +201,7 @@
   {
    "fieldname": "section_company",
    "fieldtype": "Section Break",
-   "label": "供餐来源"
+   "label": "本次供餐"
   },
   {
    "fieldname": "column_meal_day",
@@ -206,7 +210,7 @@
   {
    "fieldname": "section_companion",
    "fieldtype": "Section Break",
-   "label": "陪餐评价"
+   "label": "现场评价"
   },
   {
    "fieldname": "column_evaluation",
@@ -215,7 +219,25 @@
   {
    "fieldname": "section_photo",
    "fieldtype": "Section Break",
-   "label": "附件与确认"
+   "label": "照片、视频与补充说明",
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:!!(doc.photo || doc.video || doc.remarks)"
+  },
+  {
+   "fieldname": "companion_summary",
+   "fieldtype": "HTML",
+   "label": "陪餐概览"
+  },
+  {
+   "fieldname": "source_switch",
+   "fieldtype": "HTML",
+   "label": "选择供餐来源",
+   "depends_on": "eval:doc.docstatus == 0"
+  },
+  {
+   "fieldname": "section_confirmation",
+   "fieldtype": "Section Break",
+   "label": "本人确认"
   }
  ]
 }

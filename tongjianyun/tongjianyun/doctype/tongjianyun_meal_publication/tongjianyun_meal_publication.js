@@ -19,12 +19,49 @@
 			});
 		}, null, "确认发布", "返回核对");
 	}
+    function adjustPortions(frm) {
+        const slots = new Map();
+        for (const row of frm.doc.meals) {
+            const key = row.service_date + " · " + row.meal_type;
+            if (!slots.has(key)) slots.set(key, []);
+            slots.get(key).push(row);
+        }
+        const select = () => slots.get(dialog.get_value("slot")) || [];
+        const fill = () => {
+            const rows = select();
+            const plan = rows.find(r => r.planned_portions)?.planned_portions || 0;
+            dialog.set_value("plan", plan);
+            dialog.set_df_property("plan", "read_only", Boolean(plan));
+            dialog.set_value("reduction", rows.find(r => r.reduced_portions)?.reduced_portions || 0);
+        };
+        const dialog = new frappe.ui.Dialog({
+            title: "核定配送份数",
+            fields: [
+                {fieldname:"slot", label:"餐次", fieldtype:"Select", options:[...slots.keys()], reqd:1, onchange:fill},
+                {fieldname:"plan", label:"原计划份数", fieldtype:"Int", reqd:1},
+                {fieldname:"reduction", label:"核准减餐份数", fieldtype:"Int", default:0},
+                {fieldname:"basis", label:"核定依据或凭据编号", fieldtype:"Small Text", reqd:1}
+            ],
+            primary_action_label:"保存核定结果",
+            async primary_action(v) {
+                for (const row of select()) {
+                    await frappe.model.set_value(row.doctype, row.name, {
+                        planned_portions:v.plan, reduced_portions:v.reduction || 0, portion_basis:v.basis
+                    });
+                }
+                await frm.save("Update");
+                dialog.hide();
+            }
+        });
+        fill();
+        dialog.show();
+    }
 	function render(frm) {
 		if (!window.tjyFamilyMenu || !frm.fields_dict.family_preview) return;
 		const d = frm.doc;
 		const pub = d.docstatus === 1 && !!d.public_key;
 		const source = frm._pubSource || {};
-		const manual = !d.meal_week && source.service_mode === "园外供餐";
+		const manual = !d.meal_week && (source.service_mode === "园外供餐" || Boolean(d.docstatus && d.meals?.length));
 		const edit = !d.company || !d.canteen || (!manual && !d.meal_week) || !d.week_start || frm._pubEdit;
 		for (const field of controls) frm.toggle_display(field, Boolean(edit || (frm._pubError && field === "meal_week")));
 		frm.toggle_display("meals", manual);
@@ -36,6 +73,9 @@
 			$("<button>", {type:"button",class:primary ? "tmp-main" : "",text:label}).on("click",fn).appendTo(actions);
 		}
 		if (pub) {
+            if (manual && frm.perm[0]?.write && frappe.user_roles.includes("膳食园方负责人") && frappe.session.user !== d.owner) {
+                button("核定配送份数", () => adjustPortions(frm));
+            }
 			const url = new URL("/meal_family",location.origin);
 			url.searchParams.set("key",d.public_key);
 			button("查看家长版",()=>window.open(url.href,"_blank","noopener,noreferrer"));

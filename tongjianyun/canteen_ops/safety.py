@@ -140,7 +140,8 @@ class WeeklyTask(Handler):
         if doc.task_kind == "准备采购":
             from tongjianyun.meal_procurement import get_procurement_preview
 
-            if not week.material_request:
+            from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates
+            if not week.material_request and not confirmed_suspension_dates(week):
                 preview = get_procurement_preview(week.name)
                 require(not preview["blockers"] and not any(
                     row.get("status") == "purchase" and float(row.get("purchase_qty") or 0) > 0

@@ -187,6 +187,7 @@
 		const filter=list.get_filters_for_args?.().find(f=>f[0]===list.doctype && f[1]==="company" && f[2]==="=");
 		const scope=scopeName(rows,filter?.[3]);
 		const facts=listFacts(title,rows);
+		if (frappe.tjyMealWorkflows?.showList(list,title,byTitle.get(title)?.[0],facts,scope)) return;
 		if (list.doctype === "Tongjianyun Canteen Policy") {
 			draw(main, title, "list", scope || title, "按食堂和有效期设置采购经办人、验收票证和对账方式。", facts);
 			return;
@@ -205,6 +206,7 @@
 	}
 	function report(report,title) {
 		const main=report.page.main?.[0],rows=report.data || [];
+		if (frappe.tjyMealWorkflows?.showReport(report,title,byTitle.get(title)?.[0],reportFacts(title,rows))) return;
 		if (!rows.length) {clear(main);return;}
 		const get = key => report.filters?.find(f=>f.df.fieldname===key)?.get_value();
 		const start=get("from_date"),end=get("to_date");
@@ -220,6 +222,7 @@
 		if (["Tongjianyun Canteen Policy", "Tongjianyun Canteen Delivery", "Tongjianyun Canteen Receiving", "Meal Kitchen Day"].includes(frm.doctype)) return;
 		const main=frm.page.main?.[0];
 		if (!main) return;
+		if (frappe.tjyMealWorkflows?.showForm(frm,title,byTitle.get(title)?.[0])) return;
 		if (frm.is_new()) {
 			const sections=sectionHeads(main).map(head=>({label:head.textContent.trim()}));
 			const required=Object.values(frm.fields_dict).filter(c=>
@@ -258,7 +261,12 @@
 	function scope(title) {
 		const group=byTitle.get(title);
 		if (group) document.body.dataset.tjyMealGroup=group[1];
-		else delete document.body.dataset.tjyMealGroup;
+		else {
+			delete document.body.dataset.tjyMealGroup;
+			for (const el of document.querySelectorAll(".tjy-work-section-hint,.tjy-work-choices")) el.remove();
+			for (const el of document.querySelectorAll(".tjy-choice-input")) el.classList.remove("tjy-choice-input");
+			for (const el of document.querySelectorAll(".tjy-work-section")) el.classList.remove("tjy-work-section");
+		}
 		const route=JSON.stringify(frappe.get_route());
 		for (const panel of document.querySelectorAll(".tjy-overview")) if (!group || panel.dataset.route!==route) panel.remove();
 	}

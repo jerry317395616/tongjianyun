@@ -154,6 +154,8 @@
   "companion_required",
   "finance_tab",
   "finance_section",
+  "weekly_roster_mode",
+  "weekly_duties",
   "settlement_cycle",
   "finance_reviewer",
   "column_settlement_cycle",
@@ -444,6 +446,22 @@
    "read_only": 1,
    "no_copy": 1,
    "options": "Tongjianyun Canteen Policy"
+  },
+  {
+   "fieldname": "weekly_roster_mode",
+   "fieldtype": "Select",
+   "label": "园外供餐岗位核验",
+   "options": "按供餐方式\n要求核对到岗",
+   "default": "按供餐方式",
+   "description": "园内供餐日均核对岗位到岗。园外可依合同选择是否核对园方到岗人员。"
+  },
+  {
+   "fieldname": "weekly_duties",
+   "label": "有日期的培训和凭证计划",
+   "fieldtype": "Table",
+   "options": "Tongjianyun Weekly Duty",
+   "description": "按计划登记具体日期、培训对象与主题，或会计凭证业务依据编号。归档时逐项核对。",
+   "allow_on_submit": 1
   }
  ],
  "show_title_field_in_link": 1
