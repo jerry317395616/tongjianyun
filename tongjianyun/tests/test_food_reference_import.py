@@ -73,6 +73,9 @@ def installed_profiles():
     assert line["profile"] == carrot_profile and Decimal(line["grams"]) == 40
     assert Decimal(line["amounts"]["energy"]) == Decimal("16.4")
     assert Decimal(line["amounts"]["protein"]) == Decimal("0.372")
+    assert Decimal(line["amounts"]["vitamin_a"]) == 334  # 835 µg RAE per 100 g
+    assert Decimal(line["amounts"]["cholesterol"]) == 0
+    assert "vitamin_e" not in line["amounts"]  # Alpha-tocopherol alone does not give total vitamin E.
     return identities
 
 
