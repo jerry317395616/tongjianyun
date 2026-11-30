@@ -1,9 +1,10 @@
 .tjy-login {
-  --tjy-ink: #102c23;
-  --tjy-green: #076b50;
-  --tjy-border: #9da6a1;
+  --tjy-ink: #233b31;
+  --tjy-green: #21694f;
+  --tjy-border: #a3b0a8;
+  --tjy-field: #fcfdfb;
   display: grid;
-  grid-template-columns: 53.6% minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100svh;
   background: #fff;
@@ -13,13 +14,15 @@
 }
 
 .tjy-login__scene {
-  padding: clamp(28px, 2.9vw, 56px) clamp(32px, 3.35vw, 72px);
   background-color: #eadcc6;
 }
 
 @media (min-width: 801px) {
   .tjy-login__scene {
-    background-image: url("../images/login-classroom.webp");
+    margin: 20px 0 20px 20px;
+    padding: 28px;
+    border-radius: 16px;
+    background-image: linear-gradient(135deg, rgb(255 249 237 / 15%), transparent 48%), url("../images/login-classroom.webp");
     background-size: cover;
     background-position: center;
   }
@@ -28,15 +31,15 @@
 .tjy-login__brand {
   display: inline-flex;
   align-items: center;
-  gap: clamp(12px, 1.1vw, 20px);
+  gap: 10px;
   color: #0c332e;
-  font-size: clamp(28px, 2.75vw, 52px);
-  font-weight: 720;
-  line-height: 1.1;
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1.2;
   letter-spacing: .025em;
 }
 .tjy-login__brand img {
-  width: clamp(44px, 4.35vw, 80px);
+  width: 38px;
   height: auto;
 }
 
@@ -44,9 +47,9 @@
   min-width: 0;
   display: grid;
   place-items: center;
-  padding: clamp(32px, 4vw, 76px);
+  padding: 40px clamp(28px, 4vw, 64px);
 }
-.tjy-login__forms { width: min(100%, max(330px, 31.3vw), 560px); }
+.tjy-login__forms { width: min(100%, 360px); }
 .tjy-login__forms section { padding: 0; margin: 0; }
 
 .tjy-login .login-content.page-card {
@@ -59,7 +62,7 @@
   border-radius: 0;
   box-shadow: none;
   background: #fff;
-  gap: clamp(24px, 2.6vw, 44px);
+  gap: 30px;
 }
 .tjy-login .page-card-head { padding: 0; margin: 0; }
 .tjy-login .page-card-head .app-logo,
@@ -69,45 +72,51 @@
 .tjy-login .page-card-head h1,
 .tjy-login .page-card-head h4 {
   margin: 0;
-  font-size: clamp(32px, 3.75vw, 68px);
-  font-weight: 720;
-  line-height: 1.2;
-  letter-spacing: -.025em;
-  color: #10281c;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -.02em;
+  color: var(--tjy-ink);
 }
 .tjy-login .page-card-head .page-card-subtitle { line-height: 1.6; color: #52615b; }
-.tjy-login .form-signin { gap: clamp(24px, 2.65vw, 46px); }
-.tjy-login .page-card-body { gap: clamp(24px, 2.2vw, 38px); }
+.tjy-login .form-signin { gap: 24px; }
+.tjy-login .page-card-body { gap: 20px; }
 .tjy-login .page-card-body label {
-  font-size: clamp(16px, 1.38vw, 24px);
-  font-weight: 600;
-  line-height: 1.45;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 22px;
   color: var(--tjy-ink);
 }
 .tjy-login .page-card .page-card-body input.form-control {
   width: 100%;
-  height: clamp(48px, 3.9vw, 66px);
+  height: 44px;
   border: 1px solid var(--tjy-border);
   border-radius: 7px;
-  background: #fff;
+  background: var(--tjy-field);
   color: var(--tjy-ink);
-  padding: 0 clamp(14px, 1.2vw, 22px);
+  padding: 0 13px;
   font: inherit;
-  font-size: clamp(16px, 1.3vw, 22px);
+  font-size: 15px;
   box-shadow: none;
 }
 .tjy-login .page-card .page-card-body input::placeholder { color: #717874; opacity: 1; }
-.tjy-login .page-card .page-card-body input:focus {
-  outline: 2px solid #227e67;
-  outline-offset: 2px;
+.tjy-login .page-card .page-card-body input.form-control:focus {
+  border-color: var(--tjy-green);
+  outline: 2px solid var(--tjy-green);
+  outline-offset: -2px;
+}
+.tjy-login .page-card .page-card-body input.form-control:is(:autofill, :-webkit-autofill) {
+  box-shadow: inset 0 0 0 100px var(--tjy-field);
+  -webkit-text-fill-color: var(--tjy-ink);
+  caret-color: var(--tjy-ink);
 }
 .tjy-login .page-card .page-card-body .password-field input { padding-inline-end: 52px; }
 .tjy-login .page-card .password-field .toggle-password {
   width: 44px;
   height: 44px;
-  padding: 11px;
-  inset-inline-end: 5px;
-  color: var(--tjy-ink);
+  padding: 13px;
+  inset-inline-end: 2px;
+  color: #5d7066;
   stroke: currentColor;
 }
 .tjy-login .form-login .form-group:has(a[href="#forgot"]) { position: relative; }
@@ -120,21 +129,33 @@
   margin: 0;
 }
 .tjy-login a { color: #07654f; }
-.tjy-login a[href="#forgot"] { font-size: clamp(14px, 1.18vw, 20px); font-weight: 600; }
+.tjy-login a[href="#forgot"] { font-size: 13px; line-height: 22px; font-weight: 500; }
 .tjy-login a:hover { text-decoration: underline; }
 .tjy-login :is(a, button, [role="button"]):focus-visible { outline: 2px solid #227e67; outline-offset: 3px; }
 .tjy-login .page-card .es-button[data-variant="solid"] {
-  min-height: clamp(50px, 4.15vw, 72px);
+  min-height: 44px;
   border: 0;
   border-radius: 7px;
   background: var(--tjy-green);
   color: #fff;
-  font-size: clamp(18px, 1.6vw, 27px);
-  font-weight: 650;
+  font-size: 15px;
+  font-weight: 600;
 }
 .tjy-login .page-card .es-button[data-variant="solid"]:hover:not(:disabled) { background: #075740; }
 .tjy-login .page-card .es-button:disabled { opacity: .52; cursor: not-allowed; }
 .tjy-login .btn-login-option { min-height: 40px; }
+.tjy-login .form-login .es-button.btn-login-with-email-link {
+  align-self: center;
+  width: auto;
+  min-height: 40px;
+  padding: 0 12px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #52675d;
+  font-size: 13px;
+  font-weight: 400;
+}
 .tjy-login .login-content .page-card-body.invalid input.form-control,
 .tjy-login .login-content .form-group.invalid input.form-control {
   border-color: #b13c39;
@@ -143,11 +164,12 @@
 
 @media (max-width: 800px) {
   .tjy-login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .tjy-login__scene { background: #fff; padding: 28px clamp(24px, 6vw, 48px) 0; }
-  .tjy-login__brand { font-size: 24px; gap: 10px; }
-  .tjy-login__brand img { width: 40px; }
-  .tjy-login__panel { align-items: start; padding: clamp(40px, 12vh, 100px) 24px 40px; }
-  .tjy-login__forms { width: min(100%, 420px); }
+  .tjy-login__scene { background: #fff; padding: 24px clamp(24px, 6vw, 48px) 0; }
+  .tjy-login__brand { font-size: 20px; gap: 9px; }
+  .tjy-login__brand img { width: 32px; }
+  .tjy-login__panel { align-items: start; padding: clamp(40px, 9vh, 76px) 24px 40px; }
+  .tjy-login .page-card-head :is(h1, h4) { font-size: 28px; }
+  .tjy-login .page-card .page-card-body input.form-control { font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
