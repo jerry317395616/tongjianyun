@@ -37,46 +37,54 @@ def test_pilot_includes_each_food_group_and_unambiguous_source_ids():
 
 
 def installed_profiles():
-    """Read actual installed Items and submitted profiles before and after migration."""
+    """Check all NLC identities and a recipe on the freshly installed disposable site."""
+    import hashlib
+
     import frappe
 
     from tongjianyun.food_nutrition import MATCHED, PROFILE, STATUS, approved_profiles, nutrient_values
+    from tongjianyun.food_reference_import import REFERENCE_FIELD
     from tongjianyun.ingredient_library import MARKER
+    from tongjianyun.nlc_food_catalog import load_catalog
     from tongjianyun.recipe_nutrition import _calculate
     from tongjianyun.standard_recipes import NET_QTY
 
-    pack = _pack()
-    identities = {}
+    pack = load_catalog()
+    records = frappe.get_all(
+        "Item", filters={REFERENCE_FIELD: ["like", "nlc:%"]},
+        fields=["name", "item_name", "item_group", "image", MARKER, STATUS, REFERENCE_FIELD],
+    )
+    items = {item.get(REFERENCE_FIELD): item for item in records}
+    assert len(items) == len(records) == len(pack["foods"]) == 1356
+    codes = [item.name for item in records]
+    profiles = approved_profiles(codes)
+    assert len(profiles) == frappe.db.count(PROFILE, {"item_code": ["in", codes]}) == len(items)
+    identities = []
     for food in pack["foods"]:
-        reference = "usda-fdc:" + food["id"]
-        records = frappe.get_all("Item", filters={"custom_tjy_food_reference": reference},
-                                 fields=["name", "item_group", MARKER, STATUS])
-        assert len(records) == 1, (reference, records)
-        item = records[0]
-        assert item.get(MARKER) and item.get(STATUS) == MATCHED
-        assert item.item_group == food["subcategory"]
-        profile = approved_profiles([item.name])[item.name]
-        assert frappe.db.count(PROFILE, {"item_code": item.name}) == 1
+        item = items[f"nlc:{food['id']}"]
+        assert item.item_name == food["name"] and item.get(MARKER) and item.get(STATUS) == MATCHED
+        assert item.image == food["image"], item.name
+        profile = profiles[item.name]
         assert food["source_url"] in profile.source_reference
-        version, raw = frappe.db.get_value(PROFILE, profile.name, ["reference_version", "source_nutrients"])
-        assert version == pack["version"] and json.loads(raw) == food["source_nutrients"]
         assert nutrient_values(profile) == {
             key: Decimal(str(value)) for key, value in food["nutrients"].items() if value is not None
-        }, reference
-        identities[food["id"]] = [item.name, profile.name]
+        }, food["id"]
+        identities.append((item.name, item.image, profile.name))
 
-    # USDA SR Legacy raw carrot, 41 kcal and 0.93 g protein per 100 g.
-    # Gross weight is 0.100 kg, edible weight 0.080 kg, divided between two servings.
-    carrot, carrot_profile = identities["170393"]
-    row = frappe._dict(item_code=carrot, uom="kg", qty="0.100", serving=Decimal(2), **{NET_QTY: "0.080"})
+    # Two entries called 煎饼 have different source numbers. Both belong in the library.
+    assert items["nlc:1202"].item_name == items["nlc:1222"].item_name
+    assert items["nlc:1202"].name != items["nlc:1222"].name
+    for source_id in ("1571", "1613"):
+        assert items[f"nlc:{source_id}"].item_group == "未分亚类（官网其它）"
+
+    # NLC millet has 9 g protein per 100 g edible. Two servings share 80 g net.
+    millet = items["nlc:301"]
+    row = frappe._dict(item_code=millet.name, uom="kg", qty="0.100", serving=Decimal(2), **{NET_QTY: "0.080"})
     line = _calculate({"fixture": [row]})["fixture"][0]
-    assert line["profile"] == carrot_profile and Decimal(line["grams"]) == 40
-    assert Decimal(line["amounts"]["energy"]) == Decimal("16.4")
-    assert Decimal(line["amounts"]["protein"]) == Decimal("0.372")
-    assert Decimal(line["amounts"]["vitamin_a"]) == 334  # 835 µg RAE per 100 g
-    assert Decimal(line["amounts"]["cholesterol"]) == 0
-    assert "vitamin_e" not in line["amounts"]  # Alpha-tocopherol alone does not give total vitamin E.
-    return identities
+    assert line["profile"] == profiles[millet.name].name and Decimal(line["grams"]) == 40
+    assert Decimal(line["amounts"]["protein"]) == Decimal("3.6")
+    assert "vitamin_a" not in line["amounts"]  # The source does not specify RAE.
+    return hashlib.sha256(json.dumps(sorted(identities)).encode()).hexdigest()
 
 
 def verify_upgrade_conflicts():
@@ -85,9 +93,11 @@ def verify_upgrade_conflicts():
 
     from tongjianyun.demo import _require_demo
     from tongjianyun.food_nutrition import PROFILE, approved_profiles
-    from tongjianyun.food_reference_import import _import_pack
+    from tongjianyun.food_reference_import import _import_pack, install_usda_pilot
 
     _require_demo()
+    # The legacy pilot is now opt-in. Exercise its pre-existing upgrade contract.
+    install_usda_pilot()
     pack = _pack()
     food = pack["foods"][0]
     ref = "usda-fdc:" + food["id"]

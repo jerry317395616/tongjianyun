@@ -19,7 +19,15 @@ def load_reference_pack():
 
 
 def install_reference_foods():
-    """Bench entry point. Reuse the install/migrate transaction and report local conflicts."""
+    """Install the bundled Chinese reference catalogue in the caller's transaction."""
+    from tongjianyun.nlc_food_catalog import import_catalog
+
+    frappe.only_for("System Manager")
+    return import_catalog()
+
+
+def install_usda_pilot():
+    """Explicitly import the original five-food USDA pilot."""
     frappe.only_for("System Manager")
     return _import_pack(load_reference_pack())
 
