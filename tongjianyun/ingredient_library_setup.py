@@ -70,6 +70,8 @@ def ensure_food_masters(_args=None):
     if not root:
         root = _initial_item_group_root()
         if not root:
+            if frappe.db.get_single_value("System Settings", "setup_complete"):
+                frappe.throw("物料组缺少有效的根分组，请修复物料组树后重新执行站点迁移。")
             return
     create_food_groups(root)
     for group in sorted(CLASSIFIED_GROUPS | {DEFAULT_DISH_GROUP}):
