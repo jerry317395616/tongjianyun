@@ -1,0 +1,29 @@
+{% extends "frappe/www/login.html" %}
+
+{% block head_include %}
+{{ super() }}
+<link rel="stylesheet" href="/assets/tongjianyun/css/login.css">
+{% endblock %}
+
+{% block content %}
+<main class="tjy-login">
+  <div class="tjy-login__scene">
+    <div class="tjy-login__brand">
+      <img src="{{ logo | e }}" width="60" height="60" alt="">
+      <span>{{ app_name | e }}</span>
+    </div>
+  </div>
+  <div class="tjy-login__panel">
+    <div class="tjy-login__forms" data-heading="{{ title | e }}"
+        data-submit="{{ _('Login') | e }}" data-password="{{ password_placeholder | e }}"
+        data-show="{{ show_password_label | e }}" data-hide="{{ hide_password_label | e }}">
+      {{ self.page_content() }}
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block script %}
+{{ super() }}
+<script src="/assets/tongjianyun/js/login_presentation.js"></script>
+{% endblock %}
