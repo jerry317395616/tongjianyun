@@ -99,7 +99,7 @@ def _editor_record(name):
     profile = frappe.get_doc(PROFILE, name)
     profile.check_permission("read")
     profile.apply_fieldlevel_read_permissions()
-    return {"name": profile.name, "modified": str(profile.modified),
+    return {"name": profile.name, "modified": str(profile.modified), "source_reference": profile.get(SOURCE_REFERENCE),
             "writable": profile.docstatus == 0 and profile.has_permission("write"),
             "values": {fieldname: profile.get(fieldname) for fieldname in EDITOR_FIELDS}}
 

@@ -10,6 +10,7 @@ from tongjianyun.canteen_ops.navigation import install_navigation
 from tongjianyun.dish_library import DEFAULT_DISH_GROUP
 from tongjianyun.food_group_catalog import create_food_groups
 from tongjianyun.food_nutrition import MISSING, STATUS
+from tongjianyun.food_reference_import import REFERENCE_FIELD, install_reference_foods
 from tongjianyun.ingredient_library import ALIASES, CLASSIFIED_GROUPS, LAYOUT, MARKER
 from tongjianyun.standard_recipe_setup import DISH_LAYOUT_FIELDS, DISH_OPTIONS, MODULE, _save_layout
 
@@ -18,6 +19,8 @@ FIELDS = [
      "default": "0", "hidden": 1, "no_copy": 1},
     {"fieldname": ALIASES, "label": "食材别名", "fieldtype": "Small Text", "insert_after": MARKER,
      "depends_on": f"eval:doc.{MARKER}", "description": "每行一个名称，菜谱选材时可按别名查找。"},
+    {"fieldname": REFERENCE_FIELD, "label": "内置食材来源编号", "fieldtype": "Data", "insert_after": ALIASES,
+     "unique": 1, "read_only": 1, "no_copy": 1, "depends_on": f"eval:doc.{REFERENCE_FIELD}"},
 ]
 OVERVIEW = "custom_tjy_ing_overview"
 CLASSIFICATION_COLUMN = "custom_tjy_ing_classification_column"
@@ -57,8 +60,8 @@ ADVANCED_SWITCHES = ("is_purchase_item", "is_sales_item", "allow_alternative_ite
 def install():
     frappe.only_for("System Manager")
     create_custom_fields({"Item": [dict(field, module="Tongjianyun") for field in FIELDS]})
-    ensure_food_masters()
     _install_layout()
+    ensure_food_masters()
     frappe.db.set_value("Item", {MARKER: 1, STATUS: ["is", "not set"]}, STATUS, MISSING, update_modified=False)
     install_navigation(MODULE, json.dumps(DISH_OPTIONS, ensure_ascii=False))
     frappe.clear_cache()
@@ -81,6 +84,9 @@ def ensure_food_masters(_args=None):
     if not frappe.db.exists("UOM", "份"):
         frappe.get_doc({"doctype": "UOM", "uom_name": "份",
                         "enabled": 1, "must_be_whole_number": 1}).insert()
+    result = install_reference_foods()
+    if result["review"]:
+        frappe.logger("tongjianyun", allow_site=True).warning("内置食材待核对：%s", result["review"])
 
 
 def _initial_item_group_root():

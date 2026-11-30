@@ -134,7 +134,7 @@
 			await frappe.require("/assets/tongjianyun/css/standard_ingredient_profile.css?v=profile-1.css");
 			if (frm.doc === doc) renderProfile(frm);
 
-			await frappe.require("/assets/tongjianyun/js/ingredient_nutrition.js?v=profile-status-1.js");
+			await frappe.require("/assets/tongjianyun/js/ingredient_nutrition.js?v=reference-source-1.js");
 			if (frm.doc === doc && frm.doctype_layout?.name === layoutName) return frappe.tjy_ingredient_nutrition(frm);
 		},
 		item_name: renderProfile,

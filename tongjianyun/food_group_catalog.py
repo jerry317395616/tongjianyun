@@ -26,9 +26,13 @@ FOOD_GROUPS = {
     "调味品类": ("酱油", "醋", "酱", "腐乳", "咸菜类", "辛香料", "盐、味精及其它"),
 }
 
-# Item Group document names must be unique across the ERPNext tree.
+def catalog_leaf_name(parent, label):
+    # Item Group document names must be unique across the ERPNext tree.
+    return f"其它（{parent}）" if label == "其它" else label
+
+
 LEAF_PARENTS = {
-    (f"其它（{parent}）" if label == "其它" else label): parent
+    catalog_leaf_name(parent, label): parent
     for parent, children in FOOD_GROUPS.items() for label in children
 }
 CATALOG_LEAVES = tuple(LEAF_PARENTS)

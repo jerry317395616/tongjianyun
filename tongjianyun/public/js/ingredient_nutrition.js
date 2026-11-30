@@ -49,6 +49,9 @@
                 type: "button", class: "btn btn-sm mr-2 " + (primary ? "btn-primary" : "btn-default"),
             }).text(label).on("click", action).appendTo($actions);
 
+            if (record?.source_reference && !revise) {
+                $("<p>", {class: "text-muted small mb-2"}).text(record.source_reference).appendTo($content);
+            }
             const group = new frappe.ui.FieldGroup({
                 body: $("<div>", {class: "tjy-ingredient-nutrition-form"}).appendTo($content),
                 fields: ingredientFields(editable), no_submit_on_enter: true,
