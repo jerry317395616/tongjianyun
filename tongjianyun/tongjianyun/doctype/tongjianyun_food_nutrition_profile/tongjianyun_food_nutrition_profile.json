@@ -37,6 +37,9 @@
   "carotene",
   "source_section",
   "source_reference",
+  "reference_version",
+  "original_nutrients_section",
+  "source_nutrients",
   "review_section",
   "approved_at",
   "approved_by"
@@ -180,6 +183,29 @@
    "label": "来源依据",
    "fieldtype": "Small Text",
    "description": "填写参考资料、标签或检测依据。可在档案上附原始凭证；提交审核前请填写。"
+  },
+  {
+   "fieldname": "reference_version",
+   "label": "内置数据版本",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.reference_version"
+  },
+  {
+   "fieldname": "original_nutrients_section",
+   "label": "来源中的全部营养指标",
+   "fieldtype": "Section Break",
+   "collapsible": 1,
+   "depends_on": "eval:doc.source_nutrients"
+  },
+  {
+   "fieldname": "source_nutrients",
+   "label": "原始指标、数值及单位（每 100 克可食部）",
+   "fieldtype": "Code",
+   "options": "JSON",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "review_section",

@@ -33,12 +33,19 @@ bench new-site "$site" --db-host 127.0.0.1 --db-port "$db_port" \
   --db-root-password "$TJY_DB_PASSWORD" --admin-password "$(openssl rand -hex 20)"
 bench --site "$site" install-app erpnext education tongjianyun
 check_food_groups
+food_before="$(bench --site "$site" execute tongjianyun.tests.test_food_reference_import.installed_profiles)"
 bench --site "$site" set-config tongjianyun_demo 1 --parse
 bench --site "$site" execute tongjianyun.demo.seed
 before="$(bench --site "$site" execute tongjianyun.demo.verify)"
 printf '%s\n' "$before"
 bench --site "$site" migrate
 check_food_groups
+food_after="$(bench --site "$site" execute tongjianyun.tests.test_food_reference_import.installed_profiles)"
+if [[ "$food_before" != "$food_after" ]]; then
+  echo "Migration changed the installed ingredient or nutrition profile identities." >&2
+  exit 1
+fi
+bench --site "$site" execute tongjianyun.tests.test_food_reference_import.verify_upgrade_conflicts
 bench --site "$site" execute tongjianyun.demo.seed
 after="$(bench --site "$site" execute tongjianyun.demo.verify)"
 printf '%s\n' "$after"
