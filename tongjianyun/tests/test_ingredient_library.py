@@ -19,6 +19,7 @@ class IngredientLibraryTests(unittest.TestCase):
         self.frappe.has_permission = Mock()
         catalog = ModuleType("tongjianyun.food_group_catalog")
         catalog.available_catalog_leaves = Mock(return_value=())
+        catalog.available_supplemental_leaf = Mock(return_value=None)
         with patch.dict(sys.modules, {
             "frappe": self.frappe,
             "erpnext.stock.doctype.item.item": item_module,
@@ -92,6 +93,9 @@ class IngredientLibraryTests(unittest.TestCase):
     def test_catalog_is_site_scoped_and_recipe_sample_remains_available_only_for_recipes(self):
         library = self.library
         self.assertNotIn("根菜类", library.ingredient_groups())
+        supplemental = "未分亚类（官网其它）"
+        self.assertNotIn(supplemental, library.ingredient_groups())
+        library.available_supplemental_leaf.return_value = supplemental
         library.available_catalog_leaves.return_value = ("根菜类",)
         self.frappe.get_list = Mock(return_value=[("根菜类", "蔬菜类及制品")])
         self.assertEqual(library.ingredient_group_query("Item Group", "蔬菜", "name", 5, 10),
@@ -99,7 +103,7 @@ class IngredientLibraryTests(unittest.TestCase):
         options = self.frappe.get_list.call_args.kwargs
         self.assertEqual(options["filters"]["is_group"], 0)
         groups = set(options["filters"]["name"][1])
-        self.assertEqual(groups, library.CLASSIFIED_GROUPS | {"根菜类"})
+        self.assertEqual(groups, library.CLASSIFIED_GROUPS | {"根菜类", supplemental})
         self.assertEqual(set(library.ingredient_groups(include_sample=True)), groups | {"食谱样例食材"})
         self.assertEqual((options["limit_start"], options["limit_page_length"]), (5, 10))
 
