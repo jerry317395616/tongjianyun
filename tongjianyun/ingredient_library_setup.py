@@ -8,6 +8,7 @@ from frappe.utils.nestedset import rebuild_tree
 
 from tongjianyun.canteen_ops.navigation import install_navigation
 from tongjianyun.dish_library import DEFAULT_DISH_GROUP
+from tongjianyun.food_group_catalog import create_food_groups
 from tongjianyun.food_nutrition import MISSING, STATUS
 from tongjianyun.ingredient_library import ALIASES, CLASSIFIED_GROUPS, LAYOUT, MARKER
 from tongjianyun.standard_recipe_setup import DISH_LAYOUT_FIELDS, DISH_OPTIONS, MODULE, _save_layout
@@ -69,7 +70,10 @@ def ensure_food_masters(_args=None):
     if not root:
         root = _initial_item_group_root()
         if not root:
+            if frappe.db.get_single_value("System Settings", "setup_complete"):
+                frappe.throw("物料组缺少有效的根分组，请修复物料组树后重新执行站点迁移。")
             return
+    create_food_groups(root)
     for group in sorted(CLASSIFIED_GROUPS | {DEFAULT_DISH_GROUP}):
         if not frappe.db.exists("Item Group", group):
             frappe.get_doc({"doctype": "Item Group", "item_group_name": group,

@@ -16,17 +16,29 @@ bench() {
   "$bench_root/env/bin/python" -m frappe.utils.bench_helper frappe "$@"
 }
 
+check_food_groups() {
+  bench --site "$site" execute tongjianyun.food_group_catalog.available_catalog_leaves |
+    "$bench_root/env/bin/python" -c '
+import json, sys
+from tongjianyun.food_group_catalog import CATALOG_LEAVES
+if tuple(json.load(sys.stdin)) != CATALOG_LEAVES:
+    sys.exit("The installed item groups do not match the packaged food catalog.")
+'
+}
+
 bench set-config -g redis_cache "$redis_url"
 bench set-config -g redis_queue "$redis_url"
 bench set-config -g redis_socketio "$redis_url"
 bench new-site "$site" --db-host 127.0.0.1 --db-port "$db_port" \
   --db-root-password "$TJY_DB_PASSWORD" --admin-password "$(openssl rand -hex 20)"
 bench --site "$site" install-app erpnext education tongjianyun
+check_food_groups
 bench --site "$site" set-config tongjianyun_demo 1 --parse
 bench --site "$site" execute tongjianyun.demo.seed
 before="$(bench --site "$site" execute tongjianyun.demo.verify)"
 printf '%s\n' "$before"
 bench --site "$site" migrate
+check_food_groups
 bench --site "$site" execute tongjianyun.demo.seed
 after="$(bench --site "$site" execute tongjianyun.demo.verify)"
 printf '%s\n' "$after"

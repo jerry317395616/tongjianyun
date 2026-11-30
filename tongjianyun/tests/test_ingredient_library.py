@@ -15,11 +15,15 @@ class IngredientLibraryTests(unittest.TestCase):
         standard_recipes.MARKER = "recipe"
         self.frappe = ModuleType("frappe")
         self.frappe.whitelist = lambda **kwargs: lambda fn: fn
+        self.frappe.validate_and_sanitize_search_inputs = lambda fn: fn
         self.frappe.has_permission = Mock()
+        catalog = ModuleType("tongjianyun.food_group_catalog")
+        catalog.available_catalog_leaves = Mock(return_value=())
         with patch.dict(sys.modules, {
             "frappe": self.frappe,
             "erpnext.stock.doctype.item.item": item_module,
             "tongjianyun.standard_recipes": standard_recipes,
+            "tongjianyun.food_group_catalog": catalog,
         }):
             spec = importlib.util.spec_from_file_location(
                 "ingredient_library_test", Path(__file__).parents[1] / "ingredient_library.py",
@@ -76,6 +80,28 @@ class IngredientLibraryTests(unittest.TestCase):
         library.validate_ingredient(doc)
         self.assertEqual(doc.item_name, "胡萝卜")
         self.assertEqual(doc.item_code, code)
+
+        self.library.available_catalog_leaves.return_value = ("根菜类",)
+        doc.item_group = "根菜类"
+        library.validate_ingredient(doc)
+        for group in ("蔬菜类及制品", "食谱样例食材"):
+            doc.item_group = group
+            with self.subTest(group=group), self.assertRaises(ValueError):
+                library.validate_ingredient(doc)
+
+    def test_catalog_is_site_scoped_and_recipe_sample_remains_available_only_for_recipes(self):
+        library = self.library
+        self.assertNotIn("根菜类", library.ingredient_groups())
+        library.available_catalog_leaves.return_value = ("根菜类",)
+        self.frappe.get_list = Mock(return_value=[("根菜类", "蔬菜类及制品")])
+        self.assertEqual(library.ingredient_group_query("Item Group", "蔬菜", "name", 5, 10),
+                         [("根菜类", "蔬菜类及制品")])
+        options = self.frappe.get_list.call_args.kwargs
+        self.assertEqual(options["filters"]["is_group"], 0)
+        groups = set(options["filters"]["name"][1])
+        self.assertEqual(groups, library.CLASSIFIED_GROUPS | {"根菜类"})
+        self.assertEqual(set(library.ingredient_groups(include_sample=True)), groups | {"食谱样例食材"})
+        self.assertEqual((options["limit_start"], options["limit_page_length"]), (5, 10))
 
     def test_conversion_uses_explicit_package_factor_and_native_mass_factor(self):
         library = self.library

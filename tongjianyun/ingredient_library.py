@@ -7,6 +7,7 @@ from uuid import uuid4
 import frappe
 from erpnext.stock.doctype.item.item import get_uom_conv_factor
 
+from tongjianyun.food_group_catalog import available_catalog_leaves
 from tongjianyun.standard_recipes import DISH, MARKER as RECIPE
 
 MARKER = "custom_tjy_standard_ingredient"
@@ -39,6 +40,23 @@ def _new_item_code():
     return f"TJY-AUTO-{uuid4().hex[:20].upper()}"
 
 
+def ingredient_groups(*, include_sample=False):
+    legacy = INGREDIENT_GROUPS if include_sample else INGREDIENT_GROUPS[:-1]
+    return tuple(dict.fromkeys((*legacy, *available_catalog_leaves())))
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def ingredient_group_query(doctype, txt, searchfield, start, page_len, filters=None):
+    if doctype != "Item Group":
+        return []
+    return frappe.get_list("Item Group",
+        filters={"is_group": 0, "name": ["in", ingredient_groups()]},
+        or_filters=[["name", "like", f"%{txt}%"], ["parent_item_group", "like", f"%{txt}%"]],
+        fields=["name", "parent_item_group"], order_by="lft asc",
+        limit_start=start, limit_page_length=page_len, as_list=True)
+
+
 @frappe.whitelist(methods=["GET"])
 def new_ingredient_code():
     frappe.has_permission("Item", "create", throw=True)
@@ -60,8 +78,9 @@ def validate_ingredient(doc, method=None):
         if not name or name == (doc.item_code or "").strip():
             frappe.throw("请填写标准食材名称。")
         doc.item_name = name
-        if doc.item_group not in CLASSIFIED_GROUPS:
-            frappe.throw("请选择粮油及主食、蔬菜、水果、肉禽水产、蛋奶及豆制品、干货或调味品物料组。")
+    if doc.is_new() or doc.has_value_changed("item_group"):
+        if doc.item_group not in CLASSIFIED_GROUPS and doc.item_group not in available_catalog_leaves():
+            frappe.throw("请在食材分类中选择可用于标准食材的明细分类。")
     aliases = aliases_for(doc.get(ALIASES))
     aliases.pop(name_key(doc.item_name), None)
     doc.set(ALIASES, "\n".join(aliases.values()))
@@ -72,7 +91,7 @@ def enroll_items(codes):
         return 0
     names = frappe.get_all("Item", filters={
         "name": ["in", sorted(set(codes))], "disabled": 0, DISH: 0, "is_fixed_asset": 0,
-        "include_item_in_manufacturing": 1, "item_group": ["in", INGREDIENT_GROUPS], MARKER: 0,
+        "include_item_in_manufacturing": 1, "item_group": ["in", ingredient_groups(include_sample=True)], MARKER: 0,
     }, pluck="name")
     if names:
         frappe.db.set_value("Item", {"name": ["in", names], MARKER: 0}, MARKER, 1, update_modified=False)

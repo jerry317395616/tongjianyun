@@ -15,7 +15,7 @@ from tongjianyun.dish_library import (
     _visible,
 )
 from tongjianyun.ingredient_library import (
-    ALIASES, INGREDIENT_GROUPS, MARKER as INGREDIENT, configured_conversion, conversion_rows,
+    ALIASES, MARKER as INGREDIENT, configured_conversion, conversion_rows, ingredient_groups,
 )
 from tongjianyun.standard_recipes import CATEGORY, DISH, DISH_CATEGORY, DRAFT, MARKER, NET_QTY, STATE
 
@@ -30,7 +30,7 @@ def ingredient_query(
 
     if doctype != "Item":
         return []
-    ingredient_filters = {**(filters or {}), "item_group": ["in", INGREDIENT_GROUPS], DISH: 0}
+    ingredient_filters = {**(filters or {}), "item_group": ["in", ingredient_groups(include_sample=True)], DISH: 0}
     if not txt:
         matches = item_query(doctype, txt, searchfield, start, page_len, ingredient_filters)
         return [(code, item_name or code) for code, item_name, *_ in matches]
@@ -110,8 +110,9 @@ def save_ingredients(dish: str, company: str, ingredients: str, recipe: str | No
     bom = source if editing_draft else _first_or_revised_bom(item, company, source)
     existing = {row.name: child for row, child in zip(source.items, bom.items, strict=True)} if source else {}
     bom.set("items", [])
+    allowed_groups = set(ingredient_groups(include_sample=True))
     for index, values in enumerate(rows, start=1):
-        _apply_ingredient(bom, existing, values, index)
+        _apply_ingredient(bom, existing, values, index, allowed_groups)
     if editing_draft:
         bom.save()
     else:
@@ -157,7 +158,7 @@ def _quantity(value, index, label):
     frappe.throw(f"第 {index} 行的{label}须为有效数字。")
 
 
-def _apply_ingredient(bom, existing, values, index):
+def _apply_ingredient(bom, existing, values, index, allowed_groups):
     row_id = values.get("row")
     if row_id and (not isinstance(row_id, str) or row_id not in existing):
         frappe.throw(f"第 {index} 行食材已变更，请重新加载配方。")
@@ -178,7 +179,7 @@ def _apply_ingredient(bom, existing, values, index):
 
     factor = float(row.conversion_factor or 0) if row and row.uom == unit else 0
     if factor <= 0:
-        factor = _checked_factor(code, unit, index, is_new=row is None)
+        factor = _checked_factor(code, unit, index, is_new=row is None, allowed_groups=allowed_groups)
     stock_qty = gross * factor
     if not isfinite(stock_qty):
         frappe.throw(f"第 {index} 行换算后的食材用量超出允许范围。")
@@ -189,10 +190,10 @@ def _apply_ingredient(bom, existing, values, index):
     line.set(NET_QTY, net)
 
 
-def _checked_factor(code, unit, index, *, is_new):
+def _checked_factor(code, unit, index, *, is_new, allowed_groups):
     item = _visible("Item", code)
     # Keep previously saved components available when editing or revising a recipe.
-    if is_new and (item.get(DISH) or item.item_group not in INGREDIENT_GROUPS):
+    if is_new and (item.get(DISH) or item.item_group not in allowed_groups):
         frappe.throw(f"第 {index} 行须选择食材物料，请核对该物料的物料组。")
     if item.disabled or item.is_fixed_asset or not item.include_item_in_manufacturing:
         frappe.throw(f"第 {index} 行物料无法用于配方。")
