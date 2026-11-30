@@ -7,7 +7,7 @@ from uuid import uuid4
 import frappe
 from erpnext.stock.doctype.item.item import get_uom_conv_factor
 
-from tongjianyun.food_group_catalog import available_catalog_leaves
+from tongjianyun.food_group_catalog import available_catalog_leaves, available_supplemental_leaf
 from tongjianyun.standard_recipes import DISH, MARKER as RECIPE
 
 MARKER = "custom_tjy_standard_ingredient"
@@ -42,7 +42,10 @@ def _new_item_code():
 
 def ingredient_groups(*, include_sample=False):
     legacy = INGREDIENT_GROUPS if include_sample else INGREDIENT_GROUPS[:-1]
-    return tuple(dict.fromkeys((*legacy, *available_catalog_leaves())))
+    groups = dict.fromkeys((*legacy, *available_catalog_leaves()))
+    if leaf := available_supplemental_leaf():
+        groups[leaf] = None
+    return tuple(groups)
 
 
 @frappe.whitelist()
@@ -79,7 +82,7 @@ def validate_ingredient(doc, method=None):
             frappe.throw("请填写标准食材名称。")
         doc.item_name = name
     if doc.is_new() or doc.has_value_changed("item_group"):
-        if doc.item_group not in CLASSIFIED_GROUPS and doc.item_group not in available_catalog_leaves():
+        if doc.item_group not in CLASSIFIED_GROUPS and doc.item_group not in ingredient_groups():
             frappe.throw("请在食材分类中选择可用于标准食材的明细分类。")
     aliases = aliases_for(doc.get(ALIASES))
     aliases.pop(name_key(doc.item_name), None)

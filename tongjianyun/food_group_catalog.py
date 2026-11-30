@@ -1,6 +1,8 @@
 """Food Groups published on https://nlc.chinanutri.cn/fq/ (2026-11-30)."""
 
 CATALOG_ROOT = "标准食材分类"
+SUPPLEMENTAL_GROUP = "其它（官网补充分类）"
+UNCLASSIFIED_LEAF = "未分亚类（官网其它）"
 FOOD_GROUPS = {
     "谷类及制品": ("小麦", "稻米", "玉米", "大麦", "小米、黄米", "其它"),
     "薯类、淀粉及制品": ("薯类", "淀粉类"),
@@ -36,6 +38,14 @@ LEAF_PARENTS = {
     for parent, children in FOOD_GROUPS.items() for label in children
 }
 CATALOG_LEAVES = tuple(LEAF_PARENTS)
+
+
+def available_supplemental_leaf():
+    import frappe
+
+    return frappe.db.get_value("Item Group", {
+        "name": UNCLASSIFIED_LEAF, "parent_item_group": SUPPLEMENTAL_GROUP, "is_group": 0,
+    }, "name")
 
 
 def available_catalog_leaves():
