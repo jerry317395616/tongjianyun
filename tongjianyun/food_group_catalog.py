@@ -48,13 +48,13 @@ def available_catalog_leaves():
     return tuple(name for name in CATALOG_LEAVES if name in present)
 
 
-def create_food_groups():
+def create_food_groups(root=None):
     """Create the official tree on the selected site without moving existing groups."""
     import frappe
     from frappe.utils.nestedset import get_root_of
 
     frappe.only_for("System Manager")
-    root = get_root_of("Item Group")
+    root = root or get_root_of("Item Group")
     if not root:
         frappe.throw("请先完成物料组的初始化。")
     frappe.db.get_value("Item Group", root, "name", for_update=True)
@@ -69,8 +69,12 @@ def create_food_groups():
     ).run(as_dict=True)
     existing_names = {row.name for row in existing}
     for row in existing:
-        if (row.parent_item_group, row.is_group) != nodes[row.name]:
-            frappe.throw(f"已有同名物料组「{row.name}」，请先核对其上级和分组类型。")
+        parent, is_group = nodes[row.name]
+        if (row.parent_item_group, row.is_group) != (parent, is_group):
+            actual = "分组" if row.is_group else "明细"
+            expected = "分组" if is_group else "明细"
+            frappe.throw(f"物料组「{row.name}」已存在，当前上级为「{row.parent_item_group or '无'}」（{actual}），"
+                         f"标准分类要求上级为「{parent}」（{expected}）。请核对后重试。")
 
     for name, (parent, is_group) in nodes.items():
         if name not in existing_names:
