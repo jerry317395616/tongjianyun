@@ -4,6 +4,21 @@
 	const statusField = "custom_tjy_nutrition_status";
 	const icons = { profile: "layers", buying: "shopping-cart", more: "settings" };
 	const states = { "已匹配": "matched", "待审核": "review" };
+	const ingredientGroupQuery = () => ({ query: "tongjianyun.ingredient_library.ingredient_group_query" });
+
+	function configureIngredientGroup(frm) {
+		const field = frm.fields_dict.item_group;
+		if (!field) return;
+		if (frm.doctype_layout?.name === layoutName && frm.doc.custom_tjy_standard_ingredient) {
+			if (field.get_query !== ingredientGroupQuery) {
+				field.tjy_previous_group_query = field.get_query;
+				frm.set_query("item_group", ingredientGroupQuery);
+			}
+		} else if (field.get_query === ingredientGroupQuery) {
+			field.get_query = field.tjy_previous_group_query;
+			delete field.tjy_previous_group_query;
+		}
+	}
 
 	function addIcon($parent, name) {
 		return $("<span>", { class: "tjy-ingredient-icon", "aria-hidden": "true" })
@@ -107,6 +122,7 @@
 			}
 		},
 		async refresh(frm) {
+			configureIngredientGroup(frm);
 			if (frm.doctype_layout?.name !== layoutName) return;
 
 			const code = frm.fields_dict.item_code;
