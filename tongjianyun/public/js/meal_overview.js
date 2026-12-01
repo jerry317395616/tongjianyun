@@ -66,6 +66,17 @@
 	};
 	function reportFacts(title,rows) {
 		if (!rows.length) return [];
+		if (title==="供应商对账与结算") {
+			const billed=rows.filter(row=>present(row.due) && row.settlement_currency);
+			const currencies=unique(billed,"settlement_currency");
+			if (currencies.length===1) {
+				const currency=currencies[0];
+				const standard=/^[a-z]{3}$/i.test(currency);
+				const fmt=new Intl.NumberFormat("zh-CN",standard ? {style:"currency",currency} : {minimumFractionDigits:2,maximumFractionDigits:6});
+				return [["due","发票应付"],["paid","累计已结算"],["outstanding","应付未结"]].map(([key,label])=>
+					metric(label,fmt.format(billed.reduce((total,row)=>total+Number(row[key] || 0),0)),standard ? "" : currency));
+			}
+		}
 		if (title==="食堂收支报表" && unique(rows,"currency").length===1 && rows.every(r=>r.currency && ["income","expense","surplus"].every(k=>present(r[k]) && Number.isFinite(Number(r[k]))))) {
 			const currency=rows[0].currency==="CNY" ? "元" : rows[0].currency;
 			return [["income","确认收入"],["expense","确认费用"],["surplus","收支差额"]].map(([key,label])=>

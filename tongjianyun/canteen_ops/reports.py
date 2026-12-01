@@ -270,12 +270,27 @@ def operations_report(ctx):
     return cols, rows, "食材成本取已核对的库存账变动。同一天有多餐时显示日均单餐成本。"
 
 
+def invoice_settlement(invoice):
+    currency = invoice.party_account_currency or invoice.currency
+    if currency == invoice.currency:
+        total = decimal(invoice.rounded_total or invoice.grand_total)
+    else:
+        total = decimal(invoice.base_rounded_total or invoice.base_grand_total)
+    outstanding = decimal(invoice.outstanding_amount)
+    stage = "已结清" if outstanding <= ZERO else "部分结算" if outstanding < total else "待付"
+    return stage, dict(settlement_currency=currency, due=float(total), outstanding=float(outstanding),
+                       paid=float(total - outstanding))
+
+
 def supplier_accounts(ctx):
-    cols = COMPANY_COLS + [col("supplier", "供应商", "Link", options="Supplier"), col("date", "对账期末", "Date"),
-        col("item_code", "食材", "Link", options="Item"), col("currency", "币种", width=80),
-        col("quantity", "确认数量", "Float"), *currencies(("confirmed", "税前对账金额"), ("due", "发票含税金额"),
-        ("paid", "累计已结算"), ("outstanding", "应付未结")), col("stage", "结算进度", width=150),
-        col("reconciliation", "对账单", "Link", 145, options=STATEMENT)] + SOURCE_COLS
+    cols = [col("supplier", "供应商", "Link", options="Supplier"), col("stage", "结算进度", width=145),
+        col("item_code", "食材", "Link", options="Item"), col("date", "对账期末", "Date"),
+        col("currency", "对账币种", width=85),
+        col("quantity", "确认数量", "Float"), *currencies(("confirmed", "已确认税前金额"), ("deferred", "本单暂缓金额")),
+        col("settlement_currency", "结算币种", width=85),
+        *[col(k, label, "Currency", 130, options="settlement_currency") for k, label in
+          (("due", "发票应付金额"), ("paid", "累计已结算"), ("outstanding", "应付未结"))],
+        col("reconciliation", "对账单", "Link", 145, options=STATEMENT)] + COMPANY_COLS + SOURCE_COLS
     rows, counted = [], set()
     for site in ctx.sites:
         filters = {**ctx.scope(site), "from_date": ("<=", ctx.end), "to_date": (">=", ctx.start), "docstatus": ("<", 2)}
@@ -285,27 +300,29 @@ def supplier_accounts(ctx):
             doc = linked(STATEMENT, entry.name)
             for row in doc.items:
                 line = dict(ctx.scope(site), supplier=doc.supplier, date=doc.to_date, item_code=row.item_code,
-                            currency=doc.currency, confirmed=row.net_value, quantity=row.quantity, reconciliation=doc.name)
+                            currency=doc.currency, reconciliation=doc.name)
+                if doc.docstatus == 1 and not row.disputed:
+                    line.update(confirmed=row.net_value, quantity=row.quantity)
                 if row.disputed:
-                    rows.append(dict(line, stage="争议待处理", **reference(purchasing.RECEIPT, row.purchase_receipt)))
+                    rows.append(dict(line, stage="本单暂缓", deferred=row.net_value, **reference(purchasing.RECEIPT, row.purchase_receipt)))
                     continue
                 invoice = None
                 if readable("Purchase Invoice", row.purchase_invoice):
                     invoice = linked("Purchase Invoice", row.purchase_invoice)
                 if not invoice or invoice.docstatus != 1:
                     status = "待开票" if doc.docstatus else "待确认"
+                    if row.purchase_invoice and not invoice:
+                        status = "发票进度由财务核对"
                     if invoice and invoice.docstatus == 0:
                         status = "发票待审核"
                     rows.append(dict(line, stage=status, **reference(purchasing.RECEIPT, row.purchase_receipt)))
                     continue
-                outstanding = decimal(invoice.outstanding_amount)
-                state = "已结清" if outstanding <= ZERO else "部分结算" if outstanding < decimal(invoice.grand_total) else "待付"
+                state, amounts = invoice_settlement(invoice)
                 if invoice.name not in counted:
                     counted.add(invoice.name)
-                    line.update(due=invoice.grand_total, outstanding=float(outstanding),
-                                paid=float(decimal(invoice.grand_total) - outstanding))
+                    line.update(amounts)
                 rows.append(dict(line, stage=state, source_type="Purchase Invoice", source=invoice.name))
-    return cols, rows, "同一发票的含税和未结金额只展示一次。累计已结算包含已分配的付款、抵扣及贷项。"
+    return cols, rows, "已确认金额取已提交对账单的无争议明细。本单暂缓金额保留原记录，补结计入后续对账单。同一发票的应付、已结及未结金额按往来账户币种展示一次。"
 
 
 def financial_centers(site, ctx):

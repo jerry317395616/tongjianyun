@@ -55,8 +55,8 @@
 		"Employee","Student","Student Batch Name","Supplier","Warehouse","Account","Project","User","Task"]);
 	const mealTimes = new Map([["早餐","morning"],["早点","snack"],["午餐","midday"],["午点","snack"],["晚餐","evening"]]);
 	const reportStates = new Map([
-		...["正常","有效","已日结","已确认","已完成","已过账"].map(s=>[s,"good"]),
-		...["临期","需处理","待确认","待日结","日结依据待核对","待核对"].map(s=>[s,"check"]),
+		...["正常","有效","已日结","已确认","已完成","已过账","已结清"].map(s=>[s,"good"]),
+		...["临期","需处理","待确认","待日结","日结依据待核对","待核对","待付","部分结算","本单暂缓","待开票","发票待审核"].map(s=>[s,"check"]),
 		...["已过期","不合格","已取消","拒收"].map(s=>[s,"risk"]),
 	]);
 	const reports = new Map();

@@ -21,3 +21,6 @@
 @media(max-width:767px) { .tjy-st-panel th,.tjy-st-panel td {padding:8px;} .tjy-st-panel table {min-width:520px;} .tjy-st-panel .st-actions .btn,.tjy-st-panel .st-link {min-height:44px;} }
 .tjy-st-panel th:nth-child(n+2):nth-child(-n+4),.tjy-st-panel td:nth-child(n+2):nth-child(-n+4) { white-space:nowrap; }
 .tjy-st-panel td:last-child small { max-width:24ch; white-space:pre-line; }
+.tjy-pay-summary {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 18px;background:linear-gradient(115deg,var(--card-bg),var(--subtle-fg));border:1px solid var(--border-color);border-radius:12px;color:var(--text-muted);font-size:13px;}
+.tjy-pay-summary strong {display:block;color:var(--text-color);font-size:16px;margin:2px 0;}
+.tjy-pay-summary > div:last-child strong {font-variant-numeric:tabular-nums;color:#215a45;}

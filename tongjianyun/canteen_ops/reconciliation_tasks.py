@@ -85,7 +85,7 @@ def invoice_tasks(q, site):
     if common.restricted_supplier() or not frappe.has_permission(common.STATEMENT, "read"):
         return
     can_register = frappe.has_permission(finance.INVOICE, "create") and frappe.has_permission(common.STATEMENT, "write")
-    if not can_register and not frappe.has_permission(finance.INVOICE, "submit"):
+    if not can_register and not frappe.has_permission(finance.INVOICE, "submit") and not frappe.has_permission("Payment Entry", "read"):
         return
     docs = common.records(common.STATEMENT, {"company": site.company, "canteen": site.name, "docstatus": 1},
                           ["name", "supplier", "policy", "to_date"])
@@ -98,6 +98,9 @@ def invoice_tasks(q, site):
     active = set(frappe.get_all(finance.INVOICE,
         filters={"name": ("in", list(linked)), "docstatus": ("<", 2)}, pluck="name")) if linked else set()
     if active and frappe.has_permission(finance.INVOICE, "read"):
+        from tongjianyun.canteen_ops import supplier_payments
+
+        supplier_payments.add_tasks(q, active, site)
         drafts = common.records(finance.INVOICE, {"name": ("in", list(active)), "docstatus": 0},
                                 ["name", "supplier", "bill_no", "bill_date", "owner"])
         for draft in drafts:

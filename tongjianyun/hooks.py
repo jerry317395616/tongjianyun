@@ -9,8 +9,8 @@ app_description = "幼儿园膳食、采购与食堂管理"
 app_email = "admin@example.com"
 app_license = "mit"
 required_apps = ["erpnext"]
-app_include_js = ["/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261128.2", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261128.work2", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261129.flow1"]
-app_include_css = ["/assets/tongjianyun/css/meal_desk.css?v=20261124.7", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261127.2", "/assets/tongjianyun/css/canteen_delivery.css?v=20261202.arrival", "/assets/tongjianyun/css/canteen_reconciliation.css?v=20261202", "/assets/tongjianyun/css/canteen_receiving.css?v=20261127.manifest1", "/assets/tongjianyun/css/kitchen_day.css?v=20261128.4"]
+app_include_js = ["/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261128.2", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261202.settlement", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261202.settlement"]
+app_include_css = ["/assets/tongjianyun/css/meal_desk.css?v=20261124.7", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261127.2", "/assets/tongjianyun/css/canteen_delivery.css?v=20261202.arrival", "/assets/tongjianyun/css/canteen_reconciliation.css?v=20261202.payment", "/assets/tongjianyun/css/canteen_receiving.css?v=20261127.manifest1", "/assets/tongjianyun/css/kitchen_day.css?v=20261128.4"]
 app_home = "/desk/膳食与食堂"
 app_logo_url = "/assets/tongjianyun/images/tongjianyun-logo-20261029.svg"
 add_to_apps_screen = [{"name": app_name, "title": app_title, "route": app_home, "logo": app_logo_url}]
@@ -34,6 +34,7 @@ setup_wizard_success = "tongjianyun.ingredient_library_setup.ensure_food_masters
 scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders"]}
 doctype_js = {
     "BOM": "public/js/standard_recipes.js",
+    "Payment Entry": "public/js/canteen_payment_entry.js",
     "Item": ["public/js/standard_dishes.js", "public/js/standard_ingredients.js"],
     "Meal Planning Week": ["public/js/meal_portions.js", "public/js/weekly_menu_editor.js",
                            "public/js/canteen_forms.js"],
@@ -113,6 +114,7 @@ doc_events = {
     },
     "Stock Entry": {"before_submit": "tongjianyun.canteen_ops.inventory.check_stock_entry",
                     "before_cancel": "tongjianyun.canteen_ops.inventory.check_cancel"},
+    "Payment Entry": {"onload": "tongjianyun.canteen_ops.supplier_payments.add_report_link"},
     "Purchase Invoice": {"before_submit": ["tongjianyun.canteen_ops.finance.check_invoice",
                                          "tongjianyun.canteen_ops.weekly_settlement.confirm_portions"]},
     "Journal Entry": {"before_submit": "tongjianyun.canteen_ops.finance.check_journal"},
