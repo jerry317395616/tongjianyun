@@ -292,19 +292,19 @@ test("one native DataTable switches recipe versions and editing modes and saves 
 			if (method.endsWith("load_editor")) return { message: company === "甲园" ? {
 				mode: "revision", recipe: "BOM-PUBLISHED", modified: "version-1",
 				ingredients: [{ row: "row-1", item_code: "TOMATO", name: "番茄", gross: 100, net: 85, uom: "克" }],
-			} : { mode: "new", recipe: null, modified: null, ingredients: [] } };
+			} : { mode: "new", recipe: null, modified: null, ingredients: [], age_options: ["3～6岁"], age_editable: true } };
 			if (method.endsWith("save_ingredients")) {
 				if (failSave) {
 					failSave = false;
 					throw new Error("Save rejected");
 				}
-				secondCompanyDraft = { name: "BOM-NEW", state: "草稿", can_edit: true,
+				secondCompanyDraft = { name: "BOM-NEW", state: "草稿", can_edit: true, age: args.age,
 					ingredients: [{ name: "番茄", gross: 100, net: 85, uom: "克" }] };
 				return { message: { recipe: "BOM-NEW" } };
 			}
 			return { message: {
 				company, companies: ["甲园", "乙园"], can_create_recipe: true,
-				current: company === "甲园" ? { name: "BOM-PUBLISHED", ingredients: [
+				current: company === "甲园" ? { name: "BOM-PUBLISHED", age: "4～5岁", ingredients: [
 					{ name: "番茄", gross: 100, net: 85, uom: "克" },
 					{ name: "<食材>", gross: 1, net: null, uom: "克" },
 				] } : null,
@@ -336,6 +336,7 @@ test("one native DataTable switches recipe versions and editing modes and saves 
 	const version = () => wrapper.findAll("<select>").find((select) => select.attributes["aria-label"] === "配方版本");
 	version().val("BOM-PUBLISHED").events.change();
 	const published = visibleTable();
+	assert.equal(wrapper.findAll("<strong>").at(-1).content, "4～5岁");
 	assert.deepEqual(tableData(published), [
 		["番茄", 100, 85, "克"],
 		["<食材>", 1, "—", "克"],
@@ -356,6 +357,9 @@ test("one native DataTable switches recipe versions and editing modes and saves 
 	await click("添加食材");
 	assert.equal(queries.at(-1).method, "tongjianyun.dish_recipe_editor.load_editor");
 	const table = visibleTable();
+	const ageField = wrapper.findAll("<select>").find((select) => select.attributes["aria-label"] === "适用年龄");
+	assert.equal(ageField.val(), "");
+	ageField.val("3～6岁");
 	table.edit(0, 0);
 	const ingredient = controls.at(-1);
 	assert.equal(ingredient.query().query, "tongjianyun.dish_recipe_editor.ingredient_query");
@@ -384,6 +388,7 @@ test("one native DataTable switches recipe versions and editing modes and saves 
 	await click("保存配方草稿");
 	const saved = queries.filter((query) => query.method.endsWith("save_ingredients")).at(-1);
 	assert.equal(saved.company, "乙园");
+	assert.equal(saved.age, "3～6岁");
 	assert.equal(saved.dish, "DISH-QA");
 	assert.deepEqual(JSON.parse(saved.ingredients), [{ item_code: "TOMATO", gross: "100", net: "85", uom: "克" }]);
 	assert.deepEqual(alerts, ["配方草稿已保存"]);
@@ -409,7 +414,8 @@ test("one native DataTable switches recipe versions and editing modes and saves 
 	assert.equal(alerts.at(-1), "配方已提交审核");
 	assert.equal(queries.at(-1).company, "乙园");
 	assert.deepEqual(buttons().map((button) => button.content), ["审核配方"]);
-	assert.equal(wrapper.findAll("<span>").at(-1).content, "待审核配方");
+	assert.ok(wrapper.findAll("<span>").some((span) => span.content === "待审核配方"));
+	assert.equal(wrapper.findAll("<strong>").at(-1).content, "3～6岁");
 	assert.deepEqual(tableData(), [["番茄", 100, 85, "克"]]);
 
 	draft = null;

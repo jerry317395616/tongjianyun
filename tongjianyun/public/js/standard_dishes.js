@@ -202,6 +202,14 @@
 		const defaults = new Set();
 		let disposed = false;
 		let changingRows = false;
+		const $ageField = $("<label>", { class: "d-inline-flex align-items-center mb-3" }).appendTo($editor);
+		$("<span>", { class: "text-nowrap mr-2" }).text("适用年龄").appendTo($ageField);
+		const $age = $("<select>", { class: "form-control input-sm", "aria-label": "适用年龄" }).appendTo($ageField);
+		$("<option>", { value: "" }).text("未填写").appendTo($age);
+		const ages = new Set(source.age_options || []);
+		if (source.age) ages.add(source.age);
+		for (const age of ages) $("<option>", { value: age }).text(age).appendTo($age);
+		$age.val(source.age || "").prop("disabled", !source.age_editable);
 		$("<p>", { class: "text-muted small mb-2" }).text("双击单元格或按 Enter 编辑，按 Tab 切换。").appendTo($editor);
 		const columns = [
 			...ingredientColumns.map((column) => ({
@@ -311,7 +319,8 @@
 					({ row, item_code, gross: String(gross ?? ""), net: String(net ?? ""), uom })));
 				await frappe.call({
 					method: "tongjianyun.dish_recipe_editor.save_ingredients", type: "POST", freeze: true,
-					args: { dish, company, recipe: source.recipe, modified: source.modified, ingredients },
+					args: { dish, company, recipe: source.recipe, modified: source.modified, ingredients,
+						...(source.age_editable && $age.val() !== (source.age || "") ? { age: $age.val() } : {}) },
 				});
 				if (disposed) return;
 				frappe.show_alert({ message: "配方草稿已保存", indicator: "green" });
@@ -448,6 +457,11 @@
 				if (current) recipeAction($actions, "打开在用配方", () => openRecipe(current.name));
 			}
 
+			if (selected) {
+				const $age = $("<div>", { class: "mb-2" }).appendTo($body);
+				$("<span>", { class: "text-muted mr-2" }).text("适用年龄").appendTo($age);
+				$("<strong>", { "data-recipe-age": "" }).text(selected.age || "未填写").appendTo($age);
+			}
 			if (!selected || !selected.ingredients) {
 				const hint = selected ? "当前账号无权查看食材明细。" :
 					!company && companies.length ? "请选择机构查看配方。" : "暂无配方。";

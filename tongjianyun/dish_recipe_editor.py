@@ -17,7 +17,8 @@ from tongjianyun.dish_library import (
 from tongjianyun.ingredient_library import (
     ALIASES, MARKER as INGREDIENT, configured_conversion, conversion_rows, ingredient_groups,
 )
-from tongjianyun.standard_recipes import CATEGORY, DISH, DISH_CATEGORY, DRAFT, MARKER, NET_QTY, STATE
+from tongjianyun.menu_recommendation_engine import AGES
+from tongjianyun.standard_recipes import AGE, CATEGORY, DISH, DISH_CATEGORY, DRAFT, MARKER, NET_QTY, STATE
 
 
 @frappe.whitelist()
@@ -80,15 +81,25 @@ def _editable_bom(selection, editing_draft, *, lock=False):
     return bom
 
 
+def _can_edit_age(bom):
+    level = frappe.get_meta("BOM").get_field(AGE).permlevel
+    if not level or frappe.session.user == "Administrator":
+        return True
+    doc = bom or frappe.new_doc("BOM")
+    return level in doc.get_permlevel_access("read") and level in doc.get_permlevel_access("write")
+
+
 @frappe.whitelist(methods=["GET"])
 def load_editor(dish: str, company: str):
     _, selection, editing_draft = _context(dish, company)
     bom = _editable_bom(selection, editing_draft)
+    age_fields = {"age_options": AGES, "age_editable": _can_edit_age(bom)}
     if not bom:
-        return {"recipe": None, "modified": None, "mode": "new", "ingredients": []}
+        return {"recipe": None, "modified": None, "mode": "new", "ingredients": [], "age": None, **age_fields}
     bom.apply_fieldlevel_read_permissions()
     return {
         "recipe": bom.name, "modified": str(bom.modified), "mode": "draft" if editing_draft else "revision",
+        "age": bom.get(AGE), **age_fields,
         "ingredients": [dict(
             row=row.name, item_code=row.item_code, name=row.get("item_name") or row.item_code,
             gross=row.qty, net=row.get(NET_QTY) or None, uom=row.uom,
@@ -98,7 +109,7 @@ def load_editor(dish: str, company: str):
 
 @frappe.whitelist(methods=["POST"])
 def save_ingredients(dish: str, company: str, ingredients: str, recipe: str | None = None,
-                     modified: str | None = None):
+                     modified: str | None = None, age: str | None = None):
     rows = _parse_ingredients(ingredients)
     item, selection, editing_draft = _context(dish, company, lock=True)
     if (selection.name if selection else None) != (recipe or None):
@@ -108,6 +119,13 @@ def save_ingredients(dish: str, company: str, ingredients: str, recipe: str | No
         frappe.throw("配方已变更，请重新加载配方后再编辑。")
 
     bom = source if editing_draft else _first_or_revised_bom(item, company, source)
+    if age is not None:
+        if not _can_edit_age(bom):
+            frappe.throw("当前账号无权修改适用年龄。", frappe.PermissionError)
+        if age != (bom.get(AGE) or ""):
+            if age and age not in AGES:
+                frappe.throw("请选择有效的适用年龄。")
+            bom.set(AGE, age or None)
     existing = {row.name: child for row, child in zip(source.items, bom.items, strict=True)} if source else {}
     bom.set("items", [])
     allowed_groups = set(ingredient_groups(include_sample=True))
