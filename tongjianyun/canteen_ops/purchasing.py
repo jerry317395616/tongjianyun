@@ -311,11 +311,14 @@ def _history(order, item_code):
 def price_basis(order, policy, rfq=None, contract=None):
     findings = []
     quotes = quotation_rows(rfq) if rfq else []
+    history = {}
     for row in order.items:
         value = comparable_rate(row)
         require(value is not None and value >= 0, "订单缺少可换算金额。请先计算单价和单位。")
         reasons = []
-        samples = _history(order, row.item_code) if policy.price_deviation else []
+        if policy.price_deviation and row.item_code not in history:
+            history[row.item_code] = _history(order, row.item_code)
+        samples = history.get(row.item_code, [])
         reference = median(samples) if samples else None
         if reference and abs(value - reference) * 100 / reference > decimal(policy.price_deviation):
             reasons.append("偏离近90天成交中位价")
@@ -344,6 +347,9 @@ class PriceReview(Handler):
         order = company_doc(doc, ORDER, doc.purchase_order)
         require(order.docstatus == 0 and order_site(order) == doc.canteen, "请选择该食堂待提交的采购订单。")
         lock_company(doc.company)
+        if doc.is_new() and frappe.db.get_value(PRICE, {"purchase_order": order.name, "docstatus": ("<", 2)},
+                                                "name", for_update=True):
+            frappe.throw("此订单已有价格复核记录，请返回采购订单继续办理原记录。")
         policy = active_policy(doc.canteen, order.transaction_date)
         rfq = submitted(company_doc(doc, RFQ, doc.quotation_request)) if doc.quotation_request else None
         if rfq:
@@ -370,6 +376,43 @@ class PriceReview(Handler):
                 "采购订单已提交，请先处理原单。")
 
 
+def price_review_reason(order, policy):
+    if policy.procurement_mode == "框架协议采购":
+        return "本食堂按框架协议采购，须核对协议限价。"
+    if cint(policy.min_quotations):
+        return f"本食堂要求至少 {cint(policy.min_quotations)} 家有效报价，须记录选商依据。"
+    flagged = {row["item_code"] for row in price_basis(order, policy) if row["reasons"]}
+    if flagged:
+        names = list(dict.fromkeys(row.item_name or row.item_code for row in order.items if row.item_code in flagged))
+        label = "、".join(names[:3])
+        if len(names) > 3:
+            label += f"等 {len(flagged)} 种食材"
+        return f"{label}的单价与近90天成交中位价的偏差超过 {float(policy.price_deviation):g}%。"
+    return ""
+
+
+def pending_price_review(order, canteen):
+    if not canteen or order.docstatus != 0:
+        return {}
+    filters = {"purchase_order": order.name, "canteen": canteen, "company": order.company}
+    if frappe.db.exists(PRICE, {**filters, "docstatus": 1}):
+        return {}
+    policy = active_policy(canteen, order.transaction_date, required=False)
+    reason = price_review_reason(order, policy) if policy else ""
+    if not reason:
+        return {}
+    draft = frappe.db.get_value(PRICE, {**filters, "docstatus": 0}, ["name", "owner"], as_dict=True,
+                                order_by="creation asc")
+    result = {"reason": reason, "draft_exists": bool(draft)}
+    if draft and frappe.has_permission(PRICE, "read", doc=draft.name):
+        result["draft"] = draft.name
+        result["can_submit"] = (draft.owner != frappe.session.user or frappe.session.user == "Administrator") and bool(
+            frappe.has_permission(PRICE, "submit", doc=draft.name))
+    elif not draft:
+        result["can_create"] = bool(frappe.has_permission(PRICE, "create"))
+    return result
+
+
 def check_order(doc, method=None):
     if not frappe.db.table_exists(DISPATCH):
         return
@@ -384,10 +427,10 @@ def check_order(doc, method=None):
                          "请到「基础设置 → 食堂证照与健康证」选择本食堂和该供应商，核对有效期、上传凭证并提交，再回来提交订单。")
     review_name = frappe.db.get_value(PRICE, {"purchase_order": doc.name, "docstatus": 1}, "name")
     review = frappe.get_doc(PRICE, review_name) if review_name else None
-    if policy.procurement_mode == "框架协议采购" or cint(policy.min_quotations) or any(
-        row["reasons"] for row in price_basis(doc, policy)
-    ):
-        require(review, "请先完成该食堂采购订单的价格复核。")
+    reason = price_review_reason(doc, policy)
+    if reason and not review:
+        frappe.throw(frappe.utils.escape_html(reason) + " 请采购经办人在订单中填写价格复核，"
+                     "由另一位采购主管审核后，再回来提交订单。", title="采购价格待复核")
     if review:
         rfq = frappe.get_doc(RFQ, review.quotation_request) if review.quotation_request else None
         contract = frappe.get_doc("Blanket Order", review.contract) if review.contract else None

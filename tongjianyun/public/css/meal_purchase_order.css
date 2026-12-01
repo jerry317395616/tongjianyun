@@ -27,6 +27,8 @@
 .mpo-tabs { gap:4px; background:var(--subtle-fg,#f0f3f1); border-radius:9px; padding:3px; }
 .mpo-btn { display:inline-flex; align-items:center; justify-content:center; min-height:33px; padding:6px 13px; border:1px solid var(--po-line); border-radius:7px;
 	background:var(--card-bg,#fff); color:var(--text-color); cursor:pointer; font:inherit; font-weight:550; }
+.mpo-price-note:not([hidden]) { margin:0 0 14px; padding:10px 14px; border-inline-start:3px solid #c4943e;
+	background:var(--alert-bg-warning,#fff8e8); color:var(--text-color); border-radius:6px; line-height:1.6; }
 .mpo-tabs .mpo-btn { border:0; background:transparent; }
 .mpo-btn.mpo-primary,.mpo-tabs .mpo-btn[aria-pressed=true] { background:var(--po-green); color:white; }
 .mpo-primary { min-height:38px; padding-inline:18px; }

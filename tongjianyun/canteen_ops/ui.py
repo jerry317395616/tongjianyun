@@ -63,6 +63,35 @@ def order_site(purchase_order):
 
 
 @frappe.whitelist(methods=["GET"])
+def order_review_status(purchase_order):
+    order = linked("Purchase Order", purchase_order)
+    if not order.custom_meal_week or order.docstatus != 0:
+        return {}
+    canteen = purchasing.order_site(order, strict=False)
+    if not canteen or not frappe.has_permission(CANTEEN, "read", doc=canteen):
+        return {}
+    confirmed = (frappe.parse_json(order.custom_meal_quote_snapshot or "{}") or {}).get("confirmed") is True
+    step = purchasing.pending_price_review(order, canteen) if confirmed else {}
+    result = {"canteen": canteen, **step}
+    if not step:
+        existing = frappe.db.get_value(purchasing.PRICE, {"purchase_order": order.name, "company": order.company,
+            "canteen": canteen, "docstatus": ("<", 2)}, "name", order_by="docstatus desc, creation asc")
+        if existing:
+            result["has_review"] = True
+            if frappe.has_permission(purchasing.PRICE, "read", doc=existing):
+                result["record"] = existing
+    if step.get("can_create"):
+        quotes = {row.supplier_quotation for row in order.items if row.supplier_quotation}
+        sources = set(frappe.get_all("Supplier Quotation Item", filters={"parenttype": "Supplier Quotation",
+            "parent": ("in", list(quotes)), "request_for_quotation": ("is", "set")}, pluck="request_for_quotation")) if quotes else set()
+        if len(sources) == 1:
+            source = sources.pop()
+            if frappe.has_permission("Request for Quotation", "read", doc=source):
+                result["quotation_request"] = source
+    return result
+
+
+@frappe.whitelist(methods=["GET"])
 def order_delivery_status(purchase_order):
     order = linked("Purchase Order", purchase_order)
     result = {"batches": []}

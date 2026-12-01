@@ -238,8 +238,9 @@ def buying_tasks(q, site, weeks):
     from tongjianyun.canteen_ops import purchasing
 
     dispatches = visible(common.DISPATCH, {"canteen": site.name, "company": site.company, "docstatus": 1},
-                         ["material_request"])
+                         ["material_request", "assigned_to"])
     requests = {row.material_request for row in dispatches if row.material_request}
+    assigned_requests = {row.material_request for row in dispatches if row.assigned_to == q.user}
     inquiries = purchasing.request_quotations(site.company, requests)
     for row in inquiries:
         if row.docstatus:
@@ -288,7 +289,7 @@ def buying_tasks(q, site, weeks):
         {"company": site.company, "custom_meal_week": ("in", names), "docstatus": 0},
         ["name", "owner", "supplier", "schedule_date"],
     ):
-        if not buyers and row.owner != q.user:
+        if not buyers and row.owner != q.user and not assigned_requests:
             continue
         doc = frappe.get_doc(po, row.name)
         if not frappe.has_permission(ptype="read", doc=doc):
@@ -298,6 +299,22 @@ def buying_tasks(q, site, weeks):
         ) is True
         quoted = doc.items and all(i.supplier_quotation for i in doc.items)
         own = doc.owner == q.user
+        sources = {line.material_request for line in doc.items}
+        assigned = bool(sources and sources <= assigned_requests)
+        if not buyers and not own and not (confirmed and assigned):
+            continue
+        if confirmed and sources and sources <= requests:
+            step = purchasing.pending_price_review(doc, site.name)
+            if step:
+                prepare = not step["draft_exists"] and step.get("can_create") and (assigned or own or managers)
+                approve = step.get("can_submit")
+                if prepare or approve or own or assigned:
+                    action = (form(common.PRICE, step["draft"], "审核价格") if approve else
+                              form(po, row.name, "填写价格复核" if prepare else "查看进度"))
+                    q.add((po, row.name), "审核采购价格" if approve else "填写采购价格复核" if prepare else "等待采购价格复核",
+                          action, group="buying", waiting=not (prepare or approve), date=row.schedule_date,
+                          priority=12, detail=f"{row.name} · {step['reason']}")
+                continue
         if confirmed:
             label, title = "审核订单", "审核采购订单"
             actionable = managers and frappe.has_permission(ptype="submit", doc=doc)

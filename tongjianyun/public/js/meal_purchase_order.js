@@ -75,7 +75,16 @@
 			if (state?.dispatch_request) return ["待下发采购申请", "dispatch", "查看采购申请"];
 			return [__(doc.status || "Submitted")];
 		}
-		if (snapshot(doc).confirmed) return ["报价已确认", "submit", "提交订单"];
+		if (snapshot(doc).confirmed) {
+			const step = view.priceReview;
+			if (!step) return ["正在核对采购规则"];
+			if (step.reason) {
+				if (step.draft) return ["价格复核待审核", "priceReview", step.can_submit ? "审核价格" : "查看价格复核"];
+				if (step.can_create) return ["待填写价格复核", "priceReview", "填写价格复核"];
+				return [step.draft_exists ? "等待采购主管审核价格" : "等待采购经办人填写价格复核"];
+			}
+			return ["报价已确认", "submit", "提交订单"];
+		}
 		if (doc.items?.length && doc.items.every(r => r.supplier_quotation)) return ["待采购主管确认报价", "review", "确认本单报价"];
 		if (invitation?.source_quotes?.length) return ["已有采购申请报价", "apply", "应用供应商报价"];
 		if (invitation?.outdated) return ["询价待更新", "progress", "核对询价单"];
@@ -87,15 +96,24 @@
 	function renderHeader(frm, view) {
 		const [state, key, label] = actionState(view);
 		view.panel.find(".mpo-state").text(state);
-		if (view.doc.docstatus === 0 && !snapshot(view.doc).confirmed) {
+		if (view.doc.docstatus === 0 && (!snapshot(view.doc).confirmed || view.priceReview?.reason)) {
 			if (frm.page.btn_primary?.attr("data-label") === __("Submit")) frm.page.clear_primary_action();
 			frm.layout.message?.children(".form-message").filter((_, el) =>
 				el.textContent.trim() === __("Submit this document to confirm")).remove();
 		}
-		const permitted = view.doc.docstatus === 1 || buyer() && frm.perm?.[0]?.write && (key !== "invite" || frappe.model.can_create("Request for Quotation"))
+		const permitted = view.doc.docstatus === 1 || key === "priceReview" || buyer() && frm.perm?.[0]?.write && (key !== "invite" || frappe.model.can_create("Request for Quotation"))
 			&& (key !== "review" || (reviewer() && view.doc.owner !== frappe.session.user))
 			&& (key !== "submit" || (reviewer() && frm.perm?.[0]?.submit));
 		view.panel.find(".mpo-next").html(key && permitted ? btn(key, label, true) : "");
+		const reason = view.priceReview?.reason;
+		view.panel.find(".mpo-price-note").prop("hidden", !reason).text(reason ?
+			reason + " 采购经办人填写选商依据，另一位采购主管审核后即可提交订单。" : "");
+	}
+	function openPriceReview(view) {
+		const step = view.priceReview;
+		if (step.draft || step.record) return frappe.set_route("Form", reviewType, step.draft || step.record);
+		return frappe.new_doc(reviewType, {company: view.doc.company, canteen: step.canteen,
+			purchase_order: view.doc.name, quotation_request: step.quotation_request});
 	}
 	function dialog(title, fields, label, primary) {
 		const d = new frappe.ui.Dialog({ title, fields, primary_action_label: label, primary_action: primary });
@@ -163,13 +181,14 @@
 			{label: frappe.tjyMealDesk.purchaseOrderLayout, href: frappe.tjyMealDesk.purchaseOrderLink()},
 			{label: doc.name},
 		]);
-		frappe.require("/assets/tongjianyun/css/meal_purchase_order.css?v=20261202.css");
+		frappe.require("/assets/tongjianyun/css/meal_purchase_order.css?v=20261202-review.css");
 		const same = previous?.doc.name === doc.name;
 		const view = { doc, byDate:same && previous.byDate, fields:same && previous.fields, invitation:null };
 		const panel = view.panel = $('<section class="mpo" aria-label="膳食采购订单"></section>').insertBefore(frm.layout.page);
 		frm.__mealOrderView = view;
 		const rows = doc.items || [];
 		panel.html(`<header class="mpo-head"><div><div class="mpo-title"><h2>膳食采购订单</h2><span class="mpo-state"></span></div><small>${esc(doc.name)}</small></div><div class="mpo-next"></div></header>
+		<div class="mpo-price-note" role="status" hidden></div>
 		<section class="mpo-remaining" hidden aria-label="待配送明细"></section>
 		<div class="mpo-banner"><div><span>${icon("building")} 供应商</span><strong>${esc(doc.supplier_name || doc.supplier)}</strong></div><div><span>${icon("calendar")} 配送周期</span><strong>${period(datesOf(rows))}</strong></div><div><span>${icon("book-open")} 来源周食谱</span>${link("Meal Planning Week",doc.custom_meal_week,doc.custom_meal_week)}</div><p><b>${new Set(rows.map(r=>r.item_code)).size}</b> 种食材 <i></i> <b>${rows.length}</b> 条配送明细</p></div>
 		<div class="mpo-controls"><div class="mpo-tabs" role="group" aria-label="明细查看方式">${btn("items","按食材汇总")}${btn("days","按配送日期")}</div>${btn("fields","订单字段")}</div>
@@ -197,6 +216,7 @@
 					frappe.call({ method:"tongjianyun.canteen_ops.purchasing.create_delivery", args:{purchase_order:doc.name},
 						btn:$(this), freeze:true }).then(({ message }) => frappe.set_route("Form", deliveryType, message));
 					break;
+				case "priceReview": openPriceReview(view); break;
 				case "review": review(frm); break;
 				case "submit": frm.savesubmit(); break;
 			}
@@ -224,12 +244,14 @@
 					renderHeader(frm, view);
 				});
 		}
-		if (doc.docstatus === 0 && frappe.model.can_create(reviewType)) {
-			frappe.call({ method:"tongjianyun.canteen_ops.ui.order_site", type:"GET", args:{purchase_order:doc.name} })
-				.then(({ message: canteen }) => {
-					if (!canteen || frm.__mealOrderView !== view) return;
-					frm.add_custom_button("采购价格复核", () => frappe.new_doc(reviewType,
-						{ company:doc.company, canteen, purchase_order:doc.name }), "采购操作");
+		if (doc.docstatus === 0) {
+			frappe.call({ method:"tongjianyun.canteen_ops.ui.order_review_status", type:"GET", args:{purchase_order:doc.name} })
+				.then(({message}) => {
+					if (frm.__mealOrderView !== view) return;
+					view.priceReview = message || {};
+					if (message?.canteen && (message.draft || message.record || (!message.has_review && !message.draft_exists && frappe.model.can_create(reviewType))))
+						frm.add_custom_button("采购价格复核", () => openPriceReview(view), "采购操作");
+					renderHeader(frm, view);
 				});
 		}
 		if (doc.docstatus === 0 && buyer()) {
