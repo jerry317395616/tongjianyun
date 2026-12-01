@@ -18,7 +18,7 @@ from tongjianyun.ingredient_library import (
     ALIASES, MARKER as INGREDIENT, configured_conversion, conversion_rows, ingredient_groups,
 )
 from tongjianyun.menu_recommendation_engine import AGES
-from tongjianyun.standard_recipes import AGE, CATEGORY, DISH, DISH_CATEGORY, DRAFT, MARKER, NET_QTY, STATE
+from tongjianyun.standard_recipes import AGE, CATEGORY, DISH, DISH_CATEGORY, DISH_DEFAULT_AGE, DRAFT, MARKER, NET_QTY, STATE
 
 
 @frappe.whitelist()
@@ -91,11 +91,13 @@ def _can_edit_age(bom):
 
 @frappe.whitelist(methods=["GET"])
 def load_editor(dish: str, company: str):
-    _, selection, editing_draft = _context(dish, company)
+    item, selection, editing_draft = _context(dish, company)
     bom = _editable_bom(selection, editing_draft)
     age_fields = {"age_options": AGES, "age_editable": _can_edit_age(bom)}
     if not bom:
-        return {"recipe": None, "modified": None, "mode": "new", "ingredients": [], "age": None, **age_fields}
+        item.apply_fieldlevel_read_permissions()
+        return {"recipe": None, "modified": None, "mode": "new", "ingredients": [],
+                "age": item.get(DISH_DEFAULT_AGE), **age_fields}
     bom.apply_fieldlevel_read_permissions()
     return {
         "recipe": bom.name, "modified": str(bom.modified), "mode": "draft" if editing_draft else "revision",
@@ -122,6 +124,8 @@ def save_ingredients(dish: str, company: str, ingredients: str, recipe: str | No
     if age is not None:
         if not _can_edit_age(bom):
             frappe.throw("当前账号无权修改适用年龄。", frappe.PermissionError)
+        if not age:
+            bom.flags.tjy_skip_default_age = True
         if age != (bom.get(AGE) or ""):
             if age and age not in AGES:
                 frappe.throw("请选择有效的适用年龄。")
@@ -150,7 +154,7 @@ def _first_or_revised_bom(item, company, source):
         return bom
     if not item.get(DISH_CATEGORY):
         frappe.throw("请先填写并保存菜品分类。")
-    bom = frappe.new_doc("BOM", item=item.name, company=company, quantity=1, is_active=1, is_default=0)
+    bom = frappe.new_doc("BOM", item=item.name, company=company, quantity=1, uom=item.stock_uom, is_active=1, is_default=0)
     bom.set(MARKER, 1)
     bom.set(CATEGORY, item.get(DISH_CATEGORY))
     return bom
@@ -196,19 +200,20 @@ def _apply_ingredient(bom, existing, values, index, allowed_groups):
         frappe.throw(f"第 {index} 行采购毛用量须大于 0，可食净量须在 0 与毛用量之间。")
 
     factor = float(row.conversion_factor or 0) if row and row.uom == unit else 0
-    if factor <= 0:
-        factor = _checked_factor(code, unit, index, is_new=row is None, allowed_groups=allowed_groups)
+    stock_uom = row.stock_uom if row else None
+    if factor <= 0 or not stock_uom:
+        factor, stock_uom = _checked_conversion(code, unit, index, is_new=row is None, allowed_groups=allowed_groups)
     stock_qty = gross * factor
     if not isfinite(stock_qty):
         frappe.throw(f"第 {index} 行换算后的食材用量超出允许范围。")
     line = bom.append("items", row) if row else bom.append("items", {"item_code": code})
     if row and row.uom != unit:
         line.rate = float(line.rate or 0) / float(line.conversion_factor or 1) * factor
-    line.update(dict(uom=unit, qty=gross, conversion_factor=factor, stock_qty=stock_qty))
+    line.update(dict(uom=unit, stock_uom=stock_uom, qty=gross, conversion_factor=factor, stock_qty=stock_qty))
     line.set(NET_QTY, net)
 
 
-def _checked_factor(code, unit, index, *, is_new, allowed_groups):
+def _checked_conversion(code, unit, index, *, is_new, allowed_groups):
     item = _visible("Item", code)
     # Keep previously saved components available when editing or revising a recipe.
     if is_new and (item.get(DISH) or item.item_group not in allowed_groups):
@@ -220,4 +225,4 @@ def _checked_factor(code, unit, index, *, is_new, allowed_groups):
     factor = configured_conversion(item, unit, conversion_rows([item]))
     if factor <= 0 or not isfinite(factor):
         frappe.throw(f"第 {index} 行食材需要配置该单位的换算系数。")
-    return factor
+    return factor, item.stock_uom

@@ -115,6 +115,7 @@ doc_events = {
                                          "tongjianyun.canteen_ops.weekly_settlement.confirm_portions"]},
     "Journal Entry": {"before_submit": "tongjianyun.canteen_ops.finance.check_journal"},
     "BOM": {
+        "before_insert": "tongjianyun.standard_recipes.default_new_recipe_age",
         "validate": ["tongjianyun.meal_portions.protect_recipe", "tongjianyun.standard_recipes.validate_recipe"],
         "before_update_after_submit": "tongjianyun.meal_portions.protect_recipe",
         "before_cancel": "tongjianyun.meal_portions.protect_recipe",

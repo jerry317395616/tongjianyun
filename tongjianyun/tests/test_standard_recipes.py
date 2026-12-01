@@ -50,6 +50,25 @@ class StandardRecipeTests(unittest.TestCase):
             "items": [Recipe(item_code="FOOD", qty=45, uom="g", conversion_factor=1, bom_no=None, idx=1)],
         })
 
+    def test_only_new_standard_recipes_inherit_the_dish_default(self):
+        rules = self.rules
+        self.frappe.get_cached_doc = Mock(return_value=Recipe({
+            rules.DISH: 1, rules.DISH_DEFAULT_AGE: "3～6岁",
+        }))
+        for extra, expected in [
+            ({}, "3～6岁"),
+            ({rules.AGE: "4～5岁"}, "4～5岁"),
+            ({rules.REPLACES: "BOM-1"}, None),
+            ({"flags": {"tjy_skip_default_age": True}}, None),
+            ({rules.MARKER: 0}, None),
+        ]:
+            with self.subTest(extra=extra):
+                recipe = self.recipe()
+                recipe.update(extra)
+                rules.default_new_recipe_age(recipe)
+                self.assertEqual(recipe.get(rules.AGE), expected)
+        self.frappe.get_cached_doc.assert_called_once_with("Item", "DISH")
+
     def test_standard_recipe_validates_only_single_serving_and_net_quantity(self):
         doc = self.recipe()
         self.rules.validate_recipe(doc)

@@ -92,6 +92,7 @@
 			doc.quantity = 1;
 			doc.custom_tjy_standard_recipe = 1;
 			doc.custom_tjy_recipe_category = dish.custom_tjy_dish_category || "";
+			doc.custom_tjy_recipe_age = dish.custom_tjy_dish_default_age || "";
 			return openRecipe(doc.name);
 		});
 	}
@@ -320,7 +321,8 @@
 				await frappe.call({
 					method: "tongjianyun.dish_recipe_editor.save_ingredients", type: "POST", freeze: true,
 					args: { dish, company, recipe: source.recipe, modified: source.modified, ingredients,
-						...(source.age_editable && $age.val() !== (source.age || "") ? { age: $age.val() } : {}) },
+						...(source.age_editable && (source.mode === "new" || $age.val() !== (source.age || ""))
+							? { age: $age.val() } : {}) },
 				});
 				if (disposed) return;
 				frappe.show_alert({ message: "配方草稿已保存", indicator: "green" });
