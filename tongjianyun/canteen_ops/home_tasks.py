@@ -476,9 +476,13 @@ def kitchen_tasks(q, site, weeks):
     names = [w.name for w in weeks if w.docstatus == 1]
     if not names:
         return
+    kitchen_role = bool(q.roles.intersection({"Stock User", "膳食业务经办员", *meal_kitchen.MANAGER_ROLES}))
+    can_sample = frappe.has_permission(common.SAMPLE, "create")
+    if not kitchen_role and not can_sample:
+        return
     days = visible(
         common.DAY,
-        {"meal_week": ("in", names), "company": site.company, "meal_date": q.today, "docstatus": 0},
+        {"meal_week": ("in", names), "company": site.company, "meal_date": ("<=", q.today) if kitchen_role else q.today, "docstatus": 0},
     )
     for r in days:
         day = frappe.get_doc(common.DAY, r.name)
@@ -486,7 +490,8 @@ def kitchen_tasks(q, site, weeks):
             common.WEEK, "read", doc=day.meal_week
         ):
             continue
-        if frappe.has_permission(common.SAMPLE, "create"):
+        is_today = getdate(day.meal_date) == getdate(q.today)
+        if is_today and can_sample:
             week = frappe.get_doc(common.WEEK, day.meal_week)
             existing = frappe.get_all(
                 common.SAMPLE,
@@ -512,48 +517,80 @@ def kitchen_tasks(q, site, weeks):
                         date=q.today,
                         priority=18,
                     )
-        if not q.roles.intersection(
-            {"Stock User", "膳食业务经办员", *meal_kitchen.MANAGER_ROLES}
-        ) or not all(m.actual_confirmed for m in day.meals):
+        if not kitchen_role:
+            continue
+        writable = frappe.has_permission(ptype="write", doc=day)
+        # A day opened by another clerk still belongs in the kitchen team's queue.
+        # Keep supervisors available for independent review.
+        can_record = writable and (
+            day.owner == q.user or (
+                q.roles.intersection({"Stock User", "膳食业务经办员"})
+                and not q.roles.intersection(meal_kitchen.MANAGER_ROLES)
+            )
+        )
+        pending_meal = next((m for m in day.meals if not m.actual_confirmed), None)
+        if pending_meal:
+            if not is_today and can_record:
+                q.add(
+                    ("meals", day.name), "补齐实际供餐人数",
+                    form(common.DAY, day.name, "登记餐次", view="meals", slot=pending_meal.meal_type),
+                    detail=day.name, date=day.meal_date, deadline=True, priority=16,
+                )
             continue
         try:
             ledger = meal_kitchen.get_kitchen_ledger(day.name)
         except frappe.PermissionError:
             continue
         except frappe.ValidationError:
-            if frappe.has_permission(ptype="write", doc=day):
+            if writable:
                 q.add(
                     ("ledger", day.name),
                     "核对厨房库存流水",
                     form(common.DAY, day.name, "查看流水", view="ledger"),
                     detail=day.name,
-                    date=q.today,
+                    date=day.meal_date, deadline=True,
                     priority=16,
                 )
             continue
+        step = ledger["pending_stock_step"]
+        if step and can_record and frappe.has_permission("Stock Entry", "create"):
+            issue = step == "领用"
+            q.add(
+                ("stock-step", day.name), "核对厨房领用" if issue else "登记食材实际耗用",
+                form(common.DAY, day.name, "核对领用" if issue else "登记耗用", view="prep" if issue else "ledger", operation=step),
+                detail=f"{day.name} · 五餐人数已确认", date=day.meal_date, deadline=True, priority=17,
+            )
         if (
-            ledger["carry_required"]
+            not step and not ledger["has_drafts"] and ledger["carry_required"]
             and not ledger["carry_confirmation_current"]
-            and frappe.has_permission(ptype="write", doc=day)
+            and can_record
         ):
             q.add(
                 ("count", day.name),
                 "清点厨房余料",
                 form(common.DAY, day.name, "去盘点", view="ledger"),
                 detail=day.name,
-                date=q.today,
+                date=day.meal_date, deadline=True,
                 priority=19,
             )
-        if ledger["can_close"]:
+        hold = ledger["day_close_workflow"]
+        if ledger["order_blocker"] and not hold:
+            if q.user == day.owner or q.roles.intersection(meal_kitchen.MANAGER_ROLES):
+                q.add(
+                    ("close-order", day.name), "核对厨房执行顺序",
+                    form(common.DAY, day.name, "查看日结清单", view="close"),
+                    detail=f"{day.name} · {ledger['order_blocker']}", date=day.meal_date, deadline=True, priority=20,
+                )
+        if ledger["can_close"] or hold:
             own = q.user in (day.owner, ledger["carry_reviewer"])
             if own or (q.roles.intersection(meal_kitchen.MANAGER_ROLES) and frappe.has_permission(ptype="submit", doc=day)):
                 q.add(
                     ("close", day.name),
-                    "复核厨房日结",
-                    form(common.DAY, day.name, "查看进度" if own else "复核日结", view="close"),
-                    detail=day.name,
-                    waiting=own,
-                    date=q.today,
+                    "日结等待周流程" if hold else "复核厨房日结",
+                    form(common.DAY, day.name, "查看进度" if own or hold else "复核日结", view="close"),
+                    detail=f"{day.name} · {hold['message']}" if hold else day.name,
+                    waiting=bool(own or hold),
+                    date=day.meal_date, deadline=True,
                     priority=20,
                 )
 

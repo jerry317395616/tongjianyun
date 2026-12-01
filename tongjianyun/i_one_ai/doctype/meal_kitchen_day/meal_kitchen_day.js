@@ -74,6 +74,7 @@
 					delete frappe.tjyKitchenOpen;
 					this.frm.fields_dict.ledger_html.tab?.set_active();
 					this.view = target.view;
+					this.action = !target.entry && actions.includes(target.operation) ? target.operation : null;
 					if (slots.includes(target.slot)) this.meal = target.slot;
 				}
 				this.draw();
@@ -144,6 +145,8 @@
 			if (d.docstatus === 1) stage = "已日结";
 			else if (d.docstatus === 2) stage = "已取消";
 			else if (this.ledger.waiting_for_service) stage = "待供餐日复核";
+			else if (this.ledger.day_close_workflow) stage = "日结等待周流程";
+			else if (this.ledger.order_blocker) stage = "待核对执行顺序";
 			else if (this.ledger.can_close) stage = "待日结复核";
 			else if (this.ledger.carry_required && !this.ledger.carry_confirmation_current) stage = "待盘点";
 			const weekday = frappe.datetime
@@ -411,9 +414,13 @@
 				closed = d.docstatus === 1;
 			const confirmed = (d.meals || []).filter((r) => r.actual_confirmed).length;
 			const blocks = d.docstatus ? [] : l.blockers || [];
+			const stockStep = !d.docstatus && l.pending_stock_step;
+			const hasStockAction = stockStep && editable && frappe.model.can_create("Stock Entry");
+			const stockHelp = stockStep === "领用" ? "先核对当天的领用记录。厨房有已入账的可用食材后，再登记实际耗用。" : "请按当天实际用量登记耗用，保存后由另一位库存主管审核。";
 			const permitted =
 				editable &&
 				this.frm.perm?.[0]?.submit &&
+				["Stock Manager", "System Manager"].some((role) => (frappe.user_roles || frappe.boot.user?.roles || []).includes(role)) &&
 				d.owner !== frappe.session.user &&
 				(!l.carry_confirmation_current || l.carry_reviewer !== frappe.session.user) &&
 				!frappe.workflow.has_workflow(this.frm.doc);
@@ -422,12 +429,17 @@
 				<div><b>库存单据</b><span>${l.has_drafts ? "有待处理草稿" : "已提交流水 " + l.stock_entries.filter((r) => r.docstatus === 1).length + " 笔"}</span>${btn("view:ledger", "查看流水")}</div>
 				<div><b>厨房余料</b><span>${l.carry_required ? (l.carry_confirmation_current ? "已实盘" : "待实盘") : "无正结存"}</span>${btn("view:ledger", "查看余料")}</div></div>
 				${l.waiting_for_service && blocks.length ? `<p class="ky-close-wait" role="status">${icon("calendar")} ${esc(blocks[0])}</p>` : blocks.length ? `<ul class="ky-blockers">${blocks.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
-				${closed ? `<p>审核人 ${esc(d.approved_by || "—")} · ${esc(d.approved_at || "")}</p>` : editable ? `<footer><small>由另一位有权限的审核人员完成日结。</small>${permitted ? btn("submit", "复核并提交日结", true, !l.can_close) : ""}</footer>` : ""}</section>`;
+				${l.day_close_workflow?.service ? btn("service-flow", "查看本周供餐") : ""}
+				${stockStep ? `<div class="ky-next-stock"><span>${esc(stockHelp)}</span>${hasStockAction ? btn("stock:" + stockStep, stockStep === "领用" ? "核对领用" : "登记耗用") : ""}</div>` : ""}
+				${closed ? `<p>审核人 ${esc(d.approved_by || "—")} · ${esc(d.approved_at || "")}</p><footer><small>全部应供日完成日结后，可在周食谱办理厨房周核销。</small>${btn("week", "查看周食谱")}</footer>` : editable ? `<footer><small>由另一位有权限的审核人员完成日结。</small>${permitted ? btn("submit", "复核并提交日结", true, !l.can_close) : ""}</footer>` : ""}</section>`;
 		}
 		async activate(el) {
 			const [a, key] = el.dataset.act.split(":");
 			if (this.busy) return;
 			if (a === "refresh") return this.load();
+			if (a === "week") return frappe.set_route("Form", "Meal Planning Week", this.frm.doc.meal_week);
+			if (a === "service-flow" && this.ledger.day_close_workflow?.service)
+				return frappe.set_route("Form", "Tongjianyun Weekly Meal Service", this.ledger.day_close_workflow.service);
 			if (a === "issue" || a === "consumption")
 				return this.openStockReview(el.dataset.act.slice(a.length + 1), a === "issue" ? "领用" : "耗用");
 			if (a === "view" || a === "meal" || a === "stock" || a === "carry") {

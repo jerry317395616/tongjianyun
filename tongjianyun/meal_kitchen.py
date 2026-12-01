@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from html import escape
 
 import frappe
 from frappe import _
@@ -648,7 +649,7 @@ def _carry_available_from(entry, facts):
 	return None
 
 
-def _check_execution_order(day, advance_prep=False):
+def _execution_order_blocker(day, advance_prep=False, *, lock=False):
 	rows = frappe.db.sql(
 		"SELECT d.name,d.meal_date,d.docstatus, EXISTS(SELECT 1 FROM `tabStock Entry` e "
 		"WHERE e.custom_meal_kitchen_day=d.name AND e.docstatus=1 AND "
@@ -661,14 +662,21 @@ def _check_execution_order(day, advance_prep=False):
 		"AND d.kitchen_warehouse=%s AND d.name<>%s AND d.docstatus<2 AND "
 		"(d.docstatus=1 OR EXISTS(SELECT s.name FROM `tabStock Entry` s "
 		"WHERE s.custom_meal_kitchen_day=d.name AND s.docstatus=1)) "
-		"ORDER BY d.meal_date,d.name FOR UPDATE",
+		"ORDER BY d.meal_date,d.name" + (" FOR UPDATE" if lock else ""),
 		(day.company, day.kitchen_warehouse, day.name),
 		as_dict=True,
 	)
 	if any(_date(row.meal_date) > _date(day.meal_date) and (row.docstatus == 1 or row.started_service) for row in rows):
-		_fail("厨房后日已有实际业务，不能回填或取消前日来源。")
+		return "厨房后日已有实际业务，不能回填或取消前日来源。请库存主管核对该仓库后续日期的库存流水和日结记录。"
 	if not advance_prep and any(_date(row.meal_date) < _date(day.meal_date) and row.docstatus != 1 for row in rows):
-		_fail("请先完成前一厨房执行日的真实日结，再使用留存。")
+		return "请先完成前一厨房执行日的真实日结，再使用留存。"
+	return None
+
+
+def _check_execution_order(day, advance_prep=False):
+	message = _execution_order_blocker(day, advance_prep, lock=True)
+	if message:
+		_fail(message)
 
 
 def _assert_actual_kitchen_stock(day, facts):
@@ -909,8 +917,15 @@ def confirm_kitchen_carry(day_name, physical_counts, notes=None):
 		if not isinstance(code, str) or code in observed or row["qty"] in (None, ""):
 			_fail("请逐食材输入真实盘点数量，不能留空或重复。")
 		observed[code] = _decimal(row["qty"])
-	if set(observed) != set(expected) or any(observed[code] != qty for code, qty in expected.items()):
-		_fail("实物清点与系统留存不一致，请先核对并按真实业务更正。")
+	if set(observed) != set(expected):
+		_fail("待盘食材已变化，请刷新流水，逐项核对有结存的食材。")
+	differences = [code for code, qty in expected.items() if observed[code] != qty]
+	if differences:
+		code = differences[0]
+		label = escape(frappe.db.get_value("Item", code, "item_name") or code)
+		unit = escape(frappe._(facts["allowed_items"][code][0]))
+		_fail(f"{len(differences)} 项余料与账面不符。{label}账面 {_text(expected[code])} {unit}，"
+			f"本次实盘 {_text(observed[code])} {unit}。请复称并核对耗用、退料和损耗流水，再保存实盘。")
 	carry_notes = str(notes if notes is not None else day.get("carry_notes") or "").strip()
 	if expected and not carry_notes:
 		_fail("有真实余料留厨时必须填写留存说明。")
@@ -986,7 +1001,9 @@ def get_kitchen_ledger(day_name, include_menu=False):
 	positive, basis, confirmed, proof = _carry_confirmation(day, facts)
 	if positive and not confirmed:
 		blockers.append("厨房正余料尚未按当前流水逐项实盘确认留存。")
-	if not all(row.actual_confirmed for row in day.meals):
+	if len(day.meals) != len(SLOTS) or {row.meal_type for row in day.meals} != set(SLOTS):
+		blockers.append("日结缺少完整五餐记录，请核对周食谱和每日执行单。")
+	elif not all(row.actual_confirmed for row in day.meals):
 		blockers.append("五餐实际供餐人数尚未全部确认。")
 	positive_meals = any(_decimal(row.actual_headcount) > ZERO for row in day.meals)
 	consumed = any(values["consumed_qty"] > ZERO for values in facts["totals"].values())
@@ -1022,6 +1039,20 @@ def get_kitchen_ledger(day_name, include_menu=False):
 				**{key: _text(value) for key, value in values.items()},
 			}
 		)
+	workflow_hold = None
+	order_hold = None
+	if day.docstatus == 0 and not blockers:
+		from tongjianyun.canteen_ops.service_flow import kitchen_close_workflow
+		workflow_hold = kitchen_close_workflow(day)
+		if workflow_hold:
+			blockers.append(workflow_hold["message"])
+		order_hold = _execution_order_blocker(day)
+		if order_hold:
+			blockers.append(order_hold)
+	pending_stock_step = None
+	if day.docstatus == 0 and positive_meals and not consumed and not facts["drafts"]:
+		has_ingredients = any("耗用" in row["allowed_actions"] and _decimal(row["balance_qty"]) > ZERO for row in rows)
+		pending_stock_step = "耗用" if has_ingredients else "领用"
 	return {
 		"day_name": day.name,
 		"meal_date": str(_date(day.meal_date)),
@@ -1033,6 +1064,9 @@ def get_kitchen_ledger(day_name, include_menu=False):
 		],
 		"has_drafts": bool(facts["drafts"]),
 		"can_close": not blockers,
+		"pending_stock_step": pending_stock_step,
+		"day_close_workflow": workflow_hold,
+		"order_blocker": order_hold,
 		"waiting_for_service": waiting_for_service,
 		"blockers": blockers,
 		"carry_required": bool(positive),

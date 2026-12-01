@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const script = fs.readFileSync(path.join(__dirname, "../i_one_ai/doctype/meal_kitchen_day/meal_kitchen_day.js"), "utf8");
 
-function screen() {
+function screen(roles = ["Stock Manager"]) {
 	const fields = {}, calls = [], dialogs = [];
 	const ingredient = { item_code: "RICE", item_name: "小米", stock_uom: "克", can_issue: true,
 		allowed_actions: ["领用"], planned_qty: "240", suggested_issue_qty: "240" };
@@ -27,7 +27,7 @@ function screen() {
 	}
 	const frm = {doc: {name: "DAY", meal_date: "2026-11-30", docstatus: 0, meals: []}, fields_dict: {ledger_html: {$wrapper: root}},
 		is_new: () => false, is_dirty: () => false, layout: {}, toolbar: {get_action_status: () => ""}, add_custom_button() {}, perm: [{write: 1}]};
-	const frappe = {ui: {form: {on: (name, events) => {fields[name] = events;}}, Dialog}, boot: {}, session: {user: "审核人"},
+	const frappe = {user_roles: roles, ui: {form: {on: (name, events) => {fields[name] = events;}}, Dialog}, boot: {}, session: {user: "审核人"},
 		utils: {escape_html: String, icon: () => ""}, datetime: {str_to_obj: d => new Date(d), str_to_user: String, get_today: () => "2026-11-30"},
 		workflow: {has_workflow: () => false}, model: {can_create: () => true}, show_alert() {},
 		set_route() {assert.fail("操作离开了厨房执行单");},
@@ -61,6 +61,16 @@ test("资料已齐时显示可复核日期，供餐日前保持日结按钮禁�
 	await k.load();
 	assert.match(root.content, /待日结复核/);
 	assert.doesNotMatch(root.content, /data-act="submit"[^>]*disabled/);
+});
+
+test("仅有单据提交权限的经办员看不到日结复核按钮", async () => {
+	const {k, root, ledger} = screen(["Stock User"]);
+	k.frm.perm[0].submit = 1;
+	k.frm.doc.owner = "另一位经办员";
+	ledger.can_close = true;
+	await k.load();
+	await k.activate({dataset: {act: "view:close"}});
+	assert.doesNotMatch(root.content, /data-act="submit"/);
 });
 
 test("生成领用草稿留在本页，创建人可以核对真实领用量", async () => {

@@ -562,4 +562,16 @@
 	}
 }
 
+.ky-next-stock {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 12px 16px;
+	margin-top: 12px;
+	background: var(--subtle-fg);
+	border-radius: 8px;
+}
+.ky-next-stock .ky-btn { flex-shrink: 0; }
 .ky-issue-drawer td.ky-lot-warning { text-align: left; color: #80511b; background: #fcf0d7; }
