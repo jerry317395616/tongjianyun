@@ -10,8 +10,10 @@
 .mi-card { background:white; }
 .mi-card input,.mi-card textarea { width:100%; border:1px solid #adbdaf; border-radius:8px; padding:8px 10px; min-height:40px; color:var(--mi-ink); background:#fff; }
 .mi-card :is(input,textarea,button,summary,a):focus-visible { outline:2px solid var(--mi-green); outline-offset:2px; }
-.mi-search,.mi-notes,.mi-price-label { display:grid; gap:4px; font-size:13px; }
-.mi-search { max-width:350px; margin:16px 0; }
+.mi-expiry,.mi-search,.mi-notes,.mi-price-label { display:grid; gap:4px; font-size:13px; }
+.mi-tools { display:flex; flex-wrap:wrap; align-items:end; gap:10px 16px; margin:16px 0; }
+.mi-expiry { min-width:148px; }
+.mi-search { flex:1 1 180px; max-width:350px; }
 .mi-group { display:grid; grid-template-columns:minmax(0,1fr) minmax(108px,160px); gap:5px 14px; padding:14px 0; border-top:1px solid var(--mi-line); }
 .mi-product { display:flex; flex-direction:column; justify-content:center; gap:3px; overflow-wrap:anywhere; }
 .mi-group details { grid-column:1/-1; }

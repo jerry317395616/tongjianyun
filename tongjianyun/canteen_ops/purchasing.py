@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
 import json
 from secrets import token_urlsafe
 from statistics import median
@@ -155,6 +155,22 @@ def has_meal_inquiry(suppliers, name=None):
                                    & (dispatch.company == inquiry.company) & (dispatch.docstatus == 1)).run())
 
 
+def valid_quote_date(value):
+    try:
+        expiry = date.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        frappe.throw("请填写供应商确认的报价有效期，再提交报价。")
+    if expiry < getdate():
+        frappe.throw("报价有效期已过，请与供应商核对新的有效期和价格。")
+    return expiry
+
+
+def validate_meal_quote_submission(doc, method=None):
+    inquiries = {row.request_for_quotation for row in doc.items if row.request_for_quotation}
+    if any(has_meal_inquiry([doc.supplier], name) for name in inquiries):
+        valid_quote_date(doc.valid_till)
+
+
 def request_quotations(company, requests):
     if not requests or not frappe.has_permission(RFQ, "read"):
         return []
@@ -270,7 +286,7 @@ def quotation_rows(rfq, item_code=None):
             rows.append(frappe._dict(item_code=row.item_code, supplier=quote.supplier, quotation=quote.name,
                                      quantity=row.qty, uom=row.uom, rate=row.rate, base_stock_rate=float(price),
                                      currency=quote.currency, date=quote.transaction_date, expires=quote.valid_till,
-                                     active=not quote.valid_till or getdate(quote.valid_till) >= getdate()))
+                                     active=bool(quote.valid_till) and getdate(quote.valid_till) >= getdate()))
     return rows
 
 
@@ -362,7 +378,10 @@ def check_order(doc, method=None):
         return
     policy = active_policy(canteen, doc.transaction_date)
     if policy.require_supplier_credential:
-        require(credentials(canteen, doc.supplier, getdate(doc.transaction_date)), "供应商缺少有效的已核对资质。")
+        if not credentials(canteen, doc.supplier, getdate(doc.transaction_date)):
+            supplier = frappe.utils.escape_html(doc.supplier_name or doc.supplier)
+            frappe.throw(f"供应商「{supplier}」在订单日期 {getdate(doc.transaction_date)} 缺少本食堂已提交的有效资质。"
+                         "请到「基础设置 → 食堂证照与健康证」选择本食堂和该供应商，核对有效期、上传凭证并提交，再回来提交订单。")
     review_name = frappe.db.get_value(PRICE, {"purchase_order": doc.name, "docstatus": 1}, "name")
     review = frappe.get_doc(PRICE, review_name) if review_name else None
     if policy.procurement_mode == "框架协议采购" or cint(policy.min_quotations) or any(

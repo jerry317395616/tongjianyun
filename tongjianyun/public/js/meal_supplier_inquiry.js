@@ -46,6 +46,12 @@
 	form.addEventListener("submit", async event => {
 		event.preventDefault();
 		if (submit.disabled) return;
+		const expiry = form.elements.valid_till;
+		if (!expiry.validity.valid) {
+			feedback.textContent = expiry.value ? "报价有效期已过，请核对日期。" : "请选择报价有效期，园方将按此日期核对订单价格。";
+			expiry.focus();
+			return;
+		}
 		const items = [];
 		for (const group of groups) {
 			const commonPrice = group.querySelector(".mi-price");
@@ -66,10 +72,10 @@
 		submit.disabled = true;
 		feedback.textContent = "正在保存报价…";
 		try {
-			const response = await fetch("/api/method/erpnext.buying.doctype.request_for_quotation.mapper.create_supplier_quotation", {
+			const response = await fetch("/api/method/tongjianyun.www.rfq.submit_meal_quote", {
 				method: "POST", credentials: "same-origin",
 				headers: {"Content-Type": "application/json", "X-Frappe-CSRF-Token": frappe.csrf_token || window.csrf_token || ""},
-				body: JSON.stringify({doc: {name: root.dataset.inquiry, supplier: root.dataset.supplier,
+				body: JSON.stringify({valid_till: expiry.value, doc: {name: root.dataset.inquiry, supplier: root.dataset.supplier,
 					currency: root.dataset.currency, buying_price_list: root.dataset.priceList,
 					terms: form.querySelector("textarea").value, items}})
 			});

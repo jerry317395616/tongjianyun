@@ -3,6 +3,8 @@ from collections import defaultdict
 
 import frappe
 from frappe import _
+from frappe.permissions import get_role_permissions
+from frappe.utils import getdate
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
@@ -56,19 +58,63 @@ def install():
         make_property_setter("Supplier Quotation Item", "item_name", "in_list_view", "1", "Check")
 
 
+def _source_quotes(po):
+    """Find approved supplier offers covering every source line of this order."""
+    if not frappe.has_permission("Supplier Quotation", "read"):
+        return []
+    required = defaultdict(lambda: _decimal(0))
+    factors = {}
+    for row in po.items:
+        key = (row.material_request_item, row.item_code, row.uom)
+        required[key] += _decimal(row.qty)
+        factors[key] = _decimal(row.conversion_factor)
+    if not required or any(not key[0] for key in required):
+        return []
+    day = max(getdate(), getdate(po.transaction_date))
+    candidates = frappe.get_list("Supplier Quotation", filters=[
+        ["Supplier Quotation", "company", "=", po.company], ["Supplier Quotation", "supplier", "=", po.supplier],
+        ["Supplier Quotation", "currency", "=", po.currency], ["Supplier Quotation", "docstatus", "=", 1],
+        ["Supplier Quotation", "valid_till", ">=", day], ["Supplier Quotation", "transaction_date", "<=", day],
+        ["Supplier Quotation Item", "material_request_item", "in", [key[0] for key in required]],
+    ], fields=["name", "docstatus"], distinct=True, order_by="name desc", limit_page_length=0)
+    if not candidates:
+        return []
+    matches = defaultdict(lambda: defaultdict(list))
+    for line in frappe.get_all("Supplier Quotation Item", filters={
+        "parenttype": "Supplier Quotation", "parent": ("in", [q.name for q in candidates]),
+    }, fields=["parent", "material_request_item", "item_code", "uom", "rate", "qty", "conversion_factor"]):
+        matches[line.parent][(line.material_request_item, line.item_code, line.uom)].append(line)
+    suitable = []
+    for quote in candidates:
+        for key, qty in required.items():
+            lines = matches[quote.name][key]
+            if (len(lines) != 1 or _decimal(lines[0].rate) <= 0 or _decimal(lines[0].qty) < qty
+                    or _decimal(lines[0].conversion_factor) != factors[key]):
+                break
+        else:
+            suitable.append(quote)
+    return suitable
+
+
 @frappe.whitelist(methods=["GET"])
 def status(order):
     po = frappe.get_doc("Purchase Order", order)
     po.check_permission("read")
-    if not po.custom_meal_week or not frappe.has_permission(RFQ, "read"):
+    if not po.custom_meal_week:
         return {}
+    quote_roles = get_role_permissions("Supplier Quotation")
+    source_quotes = _source_quotes(po)
+    result = {"source_quotes": source_quotes, "needs_buyer": not source_quotes and
+              (not quote_roles.get("read") or "read" in (quote_roles.get("if_owner") or {}))}
+    if not frappe.has_permission(RFQ, "read"):
+        return result
     matches = frappe.get_list(RFQ, filters={ORDER_FIELD: po.name, "docstatus": ["<", 2]},
                               fields=["name", "docstatus"], order_by="creation desc", limit_page_length=1)
     if not matches:
-        return {}
+        return result
     rfq = frappe.get_doc(RFQ, matches[0].name)
     rfq.check_permission("read")
-    result = {"name": rfq.name, "submitted": rfq.docstatus == 1}
+    result.update(name=rfq.name, submitted=rfq.docstatus == 1)
     if not _matches_order(rfq, po):
         result["outdated"] = True
         return result
@@ -82,8 +128,11 @@ def status(order):
                          ["Supplier Quotation", "supplier", "=", po.supplier],
                          ["Supplier Quotation", "company", "=", po.company],
                          ["Supplier Quotation", "docstatus", "<", 2]],
-                fields=["name", "docstatus"], distinct=True, order_by="creation desc",
+                fields=["name", "docstatus", "valid_till"], distinct=True, order_by="creation desc",
             )
+            for quote in result["quotes"]:
+                quote.usable = bool(quote.docstatus == 1 and quote.valid_till and
+                                    getdate(quote.valid_till) >= max(getdate(), getdate(po.transaction_date)))
     return result
 
 

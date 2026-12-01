@@ -254,19 +254,24 @@ def buying_tasks(q, site, weeks):
             label, title = "审核订单", "审核采购订单"
             actionable = managers and doc.has_permission("submit")
         elif quoted:
-            label, title = "核对报价", "确认供应商报价"
+            label, title = "核对报价", "等待采购主管确认报价" if own else "确认供应商报价"
             actionable = managers and not own and doc.has_permission("write")
         else:
-            if not own:
-                continue
             from tongjianyun.meal_order_quotation import status as invitation_status
 
             invitation = invitation_status(doc.name)
-            received = any(quote.docstatus == 1 for quote in invitation.get("quotes", []))
+            received = bool(invitation.get("source_quotes")) or any(
+                quote.usable for quote in invitation.get("quotes", [])
+            )
+            if not own and not (managers and received):
+                continue
+            can_read_quotes = received or not invitation.get("needs_buyer")
             awaiting = invitation.get("submitted") and not invitation.get("outdated") and not received
             title = "等待供应商报价" if awaiting else "应用供应商报价" if received else "跟进采购订单报价"
-            label = "查看报价进度" if awaiting else "办理报价"
-            actionable = not awaiting and buyers and doc.has_permission("write")
+            if own and not can_read_quotes:
+                title = "待采购主管跟进报价"
+            label = "应用供应商报价" if received else "办理报价"
+            actionable = not awaiting and buyers and can_read_quotes and doc.has_permission("write")
         if actionable or own:
             q.add(
                 (po, row.name),

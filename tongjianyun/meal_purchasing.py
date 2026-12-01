@@ -290,6 +290,7 @@ def _quote_basis(po, week, sources):
 		frappe.throw(_("The order needs a valid currency and exchange rate."))
 	proof = _weight_proof(week, sorted({mr.name for _row, mr, _source, _plan, _owner in sources}))
 	quotes = {}
+	quoted_quantities = defaultdict(lambda: ZERO)
 	rows = []
 	for row, mr, source, _plan, _owner in sources:
 		item = frappe.get_cached_doc("Item", row.item_code)
@@ -323,6 +324,7 @@ def _quote_basis(po, week, sources):
 		if len(matches) != 1:
 			frappe.throw(_("A supplier quotation source row is missing."))
 		quoted = matches[0]
+		_validate_quoted_quantity(row, quoted, quoted_quantities)
 		if (
 			quoted.item_code != row.item_code
 			or quoted.uom != row.uom
@@ -624,6 +626,17 @@ def create_purchase_order_draft(week_name, supplier, material_request_items=None
 	return {"purchase_order": po.name, "created": True}
 
 
+def _validate_quoted_quantity(row, quoted, totals):
+	"""A supplier may only offer part of an RFQ line, including a line shared by delivery dates."""
+	if quoted.get("material_request_item") and quoted.material_request_item != row.material_request_item:
+		frappe.throw(_("食材 {0} 的报价属于另一行采购需求，请重新应用对应报价。").format(row.item_name or row.item_code))
+	if quoted.get("request_for_quotation"):
+		totals[quoted.name] += _decimal(row.qty)
+		if totals[quoted.name] > _decimal(quoted.qty):
+			frappe.throw(_("食材 {0} 的订单数量超过该报价行可供的 {1} {2}，请核对数量或拆分订单。").format(
+				row.item_name or row.item_code, quoted.qty, quoted.uom))
+
+
 @frappe.whitelist(methods=["POST"])
 def apply_supplier_quotation(po_name, quotation_name):
 	po, week, _sources = _draft_order(po_name)
@@ -631,13 +644,18 @@ def apply_supplier_quotation(po_name, quotation_name):
 	by_key = defaultdict(list)
 	for row in quote.items:
 		by_key[(row.item_code, row.uom)].append(row)
+	quoted_quantities = defaultdict(lambda: ZERO)
 	for row in po.items:
 		matching = by_key[(row.item_code, row.uom)]
+		if any(entry.get("material_request_item") for entry in matching):
+			matching = [entry for entry in matching if entry.material_request_item == row.material_request_item]
 		if len(matching) != 1:
 			frappe.throw(
-				_("The quotation must contain one unambiguous row for each order item and purchase unit.")
+				_("报价中找不到与 {0} 的 {1} 采购需求唯一对应的价格，请核对供货明细或拆分订单。").format(
+					row.item_name or row.item_code, row.schedule_date)
 			)
 		quoted = matching[0]
+		_validate_quoted_quantity(row, quoted, quoted_quantities)
 		factor = _factor(frappe.get_cached_doc("Item", row.item_code), row.uom)
 		if (
 			_decimal(quoted.rate) <= ZERO

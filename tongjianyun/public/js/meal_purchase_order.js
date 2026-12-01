@@ -75,10 +75,12 @@
 			return [__(doc.status || "Submitted")];
 		}
 		if (snapshot(doc).confirmed) return ["报价已确认", "submit", "提交订单"];
-		if (doc.items?.length && doc.items.every(r => r.supplier_quotation)) return ["待审核", "review", "确认本单报价"];
+		if (doc.items?.length && doc.items.every(r => r.supplier_quotation)) return ["待采购主管确认报价", "review", "确认本单报价"];
+		if (invitation?.source_quotes?.length) return ["已有采购申请报价", "apply", "应用供应商报价"];
 		if (invitation?.outdated) return ["询价待更新", "progress", "核对询价单"];
-		if (invitation?.quotes?.some(q => q.docstatus === 1)) return ["已收到报价", "apply", "应用供应商报价"];
-		if (invitation?.name) return [invitation.quotes?.length ? "报价草稿待提交" : invitation.submitted ? "等待供应商报价" : "询价草稿", "progress", "查看报价进度"];
+		if (invitation?.quotes?.some(q => q.usable)) return ["已收到报价", "apply", "应用供应商报价"];
+		if (invitation?.name) return [invitation.quotes?.some(q => q.docstatus === 1) ? "需更新报价有效期" : invitation.quotes?.length ? "报价草稿待提交" : invitation.submitted ? "等待供应商报价" : "询价草稿", "progress", "查看报价进度"];
+		if (invitation?.needs_buyer) return ["待采购主管跟进报价"];
 		return ["待报价", "invite", "邀请供应商报价"];
 	}
 	function renderHeader(frm, view) {
@@ -117,7 +119,7 @@
 	}
 	function showProgress(frm, view) {
 		const info = view.invitation;
-		const quotes = (info.quotes || []).map(q => `<p>${link("Supplier Quotation", q.name, q.name)} · ${q.docstatus === 1 ? "已提交" : "草稿，待补全有效期并提交"}</p>`).join("");
+		const quotes = (info.quotes || []).map(q => `<p>${link("Supplier Quotation", q.name, q.name)} · ${q.docstatus === 1 ? (q.usable ? "已提交" : "请与供应商确认有效期，重新取得有效报价") : "草稿，待审核"}</p>`).join("");
 		const html = `<div class="mpo-invite"><div class="mpo-vendor"><small>供应商</small><strong>${esc(view.doc.supplier_name || view.doc.supplier)}</strong></div><h4>询价单</h4><p>${link("Request for Quotation", info.name, info.name)} · ${info.submitted ? "已提交" : "草稿"}</p>
 			<h4>供应商报价</h4>${quotes || `<p>${info.outdated ? "本单的供应商或采购明细与询价单有差异，请打开原询价单核对后重新邀请。" : info.submitted ? "等待供应商登录门户填写单价。" : "打开询价单，核对联系人并提交后即可邀请报价。"}</p>`}
 			${info.portal_url ? '<button type="button" class="mpo-btn mpo-copy">复制供应商报价链接</button>' : ""}</div>`;
@@ -125,7 +127,7 @@
 			d.hide(); frappe.set_route("Form", "Request for Quotation", info.name);
 		});
 		d.$wrapper.find(".mpo-copy").on("click", () => frappe.utils.copy_to_clipboard(info.portal_url));
-		const submitted = info.quotes?.find(q => q.docstatus === 1);
+		const submitted = info.quotes?.find(q => q.usable);
 		if (submitted) {
 			d.set_secondary_action(() => { d.hide(); applyQuote(frm, submitted.name); });
 			d.set_secondary_action_label("应用供应商报价");
@@ -182,7 +184,11 @@
 				case "fields": view.fields = !view.fields; syncFields(); if (view.fields) frm.layout.page[0].scrollIntoView({block:"start"}); break;
 				case "invite": showInvite(frm, view); break;
 				case "progress": showProgress(frm, view); break;
-				case "apply": applyQuote(frm, view.invitation.quotes.find(q => q.docstatus === 1)?.name); break;
+				case "apply": {
+					const options = view.invitation.source_quotes?.length ? view.invitation.source_quotes : view.invitation.quotes.filter(q => q.usable);
+					applyQuote(frm, options.length === 1 ? options[0].name : undefined);
+					break;
+				}
 				case "openDelivery": frappe.set_route("Form", deliveryType, view.delivery.pending); break;
 				case "dispatch": frappe.set_route("Form", "Material Request", view.delivery.dispatch_request); break;
 				case "delivery":
@@ -213,12 +219,13 @@
 				});
 		}
 		if (doc.docstatus === 0 && buyer()) {
-			frm.add_custom_button("应用供应商报价", () => applyQuote(frm), "采购操作");
 			if (reviewer() && doc.owner !== frappe.session.user && doc.items?.every(r => r.supplier_quotation))
 				frm.add_custom_button("确认本单报价", () => review(frm), "采购操作");
 			frappe.call({ method:quoteApi+"status", type:"GET", args:{order:doc.name} }).then(({message}) => {
 				if (frm.__mealOrderView !== view) return;
 				view.invitation = message || {};
+				if (!view.invitation.needs_buyer && frappe.model.can_read("Supplier Quotation"))
+					frm.add_custom_button("应用供应商报价", () => applyQuote(frm), "采购操作");
 				renderHeader(frm, view);
 			});
 		}

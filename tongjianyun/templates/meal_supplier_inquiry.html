@@ -21,7 +21,8 @@
   <form class="mi-card">
     <h2>填写食材单价</h2>
     <p>共 {{ meal_groups | length }} 组食材、{{ doc.items | length }} 行需求。相同食材和单位填写一次。展开明细可调整各行数量和价格。</p>
-    <label class="mi-search">查找食材<input type="search" placeholder="食材名称或编码"></label>
+    <div class="mi-tools"><label class="mi-expiry">报价有效至<input type="date" name="valid_till" min="{{ meal_today | e }}" required></label>
+    <label class="mi-search">查找食材<input type="search" placeholder="食材名称或编码"></label></div>
     <p class="mi-no-match" hidden>没有匹配的食材，请更换关键词。</p>
     {% for group in meal_groups %}
     <section class="mi-group" data-search="{{ (group.label ~ ' ' ~ group.code) | e }}">

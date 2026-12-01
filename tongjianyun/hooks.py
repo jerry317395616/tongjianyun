@@ -55,6 +55,7 @@ extend_doctype_class = {
     "BOM": ["tongjianyun.meal_portions.MealExecutionBOM"],
 }
 doc_events = {
+    "Supplier Quotation": {"before_submit": "tongjianyun.canteen_ops.purchasing.validate_meal_quote_submission"},
     "Company": {"on_update": "tongjianyun.dish_guide_catalog.on_company_created"},
     "Item": {
         "before_insert": [

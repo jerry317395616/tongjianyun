@@ -112,7 +112,7 @@ def quotation_comparison(ctx):
         if row.active:
             ranks[row.item_code] += 1
             row.rank = ranks[row.item_code]
-        row.stage = "有效" if row.active else "已过期"
+        row.stage = "有效" if row.active else "已过期" if row.expires else "缺少有效期"
     if cint(ctx.filters.only_anomalies):
         rows = [row for row in rows if not row.active]
     return cols, rows, "净价统一按库存单位和本位币展示。实际选商仍应核对规格、交期、税费及运费。"
