@@ -508,6 +508,8 @@ def personal_drafts(q, site):
     from tongjianyun.canteen_ops.navigation import GROUPS
 
     names = {dt: label for _, _, rows in GROUPS for kind, dt, label, _ in rows if kind == "DocType"}
+    # Dispatch is opened from a purchase request and has no standalone sidebar entry.
+    names[common.DISPATCH] = "采购申请下发"
     # Open documents owned by the operator, and explicit native assignments in this canteen.
     scoped = {
         dt for dt in names if frappe.get_meta(dt).has_field("canteen") and frappe.has_permission(dt, "read")
@@ -529,13 +531,21 @@ def personal_drafts(q, site):
             if frappe.db.exists(r.reference_type, r.reference_name)
             else None
         )
-        if (
-            doc
-            and doc.canteen == site.name
-            and not doc.docstatus
-            and doc.has_permission("read")
-            and doc.has_permission("write")
-        ):
+        if not doc or doc.canteen != site.name or not doc.has_permission("read"):
+            continue
+        if doc.doctype == common.DISPATCH and doc.docstatus == 1 and doc.assigned_to == q.user:
+            if visible("Material Request", {
+                "name": doc.material_request, "company": site.company, "docstatus": 1,
+                "material_request_type": "Purchase", "per_ordered": ("<", 100), "status": ("!=", "Stopped"),
+                "custom_meal_superseded_by": ("is", "not set"),
+            }):
+                q.add(
+                    (doc.doctype, doc.name), "办理已下发的食材采购", form(doc.doctype, doc.name, "办理采购"),
+                    group="buying", date=r.date, deadline=bool(r.date), priority=15,
+                    detail=f"采购申请 {doc.material_request} · 核对明细后安排询价或订货",
+                )
+            continue
+        if not doc.docstatus and doc.has_permission("write"):
             q.add(
                 (doc.doctype, doc.name),
                 "办理" + names[doc.doctype],

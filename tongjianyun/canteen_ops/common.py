@@ -205,13 +205,22 @@ def canteen_for_week(week, canteen=None):
 def active_policy(canteen, event_date, *, required=True):
     # Rules are validated upon submission and can be read internally for enforcement.
     day = getdate(event_date)
-    names = frappe.get_all(POLICY, filters={
-        "canteen": canteen, "docstatus": 1, "from_date": ("<=", day), "to_date": (">=", day),
-    }, pluck="name", limit_page_length=2)
-    if not names and not required:
+    period = {"canteen": canteen, "from_date": ("<=", day), "to_date": (">=", day)}
+    names = frappe.get_all(POLICY, filters={**period, "docstatus": 1}, pluck="name", limit_page_length=2)
+    if len(names) == 1:
+        return frappe.get_doc(POLICY, names[0])
+    if not required and not names:
         return None
-    require(len(names) == 1, "该食堂在业务日期须有一条已生效的采购和财务规则。")
-    return frappe.get_doc(POLICY, names[0])
+
+    location = "膳食与食堂 → 基础设置 → 地方采购与财务流程"
+    if names:
+        frappe.throw(f"{day} 有多条已提交规则同时适用于本食堂。请财务主管在「{location}」核对有效期，"
+                     "确保当天只有一条生效规则，再回到本单重试。", title="采购与财务规则有效期重叠")
+    if frappe.db.exists(POLICY, {**period, "docstatus": 0}):
+        frappe.throw(f"本食堂已有覆盖 {day} 的规则草稿。请财务主管到「{location}」核对采购受理人和有效期，"
+                     "提交规则后，回到本单重试。", title="采购与财务规则待提交")
+    frappe.throw(f"本食堂在 {day} 没有生效的采购与财务规则。请采购主管到「{location}」设置覆盖当天的有效期和"
+                 "采购受理人，交财务主管核对并提交。规则生效后，回到本单重试。", title="请先设置本食堂的采购与财务规则")
 
 
 def attached_file(doc, url, *, required=False, image=False):
