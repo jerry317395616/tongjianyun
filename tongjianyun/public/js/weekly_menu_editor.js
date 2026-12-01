@@ -769,6 +769,10 @@
 		async function renderIngredients($entry, dish) {
 			const view = portionView;
 			const $detail = $("<div>", { class: "tgy-picker-detail" }).appendTo($entry);
+			if (dish.can_view_portions === false) {
+				$detail.text("请联系园所管理员共享本餐配方后查看食材用量。");
+				return;
+			}
 			$detail.text("正在读取食材用量…");
 			if (!previews.has(dish.bom)) {
 				previews.set(dish.bom, window.tjyMealPortions.load({ ...args, bom_name: dish.bom }));
@@ -809,6 +813,10 @@
 
 		function renderOptions(result, scrollTop = 0, afterItem) {
 			if (!result) return;
+			if (result.message) {
+				message($options.empty(), result.message);
+				return;
+			}
 			const $list = $("<ul>", { class: "tgy-picker-options", "aria-label": "标准菜品列表" }).appendTo($options.empty());
 			const selectedItems = new Set(selected.map((dish) => dish.item));
 			let passedItem = false;

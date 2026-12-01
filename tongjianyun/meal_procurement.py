@@ -131,8 +131,45 @@ def _may_read_meal_sources(week):
 	return request.has_permission("create")
 
 
+DRAFT_REVIEW_ACCESS = "请园所管理员在本周食谱的「采购操作」中点击「共享库存核对资料」，选择负责核对的库存主管或采购负责人。该岗位刷新后即可核对本周账面库存。"
+
+
+@frappe.whitelist(methods=["POST"])
+def share_stock_review_sources(week_name: str, reviewer: str):
+	"""An administrator can share this week's active meal plans with one stock reviewer."""
+	from frappe.permissions import has_user_permission
+	from tongjianyun.meal_planning import _bound_plan
+
+	frappe.only_for("System Manager")
+	week = frappe.get_doc(WEEK_DOCTYPE, week_name, for_update=True)
+	week.check_permission("share")
+	if week.docstatus != 0 or not week.meals:
+		frappe.throw(_("请先编排本周餐次，在食谱提交前共享核对资料。"))
+	if (not reviewer or not frappe.db.get_value("User", reviewer, "enabled")
+		or not {"Stock Manager", "Purchase Manager"}.intersection(frappe.get_roles(reviewer))
+		or not week.has_permission("read", user=reviewer) or not has_user_permission(week, reviewer)):
+		frappe.throw(_("请选择有权查看本周食谱的在岗库存主管或采购负责人。"), frappe.PermissionError)
+	plans = []
+	for meal in week.meals:
+		if meal.get("service_suspended"):
+			continue
+		plan = _bound_plan(week, meal)
+		if (plan.docstatus != 0 or not plan.get("custom_is_meal_plan")
+			or plan.for_warehouse != week.raw_material_warehouse or not has_user_permission(plan, reviewer)):
+			frappe.throw(_("本周餐次资料与核对人员的授权范围不符，请核对园所、仓库和餐次。"), frappe.PermissionError)
+		if not plan.has_permission("read", user=reviewer):
+			if not plan.has_permission("share"):
+				frappe.throw(_("当前账号无法共享该餐次的生产计划。请由拥有生产计划共享权限的管理员办理。"), frappe.PermissionError)
+			plans.append(plan.name)
+	for name in plans:
+		frappe.share.add("Production Plan", name, reviewer, read=1, notify=0)
+	return {"shared": len(plans)}
+
+
 def _check_meal_source(week, meal, plan, permission, scoped):
 	if not scoped or permission != "read":
+		if permission == "read" and week.docstatus == 0 and not plan.has_permission("read"):
+			frappe.throw(_(DRAFT_REVIEW_ACCESS), frappe.PermissionError)
 		plan.check_permission(permission)
 		return
 	if not (
@@ -930,7 +967,9 @@ def get_procurement_preview(week_name):
 	new_request = week.docstatus == 1 and not week.get("material_request")
 	scoped = _may_read_meal_sources(week)
 	if not scoped and any(m.production_plan and not m.get("service_suspended") for m in week.meals) and not frappe.has_permission("Production Plan", "read"):
-		frappe.throw(_("当前账号可以查看周食谱。请由有权限的膳食经办员核对已审核周的采购明细，草稿由有生产计划读取权限的岗位核对。"),
+		if week.docstatus == 0:
+			frappe.throw(_(DRAFT_REVIEW_ACCESS), frappe.PermissionError)
+		frappe.throw(_("请由有本园采购权限的膳食经办员打开这份已审核周食谱，查看采购需求。"),
 			frappe.PermissionError)
 	preview = _compute(week, request_date=_today() if new_request else None, scoped=scoped)[3]
 	preview["can_open_source_plans"] = not scoped

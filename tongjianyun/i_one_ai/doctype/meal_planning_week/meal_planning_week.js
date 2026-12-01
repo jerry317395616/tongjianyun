@@ -367,6 +367,17 @@
 						"tongjianyun.meal_weights.confirm_requirement_weight_basis", { week_name: frm.doc.name, basis: "采购毛重" }, async () => { await frm.reload_doc(); }));
 				}, __("采购操作"));
 			}
+			if (hasRole("System Manager") && frm.doc.docstatus === 0 && frm.perm?.[0]?.share &&
+				frm.doc.meals?.some(meal => meal.production_plan && !Number(meal.service_suspended))) {
+				frm.add_custom_button(__("共享库存核对资料"), () => frappe.prompt([{
+					fieldname: "reviewer", fieldtype: "Link", options: "User", label: __("库存核对人"), reqd: 1,
+					description: __("选择可查看本周食谱的库存主管或采购负责人。共享后可只读查看本周供餐餐次的生产计划。"),
+					get_query: () => ({filters: {enabled: 1, user_type: "System User"}}),
+				}], ({reviewer}) => runAction(frm, null, "tongjianyun.meal_procurement.share_stock_review_sources",
+					{week_name: frm.doc.name, reviewer}, result => frappe.msgprint(result.shared
+						? __("已共享 {0} 个供餐餐次。请库存核对人打开本周食谱，点击「核对账面库存」。", [result.shared])
+						: __("该人员已可查看全部供餐餐次。"))), __("共享库存核对资料"), __("只读共享")), __("采购操作"));
+			}
 			actionButton(frm, "采购需求预览", previewMethod,
 				() => ({ week_name: frm.doc.name }), (preview) => openProcurementPreview(frm, preview));
 			if (canReviewStock() && frm.doc.docstatus === 0 && frm.doc.meals?.length) {

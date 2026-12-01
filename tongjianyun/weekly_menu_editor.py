@@ -10,13 +10,14 @@ from frappe.model.delete_doc import (
     get_linked_docs,
     raise_link_exists_exception,
 )
+from frappe.permissions import get_role_permissions
 from frappe.query_builder.functions import Coalesce
 from frappe.utils import cint, getdate, now_datetime
 from tongjianyun import meal_planning as planning
 from tongjianyun.canteen_ops.service_calendar import scheduled_dates
 from tongjianyun.meal_adjustments import get_effective_meals
 
-from tongjianyun.dish_library import _preview_ingredients, _require, _visible
+from tongjianyun.dish_library import _preview_ingredients, _visible
 from tongjianyun.meal_portions import SOURCE, parse_portions, resolve
 from tongjianyun.standard_recipes import CATEGORIES, DISH, DISH_CATEGORY, MARKER, PENDING, STATE
 
@@ -27,6 +28,15 @@ CALENDAR_STOP_REASON = "学期供餐日历停供"
 
 class MealMenuDraftPlan:
     """A managed draft meal may be empty until it is planned or marked as stopped."""
+
+    @frappe.whitelist()
+    def validate_sales_orders(self, sales_order: str | None = None):
+        # The week editor generates independent meal plans with no sales orders to validate.
+        if (planning._MANAGED.get() and self.get("custom_is_meal_plan") and self.get("custom_meal_week")
+                and not sales_order and not self.get("get_items_from") and not self.get("sales_orders")
+                and not any(row.get("sales_order") for row in self.get("po_items") or [])):
+            return
+        return super().validate_sales_orders(sales_order)
 
     def _get_missing_mandatory_fields(self):
         missing = super()._get_missing_mandatory_fields()
@@ -241,7 +251,8 @@ def get_meal(week_name: str, meal_date: str, meal_type: str):
     categories = {}
     if codes and frappe.has_permission("Item", "read"):
         categories = {item.name: item.get(DISH_CATEGORY) for item in frappe.get_list(
-            "Item", filters={"name": ["in", sorted(codes)]}, fields=["name", DISH_CATEGORY], limit_page_length=0,
+            "Item", filters={"name": ["in", sorted(codes)]}, or_filters=_catalog_read_scope("Item"),
+            fields=["name", DISH_CATEGORY], limit_page_length=0,
         )}
     return {
         "modified": str(week.modified), "base_headcount": row.base_student_count,
@@ -249,25 +260,49 @@ def get_meal(week_name: str, meal_date: str, meal_type: str):
         "stopped": bool(row.service_suspended), "reason": row.suspension_reason,
         "dishes": [dict(
             bom=line.bom_no, item=line.item_code, name=line.custom_dish_name or line.item_code,
-            category=categories.get(line.item_code),
+            category=categories.get(line.item_code), can_view_portions=_can_view_portions(line.bom_no),
         ) for line in plan.po_items],
     }
+
+
+def _can_view_portions(bom_name):
+    if not bom_name or not frappe.has_permission("BOM", "read", doc=bom_name):
+        return False
+    source = frappe.db.get_value("BOM", bom_name, SOURCE)
+    return not source or bool(frappe.has_permission("BOM", "read", doc=source))
+
+
+def _catalog_read_scope(doctype):
+    # A native link selector can list names with select only. The menu shows full catalog details.
+    rights = get_role_permissions(doctype)
+    owner_only = "read" in (rights.get("if_owner") or {})
+    if rights.get("read") and not owner_only:
+        return None
+    scope = {"name": ["in", frappe.share.get_shared(doctype, rights=["read"]) or [""]]}
+    if owner_only:
+        scope["owner"] = frappe.session.user
+    return scope
 
 
 @frappe.whitelist(methods=["GET"])
 def dishes(week_name: str, meal_type: str, search: str = "", category: str = "", start: int = 0,
            all_slots: int = 0):
     week = _editable_week(week_name)
-    _require("BOM")
     if meal_type not in planning.SLOTS or (category and category not in (*CATEGORIES, UNCLASSIFIED)):
         frappe.throw("请选择有效的餐次和菜品分类。")
+    if not all(frappe.has_permission(dt, "read") for dt in ("Item", "BOM")):
+        return {
+            "rows": [], "has_more": False, "page_size": PAGE_SIZE,
+            "message": "选菜需要查看标准菜品和配方。请联系园所管理员共享本园可用的菜品及已发布配方。"
+                       "如本餐停供，可直接在「供餐调整」中登记。",
+        }
     item = frappe.qb.DocType("Item")
     filters = {DISH: 1, "disabled": 0, "is_purchase_item": 0, "has_variants": 0}
     if category in CATEGORIES:
         filters[DISH_CATEGORY] = category
     query = Engine().get_query(
         item, fields=["name", "item_name", "image", DISH_CATEGORY, *planning.SLOT_FIELDS.values()], filters=filters,
-        ignore_permissions=False, order_by="item_name asc, name asc",
+        ignore_permissions=False, or_filters=_catalog_read_scope("Item"), order_by="item_name asc, name asc",
     )
     if category == UNCLASSIFIED:
         query = query.where(Coalesce(getattr(item, DISH_CATEGORY), "") == "")
@@ -287,7 +322,7 @@ def dishes(week_name: str, meal_type: str, search: str = "", category: str = "",
         for bom in frappe.get_list(
             "BOM", filters={MARKER: 1, "company": week.company, "item": ["in", [row.name for row in choices]],
                             "docstatus": ["<", 2]},
-            fields=["name", "item", "docstatus", "is_active", "quantity", STATE],
+            or_filters=_catalog_read_scope("BOM"), fields=["name", "item", "docstatus", "is_active", "quantity", STATE],
             order_by="is_default desc, creation desc, name desc", limit_page_length=0,
         ):
             by_item.setdefault(bom.item, []).append(bom)
