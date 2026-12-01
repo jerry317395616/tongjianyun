@@ -71,7 +71,7 @@
 | 会计分录<br><small>DocType:Journal Entry</small> | Desk → 会计分录 | 待按站点岗位授权核对 | 在原生会计分录上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
 | 付款单<br><small>DocType:Payment Entry</small> | Desk → 付款单 | 待按站点岗位授权核对 | 在原生付款单上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
 | 生产计划<br><small>DocType:Production Plan</small> | Desk → 生产计划 | 待按站点岗位授权核对 | 在原生生产计划上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
-| 采购发票<br><small>DocType:Purchase Invoice</small> | Desk → 采购发票 | 待按站点岗位授权核对 | 在原生采购发票上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
+| 采购发票<br><small>DocType:Purchase Invoice</small> | Desk → 采购发票 | 待按站点岗位授权核对 | 在原生采购发票上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | [采购发票提交及总账回读](evidence/invoicing/README.md) |
 | 采购收货<br><small>DocType:Purchase Receipt</small> | Desk → 采购收货 | 待按站点岗位授权核对 | 在原生采购收货上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
 | 询价<br><small>DocType:Request for Quotation</small> | Desk → 询价 | 待按站点岗位授权核对 | 在原生询价上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | [采购受理人建单、采购主管提交、供应商接收](evidence/inquiry/README.md) |
 | 角色<br><small>DocType:Role</small> | Desk → 角色 | 待按站点岗位授权核对 | 在原生角色上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |

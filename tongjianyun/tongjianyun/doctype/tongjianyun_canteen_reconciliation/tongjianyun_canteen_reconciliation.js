@@ -19,8 +19,10 @@
 		const canSubmit = !isSupplier && !!frm.perm?.[0]?.submit && (!reviewer || reviewer === frappe.session.user);
 		const state = doc.docstatus === 2 ? "已取消" : doc.docstatus === 1 ? "财务已复核"
 			: confirmed ? "待财务复核" : flagged ? "有争议待核对" : "待供应商确认";
+		const invoiceWork = doc.__onload?.invoice_work;
 		const next = doc.docstatus === 2 ? "此单已取消。" : doc.docstatus === 1
-			? "财务可按收货单登记供应商发票。争议行待核实后单独对账。"
+			? (invoiceWork?.setup || (invoiceWork?.receipts.length ? "请按收货单登记供应商发票。" :
+				(invoiceWork ? "本单已关联采购发票。" : "本单的无争议明细已由园方财务复核。")))
 			: confirmed ? "供应商已确认，等待" + (reviewer || "园方财务审核人") + "复核无争议明细。"
 			: isSupplier ? (valid ? "核对数量、单价和金额。有差异的食材可逐行反馈，仅确认无争议部分。"
 				: "全部明细已标记争议，请等待园方财务核对。")
@@ -54,8 +56,14 @@
 				button(flagged ? "确认无争议金额" : "确认对账金额", () => frm.trigger("confirm_reconciliation"));
 			if (confirmed && canSubmit) button("复核并提交对账", () => frm.savesubmit());
 		}
-		if (doc.docstatus === 1 && !isSupplier && frappe.model.can_create("Purchase Invoice"))
-			button("登记供应商发票", () => frm.trigger("create_reconciliation_invoice"));
+		if (invoiceWork) {
+			if (invoiceWork.setup && invoiceWork.can_view_rule)
+				button("查看本单财务规则", () => frappe.set_route("Form", "Tongjianyun Canteen Policy", doc.policy));
+			else if (!invoiceWork.setup && invoiceWork.receipts.length)
+				button("登记供应商发票", () => frm.trigger("create_reconciliation_invoice"));
+			for (const name of invoiceWork.invoices)
+				button("查看发票 " + name, () => frappe.set_route("Form", "Purchase Invoice", name));
+		}
 		root.off("click.st").on("click.st", "[data-issue], [data-resolve]", function() {
 			const resolve = !!this.dataset.resolve;
 			const row = rows.find(r => r.name === (this.dataset.resolve || this.dataset.issue));

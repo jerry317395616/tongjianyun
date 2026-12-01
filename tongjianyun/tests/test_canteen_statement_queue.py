@@ -33,3 +33,16 @@ class StatementQueueTests(TestCase):
         self.assertEqual(reasons, {"row": "待补送货单"})
         self.assertEqual(query.call_args.kwargs["filters"]["parent"], ("!=", "current"))
         self.assertEqual(query.call_args.kwargs["filters"]["docstatus"], ("<", 2))
+
+    def test_invoice_sources_reopen_cancelled_and_only_link_readable_invoices(self):
+        def row(receipt, invoice=None, disputed=0):
+            return frappe._dict(purchase_receipt=receipt, purchase_invoice=invoice, disputed=disputed)
+        lines = [row("a", "draft"), row("a", "draft"), row("b", "cancelled"), row("b", "cancelled"),
+                 row("c", "submitted"), row("d", disputed=1)]
+        states = [frappe._dict(name="draft", docstatus=0), frappe._dict(name="cancelled", docstatus=2),
+                  frappe._dict(name="submitted", docstatus=1)]
+        with patch.object(frappe, "get_all", return_value=states), patch.object(
+                frappe, "has_permission", side_effect=lambda dt, action, doc: doc == "draft"):
+            receipts, invoices = finance.invoice_sources(lines)
+        self.assertEqual(receipts, ["b"])
+        self.assertEqual(invoices, ["draft"])

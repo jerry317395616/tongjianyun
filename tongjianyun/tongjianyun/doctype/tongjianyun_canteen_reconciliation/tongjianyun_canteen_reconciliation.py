@@ -1,6 +1,7 @@
 import frappe
 
-from tongjianyun.canteen_ops.common import CanteenDocument
+from tongjianyun.canteen_ops import finance
+from tongjianyun.canteen_ops.common import CanteenDocument, restricted_supplier
 
 
 class TongjianyunCanteenReconciliation(CanteenDocument):
@@ -17,4 +18,11 @@ class TongjianyunCanteenReconciliation(CanteenDocument):
             for r in names if source[r.name].purchase_receipt == r.parent and source[r.name].item_code == r.item_code
         })
         if self.policy:
-            self.set_onload("finance_reviewer", frappe.db.get_value("Tongjianyun Canteen Policy", self.policy, "finance_reviewer"))
+            policy = frappe.db.get_value("Tongjianyun Canteen Policy", self.policy,
+                                        ["finance_reviewer", "cost_center"], as_dict=True)
+            self.set_onload("finance_reviewer", policy.finance_reviewer)
+            if self.docstatus == 1 and not restricted_supplier() and frappe.has_permission(finance.INVOICE, "create") and self.has_permission("write"):
+                pending, invoices = finance.invoice_sources(self.items)
+                self.set_onload("invoice_work", dict(receipts=pending, invoices=invoices,
+                    setup=finance.invoice_setup_message(self.policy) if pending and not policy.cost_center else None,
+                    can_view_rule=frappe.has_permission("Tongjianyun Canteen Policy", "read", doc=self.policy)))

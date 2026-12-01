@@ -250,6 +250,30 @@ def confirm_statement(name, modified=None):
     return doc.name
 
 
+def invoice_setup_message(policy):
+    return f"本单使用的「地方采购与财务流程」{policy} 缺少食堂成本中心。请由园方财务负责人核对该规则的成本归属后再登记发票。"
+
+
+def invoice_sources(rows):
+    """Separate receipts still to invoice from links to existing, readable invoices."""
+    links = {r.purchase_invoice for r in rows if r.purchase_invoice}
+    states = {r.name: r.docstatus for r in frappe.get_all(INVOICE,
+        filters={"name": ("in", list(links))}, fields=["name", "docstatus"])} if links else {}
+    active = {name for name, status in states.items() if status < 2}
+    seen, pending, invoices = set(), [], []
+    for row in rows:
+        if row.disputed:
+            continue
+        if row.purchase_invoice in active:
+            if row.purchase_invoice not in seen:
+                seen.add(row.purchase_invoice)
+                if frappe.has_permission(INVOICE, "read", doc=row.purchase_invoice):
+                    invoices.append(row.purchase_invoice)
+        elif row.purchase_receipt not in pending:
+            pending.append(row.purchase_receipt)
+    return pending, invoices
+
+
 @frappe.whitelist(methods=["POST"])
 def make_invoice(name, receipt, bill_no, bill_date):
     from erpnext.stock.doctype.purchase_receipt.mapper import make_purchase_invoice
@@ -258,20 +282,20 @@ def make_invoice(name, receipt, bill_no, bill_date):
     lock_company(current.company)
     doc = submitted(linked(STATEMENT, name, "write", lock=True))
     permission(not restricted_supplier())
-    require(str(bill_no or "").strip() and bill_date and getdate(bill_date) <= getdate(), "请录入真实凭证号和发票日期。")
     source = submitted(company_doc(doc, RECEIPT, receipt))
     items = {row.receipt_item: row for row in doc.items if row.purchase_receipt == source.name and not row.disputed}
     require(items, "请选择本对账单有合格结算数量的收货单。")
     previous = {row.purchase_invoice for row in items.values() if row.purchase_invoice
-                and frappe.db.get_value(INVOICE, row.purchase_invoice, "docstatus") in (0, 1)}
+                and frappe.db.get_value(INVOICE, row.purchase_invoice, "docstatus", for_update=True) in (0, 1)}
     if previous:
         require(len(previous) == 1, "对账发票链接存在冲突。")
-        return linked(INVOICE, next(iter(previous))).name
+        return linked(INVOICE, next(iter(previous)), lock=True).name
+    policy = frappe.get_doc("Tongjianyun Canteen Policy", doc.policy)
+    require(policy.cost_center, invoice_setup_message(doc.policy))
+    require(str(bill_no or "").strip() and bill_date and getdate(bill_date) <= getdate(), "请录入供应商发票号码，发票日期不能晚于今天。")
     invoice = make_purchase_invoice(source.name, args={"filtered_children": list(items)})
     buyer = {row.pr_detail: row for row in invoice.items}
     require(set(buyer) == set(items), "部分明细已开票或已退货，请先处理差异。")
-    policy = frappe.get_doc("Tongjianyun Canteen Policy", doc.policy)
-    require(policy.cost_center, "请先配置食堂的会计成本中心。")
     invoice.bill_no, invoice.bill_date, invoice.update_stock = str(bill_no).strip(), getdate(bill_date), 0
     invoice.set_posting_time = 0
     for key, row in items.items():
@@ -286,8 +310,10 @@ def make_invoice(name, receipt, bill_no, bill_date):
     invoice.insert()
     for row in items.values():
         row.purchase_invoice = invoice.name
+    # Invoice creation uses the clerk's native permissions. The generated document link is
+    # the only change to the locked, already approved statement and is recorded in its history.
     doc.flags.assigning_invoice = True
-    doc.save()
+    doc.save(ignore_permissions=True)
     return invoice.name
 
 

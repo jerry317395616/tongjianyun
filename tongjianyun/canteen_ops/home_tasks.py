@@ -636,9 +636,10 @@ def deliveries_with_receipts(site, delivery_names, docstatus):
 
 
 def settlement_tasks(q, site):
-    from tongjianyun.canteen_ops.reconciliation_tasks import add_to_queue
+    from tongjianyun.canteen_ops.reconciliation_tasks import add_to_queue, invoice_tasks
 
     add_to_queue(q, site)
+    invoice_tasks(q, site)
     supplier = common.restricted_supplier()
     scope = {"company": site.company, "canteen": site.name, "docstatus": 0}
     if supplier:

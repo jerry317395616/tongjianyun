@@ -383,14 +383,16 @@
 					frm.refresh_field("items");
 				});
 			}
-			if (frm.doc.docstatus === 1 && allowed("Purchase Invoice")) {
+			const invoiceWork = frm.doc.__onload?.invoice_work;
+			if (invoiceWork?.receipts.length && !invoiceWork.setup) {
 				frm.add_custom_button("生成采购发票草稿", () => frm.trigger("create_reconciliation_invoice"));
 			}
 		},
 		create_reconciliation_invoice(frm) {
-			const receipts = [...new Set(frm.doc.items.filter(row => !row.disputed).map(row => row.purchase_receipt))];
+			const receipts = frm.doc.__onload?.invoice_work?.receipts || [];
+			if (!receipts.length) return;
 			dialog("核对供应商发票", [
-				option("receipt", "采购收货单", "Select", receipts),
+				option("receipt", "采购收货单", "Select", receipts, receipts.length === 1 ? receipts[0] : undefined),
 				option("bill_no", "供应商发票号码", "Data"),
 				option("bill_date", "发票日期", "Date", undefined, f.datetime.get_today())
 			], async values => open("Purchase Invoice", await api("finance.make_invoice", {name:frm.doc.name, ...values})));
