@@ -185,8 +185,10 @@
 				completed = known && closed === days.length;
 				status.text(known ? "已日结 " + closed + " / " + days.length + " 天" : "本周供餐安排");
 				if (known) progress(body, closed, days.length, "日结进度");
-				const next = days.find(d => d.status === "待日结" || d.status === "待建档");
-				if (next?.record) button(actions, "办理" + dateParts(next.date).weekday + "日结", () => open(dayType, next.record));
+				const today = frappe.datetime.get_today();
+				const unfinished = days.filter(d => d.status === "待日结" || d.status === "待建档");
+				const next = unfinished.find(d => d.date === today) || unfinished.find(d => d.date < today);
+				if (next?.record) button(actions, next.date === today ? "办理今日供餐" : "补办" + dateParts(next.date).weekday + "日结", () => open(dayType, next.record));
 				else button(actions, "查看厨房执行", () => weekSection(menu, "kitchen"));
 			}
 		}

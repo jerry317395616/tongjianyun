@@ -171,9 +171,12 @@ def weekly_stages(site, monday, rows):
         pubs = [r for r in rows[ops.PUBLIC] if r.docstatus == 1]
         status = "待核对供餐菜单"
         if len(pubs) == 1:
-            expected = {(str(m.service_date), m.meal_type) for m in frappe.get_doc(ops.PUBLIC, pubs[0].name).meals}
-            accepted = {(str(m.service_date), m.meal_type) for m in rows[ops.DELIVERY] if m.docstatus == 1 and m.result == "接收" and m.publication == pubs[0].name}
-            status = f"已接收 {len(expected & accepted)} / {len(expected)} 餐" if expected else "公示未列餐次"
+            publication = frappe.get_doc(ops.PUBLIC, pubs[0].name)
+            from tongjianyun.canteen_ops.meal_portion_check import portion_totals
+            visible = [frappe.get_doc(ops.DELIVERY, m.name) for m in rows[ops.DELIVERY]
+                       if m.docstatus == 1 and m.result == "接收" and m.publication == pubs[0].name]
+            totals = portion_totals(publication.meals, visible)
+            status = f"可见记录中已交接 {sum(not issue for issue in totals.values())} / {len(totals)} 餐" if totals else "公示未列餐次"
         add("到园成品交接", "供餐方 · 园方接收人", "按餐确认实收份数，拒收后跟进补送。", ops.DELIVERY, status=status)
     else:
         covered = menu and menu.docstatus == 1 and _covered_by_stock(menu.procurement_snapshot) and not rows[REQUEST]

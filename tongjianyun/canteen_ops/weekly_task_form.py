@@ -55,9 +55,9 @@ def _procurement(task, week):
                 return {"status": "申请已提交" if request.docstatus else "待采购审核", "request": None}
             return {"status": "申请已提交" if request.docstatus else "待采购审核", "request": request.name}
     from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates
-    if confirmed_suspension_dates(week):
-        return {"status":"无需采购"}
-    return {"status": "无需采购" if _covered_by_stock(week.procurement_snapshot) else "待生成申请"}
+    if _covered_by_stock(week.procurement_snapshot) or confirmed_suspension_dates(week):
+        return {"status": "无需采购"}
+    return {"status": "待生成申请"}
 
 
 @frappe.whitelist(methods=["GET"])
