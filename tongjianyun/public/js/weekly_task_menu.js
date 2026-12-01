@@ -51,6 +51,13 @@
 		const purpose = handover ? "按本周园外菜单核对各餐的到园接收记录。" :
 			data?.external && doc.task_kind === "食谱审核" ? "审核供餐方提供的本周菜单，确认各餐的供餐安排。" : purposes[doc.task_kind];
 		if (purpose) text(lead, "p", "", purpose);
+		if (doc.due_date) {
+			const deadline = $("<div>", {class:"twt-deadline"}).appendTo(hero);
+			text(deadline, "span", "", "办理截止日");
+			const due = dateParts(doc.due_date);
+			text(deadline, "strong", "", due.month + "月" + due.day + "日");
+			text(deadline, "small", "", due.weekday);
+		}
 		text(idField, "div", "control-label", "任务编号");
 		text(idField, "div", "text-muted", doc.name);
 		const field = frm.fields_dict.term_project.$wrapper;
@@ -110,7 +117,7 @@
 		const card = $("<section>", {class:"twt-work", "aria-label":"办理进度"}).appendTo(panel);
 		const line = $("<div>", {class:"twt-work-line"}).appendTo(card);
 		const body = $("<div>", {class:"twt-work-body"}).appendTo(line);
-		text(body, "div", "twt-work-label", "办理进度");
+		const workLabel = text(body, "div", "twt-work-label", "当前进度");
 		const status = text(body, "h3", "", "");
 		const actions = $("<div>", {class:"twt-actions"}).appendTo(line);
 		let completed = false;
@@ -169,6 +176,7 @@
 			}
 		}
 		card.toggleClass("twt-work-complete", Boolean(completed));
+		if (completed) workLabel.text("办理结果");
 		if (data.service) showDays(card, data.service);
 		if (doc.generated_by_term && !doc.docstatus && !frm.is_dirty() && ["食谱审核","准备采购"].includes(kind)) {
 			frm.page.set_indicator(completed ? "已办理" : "待办理", completed ? "green" : "orange");
