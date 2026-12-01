@@ -9,12 +9,19 @@ class WeeklyNativeFlowTests(unittest.TestCase):
         workflow = json.loads(spec.read_text(encoding="utf-8"))["workflow"]
         states = {r["workflow_builder_id"]: r["state"] for r in workflow["states"]}
         edges = {r["workflow_builder_id"]: (r["state"], r["next_state"]) for r in workflow["transitions"]}
-        nodes = json.loads(workflow["workflow_data"])
+        graph = json.loads(workflow["workflow_data"])
+        nodes = [row for row in graph if row["type"] in ("state", "action")]
+        connections = [row for row in graph if row["type"] == "transition"]
+        self.assertEqual(len({row["id"] for row in graph}), len(graph))
+        self.assertEqual(len(connections), 2 * len(edges))
+        expected_connections = set()
         self.assertEqual({n["id"] for n in nodes}, set(states) | set(edges))
         for node in nodes:
             if node["type"] == "action":
                 data = node["data"]
                 self.assertEqual(edges[node["id"]], (states[data["from_id"]], states[data["to_id"]]))
+                expected_connections.update([(data["from_id"], node["id"]), (node["id"], data["to_id"])])
+        self.assertEqual({(c["source"], c["target"]) for c in connections}, expected_connections)
         self.assertFalse(workflow["is_active"])
         self.assertEqual({r["state"] for r in workflow["states"] if r["doc_status"] == "1"}, {"已归档"})
         for row in workflow["transitions"]:
