@@ -49,8 +49,10 @@
 		const isNew = frm.is_new();
 		const cancelled = doc.docstatus === 2;
 		const state = doc.progress || steps[0];
+		const received = !!doc.__onload?.delivery_received;
 		const info = cancelled ? ["配送批次已取消", "可在批次信息中查阅来源订单与配送记录。"]
 			: isNew ? ["按采购订单安排配送", "园方从已提交并下发的采购订单建立批次，系统会带入供应商、食材和待配送数量。"]
+			: received && state === "到货" ? ["食堂已完成验收", "查看每行食材的合格与拒收数量。"]
 			: instructions[state] || ["配送进度", "请核对本批次的配送记录。"];
 		const items = doc.items || [];
 		const missing = items.filter(incomplete);
@@ -85,6 +87,10 @@
 				buttons.append(action("拒接", () => frappe.prompt(
 					{fieldname: "note", label: "拒接原因", fieldtype: "Small Text", reqd: 1},
 					({note}) => advance(frm, "拒接", note), "登记拒接", "确认拒接")));
+			}
+			if (doc.docstatus === 1 && perm.write && !received) {
+				const note = doc.evidence?.some(r => r.evidence_type === "送货单" && !r.item_code && !r.lot_number && r.reference_no && r.attachment);
+				buttons.append(action(note ? "补充随货票证" : "上传本批送货单", () => frm.trigger("delivery_add_evidence")));
 			}
 			if (state === "分拣" && missing.length && perm.write) {
 				buttons.append(action("快速补录（" + missing.length + " 行待补）", () => quickEntry(frm), true));

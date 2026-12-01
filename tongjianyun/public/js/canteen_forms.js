@@ -24,9 +24,9 @@
 		await api(method, { name: frm.doc.name, ...args });
 		await frm.reload_doc();
 	};
-	const dialog = (title, fields, primary_action) => {
+	const dialog = (title, fields, primary_action, primary_label = "确认") => {
 		const modal = new f.ui.Dialog({
-			title, fields, primary_action_label: "确认",
+			title, fields, primary_action_label: primary_label,
 			async primary_action(values) {
 				await primary_action(values);
 				modal.hide();
@@ -227,6 +227,37 @@
 	});
 	f.ui.form.on(delivery, {
 		setup: setSiteQuery,
+		delivery_add_evidence(frm) {
+			dialog("登记补充票证", [
+				option("evidence_type", "票证类型", "Select", [
+					"送货单", "产品合格证明", "同批次检验报告", "检疫证明", "肉品品质检验合格证", "食品经营资质", "其他票证"
+				], "送货单"),
+				{fieldname:"scope", label:"送货单覆盖范围", fieldtype:"Select",
+					options:["本次配送全部明细","指定食材"], default:"本次配送全部明细",
+					depends_on:"eval:doc.evidence_type === '送货单'"},
+				option("reference_no", "票证号", "Data"),
+				{ fieldname: "item_code", label: "对应食材", fieldtype: "Select",
+					depends_on:"eval:doc.evidence_type !== '送货单' || doc.scope === '指定食材'",
+					mandatory_depends_on:"eval:doc.evidence_type === '送货单' && doc.scope === '指定食材'",
+					options: [{value:"", label:""}, ...Array.from(new Set(frm.doc.items.map(row => row.item_code)),
+						value => ({value, label:frm.doc.__onload?.delivery_item_names?.[value] || value}))] },
+				{ fieldname: "lot_number", label: "适用批号", fieldtype: "Data",
+					depends_on:"eval:doc.evidence_type !== '送货单' || doc.scope === '指定食材'" },
+				{ fieldname: "valid_until", label: "票证有效期", fieldtype: "Date" }
+			], (values) => {
+				const {scope, ...ticket} = values;
+				if (ticket.evidence_type === "送货单" && scope !== "指定食材") {
+					ticket.item_code = ticket.lot_number = "";
+				}
+				new f.ui.FileUploader({
+					doctype: delivery, docname: frm.doc.name, allow_multiple: false, make_private: 1,
+					async on_success(file) {
+						await api("purchasing.add_delivery_evidence", { name: frm.doc.name, ...ticket, attachment: file.file_url });
+						await frm.reload_doc();
+					}
+				});
+			}, "选择票证附件");
+		},
 		async delivery_acceptance_result(frm) {
 			const result = await api("purchasing.delivery_acceptance", { name: frm.doc.name }, "GET");
 			if (!result.items.length) return f.msgprint(result.stage);
@@ -257,35 +288,8 @@
 				if (frm.doc.progress !== "到货") {
 					frm.add_custom_button("查看验收结果", () => frm.trigger("delivery_acceptance_result"));
 				}
-				if (frm.perm?.[0]?.write) {
-					frm.add_custom_button("补充票证或检验报告", () => dialog("登记补充票证", [
-						option("evidence_type", "票证类型", "Select", [
-							"送货单", "产品合格证明", "同批次检验报告", "检疫证明", "肉品品质检验合格证", "食品经营资质", "其他票证"
-						], "送货单"),
-						{fieldname:"scope", label:"送货单覆盖范围", fieldtype:"Select",
-							options:["本次配送全部明细","指定食材"], default:"本次配送全部明细",
-							depends_on:"eval:doc.evidence_type === '送货单'"},
-						option("reference_no", "票证号", "Data"),
-						{ fieldname: "item_code", label: "对应食材", fieldtype: "Select",
-							depends_on:"eval:doc.evidence_type !== '送货单' || doc.scope === '指定食材'",
-							mandatory_depends_on:"eval:doc.evidence_type === '送货单' && doc.scope === '指定食材'",
-							options: ["", ...new Set(frm.doc.items.map((row) => row.item_code))] },
-						{ fieldname: "lot_number", label: "适用批号", fieldtype: "Data",
-							depends_on:"eval:doc.evidence_type !== '送货单' || doc.scope === '指定食材'" },
-						{ fieldname: "valid_until", label: "票证有效期", fieldtype: "Date" }
-					], (values) => {
-						const {scope, ...ticket} = values;
-						if (ticket.evidence_type === "送货单" && scope !== "指定食材") {
-							ticket.item_code = ticket.lot_number = "";
-						}
-						new f.ui.FileUploader({
-							doctype: delivery, docname: frm.doc.name, allow_multiple: false, make_private: 1,
-							async on_success(file) {
-								await api("purchasing.add_delivery_evidence", { name: frm.doc.name, ...ticket, attachment: file.file_url });
-								await frm.reload_doc();
-							}
-						});
-					}), "履约状态");
+				if (frm.perm?.[0]?.write && !frm.doc.__onload?.delivery_received) {
+					frm.add_custom_button("补充票证或检验报告", () => frm.trigger("delivery_add_evidence"), "履约状态");
 				}
 			}
 		}

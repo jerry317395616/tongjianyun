@@ -55,7 +55,7 @@ def _internal(site, monday, dates, today):
         ctx = meal_ledger._day_context(week, date, token, plans[date], proof)
         if ctx.status == meal_ledger.CLOSED_DAY:
             closed.add(date)
-        writable = bool(ctx.day and not ctx.day.docstatus and ctx.day.has_permission("write"))
+        writable = bool(ctx.day and not ctx.day.docstatus and frappe.has_permission(ptype="write", doc=ctx.day))
         for entry in meal_ledger._meals(week, ctx):
             plan = plans[date].get(entry["slot"])
             if not plan:
@@ -210,9 +210,14 @@ def personal_work(site, today, meals):
             q.add((common.TASK,r.name),r.task_kind,_form(common.TASK,r.name,"去办理"),date=r.due_date,
                   detail=r.name,deadline=True)
     if frappe.has_permission(common.RECEIVING,"create"):
-        for d in _list(common.DELIVERY,{**scope,"docstatus":1,"progress":["in",["配送","到货"]],
-                                        "expected_on":["<=",today]},["name","supplier","expected_on"]):
-            if not frappe.db.exists(common.RECEIVING,{"delivery":d.name,"docstatus":["<",2]}):
+        fields = ["name", "supplier", "expected_on"]
+        shipment_scope = {**scope, "docstatus": 1}
+        arrived = _list(common.DELIVERY, {**shipment_scope, "progress": "到货"}, fields)
+        due = _list(common.DELIVERY, {**shipment_scope, "progress": "配送", "expected_on": ["<=", today]}, fields)
+        batches = arrived + due
+        existing = home_tasks.deliveries_with_receipts(site, [d.name for d in batches], ("<", 2))
+        for d in batches:
+            if d.name not in existing:
                 q.add((common.DELIVERY,d.name),"核对到货配送",dict(kind="receive",delivery=d.name,label="扫码验收"),
                       date=d.expected_on,detail=f"{d.supplier} · {d.name}",group="stock",priority=9)
     for m in meals:

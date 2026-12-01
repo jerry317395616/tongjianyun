@@ -568,6 +568,10 @@ def add_delivery_evidence(name, evidence_type, reference_no, attachment, item_co
     scope = linked(DELIVERY, name, "write")
     lock_company(scope.company)
     doc = submitted(linked(DELIVERY, name, "write", lock=True))
+    ticket = dict(evidence_type=evidence_type, reference_no=reference_no, attachment=attachment,
+                  item_code=item_code, lot_number=lot_number, valid_until=valid_until)
+    if any(all(str(row.get(key) or "") == str(value or "") for key, value in ticket.items()) for row in doc.evidence):
+        return doc.name
     require(not frappe.db.exists(RECEIVING, {"delivery": doc.name, "docstatus": 1}),
             "验收已完成，请按食品安全复核流程单独归档后续证据。")
     attached_file(doc, attachment, required=True)
@@ -575,9 +579,7 @@ def add_delivery_evidence(name, evidence_type, reference_no, attachment, item_co
         require(item_code and any(row.item_code == item_code and (not lot_number or row.lot_number == lot_number)
                                   for row in doc.items), "票证食材和批号须对应配送明细。")
     doc.flags.adding_evidence = True
-    doc.append("evidence", {"evidence_type": evidence_type, "reference_no": reference_no,
-                            "attachment": attachment, "item_code": item_code, "lot_number": lot_number,
-                            "valid_until": valid_until, "added_by": frappe.session.user, "added_at": now_datetime()})
+    doc.append("evidence", {**ticket, "added_by": frappe.session.user, "added_at": now_datetime()})
     doc.save()
     return doc.name
 
@@ -803,4 +805,4 @@ def delivery_acceptance(name):
     items = [{"item_code": row.item_code, "quantity": lots[row.delivery_item].quantity,
               "uom": lots[row.delivery_item].uom, "accepted": row.accepted_qty, "rejected": row.rejected_qty}
              for row in receipt.items]
-    return {"stage": "已验收", "items": items, "receiving": key if receipt.has_permission("read") else None}
+    return {"stage": "已验收", "items": items, "receiving": key if frappe.has_permission(ptype="read", doc=receipt) else None}

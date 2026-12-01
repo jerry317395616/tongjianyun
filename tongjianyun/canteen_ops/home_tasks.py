@@ -243,7 +243,7 @@ def buying_tasks(q, site, weeks):
         if not buyers and row.owner != q.user:
             continue
         doc = frappe.get_doc(po, row.name)
-        if not doc.has_permission("read"):
+        if not frappe.has_permission(ptype="read", doc=doc):
             continue
         confirmed = (frappe.parse_json(doc.custom_meal_quote_snapshot or "{}") or {}).get(
             "confirmed"
@@ -252,10 +252,10 @@ def buying_tasks(q, site, weeks):
         own = doc.owner == q.user
         if confirmed:
             label, title = "审核订单", "审核采购订单"
-            actionable = managers and doc.has_permission("submit")
+            actionable = managers and frappe.has_permission(ptype="submit", doc=doc)
         elif quoted:
             label, title = "核对报价", "等待采购主管确认报价" if own else "确认供应商报价"
-            actionable = managers and not own and doc.has_permission("write")
+            actionable = managers and not own and frappe.has_permission(ptype="write", doc=doc)
         else:
             from tongjianyun.meal_order_quotation import status as invitation_status
 
@@ -271,7 +271,7 @@ def buying_tasks(q, site, weeks):
             if own and not can_read_quotes:
                 title = "待采购主管跟进报价"
             label = "应用供应商报价" if received else "办理报价"
-            actionable = not awaiting and buyers and can_read_quotes and doc.has_permission("write")
+            actionable = not awaiting and buyers and can_read_quotes and frappe.has_permission(ptype="write", doc=doc)
         if actionable or own:
             q.add(
                 (po, row.name),
@@ -367,14 +367,14 @@ def receipt_tasks(q, site):
     for r in visible(
         dt,
         {"company": site.company, "canteen": site.name, "docstatus": 0},
-        ["name", "inspector", "supplier", "arrived_at"],
+        ["name", "inspector", "supplier", "delivery", "arrived_at"],
     ):
         own = r.inspector == q.user
         doc = frappe.get_doc(dt, r.name)
-        if not doc.has_permission("read"):
+        if not frappe.has_permission(ptype="read", doc=doc):
             continue
-        writable = doc.has_permission("write")
-        reviewer = doc.has_permission("submit")
+        writable = frappe.has_permission(ptype="write", doc=doc)
+        reviewer = frappe.has_permission(ptype="submit", doc=doc)
         if not own and not reviewer and not writable:
             continue
         if getdate(r.arrived_at) > getdate(q.today):
@@ -433,7 +433,7 @@ def receipt_tasks(q, site):
             (dt, r.name),
             "复核到货验收" if ready else "核对到货验收",
             form(dt, r.name, label),
-            detail=f"{r.supplier} · {len(doc.items)} 行配送明细",
+            detail=f"{r.delivery} · {r.supplier} · {len(doc.items)} 行配送明细",
             group="stock",
             waiting=wait,
             priority=8,
@@ -441,6 +441,7 @@ def receipt_tasks(q, site):
             context={
                 "title": "本次验收",
                 "rows": [
+                    ("验收单", r.name),
                     ("配送明细", f"{len(doc.items)} 行"),
                     ("待填数量", f"{pending} 行"),
                     ("票证异常", f"{issues} 行"),
@@ -461,7 +462,7 @@ def kitchen_tasks(q, site, weeks):
     )
     for r in days:
         day = frappe.get_doc(common.DAY, r.name)
-        if not day.has_permission("read") or not frappe.has_permission(
+        if not frappe.has_permission(ptype="read", doc=day) or not frappe.has_permission(
             common.WEEK, "read", doc=day.meal_week
         ):
             continue
@@ -500,7 +501,7 @@ def kitchen_tasks(q, site, weeks):
         except frappe.PermissionError:
             continue
         except frappe.ValidationError:
-            if day.has_permission("write"):
+            if frappe.has_permission(ptype="write", doc=day):
                 q.add(
                     ("ledger", day.name),
                     "核对厨房库存流水",
@@ -513,7 +514,7 @@ def kitchen_tasks(q, site, weeks):
         if (
             ledger["carry_required"]
             and not ledger["carry_confirmation_current"]
-            and day.has_permission("write")
+            and frappe.has_permission(ptype="write", doc=day)
         ):
             q.add(
                 ("count", day.name),
@@ -525,7 +526,7 @@ def kitchen_tasks(q, site, weeks):
             )
         if ledger["can_close"]:
             own = q.user in (day.owner, ledger["carry_reviewer"])
-            if own or (q.roles.intersection(meal_kitchen.MANAGER_ROLES) and day.has_permission("submit")):
+            if own or (q.roles.intersection(meal_kitchen.MANAGER_ROLES) and frappe.has_permission(ptype="submit", doc=day)):
                 q.add(
                     ("close", day.name),
                     "复核厨房日结",
@@ -564,7 +565,7 @@ def personal_drafts(q, site):
             if frappe.db.exists(r.reference_type, r.reference_name)
             else None
         )
-        if not doc or doc.canteen != site.name or not doc.has_permission("read"):
+        if not doc or doc.canteen != site.name or not frappe.has_permission(ptype="read", doc=doc):
             continue
         if doc.doctype == common.DISPATCH and doc.docstatus == 1 and doc.assigned_to == q.user:
             if visible("Material Request", {
@@ -578,7 +579,7 @@ def personal_drafts(q, site):
                     detail=f"采购申请 {doc.material_request} · 核对明细后安排询价或订货",
                 )
             continue
-        if not doc.docstatus and doc.has_permission("write"):
+        if not doc.docstatus and frappe.has_permission(ptype="write", doc=doc):
             q.add(
                 (doc.doctype, doc.name),
                 "办理" + names[doc.doctype],
@@ -603,30 +604,48 @@ def personal_drafts(q, site):
                 )
 
 
+def deliveries_with_receipts(site, delivery_names, docstatus):
+    if not delivery_names:
+        return set()
+    # The caller has already scoped the delivery list to the user's visible batches.
+    return set(frappe.get_all(
+        common.RECEIVING,
+        filters={"company": site.company, "canteen": site.name, "delivery": ("in", delivery_names), "docstatus": docstatus},
+        pluck="delivery",
+    ))
+
+
 def settlement_tasks(q, site):
     supplier = common.restricted_supplier()
     scope = {"company": site.company, "canteen": site.name, "docstatus": 0}
     if supplier:
-        for row in visible(common.DELIVERY, scope, ["name", "progress", "expected_on"]):
-            if row.progress in ("待接单", "已接单", "备货", "分拣") and frappe.has_permission(
-                common.DELIVERY, "write", doc=row.name
-            ):
-                q.add(
-                    (common.DELIVERY, row.name),
-                    "办理供应商配送",
-                    form(common.DELIVERY, row.name, "查看配送"),
-                    detail=f"{row.name} · {row.progress}",
-                    group="stock",
-                    date=row.expected_on,
-                )
+        batches = visible(common.DELIVERY, {**scope, "docstatus": ("<", 2),
+                          "progress": ("in", ["待接单", "已接单", "备货", "分拣", "配送", "到货"])},
+                          ["name", "progress", "expected_on", "docstatus"])
+        arrived = [r.name for r in batches if r.progress == "到货" and r.docstatus == 1]
+        received = deliveries_with_receipts(site, arrived, 1)
+        for row in batches:
+            waiting = row.progress == "到货"
+            if row.name in received or not frappe.has_permission(common.DELIVERY, "read" if waiting else "write", doc=row.name):
+                continue
+            if (row.docstatus == 1) != (row.progress in ("配送", "到货")):
+                continue
+            title, label = {
+                "到货": ("等待食堂验收", "查看进度"),
+                "配送": ("报告配送到货", "打开配送批次"),
+            }.get(row.progress, ("办理供应商配送", "查看配送"))
+            q.add(
+                (common.DELIVERY, row.name), title, form(common.DELIVERY, row.name, label),
+                detail=f"{row.name} · {row.progress}", group="stock", date=row.expected_on, waiting=waiting,
+            )
     for dt, title in ((common.STATEMENT, "供应商对账单"), (common.VOUCHER, "会计凭证申请")):
         for row in visible(dt, scope):
             doc = frappe.get_doc(dt, row.name)
-            if not doc.has_permission("read"):
+            if not frappe.has_permission(ptype="read", doc=doc):
                 continue
             own = doc.owner == q.user
             if supplier:
-                if dt == common.STATEMENT and not doc.supplier_confirmed_at and doc.has_permission("write"):
+                if dt == common.STATEMENT and not doc.supplier_confirmed_at and frappe.has_permission(ptype="write", doc=doc):
                     q.add(
                         (dt, doc.name),
                         "确认供应商对账单",
@@ -643,9 +662,9 @@ def settlement_tasks(q, site):
                 if dt == common.STATEMENT
                 else doc.evidence
             )
-            approve = ready and (not reviewer or reviewer == q.user) and doc.has_permission("submit")
+            approve = ready and (not reviewer or reviewer == q.user) and frappe.has_permission(ptype="submit", doc=doc)
             wait = own and ready and not approve
-            if approve or wait or own and doc.has_permission("write"):
+            if approve or wait or own and frappe.has_permission(ptype="write", doc=doc):
                 label = "查看进度" if wait else "去复核" if approve else "继续办理"
                 q.add(
                     (dt, doc.name),

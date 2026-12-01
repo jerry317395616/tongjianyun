@@ -1,6 +1,6 @@
 import frappe
 
-from tongjianyun.canteen_ops.common import CanteenDocument
+from tongjianyun.canteen_ops.common import RECEIVING, CanteenDocument
 
 
 class TongjianyunCanteenDelivery(CanteenDocument):
@@ -8,6 +8,10 @@ class TongjianyunCanteenDelivery(CanteenDocument):
         # A supplier can read its own manifest without access to the Item catalogue.
         if not self.purchase_order or not self.items:
             return
+        if self.docstatus == 1:
+            self.set_onload("delivery_received", bool(frappe.db.exists(RECEIVING, {
+                "delivery": self.name, "company": self.company, "supplier": self.supplier, "docstatus": 1,
+            })))
         order_lines = {row.order_item: row.item_code for row in self.items}
         rows = frappe.get_all(
             "Purchase Order Item",
