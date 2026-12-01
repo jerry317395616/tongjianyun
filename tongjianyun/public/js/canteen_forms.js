@@ -106,10 +106,14 @@
 		});
 		if (result.dispatch) return open(dispatch, result.dispatch);
 		if (result.request) {
-			f.show_alert("请先核对并提交采购申请，再办理下发。");
+			const summary = f.tjyMealRequestResultText?.(result.request_scope);
+			const next = "请先核对并提交采购申请，再办理下发。";
+			if (summary) f.show_alert({ message: f.utils.escape_html(summary + next), indicator: "blue" }, 12);
+			else f.show_alert(next);
 			return open("Material Request", result.request);
 		}
-		f.msgprint("本次没有需要下发的采购申请。");
+		f.msgprint(result.request_scope?.eligible_count === 0
+			? "本次没有需要采购的明细，无需生成或下发采购申请。" : "本次没有需要下发的采购申请。");
 	}
 
 	f.ui.form.on("Meal Planning Week", {

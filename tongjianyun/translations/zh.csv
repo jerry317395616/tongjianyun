@@ -28452,7 +28452,6 @@ Production Plan {0} does not match the meal's student headcount.,生产计划 {0
 Production Plan {0} needs a raw material warehouse.,请为生产计划 {0} 设置原料仓库。
 Purchase order {0} still has unreceived quantities.,采购订单 {0} 仍有尚未收货的数量。
 "Purchase quantity, stock unit or unit conversion is not valid for {0}.",物料 {0} 的采购数量、库存单位或单位换算无效。
-"Today is {0}. This weekly request includes {1} ingredient lines for past meal dates ({2}). Check the original purchase records for those dates. To plan next week's purchases, use Copy to Next Week and submit the new menu for review.",今天是 {0}。本周有 {1} 行待采购食材的需求日期已过（{2}），整周采购申请无法生成。请核对这些日期的原采购记录。如需准备下周采购，可在周食谱点「复制到下一周」，再送审新食谱。
 Receipt {0} has an invalid native meal order source.,收货单 {0} 的原生膳食采购订单来源无效。
 Reissued unchanged as {0} by the current meal purchaser; the original creator is preserved.,当前膳食采购经办人已按原内容重制为 {0}；原创建人记录予以保留。
 Request {0} has an unverified meal source.,物料请求 {0} 的膳食来源尚未核实。

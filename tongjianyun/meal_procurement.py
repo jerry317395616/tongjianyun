@@ -563,11 +563,11 @@ def _has_price(prices, item, uom, meal_date):
 	)
 
 
-def _allocate(week, demands, context, blockers=None):
+def _allocate(week, demands, context, blockers=None, *, as_of=None):
 	"""Decimal allocation, deliberately independent from ERPNext's float netting."""
 	warnings = [_("Stock is based on the ledger and has not been represented as a physical stock count.")]
 	blockers = list(blockers or [])
-	stock, orders, requests = _prepare_supply(context, _today(), warnings, week.get("material_request"))
+	stock, orders, requests = _prepare_supply(context, as_of or _today(), warnings, week.get("material_request"))
 	precision = _quantity_precision()
 	rows = []
 	planned_surplus = defaultdict(lambda: ZERO)
@@ -681,7 +681,7 @@ def _allocate(week, demands, context, blockers=None):
 	return rows, warnings, blockers
 
 
-def _compute(week, include_draft_requests=False, *, for_update=False):
+def _compute(week, include_draft_requests=False, *, for_update=False, request_date=None):
 	for_update = bool(for_update or include_draft_requests)
 	if for_update:
 		from tongjianyun.meal_stock_claims import lock_claim_scope
@@ -698,7 +698,7 @@ def _compute(week, include_draft_requests=False, *, for_update=False):
 				"This meal week already has linked Work Orders. Reconcile their stock reservations before using weekly procurement."
 			),
 		)
-	rows, warnings, blockers = _allocate(week, demands, context, blockers)
+	rows, warnings, blockers = _allocate(week, demands, context, blockers, as_of=request_date)
 	public_rows = [row["public"] for row in rows]
 	# No document status / child names / requested_qty fields: native submission
 	# may update these without changing the frozen procurement calculation.
@@ -762,6 +762,25 @@ def _compute(week, include_draft_requests=False, *, for_update=False):
 			"purchase_row_count": sum(_decimal(row["purchase_qty"]) > ZERO for row in public_rows),
 		},
 	}
+	if request_date is not None:
+		scope = _request_date_scope(public_rows, request_date)
+		preview["request_scope"] = scope
+		if scope["expired_count"] and not blockers:
+			remaining = [d for d in demands if _date(d["meal_date"]) >= request_date]
+			approved = [r for r in public_rows if _date(r["meal_date"]) >= request_date]
+			# Reuse the same verified sources, starting with fresh pools. A skipped
+			# purchase cannot supply rounding surplus to a later meal.
+			recalculated = _allocate(
+				week, remaining, dict(context, excluded_supply=[]), as_of=request_date
+			)[0]
+			for old, new in zip(approved, recalculated, strict=True):
+				if any(stored_plan_quantity(new["public"][key]) != stored_plan_quantity(old[key])
+					for key in ("purchase_qty", "allocated_stock_qty", "expected_receipt_qty", "already_requested_qty")
+				):
+					_add_message(blockers, _(
+						"排除过去餐次后，{0} {1}的「{2}」可用供应或应购数量与已审核明细不同。请核对库存、在途和采购单位，再复核剩余餐次的需求。"
+					).format(old["meal_date"], escape(str(old["meal_type"])), escape(str(old["item_name"]))))
+			preview["totals"]["blocked_count"] = len(blockers)
 	return plans, rows, snapshot, preview
 
 
@@ -833,11 +852,10 @@ def _other_stock_commitments(week, *, for_update=False):
 def get_procurement_preview(week_name):
 	"""Read-only dated demand and stock allocation for an authorized meal week."""
 	week = _load_week(week_name)
-	preview = _compute(week)[3]
-	if week.docstatus == 1 and not week.get("material_request"):
-		date_warning = _past_purchase_warning(preview["rows"], _today())
-		if date_warning:
-			preview["warnings"].insert(0, date_warning)
+	new_request = week.docstatus == 1 and not week.get("material_request")
+	preview = _compute(week, request_date=_today() if new_request else None)[3]
+	if week.docstatus == 1 and week.get("material_request"):
+		preview["request_scope"] = _linked_request_date_scope(week, frappe.get_doc("Material Request", week.material_request))
 	item_codes = sorted({row["item_code"] for row in preview["rows"]})
 	# Display metadata stays outside the calculation and its stock review hash.
 	images = frappe.get_all("Item", filters={"name": ["in", item_codes]}, fields=["name", "image"]) if item_codes else []
@@ -910,18 +928,27 @@ def prepare_adjustment_procurement(week_proxy):
 	}
 
 
-def _past_purchase_warning(rows, today):
-	past_dates = [
-		_date(row["meal_date"]) for row in rows
-		if row["status"] == "purchase" and _decimal(row["purchase_qty"]) > ZERO and _date(row["meal_date"]) < today
-	]
-	if not past_dates:
-		return None
-	return _(
-		"Today is {0}. This weekly request includes {1} ingredient lines for past meal dates ({2}). "
-		"Check the original purchase records for those dates. To plan next week's purchases, "
-		"use Copy to Next Week and submit the new menu for review."
-	).format(today.isoformat(), len(past_dates), ", ".join(d.isoformat() for d in sorted(set(past_dates))))
+def _request_date_scope(rows, cutoff):
+	dates = [_date(row["meal_date"]) for row in rows
+	         if row["status"] == "purchase" and _decimal(row["purchase_qty"]) > ZERO]
+	open_dates = [d for d in dates if d >= cutoff]
+	return {
+		"cutoff": cutoff.isoformat(), "eligible_count": len(open_dates), "expired_count": len(dates) - len(open_dates),
+		"first_date": min(open_dates).isoformat() if open_dates else None,
+		"last_date": max(open_dates).isoformat() if open_dates else None,
+		"expired_dates": sorted({d.isoformat() for d in dates if d < cutoff}),
+	}
+
+
+def _linked_request_date_scope(week, request):
+	# An existing request keeps its original scope when reopened on a later day.
+	dates = [_date(row.schedule_date) for row in request.items if row.schedule_date]
+	cutoff = min([_date(request.transaction_date), *dates])
+	frozen = json.loads(week.get("procurement_snapshot") or "{}")
+	scope = _request_date_scope(frozen.get("rows", []), cutoff)
+	scope.update(eligible_count=len(request.items), first_date=min(dates).isoformat() if dates else None,
+	             last_date=max(dates).isoformat() if dates else None)
+	return scope
 
 
 def _find_source_rows(plans, rows):
@@ -996,8 +1023,10 @@ def create_material_request(week_name):
 			frappe.throw(
 				_("The linked purchase request is cancelled. Revise the meal week before requesting again.")
 			)
-		return {"material_request": existing.name, "name": existing.name, "created": False}
-	plans, rows, snapshot, preview = _compute(week, for_update=True)
+		return {"material_request": existing.name, "name": existing.name, "created": False,
+		        "request_scope": _linked_request_date_scope(week, existing)}
+	today = _today()
+	plans, rows, snapshot, preview = _compute(week, for_update=True, request_date=today)
 	_check_create_permission(week, plans.values())
 	if preview["blockers"]:
 		frappe.throw("\n".join(preview["blockers"]))
@@ -1014,18 +1043,20 @@ def create_material_request(week_name):
 			)
 		)
 	sources = _find_source_rows(plans, rows)
+	scope = preview["request_scope"]
+	sources = [(public, source) for public, source in sources if _date(public["meal_date"]) >= today]
 	if not sources:
+		if scope["expired_count"]:
+			frappe.throw(_("截至 {0}，全部 {1} 行待采购需求都已过期。请核对原采购记录，本次未生成采购申请。").format(
+				scope["cutoff"], scope["expired_count"]), title=_("Cannot create purchase request"))
 		return {
 			"material_request": None,
 			"name": None,
 			"created": False,
 			"no_purchase_required": True,
+			"request_scope": scope,
 			"preview": preview,
 		}
-	today = _today()
-	date_warning = _past_purchase_warning((public for public, _source in sources), today)
-	if date_warning:
-		frappe.throw(date_warning, title=_("Cannot create purchase request"))
 	mr = frappe.new_doc("Material Request")
 	mr.update(
 		{
@@ -1057,4 +1088,10 @@ def create_material_request(week_name):
 	mr.run_method("set_missing_values")
 	mr.insert()
 	week.db_set({"material_request": mr.name, "status": "采购申请已生成"}, update_modified=False)
-	return {"material_request": mr.name, "name": mr.name, "created": True, "preview": preview}
+	if scope["expired_count"]:
+		note = _("采购申请 {0} 仅包含 {1} 至 {2} 的 {3} 行食材需求。{4} 的 {5} 行已过期，未纳入此单，可在周食谱采购需求预览中核对。").format(
+			mr.name, scope["first_date"], scope["last_date"], scope["eligible_count"],
+			"、".join(scope["expired_dates"]), scope["expired_count"])
+		week.add_comment("Info", note)
+		mr.add_comment("Info", note)
+	return {"material_request": mr.name, "name": mr.name, "created": True, "preview": preview, "request_scope": scope}

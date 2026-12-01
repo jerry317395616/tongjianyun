@@ -10,6 +10,13 @@
 	const previewMethod = "tongjianyun.meal_procurement.get_procurement_preview";
 	let previewAssets;
 
+	// Both week-form actions can open the same purchase request draft.
+	frappe.tjyMealRequestResultText = (scope) => {
+		if (!scope?.expired_count || !scope.eligible_count) return "";
+		const period = scope.first_date === scope.last_date ? scope.first_date : `${scope.first_date} 至 ${scope.last_date}`;
+		return `采购申请范围为 ${period}，共 ${scope.eligible_count} 行。另有 ${scope.expired_count} 行已过期，未纳入申请。`;
+	};
+
 	function ensureSaved(frm) {
 		if (frm.is_new() || frm.is_dirty()) {
 			frappe.throw(__("请先保存本周编排，再执行此操作。"));
@@ -79,7 +86,7 @@
 		const assets = "/assets/tongjianyun";
 		previewAssets ??= Promise.resolve(frappe.require([
 			`${assets}/css/meal_procurement_preview.css?v=procurement-inline-3.css`,
-			`${assets}/js/meal_procurement_preview.js?v=procurement-inline-2.js`,
+			`${assets}/js/meal_procurement_preview.js?v=procurement-open-dates-1.js`,
 		])).catch((error) => {
 			previewAssets = undefined;
 			throw error;
@@ -364,8 +371,16 @@
 					actionButton(frm, "生成采购申请草稿", "tongjianyun.meal_procurement.create_material_request",
 						() => ({ week_name: frm.doc.name }), async (result) => {
 							await frm.reload_doc();
-							const name = result?.material_request || frm.doc.material_request;
-							if (name) frappe.set_route("Form", "Material Request", name);
+							const name = result?.material_request || result?.name || frm.doc.material_request;
+							if (name) {
+								const summary = frappe.tjyMealRequestResultText(result?.request_scope);
+								if (summary) frappe.show_alert({ message: escape(summary), indicator: "blue" }, 12);
+								return frappe.set_route("Form", "Material Request", name);
+							}
+							if (result?.no_purchase_required || result?.request_scope?.eligible_count === 0) {
+								return frappe.msgprint(__("本次没有需要采购的明细，无需生成采购申请。"));
+							}
+							throw new Error(__("未返回采购申请编号，请刷新后核对。"));
 						});
 				}
 				if (hasRole("System Manager", "食谱编排员")) {

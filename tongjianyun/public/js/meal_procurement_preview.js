@@ -10,7 +10,6 @@
 		aria-hidden="true" focusable="false">${icons[name]}</svg>`;
 	const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 6 });
 	const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-	const columns = ["食材", "需求量", "分配库存", "分配待到货", "已申请量", "本次申请量"];
 	const statuses = {
 		kitchen_water: "厨房用水 · 无需采购",
 		needs_recipe: "待补配方",
@@ -37,6 +36,26 @@
 	const displayName = (row) => row.item_name || row.item_code;
 	const hasPurchase = (row) => row.status === "purchase" && Number(row.purchase_qty) > 0;
 	const amount = (row) => row.status === "purchase" ? quantity(row.purchase_qty, row.purchase_uom) : "—";
+	const isExpired = (scope, row) => scope?.expired_count > 0 && hasPurchase(row) && row.meal_date < scope.cutoff;
+	const expiredLabel = "已过期，未纳入申请";
+
+	function requestScopeNotice(preview) {
+		const scope = preview.request_scope;
+		if (!scope) return "";
+		let message;
+		if (scope.eligible_count > 0) {
+			const period = scope.first_date === scope.last_date ? scope.first_date : `${scope.first_date} 至 ${scope.last_date}`;
+			message = preview.material_request
+				? `已有采购申请涵盖 ${period}，共 ${scope.eligible_count} 行。`
+				: `${period} 有 ${scope.eligible_count} 行可生成采购申请。`;
+			if (scope.expired_count > 0) message += `另有 ${scope.expired_count} 行已过期，未纳入申请。`;
+		} else if (scope.expired_count > 0) {
+			message = `全部 ${scope.expired_count} 行采购需求均已过期，无法生成采购申请。`;
+		} else {
+			message = "本次没有需要采购的明细。";
+		}
+		return `<p class="tjy-proc-notice"><strong>采购申请范围</strong>　${escape(message)}</p>`;
+	}
 
 	function weekDates(start, end) {
 		const startDay = isoDay(start);
@@ -113,7 +132,11 @@
 
 	function renderDetail(preview, row) {
 		const purchase = row.status === "purchase";
-		const quote = purchase && row.price_status !== "available";
+		const expired = isExpired(preview.request_scope, row);
+		const quote = purchase && !expired && row.price_status !== "available";
+		let badge = purchase ? "" : (statuses[row.status] || "待确认");
+		if (expired) badge = expiredLabel;
+		else if (quote) badge = "待询价";
 		const art = photoClass(row);
 		const photo = photoUrl(preview, row);
 		const formatStock = (value) => quantity(value, row.stock_uom);
@@ -129,11 +152,11 @@
 			<div class="tjy-proc-detail-content">
 				<div class="tjy-proc-ingredient">
 					<h3>${escape(displayName(row))}</h3>
-					${quote || !purchase ? `<span class="tjy-proc-badge">${escape(quote ? "待询价" : (statuses[row.status] || "待确认"))}</span>` : ""}
+					${badge ? `<span class="tjy-proc-badge">${escape(badge)}</span>` : ""}
 				</div>
 				<p class="tjy-proc-context">${escape([shortDate(row.meal_date), mealLabel(row)].filter(Boolean).join(" · "))}</p>
 				<div class="tjy-proc-hero" data-photo="${photo ? "" : art}">
-					<div><strong>本次申请量</strong><b>${escape(amount(row))}</b></div>
+					<div><strong>${expired || preview.material_request ? "测算采购量" : "本次申请量"}</strong><b>${escape(amount(row))}</b></div>
 					${conversion ? `<div class="tjy-proc-conversion"><span>${escape(converted)}</span>
 						<small>${escape(`1 ${row.purchase_uom} = ${formatStock(row.conversion_factor)}`)}</small></div>` : ""}
 					${photo ? `<img alt="" src="${escape(photo)}">` : ""}
@@ -145,10 +168,10 @@
 					${detailLine("分配待到货", subtract(row.expected_receipt_qty))}
 					${detailLine("已申请量", subtract(row.already_requested_qty))}
 					${Number(row.planned_surplus_used_qty) > 0 ? detailLine("前餐采购余量抵扣", subtract(row.planned_surplus_used_qty)) : ""}
-					${detailLine("还需采购", purchase ? formatStock(remainder) : "—", true)}
+					${detailLine(expired ? "当日测算缺口" : "还需采购", purchase ? formatStock(remainder) : "—", true)}
 				</dl>
 				${isNumber(row.purchase_stock_qty) && Number(row.purchase_stock_qty) - remainder > 0.0000005 && purchase
-					? '<p class="tjy-proc-meta">本次申请量已按采购单位进位。</p>' : ""}
+					? '<p class="tjy-proc-meta">测算采购量已按采购单位进位。</p>' : ""}
 				${inventoryDetails(preview, row)}
 				${row.production_plan ? `<button type="button" class="tjy-proc-link" data-action="plan">查看对应生产计划</button>` : ""}
 			</div>`;
@@ -159,6 +182,7 @@
 		const totals = preview.totals || {};
 		const blockers = preview.blockers || [];
 		const warnings = preview.warnings || [];
+		const columns = ["食材", "需求量", "分配库存", "分配待到货", "已申请量", preview.material_request ? "测算采购量" : "本次申请量"];
 		const { dates, period } = weekDates(preview.week_start, preview.week_end);
 		const $view = $("<div>", { class: "tjy-proc-view" }).appendTo(wrapper.empty());
 		let selectedDate = "";
@@ -175,9 +199,10 @@
 					</header>
 					<div class="tjy-proc-summary" aria-label="全周汇总">
 						${icon("buying")}<span><b>${escape(totals.ingredient_count ?? "—")}</b> 种食材</span>
-						<span><b>${escape(totals.purchase_row_count ?? "—")}</b> 行需采购</span>
-						<span><b>${escape(totals.need_quote_count ?? "—")}</b> 项待询价</span>
+						<span><b>${escape(totals.purchase_row_count ?? "—")}</b> 行采购需求</span>
+						<span><b>${escape(totals.need_quote_count ?? "—")}</b> 项缺少报价</span>
 					</div>
+					${requestScopeNotice(preview)}
 					<div class="tjy-proc-dates" role="group" aria-label="使用日期">
 						<button type="button" data-day="" aria-pressed="true">全周</button>
 						${dates.map((day) => `<button type="button" data-day="${day}" aria-pressed="false">${weekday(day)} ${shortDate(day, true)}</button>`).join("")}
@@ -185,7 +210,7 @@
 					${notice("待处理", blockers, "danger")}${notice("采购提示", [...advance, ...warnings], "warning")}
 					<div class="tjy-proc-table-title">
 						<h2>食材需求明细</h2>
-						<label><input type="checkbox" data-filter="purchase"> 仅看需采购</label>
+						<label><input type="checkbox" data-filter="purchase"> 仅看采购需求</label>
 					</div>
 					<div class="tjy-proc-table-scroll">
 						<table aria-label="食材需求明细">
@@ -228,11 +253,12 @@
 					<th scope="row"><button type="button" data-row="${index}" aria-expanded="${index === selectedIndex}">
 						${thumbnail(preview, row)}
 						<span><b>${escape(displayName(row))}</b><small>${escape(mealLabel(row))}</small>
+						${isExpired(preview.request_scope, row) ? `<small class="tjy-proc-row-status">${expiredLabel}</small>` : ""}
 						${row.status === "purchase" ? "" : `<small class="tjy-proc-row-status">${escape(statuses[row.status] || "待确认")}</small>`}</span>
 					</button></th>
 					${[row.required_qty, row.allocated_stock_qty, row.expected_receipt_qty, row.already_requested_qty]
 						.map((value) => `<td>${escape(quantity(value, row.stock_uom))}</td>`).join("")}
-					<td class="tjy-proc-purchase">${escape(amount(row))}</td>
+					<td class="tjy-proc-purchase">${isExpired(preview.request_scope, row) ? "—" : escape(amount(row))}</td>
 				</tr>`).join("") || `<tr><td colspan="6" class="tjy-proc-empty">${rows.length
 					? "当前筛选下没有食材需求。" : "暂无食材需求，请先完成餐次编排和人数核算。"}</td></tr>`);
 			watchImages($body);
