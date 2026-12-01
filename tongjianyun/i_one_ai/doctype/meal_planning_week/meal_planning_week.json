@@ -30,6 +30,8 @@
   "requirement_weight_basis",
   "requirement_weight_snapshot",
   "stock_reviewed",
+  "review_pending",
+  "review_return_note",
   "material_request",
   "procurement_snapshot",
   "procurement_html",
@@ -178,6 +180,23 @@
    "read_only": 1,
    "allow_on_submit": 1,
    "description": "通过“核对账面库存”操作记录，仅表示账面核对，不表示完成实物盘点。"
+  },
+  {
+   "fieldname": "review_pending",
+   "fieldtype": "Check",
+   "label": "已送食谱审核",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "review_return_note",
+   "fieldtype": "Small Text",
+   "label": "食谱退回意见",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "material_request",

@@ -1,4 +1,5 @@
 """Provision the packaged native weekly workflow and its application-owned permissions."""
+import hashlib
 import json
 from pathlib import Path
 
@@ -20,7 +21,56 @@ def ensure_weekly_workflow():
     if existing_type != bundle["target_doctype"]["name"]:
         frappe.throw("同名工作流已用于其他单据类型，请核对「本周供餐」配置。")
     sync_weekly_access()
+    _upgrade_menu_stages(bundle)
     return name
+
+
+
+def _upgrade_menu_stages(bundle):
+    """Patch the packaged graph in place. Keep local workflows and the activation choice."""
+    definition = bundle["workflow"]
+    workflow = frappe.get_doc("Workflow", definition["workflow_name"], for_update=True)
+    if any(row.state == "周食谱编排中" for row in workflow.states):
+        return
+    fields = (("states", ("state","doc_status","allow_edit","workflow_builder_id","update_field","update_value")),
+              ("transitions", ("state","action","next_state","allowed","condition","allow_self_approval","workflow_builder_id","transition_tasks")))
+    rows = [[tuple(str(r.get(k) if r.get(k) is not None else "") for k in keys) for r in workflow.get(table)] for table, keys in fields]
+    digest = hashlib.sha256(json.dumps(rows, ensure_ascii=False).encode()).hexdigest()
+    layout = hashlib.sha256(json.dumps(json.loads(workflow.workflow_data or "[]"), sort_keys=True).encode()).hexdigest()
+    if digest != "3af639838886dff8be1e7e826964b2f7bad76c15b653e62682f8197e7bc3df9f" or layout != "775af06d3f3ebb5921f7ed7a8265b80f71f05772c41a2c0292b747ab8a171c00":
+        return
+    for table, key in (("workflow_states","workflow_state_name"),("workflow_actions","workflow_action_name")):
+        for row in bundle[table]:
+            if not frappe.db.exists(row["doctype"], row[key]):
+                frappe.get_doc(row).insert()
+    for table, _ in fields:
+        existing = {r.workflow_builder_id: r for r in workflow.get(table)}
+        for index, row in enumerate(definition[table], 1):
+            target = existing.get(row["workflow_builder_id"])
+            if target:
+                # Preserve site messages, notifications and optional settings.
+                for key in ("allow_edit","next_state","action","allowed","condition"):
+                    if key in row:
+                        target.set(key, row[key])
+            else:
+                target = workflow.append(table, row)
+            target.idx = index
+        workflow.get(table).sort(key=lambda r: r.idx)
+    workflow.workflow_data = definition["workflow_data"]
+    workflow.save()
+    from tongjianyun.canteen_ops.task_menus import WeekMenus
+    from frappe.utils import getdate
+    dt = workflow.document_type
+    for row in frappe.get_all(dt, filters={"workflow_state":"待食谱审核","docstatus":0},
+                              fields=["name","term_project","company","canteen","week_start"]):
+        if not frappe.db.get_value("Tongjianyun Meal Term Project", row.term_project, "separate_week_tasks"):
+            continue
+        monday = getdate(row.week_start)
+        menu, options = WeekMenus(row.company, [monday], lock=True).match(row.canteen, monday)
+        if not options or (menu and menu.docstatus == 0 and not menu.review_pending):
+            frappe.db.set_value(dt, row.name, "workflow_state", "周食谱编排中")
+            frappe.get_doc(dt, row.name).add_comment("Info", "已根据本周食谱的送审状态转入周食谱编排。")
+    frappe.clear_cache(doctype=dt)
 
 
 def sync_weekly_access():
@@ -54,6 +104,14 @@ def sync_weekly_access():
             else:
                 frappe.get_doc(dict(doctype="Custom DocPerm", parenttype="DocType",
                                     parentfield="permissions", **key) | entry).insert()
+    # A site with custom permissions ignores the installed DocType permissions.
+    from frappe.permissions import add_permission
+    for dt in ("Tongjianyun Canteen","Tongjianyun Meal Term Project"):
+        if frappe.db.exists("Custom DocPerm", {"parent":dt}):
+            for role in ("食谱编排员","食谱审核员"):
+                if not frappe.db.exists("Custom DocPerm", {"parent":dt,"role":role,"permlevel":0}):
+                    add_permission(dt, role, ptype="read")
+            frappe.clear_cache(doctype=dt)
     frappe.clear_cache(doctype=schema.name)
 
 
@@ -63,6 +121,8 @@ def install():
     bundle = _definition()
     if frappe.db.exists("Workflow", {"document_type": bundle["target_doctype"]["name"], "is_active": 1}):
         frappe.throw("请在总工作流停用时更新定义。")
+    if frappe.db.exists("Workflow", bundle["workflow"]["workflow_name"]):
+        _upgrade_menu_stages(bundle)
     return _install(bundle)
 
 
@@ -82,6 +142,9 @@ def _install(bundle):
             # Compare the managed v2 actions, roles and conditions before replacing its terminal milestone.
             target_v2 = [(r["state"], r["action"], r["next_state"], r["allowed"], r.get("condition") or "",
                           int(r["allow_self_approval"])) for r in definition["transitions"][:12]]
+            target_v2[0] = ("准备中", "开始园内供餐", "待食谱审核", "膳食业务经办员",
+                            'doc.service_mode in ("自主经营", "委托承包")', 1)
+            target_v2[2] = ("待食谱审核", "核对已审核食谱", "待库存核对", "膳食业务经办员", "doc.menu_ready == 1", 1)
             tail = target_v2[-1]
             target_v2[-1] = (tail[0], "确认本周供餐完成", "本周供餐完成", *tail[3:])
             actual = [(r.state, r.action, r.next_state, r.allowed, r.condition or "", int(r.allow_self_approval))

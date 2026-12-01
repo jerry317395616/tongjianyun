@@ -144,7 +144,15 @@ def personal_work(site, today, meals):
     home_tasks.stock_tasks(q, site, weeks)
     home_tasks.receipt_tasks(q, site)
     home_tasks.kitchen_tasks(q, site, weeks)
+    split_terms = set(frappe.get_all(common.TERM, filters={**scope, "docstatus":1,"separate_week_tasks":1}, pluck="name"))
+    tasks = _list(common.TASK, {**scope,"docstatus":0,"assigned_to":q.user},
+                  ["name","company","task_kind","week_start","due_date","term_project","management_task","meal_week"])
+    split_menus = set(frappe.get_all(common.TASK, filters={**scope,"docstatus":["<",2],"term_project":["in",list(split_terms)],
+        "task_kind":"编排周食谱","meal_week":["is","set"]}, pluck="meal_week")) if split_terms else set()
+    menus = {w.name:w for w in weeks}
     for week in weeks:
+        if week.name in split_menus:
+            continue
         if week.docstatus or not frappe.has_permission(common.WEEK, "read", doc=week.name):
             continue
         own = q.user == week.owner
@@ -163,8 +171,40 @@ def personal_work(site, today, meals):
             wait = bool(review and own)
             q.add((common.FINDING,r.name),r.finding_title,_form(common.FINDING,r.name,"查看进度" if wait else "去复查" if review else "去整改"),
                   detail=r.progress, date=r.due_date, deadline=True, waiting=wait, priority=16)
-    for r in _list(common.TASK, {**scope, "docstatus": 0, "assigned_to": q.user, "due_date": ["<=", today]},
-                   ["name", "task_kind", "due_date", "management_task"]):
+    for r in tasks:
+        menu = menus.get(r.meal_week)
+        split = r.term_project in split_terms
+        if split and r.task_kind in ("编排周食谱", "食谱审核"):
+            if menu and menu.docstatus == 1:
+                continue
+            if menu and not frappe.has_permission(common.WEEK, "read", doc=menu.name):
+                continue
+            pending = bool(menu and menu.review_pending)
+            if r.task_kind == "食谱审核" and not pending:
+                continue
+            if r.task_kind == "编排周食谱" and getdate(r.due_date) > getdate(today) + timedelta(days=7) and not menu:
+                continue
+            label = ("审核本周食谱" if r.task_kind == "食谱审核" else "等待食谱审核" if pending else
+                     "修改退回的食谱" if menu and menu.review_return_note else "继续编排周食谱" if menu else "编排本周食谱")
+            q.add((common.TASK,r.name),label,_form(common.TASK,r.name,"查看进度" if pending and r.task_kind == "编排周食谱" else "去办理"),
+                  waiting=pending and r.task_kind == "编排周食谱", date=r.due_date, detail=str(r.week_start)+" 起",priority=15)
+            continue
+        if getdate(r.due_date) > getdate(today) or (split and r.task_kind in ("准备采购","逐餐供餐与日结","周核销") and not (menu and menu.docstatus == 1)):
+            continue
+        if split:
+            if r.task_kind in ("供餐方菜单公示","到园成品交接"):
+                from tongjianyun.canteen_ops.outside_meals import evidence
+                pub, expected, accepted = evidence(site.company,site.name,r.week_start)
+                if (r.task_kind == "供餐方菜单公示" and pub) or (r.task_kind == "到园成品交接" and (not pub or (expected and expected <= accepted))):
+                    continue
+            elif r.task_kind == "准备采购" and frappe.has_permission(common.WEEK, "read", doc=menu.name):
+                from tongjianyun.canteen_ops.weekly_task_form import _procurement
+                purchase = _procurement(r, frappe.get_doc(common.WEEK,menu.name))
+                if purchase["status"] in ("申请已提交","无需采购","待采购审核"):
+                    continue
+            elif r.task_kind == "周核销" and menu:
+                if frappe.db.get_value(common.WEEK,menu.name,"kitchen_reconciled"):
+                    continue
         if frappe.has_permission(common.TASK,"write",doc=r.name) and not (r.management_task and
                 frappe.db.get_value("Task",r.management_task,"status") in ("Completed","Cancelled")):
             q.add((common.TASK,r.name),r.task_kind,_form(common.TASK,r.name,"去办理"),date=r.due_date,

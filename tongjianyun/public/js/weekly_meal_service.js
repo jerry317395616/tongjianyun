@@ -19,6 +19,17 @@ frappe.ui.form.on("Tongjianyun Weekly Meal Service", {
             });
         }
         if (frm.doc.docstatus !== 0) return;
+        if (frm.doc.service_mode !== "园外供餐" && ["周食谱编排中", "待食谱审核"].includes(frm.doc.workflow_state)) {
+            frm.add_custom_button(frm.doc.workflow_state === "周食谱编排中" ? "编排周食谱" : "查看待审食谱", async () => {
+                const {message} = await frappe.call({method:"tongjianyun.canteen_ops.menu_workflow.open_menu",
+                    args:{service:frm.doc.name}, freeze:true});
+                return frappe.set_route("Form","Meal Planning Week",message);
+            });
+        }
+        if (frm.doc.service_mode === "园外供餐" && frm.doc.workflow_state === "待供餐方食谱公示") {
+            frm.add_custom_button("登记供餐方菜单", () => frappe.set_route("List", "Tongjianyun Meal Publication",
+                {company:frm.doc.company, canteen:frm.doc.canteen, week_start:frm.doc.week_start}));
+        }
         if (frm.doc.service_mode === "园外供餐" && frappe.model.can_create("Purchase Invoice")) {
             frm.add_custom_button("按接收份数开票", async () => {
                 const {message} = await frappe.call({method: "tongjianyun.canteen_ops.weekly_settlement.external_invoice",

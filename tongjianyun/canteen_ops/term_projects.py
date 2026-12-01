@@ -44,8 +44,8 @@ def _week_steps(week, confirmed, request, day_count):
     if not approved:
         return [(False, "待审核")] * 4
     reconciled = bool(week.kitchen_reconciled and week.kitchen_reconciled_at)
-    if request:
-        purchase = (True, "已生成申请")
+    if request is not None:
+        purchase = (request == 1, "申请已审核" if request == 1 else "待采购审核")
     elif _covered_by_stock(week.procurement_snapshot):
         purchase = (True, "无需采购")
     else:
@@ -71,9 +71,9 @@ def _progress(term, schedule):
     weeks = {day: menu for day, (menu, _) in matches.items() if menu}
     week_names = [row.name for row in weeks.values()]
     requests = [row.material_request for row in weeks.values() if row.material_request]
-    active_requests = set(frappe.get_all(_REQUEST, filters={
+    active_requests = dict(frappe.get_all(_REQUEST, filters={
         "name": ["in", requests], "company": term.company, "docstatus": ["<", 2],
-    }, pluck="name")) if requests else set()
+    }, fields=["name", "docstatus"], as_list=True)) if requests else {}
     days = defaultdict(list)
     if week_names:
         for day in frappe.get_all(DAY, filters={
@@ -90,13 +90,19 @@ def _progress(term, schedule):
         kitchen_days = [day for day in days[week.name] if getdate(day.meal_date) in allowed] if week else []
         confirmed = {getdate(day.meal_date) for day in kitchen_days if day.docstatus == 1}
         steps = [{"kind": kind, "due": service["due"][kind], "complete": complete, "status": status}
-                 for kind, (complete, status) in zip(KINDS, _week_steps(week, confirmed, request, len(allowed)), strict=True)]
+                 for kind, (complete, status) in zip(KINDS, _week_steps(week, confirmed, active_requests.get(request), len(allowed)), strict=True)]
         if week and week.docstatus == 1 and not allowed and not request:
             from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates
             if confirmed_suspension_dates(frappe.get_doc(WEEK, week.name)):
                 steps[1].update(complete=True, status="整周停供，无采购需求")
         if not week and matches[monday][1]:
             steps[0]["status"] = "待确认食谱"
+        if term.get("separate_week_tasks"):
+            sent = bool(week and (week.docstatus == 1 or week.review_pending))
+            steps.insert(0, dict(kind="编排周食谱", due=service["due"]["编排周食谱"], complete=sent,
+                status="已送审" if sent else "退回待修改" if week and week.review_return_note else "编排中" if week else "待编排"))
+            if not sent:
+                steps[1].update(complete=False, status="等待编排人送审")
         rows.append(dict(monday=str(monday), first=service["days"][0], last=service["days"][-1],
                          week=week.name if week else None, request=request,
                          kitchen_days=[row.name for row in kitchen_days], steps=steps))
@@ -195,7 +201,7 @@ def ensure_tasks(term, schedule, *, meal_week=None, automatic=False):
             if not name:
                 task = frappe.get_doc({"doctype": TASK, "company": term.company, "canteen": term.canteen,
                                        "term_project": term.name, "week_start": monday, "task_kind": kind,
-                                       "assigned_to": term.responsible_user, "due_date": due,
+                                       "assigned_to": term.menu_reviewer if term.get("separate_week_tasks") and kind == "食谱审核" and not delivered else term.responsible_user, "due_date": due,
                                        "meal_week": menu.name if menu else None, "generated_by_term": int(automatic)})
                 task.flags.generating_term_tasks = True
                 task.insert(ignore_permissions=automatic)
@@ -207,6 +213,44 @@ def ensure_tasks(term, schedule, *, meal_week=None, automatic=False):
         else:
             scope.apply(monday)
     return names
+
+
+@frappe.whitelist(methods=["POST"])
+def enable_week_handoff(term_project, reviewer=None):
+    """Upgrade an unstarted submitted term without replacing its task records."""
+    from tongjianyun.canteen_ops.outside_meals import external
+    from tongjianyun.canteen_ops.term_schedule import validate_week_owners
+    term = submitted(linked(TERM, term_project, "write", lock=True))
+    term.check_permission("submit")
+    if term.separate_week_tasks:
+        return term.name
+    lock_company(term.company)
+    schedule = term_weeks(term)
+    scope = WeekMenus(term.company, schedule, lock=True)
+    require(not any(scope.match(term.canteen, day)[1] for day in schedule), "已有食谱，保留原任务和审核记录。")
+    from tongjianyun.canteen_ops.meal_operations import PUBLIC
+    require(not frappe.db.exists(PUBLIC, {"company":term.company, "canteen":term.canteen, "week_start":["in", list(schedule)],
+                                        "docstatus":["<",2]}), "已有公示记录，保留原任务。")
+    tasks = frappe.get_all(TASK, filters={"term_project":term.name, "docstatus":["<",2]},
+                           fields=["name","task_kind","docstatus","assigned_to","remarks","generated_by_term","meal_week"])
+    require(all(not t.docstatus and t.generated_by_term and not t.remarks and not t.meal_week and
+                t.assigned_to == term.responsible_user for t in tasks), "已有任务办理或分工变更，保留原办理记录。")
+    term.menu_reviewer = reviewer
+    validate_week_owners(term)
+    term.separate_week_tasks = 1
+    frappe.db.set_value(TERM, term.name, {"menu_reviewer": reviewer, "separate_week_tasks":1})
+    outside = external(term.canteen)
+    for t in tasks:
+        if outside:
+            mapped = {"食谱审核":"供餐方菜单公示","逐餐供餐与日结":"到园成品交接"}
+            if t.task_kind in mapped:
+                frappe.db.set_value(TASK,t.name,"task_kind",mapped[t.task_kind])
+        elif t.task_kind == "食谱审核":
+            frappe.db.set_value(TASK,t.name,"assigned_to",reviewer)
+    ensure_tasks(term, term_weeks(term), automatic=True)
+    term.add_comment("Comment","已启用每周任务分岗办理。")
+    queue_term(term)
+    return term.name
 
 
 def generate_on_submit(term, method=None):
@@ -242,7 +286,7 @@ def discard_unstarted_tasks(term):
         week = schedule.get(getdate(row.week_start))
         require(row.generated_by_term and not row.docstatus and row.name not in annotated
                 and row.creation == row.modified and not row.remarks and not row.menu_confirmed
-                and row.assigned_to == term.responsible_user and week and week["due"].get(row.task_kind) == getdate(row.due_date),
+                and row.assigned_to == (term.menu_reviewer if row.task_kind == "食谱审核" and term.get("separate_week_tasks") and term.menu_reviewer else term.responsible_user) and week and week["due"].get(row.task_kind) == getdate(row.due_date),
                 f"请先处理已办理或已调整的每周任务 {row.name}，再取消学期项目。")
     for row in rows:
         frappe.delete_doc(TASK, row.name, ignore_permissions=True)

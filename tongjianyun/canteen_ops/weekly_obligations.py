@@ -338,7 +338,15 @@ def assess(doc, site):
     expected_tasks = {"食谱审核", "逐餐供餐与日结"} if external else set(KINDS)
     actual_tasks = {r.task_kind for r in rows(c.TASK, links[c.TASK], ["term_project", "task_kind", "docstatus"])
                     if r.term_project == term.name and r.docstatus == 1}
-    result.check("tasks", [kind + "任务待完成" for kind in sorted(expected_tasks - actual_tasks)])
+    if term.get("separate_week_tasks") and monday in schedule:
+        from tongjianyun.canteen_ops.term_projects import _progress
+        steps = _progress(term, {monday: schedule[monday]})[0]["steps"]
+        present = {r.task_kind for r in rows(c.TASK, links[c.TASK], ["term_project", "task_kind", "docstatus"])
+                   if r.term_project == term.name and r.docstatus != 2}
+        result.check("tasks", [s["kind"] + "：" + (s["status"] if s["kind"] in present else "缺少对应任务")
+                               for s in steps if not s["complete"] or s["kind"] not in present])
+    else:
+        result.check("tasks", [kind + "任务待完成" for kind in sorted(expected_tasks - actual_tasks)])
     purchasing_checks(result, week, links, external)
     meals = service_meals(week, days, accepted)
     meal_checks(result, links, meals, policies, term, week, scope, monday, end)

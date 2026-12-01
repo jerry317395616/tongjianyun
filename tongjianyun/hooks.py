@@ -69,6 +69,7 @@ doc_events = {
         "validate": ["tongjianyun.weekly_menu_editor.validate_menu_for_submission",
                      "tongjianyun.canteen_ops.task_menus.validate_week_owner"],
         "before_submit": "tongjianyun.recipe_nutrition.freeze_week",
+        "on_update": "tongjianyun.canteen_ops.menu_workflow.after_save",
         "on_trash": ["tongjianyun.weekly_menu_editor.delete_draft_meal_plans", "tongjianyun.canteen_ops.task_menus.sync_menu"],
         "on_cancel": "tongjianyun.canteen_ops.task_menus.sync_menu",
         "on_change": "tongjianyun.canteen_ops.task_menus.sync_menu",

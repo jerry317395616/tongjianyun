@@ -351,6 +351,8 @@
 	}
 
 	function canSubmit(frm) {
+        const handoff = frm.__tjy_handoff;
+        if (handoff?.name === frm.doc.name && handoff.modified === frm.doc.modified && handoff.state && !handoff.state.can_review) return false;
 		return frm.doc.docstatus === 0 && !frm.is_new() && frm.perm?.[0]?.submit
 			&& !frappe.model?.has_workflow(doctype) && frm.toolbar?.get_action_status() === "Submit";
 	}

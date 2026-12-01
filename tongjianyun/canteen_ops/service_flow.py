@@ -159,15 +159,24 @@ def weekly_stages(site, monday, rows):
         out.append(stage(title, role, text, rows, *types, status=status))
     external = site.service_mode == "园外供餐"
     add("学期安排与本周任务", "园方负责人 · 各任务负责人", "核对供餐日历，打开任务查看负责人、期限和办理依据。", c.TERM, c.TASK)
-    add("确认菜单与公示", "食谱经办 · 食谱审核员", "核对餐次、人数及停餐安排，审核后公示。" if not external else "核对供餐方本周菜单，按公示餐次办理交接。", c.WEEK, ops.PUBLIC)
     menu = frappe.get_doc(c.WEEK, rows[c.WEEK][0].name) if rows[c.WEEK] else None
+    if not external:
+        add("编排周食谱", "编排责任人", "确定餐次、菜品和人数，核对采购需求后送审。", c.WEEK,
+            status="已完成编排" if menu and menu.docstatus == 1 else "已送审" if menu and menu.review_pending else
+                   "退回待修改" if menu and menu.review_return_note else "继续编排" if menu else "待创建食谱")
+        add("审核食谱与公示", "食谱审核员", "核对送审菜单，审核通过后办理公示。", c.WEEK, ops.PUBLIC)
+    else:
+        add("登记并公示供餐方菜单", "供餐经办", "核对供餐方菜单，按公示餐次办理交接。", ops.PUBLIC)
     if external:
         pubs = [r for r in rows[ops.PUBLIC] if r.docstatus == 1]
         status = "待核对供餐菜单"
         if len(pubs) == 1:
-            expected = {(str(m.service_date), m.meal_type) for m in frappe.get_doc(ops.PUBLIC, pubs[0].name).meals}
-            accepted = {(str(m.service_date), m.meal_type) for m in rows[ops.DELIVERY] if m.docstatus == 1 and m.result == "接收" and m.publication == pubs[0].name}
-            status = f"已接收 {len(expected & accepted)} / {len(expected)} 餐" if expected else "公示未列餐次"
+            publication = frappe.get_doc(ops.PUBLIC, pubs[0].name)
+            from tongjianyun.canteen_ops.meal_portion_check import portion_totals
+            visible = [frappe.get_doc(ops.DELIVERY, m.name) for m in rows[ops.DELIVERY]
+                       if m.docstatus == 1 and m.result == "接收" and m.publication == pubs[0].name]
+            totals = portion_totals(publication.meals, visible)
+            status = f"可见记录中已交接 {sum(not issue for issue in totals.values())} / {len(totals)} 餐" if totals else "公示未列餐次"
         add("到园成品交接", "供餐方 · 园方接收人", "按餐确认实收份数，拒收后跟进补送。", ops.DELIVERY, status=status)
     else:
         covered = menu and menu.docstatus == 1 and _covered_by_stock(menu.procurement_snapshot) and not rows[REQUEST]
@@ -196,12 +205,16 @@ def weekly_stages(site, monday, rows):
         by_title[title].setdefault("actions", []).append(action)
     scope = {"company": site.company, "canteen": site.name}
     if not external:
+        planning_task = next((r for r in rows[c.TASK] if r.task_kind == "编排周食谱"), None)
+        assigned = planning_task and frappe.db.get_value(c.TASK, planning_task.name, "assigned_to") == frappe.session.user
+        planning_action = dict(kind="menu", task=planning_task.name, label="编排周食谱") if assigned else None
         if menu:
-            offer("确认菜单与公示", home_tasks.form(c.WEEK, menu.name, "办理周食谱"))
+            offer("编排周食谱", planning_action if planning_action and not menu.docstatus else home_tasks.form(c.WEEK, menu.name, "办理周食谱"))
+            offer("审核食谱与公示", home_tasks.form(c.WEEK, menu.name, "查看本周食谱"))
             if menu.docstatus == 1:
                 offer("库存核对与采购申请", home_tasks.form(c.WEEK, menu.name, "查看采购需求与操作"))
                 if not frappe.db.exists(ops.PUBLIC, {**scope, "meal_week":menu.name, "docstatus":("<",2)}) and frappe.has_permission(ops.PUBLIC, "create"):
-                    offer("确认菜单与公示", dict(kind="new", doctype=ops.PUBLIC, label="编制公示", defaults={**scope, "week_start": str(monday), "meal_week":menu.name}))
+                    offer("审核食谱与公示", dict(kind="new", doctype=ops.PUBLIC, label="编制公示", defaults={**scope, "week_start": str(monday), "meal_week":menu.name}))
             for order in orders:
                 if flt(order.per_received) < 100 and order.supplier and frappe.has_permission(c.DELIVERY, "create"):
                     offer("分批配送与验收入库", dict(kind="new", doctype=c.DELIVERY, label="登记配送 · "+order.name,
@@ -209,11 +222,14 @@ def weekly_stages(site, monday, rows):
         elif frappe.has_permission(c.WEEK, "create"):
             selected, options = WeekMenus(site.company, [monday]).match(site.name, monday)
             if not selected and not options:
-                offer("确认菜单与公示", dict(kind="new", doctype=c.WEEK, label="编排周食谱", defaults={"company":site.company,
+                if planning_action:
+                    offer("编排周食谱", planning_action)
+                elif not planning_task and not frappe.db.exists(c.TASK, {**scope, "week_start":monday, "task_kind":"编排周食谱","docstatus":["<",2]}):
+                    offer("编排周食谱", dict(kind="new", doctype=c.WEEK, label="编排周食谱", defaults={"company":site.company,
                       "custom_tjy_canteen":site.name, "week_start":str(monday), "raw_material_warehouse":site.raw_warehouse, "kitchen_warehouse":site.kitchen_warehouse}))
     elif not rows[ops.PUBLIC] and frappe.has_permission(ops.PUBLIC, "create"):
         if not frappe.db.exists(ops.PUBLIC, {**scope, "week_start":monday, "docstatus":("<",2), "meal_week":("is","not set")}):
-            offer("确认菜单与公示", dict(kind="new", doctype=ops.PUBLIC, label="登记供餐方菜单", defaults={**scope, "week_start":str(monday)}))
+            offer("登记并公示供餐方菜单", dict(kind="new", doctype=ops.PUBLIC, label="登记供餐方菜单", defaults={**scope, "week_start":str(monday)}))
     return out
 
 
@@ -411,6 +427,20 @@ def validate_service(doc, method=None):
     else:
         match, _ = WeekMenus(site.company, [monday], lock=True).match(site.name, monday)
         doc.evidence_note = "请先核对本食堂、本周的食谱归属并完成食谱审核。"
+        if state == "周食谱编排中":
+            doc.evidence_note = "请从本周食谱完成编排并送审。"
+            if match and match.review_return_note:
+                doc.evidence_note = "退回原因：" + match.review_return_note
+        if state != previous and "周食谱编排中" in (previous, state) and previous != "准备中":
+            pending = state == "待食谱审核"
+            c.require(match and match.docstatus == 0 and bool(match.review_pending) == pending,
+                      "请先在本食堂的周食谱上办理送审、退回或修改。")
+            from tongjianyun.canteen_ops.menu_handoff import assignments
+            pair = assignments(frappe.get_doc(c.WEEK, match.name))
+            c.permission(pair and (frappe.session.user == pair[0] if pending else frappe.session.user in pair),
+                         "请由本周任务指定的人员办理。")
+        if previous == "待食谱审核" and state == "待库存核对":
+            c.require(match and match.docstatus == 1, "本食堂的周食谱尚未审核提交。")
         if match and match.docstatus == 1:
             week = c.linked(c.WEEK, match.name, lock=True)
             doc.menu_ready = 1
@@ -473,6 +503,9 @@ def validate_service(doc, method=None):
         transition = next((r for r in workflow.transitions if r.state == previous and r.next_state == state
                            and r.allowed in c.roles()), None)
         c.permission(bool(transition), "请由本环节授权人员执行有效的流程动作。")
+        if state == "周食谱编排中" and previous == "准备中" and "膳食业务经办员" not in c.roles():
+            c.permission(frappe.db.exists(c.TASK, {"term_project":term.name, "week_start":monday, "task_kind":"编排周食谱",
+                         "assigned_to":frappe.session.user, "docstatus":["<",2]}), "请由本周编排责任人开始。")
         if previous == "待周核验":
             c.permission(doc.review_requested_by and frappe.session.user not in (doc.owner, doc.review_requested_by),
                          "本周须由创建人、送核人以外的园方负责人独立核验。")
@@ -558,6 +591,9 @@ def signoff_tasks(queue, site):
     for row in rows:
         if not frappe.has_permission(SERVICE, "read", doc=row.name):
             continue
+        if row.workflow_state in ("周食谱编排中", "待食谱审核") and frappe.db.exists(c.TASK,
+                {"canteen":site.name, "week_start":row.week_start, "task_kind":"编排周食谱","docstatus":["<",2]}):
+            continue  # The assigned source task already targets the actionable menu.
         review = row.workflow_state in ("待周核验", "待归档复核")
         responsible = "膳食园方负责人" if review else "膳食业务经办员"
         mine = responsible in queue.roles and frappe.has_permission(SERVICE, "write", doc=row.name)

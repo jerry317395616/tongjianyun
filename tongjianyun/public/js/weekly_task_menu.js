@@ -6,6 +6,9 @@
 	const handoverType = "Tongjianyun Meal Delivery Handover";
 	const menuLabels = ["草稿", "已提交", "已取消"];
 	const purposes = {
+		"编排周食谱":"确定各餐菜品和计划人数，核对采购需求后送交独立审核人。",
+		"供餐方菜单公示":"登记供餐方提供的菜单，核对餐次并公示。",
+		"到园成品交接":"按公示餐次核对实际接收份数，跟进拒收和补送。",
 		"食谱审核": "核对本周菜单、餐次和供餐安排。",
 		"准备采购": "根据已审核的食谱核对需求，跟进本周采购申请。",
 		"逐餐供餐与日结": "逐日查看实际供餐和厨房记录，完成各供餐日的日结。",
@@ -51,6 +54,13 @@
 		const purpose = handover ? "按本周园外菜单核对各餐的到园接收记录。" :
 			data?.external && doc.task_kind === "食谱审核" ? "审核供餐方提供的本周菜单，确认各餐的供餐安排。" : purposes[doc.task_kind];
 		if (purpose) text(lead, "p", "", purpose);
+		if (doc.due_date) {
+			const deadline = $("<div>", {class:"twt-deadline"}).appendTo(hero);
+			text(deadline, "span", "", "办理截止日");
+			const due = dateParts(doc.due_date);
+			text(deadline, "strong", "", due.month + "月" + due.day + "日");
+			text(deadline, "small", "", due.weekday);
+		}
 		text(idField, "div", "control-label", "任务编号");
 		text(idField, "div", "text-muted", doc.name);
 		const field = frm.fields_dict.term_project.$wrapper;
@@ -78,6 +88,12 @@
 		});
 		dialog.show();
 	}
+
+    async function openPlanningTask(task) {
+        const {message} = await frappe.call({method:"tongjianyun.canteen_ops.menu_workflow.open_menu",
+            args:{task}, freeze:true});
+        return open(weekType, message);
+    }
 
 	function weekSection(menu, section) {
 		frappe.tjy_week_task_destination = {name:menu.menu, section};
@@ -110,12 +126,12 @@
 		const card = $("<section>", {class:"twt-work", "aria-label":"办理进度"}).appendTo(panel);
 		const line = $("<div>", {class:"twt-work-line"}).appendTo(card);
 		const body = $("<div>", {class:"twt-work-body"}).appendTo(line);
-		text(body, "div", "twt-work-label", "办理进度");
+		const workLabel = text(body, "div", "twt-work-label", "当前进度");
 		const status = text(body, "h3", "", "");
 		const actions = $("<div>", {class:"twt-actions"}).appendTo(line);
 		let completed = false;
 		if (data.external) {
-			const isMenu = kind === "食谱审核";
+			const isMenu = ["食谱审核","供餐方菜单公示"].includes(kind);
 			completed = isMenu ? data.published : data.total > 0 && data.accepted === data.total;
 			status.text(isMenu ? (data.published ? "园外菜单已审核" : "待审核园外菜单") :
 				data.total ? "已交接 " + data.accepted + " / " + data.total + " 餐" : "待确定供餐菜单");
@@ -131,8 +147,10 @@
 			const labels = {empty:"待编排本周食谱", ambiguous:"待确认食谱归属", unavailable:"园所本周已有其他食堂的食谱",
 				restricted:"当前账号无权查看本周食谱", historical:"这项任务没有关联食谱"};
 			status.text(labels[menu.state] || "待核对本周食谱");
-			if (!doc.docstatus && menu.state === "empty" && menu.can_create) {
-				button(actions, "新建本周食谱", () => frappe.new_doc(weekType, menu.defaults));
+			if (data.separate && menu.state === "empty" && kind !== "编排周食谱") status.text("等待编排人创建本周食谱");
+            if (!doc.docstatus && menu.state === "empty" && menu.can_create &&
+                (!data.separate || (kind === "编排周食谱" && doc.assigned_to === frappe.session.user))) {
+				button(actions, "编排周食谱", () => data.separate ? openPlanningTask(doc.name) : frappe.new_doc(weekType, menu.defaults));
 			} else if (!doc.docstatus && menu.state === "ambiguous" && menu.can_confirm && menu.options.length) {
 				button(actions, "确认食谱归属", () => confirmMenu(frm, menu));
 			}
@@ -141,14 +159,24 @@
 			const source = $("<div>", {class:"twt-source"}).appendTo(body);
 			link(source, weekType, menu.menu, menu.title || menu.menu);
 			text(source, "span", "twt-state", menuLabels[menu.docstatus]);
-			if (!approved || kind === "食谱审核") {
+			const handoff = data.handoff;
+            if (!approved && handoff) {
+                const planning = kind === "编排周食谱";
+                const reviewing = kind === "食谱审核";
+                completed = planning && handoff.pending;
+                status.text(handoff.pending ? (planning ? "已送审，等待审核人" : reviewing ? "待审核本周食谱" : "等待食谱审核通过") :
+                    planning ? (handoff.note ? "已退回，请修改后重新送审" : "待完成编排并送审") : "等待编排人送审");
+                if (handoff.note) text(body, "p", "twt-note", "退回原因 · " + handoff.note);
+                button(actions, planning && handoff.can_send ? "继续编排" : reviewing && handoff.can_review ? "审核本周食谱" : "查看周食谱",
+                    () => planning && handoff.can_send ? openPlanningTask(doc.name) : open(weekType, menu.menu));
+            } else if (!approved || ["食谱审核","编排周食谱"].includes(kind)) {
 				completed = approved;
 				status.text(menu.docstatus === 2 ? "关联食谱已取消" : approved ? "本周食谱已审核" : "待审核本周食谱");
 				button(actions, approved ? "查看周食谱" : "打开周食谱", () => open(weekType, menu.menu));
 			} else if (kind === "准备采购" && data.procurement) {
 				const purchase = data.procurement;
 				status.text(purchase.status);
-				completed = ["申请已提交","申请草稿","已关联采购申请","无需采购"].includes(purchase.status);
+				completed = ["申请已提交","无需采购"].includes(purchase.status);
 				if (purchase.request) button(actions, "打开采购申请", () => open("Material Request", purchase.request));
 				else button(actions, "查看采购需求", () => weekSection(menu, "procurement"));
 			} else if (kind === "周核销") {
@@ -163,14 +191,20 @@
 				completed = known && closed === days.length;
 				status.text(known ? "已日结 " + closed + " / " + days.length + " 天" : "本周供餐安排");
 				if (known) progress(body, closed, days.length, "日结进度");
-				const next = days.find(d => d.status === "待日结" || d.status === "待建档");
-				if (next?.record) button(actions, "办理" + dateParts(next.date).weekday + "日结", () => open(dayType, next.record));
+				const today = frappe.datetime.get_today();
+				const unfinished = days.filter(d => d.status === "待日结" || d.status === "待建档");
+				const next = unfinished.find(d => d.date === today) || unfinished.find(d => d.date < today);
+				if (next?.record) button(actions, next.date === today ? "办理今日供餐" : "补办" + dateParts(next.date).weekday + "日结", () => open(dayType, next.record));
 				else button(actions, "查看厨房执行", () => weekSection(menu, "kitchen"));
 			}
 		}
+        if (frappe.tjyMealDesk?.openServiceFlow) {
+            button(actions, "查看本周供餐总流程", () => frappe.tjyMealDesk.openServiceFlow({doctype:taskType,name:doc.name}), true);
+        }
 		card.toggleClass("twt-work-complete", Boolean(completed));
+		if (completed) workLabel.text("办理结果");
 		if (data.service) showDays(card, data.service);
-		if (doc.generated_by_term && !doc.docstatus && !frm.is_dirty() && ["食谱审核","准备采购"].includes(kind)) {
+		if (doc.generated_by_term && !doc.docstatus && !frm.is_dirty() && (data.separate || ["食谱审核","准备采购"].includes(kind))) {
 			frm.page.set_indicator(completed ? "已办理" : "待办理", completed ? "green" : "orange");
 			frm.page.clear_primary_action();
 		}

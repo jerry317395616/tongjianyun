@@ -81,8 +81,9 @@ class TermProjectTests(unittest.TestCase):
         week = SimpleNamespace(docstatus=0, kitchen_reconciled=False, kitchen_reconciled_at=None, procurement_snapshot=None)
         self.assertFalse(any(done for done, _ in self.module._week_steps(week, set(), "MR-1", 5)))
         week.docstatus = 1
-        steps = self.module._week_steps(week, {1, 2}, "MR-1", 5)
-        self.assertEqual(steps, [(True, "已审核"), (True, "已生成申请"), (False, "已日结 2/5 天"), (False, "待核销")])
+        self.assertEqual(self.module._week_steps(week, set(), 0, 5)[1], (False, "待采购审核"))
+        steps = self.module._week_steps(week, {1, 2}, 1, 5)
+        self.assertEqual(steps, [(True, "已审核"), (True, "申请已审核"), (False, "已日结 2/5 天"), (False, "待核销")])
         week.kitchen_reconciled, week.kitchen_reconciled_at = True, "2026-11-30 10:00:00"
         week.procurement_snapshot = json.dumps({"basis_hash": "frozen", "rows": [{"status": "covered"}]})
         steps = self.module._week_steps(week, set(range(5)), None, 5)

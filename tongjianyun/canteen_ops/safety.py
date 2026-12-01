@@ -79,6 +79,8 @@ class Term(Handler):
         from tongjianyun.canteen_ops.term_projects import validate_project_link
 
         doc = self.doc
+        old = doc.get_doc_before_save()
+        doc.separate_week_tasks = int(bool(old and old.separate_week_tasks))
         dates(doc.from_date, doc.to_date)
         if doc.target_group:
             require(frappe.db.get_value("Student Batch Name", doc.target_group, "company") == doc.company, "适用班级须属于本园所。")
@@ -102,6 +104,9 @@ class WeeklyTask(Handler):
         require((doc.get("management_task") or None) == ((previous and previous.get("management_task")) or None),
                 "管理项目任务由每周任务自动关联。")
         term = submitted(company_doc(doc, TERM, doc.term_project))
+        if term.get("separate_week_tasks") and doc.task_kind in ("编排周食谱", "食谱审核"):
+            expected = term.responsible_user if doc.task_kind == "编排周食谱" else term.menu_reviewer
+            require(doc.assigned_to == expected, "食谱任务的责任人须与学期项目指定的编排人、审核人一致。")
         if not doc.flags.get("generating_term_tasks"):
             doc.generated_by_term = previous.generated_by_term if previous else 0
         monday = getdate(doc.week_start)
@@ -132,16 +137,28 @@ class WeeklyTask(Handler):
         from tongjianyun.canteen_ops import outside_meals
         if outside_meals.external(doc.canteen):
             menu, expected, accepted = outside_meals.evidence(doc.company, doc.canteen, doc.week_start)
-            require(menu and (doc.task_kind == "食谱审核" or (doc.task_kind == "逐餐供餐与日结" and expected and expected <= accepted)),
+            require(menu and (doc.task_kind in ("食谱审核", "供餐方菜单公示") or (doc.task_kind in ("逐餐供餐与日结", "到园成品交接") and expected and expected <= accepted)),
                     "请先审核园外供餐菜单，并完成对应餐次的交接。")
             doc.confirmed_at = now_datetime()
             return
-        week = submitted(company_doc(doc, WEEK, doc.meal_week))
+        week = company_doc(doc, WEEK, doc.meal_week)
+        if doc.task_kind == "编排周食谱":
+            require(week.docstatus == 1 or week.review_pending, "请先将本周食谱送审。")
+            doc.confirmed_at = now_datetime()
+            return
+        submitted(week)
         if doc.task_kind == "准备采购":
+            if week.material_request:
+                require(frappe.db.get_value("Material Request", {"name":week.material_request, "company":doc.company}, "docstatus") == 1,
+                        "请先由采购审核人提交本周的采购申请。")
             from tongjianyun.meal_procurement import get_procurement_preview
 
             from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates
-            if not week.material_request and not confirmed_suspension_dates(week):
+            from tongjianyun.canteen_ops.service_calendar import task_dates
+            from tongjianyun.canteen_ops.term_schedule import term_weeks
+            scheduled = term_weeks(linked(TERM, doc.term_project)).get(getdate(doc.week_start))
+            suspended = scheduled and confirmed_suspension_dates(week) and not task_dates(week, scheduled["days"])
+            if not week.material_request and not suspended:
                 preview = get_procurement_preview(week.name)
                 require(not preview["blockers"] and not any(
                     row.get("status") == "purchase" and float(row.get("purchase_qty") or 0) > 0
