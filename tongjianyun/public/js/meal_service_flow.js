@@ -58,6 +58,10 @@
             const result = await frappe.call({method:api+"prepare_week",args:{canteen:context.canteen, week:context.week, term_project:a.term},freeze:true});
             return form("Tongjianyun Weekly Meal Service",result.message);
         }
+        if (a.kind === "menu") {
+            const {message} = await frappe.call({method:"tongjianyun.canteen_ops.menu_workflow.open_menu",args:{task:a.task},freeze:true});
+            return form("Meal Planning Week", message);
+        }
         if (a.kind === "new") return frappe.new_doc(a.doctype, a.defaults);
         if (act) return act({...a, canteen:context.canteen, company:context.company});
         if (a.kind === "form") {
@@ -126,10 +130,10 @@
         }
         box.on("click","[data-view]", e => showView(e.currentTarget.dataset.view));
         const targets = {
-            A:"学期安排与本周任务", W:"学期安排与本周任务", P:"确认菜单与公示", PUB:"确认菜单与公示",
+            A:"学期安排与本周任务", W:"学期安排与本周任务", P:"编排周食谱", PUB:"审核食谱与公示",
             I:"库存核对与采购申请", O:"下单与供应商报价", D:"分批配送与验收入库", R:"分批配送与验收入库",
             K:"厨房执行与日结", S:"厨房执行与日结", J:"厨房执行与日结", H:"本周核验",
-            E:"确认菜单与公示", T:"到园成品交接", X:"到园成品交接", U:"到园成品交接",
+            E:"登记并公示供餐方菜单", T:"到园成品交接", X:"到园成品交接", U:"到园成品交接",
             C:"随餐登记", END:"本周核验", F:"对账与财务", Q:"安全检查与整改"
         };
         const outside = data.mode === "园外供餐";
@@ -147,7 +151,7 @@
                 return;
             }
             const resources = id === "B" || id === "L";
-            const title = id === "M" ? "确认菜单与公示" : targets[id];
+            const title = id === "M" ? (outside ? targets.E : targets.P) : targets[id];
             const index = data.steps.findIndex(step => step.title === title);
             const detail = resources ? workPanel.querySelector(".tjy-flow-tools") : workPanel.querySelector('[data-step-index="'+index+'"]');
             if (!detail) return;

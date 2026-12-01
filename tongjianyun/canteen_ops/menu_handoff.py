@@ -73,6 +73,8 @@ def handoff(name, modified, action, reason=None):
     else:
         frappe.throw("未知的食谱办理动作。")
     frappe.db.set_value(WEEK, name, values)
+    from tongjianyun.canteen_ops.menu_workflow import sync
+    sync(doc, "送交食谱审核" if action == "send" else "退回食谱编排")
     doc.add_comment("Comment", message)
     from tongjianyun.canteen_ops.term_projects import _queue
     for term in frappe.get_all(TASK, filters={"meal_week": name, "task_kind": "编排周食谱", "docstatus": ["<",2]}, pluck="term_project"):

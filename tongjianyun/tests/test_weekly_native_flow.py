@@ -29,6 +29,22 @@ class WeeklyNativeFlowTests(unittest.TestCase):
             if row["next_state"] in ("待归档复核", "已归档"):
                 self.assertIn("doc.archive_ready == 1", row["condition"])
 
+    def test_internal_handoffs_and_external_route(self):
+        spec = Path(__file__).resolve().parents[1] / "canteen_ops/weekly_meal_workflow.json"
+        workflow = json.loads(spec.read_text(encoding="utf-8"))["workflow"]
+        edges = {r["action"]: r for r in workflow["transitions"]}
+        for action, before, after, role in [
+            ("开始园内供餐","准备中","周食谱编排中","膳食业务经办员"),
+            ("送交食谱审核","周食谱编排中","待食谱审核","食谱编排员"),
+            ("退回食谱编排","待食谱审核","周食谱编排中","食谱审核员"),
+            ("撤回送审修改","待食谱审核","周食谱编排中","食谱编排员"),
+            ("食谱审核通过","待食谱审核","待库存核对","食谱审核员"),
+            ("开始园外供餐","准备中","待供餐方食谱公示","膳食业务经办员"),
+        ]:
+            edge = edges[action]
+            self.assertEqual((edge["state"], edge["next_state"], edge["allowed"]), (before, after, role))
+            self.assertTrue(edge["condition"])
+
     def test_workflow_roles_separate_creation_and_final_submission(self):
         spec = Path(__file__).resolve().parents[1] / "canteen_ops/weekly_meal_workflow.json"
         grants = {p["role"]: p for p in json.loads(spec.read_text(encoding="utf-8"))["target_doctype"]["permissions"]}

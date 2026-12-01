@@ -89,6 +89,12 @@
 		dialog.show();
 	}
 
+    async function openPlanningTask(task) {
+        const {message} = await frappe.call({method:"tongjianyun.canteen_ops.menu_workflow.open_menu",
+            args:{task}, freeze:true});
+        return open(weekType, message);
+    }
+
 	function weekSection(menu, section) {
 		frappe.tjy_week_task_destination = {name:menu.menu, section};
 		return open(weekType, menu.menu);
@@ -144,7 +150,7 @@
 			if (data.separate && menu.state === "empty" && kind !== "编排周食谱") status.text("等待编排人创建本周食谱");
             if (!doc.docstatus && menu.state === "empty" && menu.can_create &&
                 (!data.separate || (kind === "编排周食谱" && doc.assigned_to === frappe.session.user))) {
-				button(actions, "新建本周食谱", () => frappe.new_doc(weekType, menu.defaults));
+				button(actions, "编排周食谱", () => data.separate ? openPlanningTask(doc.name) : frappe.new_doc(weekType, menu.defaults));
 			} else if (!doc.docstatus && menu.state === "ambiguous" && menu.can_confirm && menu.options.length) {
 				button(actions, "确认食谱归属", () => confirmMenu(frm, menu));
 			}
@@ -162,7 +168,7 @@
                     planning ? (handoff.note ? "已退回，请修改后重新送审" : "待完成编排并送审") : "等待编排人送审");
                 if (handoff.note) text(body, "p", "twt-note", "退回原因 · " + handoff.note);
                 button(actions, planning && handoff.can_send ? "继续编排" : reviewing && handoff.can_review ? "审核本周食谱" : "查看周食谱",
-                    () => open(weekType, menu.menu));
+                    () => planning && handoff.can_send ? openPlanningTask(doc.name) : open(weekType, menu.menu));
             } else if (!approved || ["食谱审核","编排周食谱"].includes(kind)) {
 				completed = approved;
 				status.text(menu.docstatus === 2 ? "关联食谱已取消" : approved ? "本周食谱已审核" : "待审核本周食谱");

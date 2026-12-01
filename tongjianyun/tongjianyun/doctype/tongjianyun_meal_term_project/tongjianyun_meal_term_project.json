@@ -10,6 +10,8 @@
  "track_changes": 1,
  "allow_rename": 0,
  "permissions": [
+  {"role": "食谱编排员", "read": 1},
+  {"role": "食谱审核员", "read": 1},
   {
    "role": "System Manager",
    "read": 1,

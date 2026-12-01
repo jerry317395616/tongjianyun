@@ -1,10 +1,15 @@
 {
-  "format_version": 3,
+  "format_version": 4,
   "workflow_states": [
     {
       "doctype": "Workflow State",
       "workflow_state_name": "准备中",
       "style": "Info"
+    },
+    {
+      "doctype": "Workflow State",
+      "workflow_state_name": "周食谱编排中",
+      "style": "Primary"
     },
     {
       "doctype": "Workflow State",
@@ -78,7 +83,7 @@
     },
     {
       "doctype": "Workflow Action Master",
-      "workflow_action_name": "核对已审核食谱"
+      "workflow_action_name": "食谱审核通过"
     },
     {
       "doctype": "Workflow Action Master",
@@ -135,6 +140,26 @@
     {
       "doctype": "Workflow Action Master",
       "workflow_action_name": "撤销归档并修订"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "送交食谱审核"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "退回食谱编排"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "撤回送审修改"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "开始编排周食谱"
+    },
+    {
+      "doctype": "Workflow Action Master",
+      "workflow_action_name": "办理原有食谱审核"
     }
   ],
   "target_doctype": {
@@ -333,6 +358,17 @@
         "write": 1,
         "submit": 1,
         "cancel": 1
+      },
+      {
+        "role": "食谱编排员",
+        "read": 1,
+        "write": 1,
+        "create": 1
+      },
+      {
+        "role": "食谱审核员",
+        "read": 1,
+        "write": 1
       }
     ]
   },
@@ -355,9 +391,17 @@
         "workflow_builder_id": "1"
       },
       {
+        "state": "周食谱编排中",
+        "doc_status": "0",
+        "allow_edit": "食谱编排员",
+        "send_email": 0,
+        "message": "编排人打开本周食谱，核对餐次、人数和采购需求后送审。",
+        "workflow_builder_id": "14"
+      },
+      {
         "state": "待食谱审核",
         "doc_status": "0",
-        "allow_edit": "膳食业务经办员",
+        "allow_edit": "食谱审核员",
         "send_email": 0,
         "message": "在周食谱中完成审核。",
         "workflow_builder_id": "2"
@@ -458,10 +502,10 @@
       {
         "state": "准备中",
         "action": "开始园内供餐",
-        "next_state": "待食谱审核",
+        "next_state": "周食谱编排中",
         "allowed": "膳食业务经办员",
         "allow_self_approval": 1,
-        "condition": "doc.service_mode in (\"自主经营\", \"委托承包\")",
+        "condition": "doc.service_mode in (\"自主经营\", \"委托承包\") and frappe.db.get_value(\"Tongjianyun Meal Term Project\", doc.term_project, \"separate_week_tasks\")",
         "workflow_builder_id": "action-1"
       },
       {
@@ -475,11 +519,11 @@
       },
       {
         "state": "待食谱审核",
-        "action": "核对已审核食谱",
+        "action": "食谱审核通过",
         "next_state": "待库存核对",
-        "allowed": "膳食业务经办员",
+        "allowed": "食谱审核员",
         "allow_self_approval": 1,
-        "condition": "doc.menu_ready == 1",
+        "condition": "frappe.db.get_value(\"Meal Planning Week\", {\"company\":doc.company,\"week_start\":doc.week_start,\"docstatus\":1}, \"name\")",
         "workflow_builder_id": "action-3"
       },
       {
@@ -607,8 +651,53 @@
         "allow_self_approval": 0,
         "condition": "",
         "workflow_builder_id": "action-17"
+      },
+      {
+        "state": "周食谱编排中",
+        "action": "送交食谱审核",
+        "next_state": "待食谱审核",
+        "allowed": "食谱编排员",
+        "allow_self_approval": 1,
+        "condition": "frappe.db.get_value(\"Meal Planning Week\", {\"company\":doc.company,\"week_start\":doc.week_start,\"docstatus\":0}, \"review_pending\") == 1",
+        "workflow_builder_id": "action-18"
+      },
+      {
+        "state": "待食谱审核",
+        "action": "退回食谱编排",
+        "next_state": "周食谱编排中",
+        "allowed": "食谱审核员",
+        "allow_self_approval": 1,
+        "condition": "frappe.db.get_value(\"Meal Planning Week\", {\"company\":doc.company,\"week_start\":doc.week_start,\"docstatus\":0}, \"review_pending\") == 0 and frappe.db.get_value(\"Tongjianyun Meal Term Project\", doc.term_project, \"separate_week_tasks\")",
+        "workflow_builder_id": "action-19"
+      },
+      {
+        "state": "待食谱审核",
+        "action": "撤回送审修改",
+        "next_state": "周食谱编排中",
+        "allowed": "食谱编排员",
+        "allow_self_approval": 1,
+        "condition": "frappe.db.get_value(\"Meal Planning Week\", {\"company\":doc.company,\"week_start\":doc.week_start,\"docstatus\":0}, \"review_pending\") == 0 and frappe.db.get_value(\"Tongjianyun Meal Term Project\", doc.term_project, \"separate_week_tasks\")",
+        "workflow_builder_id": "action-20"
+      },
+      {
+        "state": "准备中",
+        "action": "开始编排周食谱",
+        "next_state": "周食谱编排中",
+        "allowed": "食谱编排员",
+        "allow_self_approval": 1,
+        "condition": "doc.service_mode in (\"自主经营\", \"委托承包\") and frappe.db.get_value(\"Tongjianyun Meal Term Project\", doc.term_project, \"separate_week_tasks\") and frappe.db.get_value(\"Tongjianyun Meal Weekly Task\", {\"term_project\":doc.term_project,\"week_start\":doc.week_start,\"task_kind\":\"编排周食谱\",\"docstatus\":[\"<\",2]}, \"assigned_to\") == frappe.session.user",
+        "workflow_builder_id": "action-21"
+      },
+      {
+        "state": "准备中",
+        "action": "办理原有食谱审核",
+        "next_state": "待食谱审核",
+        "allowed": "膳食业务经办员",
+        "allow_self_approval": 1,
+        "condition": "doc.service_mode in (\"自主经营\", \"委托承包\") and not frappe.db.get_value(\"Tongjianyun Meal Term Project\", doc.term_project, \"separate_week_tasks\")",
+        "workflow_builder_id": "action-22"
       }
     ],
-    "workflow_data": "[{\"id\":\"1\",\"type\":\"state\",\"position\":{\"x\":60,\"y\":360}},{\"id\":\"2\",\"type\":\"state\",\"position\":{\"x\":565,\"y\":120}},{\"id\":\"3\",\"type\":\"state\",\"position\":{\"x\":1070,\"y\":120}},{\"id\":\"4\",\"type\":\"state\",\"position\":{\"x\":1580,\"y\":0}},{\"id\":\"5\",\"type\":\"state\",\"position\":{\"x\":2090,\"y\":225}},{\"id\":\"6\",\"type\":\"state\",\"position\":{\"x\":565,\"y\":590}},{\"id\":\"7\",\"type\":\"state\",\"position\":{\"x\":2090,\"y\":590}},{\"id\":\"8\",\"type\":\"state\",\"position\":{\"x\":2630,\"y\":420}},{\"id\":\"9\",\"type\":\"state\",\"position\":{\"x\":3150,\"y\":420}},{\"id\":\"action-1\",\"type\":\"action\",\"position\":{\"x\":305,\"y\":135},\"data\":{\"from_id\":\"1\",\"to_id\":\"2\"}},{\"id\":\"action-2\",\"type\":\"action\",\"position\":{\"x\":305,\"y\":590},\"data\":{\"from_id\":\"1\",\"to_id\":\"6\"}},{\"id\":\"action-3\",\"type\":\"action\",\"position\":{\"x\":800,\"y\":120},\"data\":{\"from_id\":\"2\",\"to_id\":\"3\"}},{\"id\":\"action-4\",\"type\":\"action\",\"position\":{\"x\":1480,\"y\":265},\"data\":{\"from_id\":\"3\",\"to_id\":\"5\"}},{\"id\":\"action-5\",\"type\":\"action\",\"position\":{\"x\":1300,\"y\":0},\"data\":{\"from_id\":\"3\",\"to_id\":\"4\"}},{\"id\":\"action-6\",\"type\":\"action\",\"position\":{\"x\":1840,\"y\":80},\"data\":{\"from_id\":\"4\",\"to_id\":\"5\"}},{\"id\":\"action-7\",\"type\":\"action\",\"position\":{\"x\":1250,\"y\":590},\"data\":{\"from_id\":\"6\",\"to_id\":\"7\"}},{\"id\":\"action-8\",\"type\":\"action\",\"position\":{\"x\":2350,\"y\":270},\"data\":{\"from_id\":\"5\",\"to_id\":\"8\"}},{\"id\":\"action-9\",\"type\":\"action\",\"position\":{\"x\":2350,\"y\":555},\"data\":{\"from_id\":\"7\",\"to_id\":\"8\"}},{\"id\":\"action-10\",\"type\":\"action\",\"position\":{\"x\":2340,\"y\":72},\"data\":{\"from_id\":\"8\",\"to_id\":\"5\"}},{\"id\":\"action-11\",\"type\":\"action\",\"position\":{\"x\":2340,\"y\":795},\"data\":{\"from_id\":\"8\",\"to_id\":\"7\"}},{\"id\":\"action-12\",\"type\":\"action\",\"position\":{\"x\":2880,\"y\":420},\"data\":{\"from_id\":\"8\",\"to_id\":\"9\"}},{\"id\":\"10\",\"type\":\"state\",\"position\":{\"x\":3650,\"y\":420}},{\"id\":\"11\",\"type\":\"state\",\"position\":{\"x\":4150,\"y\":420}},{\"id\":\"12\",\"type\":\"state\",\"position\":{\"x\":4650,\"y\":420}},{\"id\":\"13\",\"type\":\"state\",\"position\":{\"x\":5150,\"y\":420}},{\"id\":\"action-13\",\"type\":\"action\",\"position\":{\"x\":3400,\"y\":420},\"data\":{\"from_id\":\"9\",\"to_id\":\"10\"}},{\"id\":\"action-14\",\"type\":\"action\",\"position\":{\"x\":3900,\"y\":420},\"data\":{\"from_id\":\"10\",\"to_id\":\"11\"}},{\"id\":\"action-15\",\"type\":\"action\",\"position\":{\"x\":3900,\"y\":680},\"data\":{\"from_id\":\"11\",\"to_id\":\"10\"}},{\"id\":\"action-16\",\"type\":\"action\",\"position\":{\"x\":4400,\"y\":420},\"data\":{\"from_id\":\"11\",\"to_id\":\"12\"}},{\"id\":\"action-17\",\"type\":\"action\",\"position\":{\"x\":4900,\"y\":420},\"data\":{\"from_id\":\"12\",\"to_id\":\"13\"}}]"
+    "workflow_data": "[{\"id\":\"1\",\"type\":\"state\",\"position\":{\"x\":60,\"y\":360}},{\"id\":\"2\",\"type\":\"state\",\"position\":{\"x\":1085,\"y\":120}},{\"id\":\"3\",\"type\":\"state\",\"position\":{\"x\":1590,\"y\":120}},{\"id\":\"4\",\"type\":\"state\",\"position\":{\"x\":2100,\"y\":0}},{\"id\":\"5\",\"type\":\"state\",\"position\":{\"x\":2610,\"y\":225}},{\"id\":\"6\",\"type\":\"state\",\"position\":{\"x\":1085,\"y\":590}},{\"id\":\"7\",\"type\":\"state\",\"position\":{\"x\":2610,\"y\":590}},{\"id\":\"8\",\"type\":\"state\",\"position\":{\"x\":3150,\"y\":420}},{\"id\":\"9\",\"type\":\"state\",\"position\":{\"x\":3670,\"y\":420}},{\"id\":\"action-1\",\"type\":\"action\",\"position\":{\"x\":305,\"y\":135},\"data\":{\"from_id\":\"1\",\"to_id\":\"14\"}},{\"id\":\"action-2\",\"type\":\"action\",\"position\":{\"x\":305,\"y\":590},\"data\":{\"from_id\":\"1\",\"to_id\":\"6\"}},{\"id\":\"action-3\",\"type\":\"action\",\"position\":{\"x\":1320,\"y\":120},\"data\":{\"from_id\":\"2\",\"to_id\":\"3\"}},{\"id\":\"action-4\",\"type\":\"action\",\"position\":{\"x\":2000,\"y\":265},\"data\":{\"from_id\":\"3\",\"to_id\":\"5\"}},{\"id\":\"action-5\",\"type\":\"action\",\"position\":{\"x\":1820,\"y\":0},\"data\":{\"from_id\":\"3\",\"to_id\":\"4\"}},{\"id\":\"action-6\",\"type\":\"action\",\"position\":{\"x\":2360,\"y\":80},\"data\":{\"from_id\":\"4\",\"to_id\":\"5\"}},{\"id\":\"action-7\",\"type\":\"action\",\"position\":{\"x\":1770,\"y\":590},\"data\":{\"from_id\":\"6\",\"to_id\":\"7\"}},{\"id\":\"action-8\",\"type\":\"action\",\"position\":{\"x\":2870,\"y\":270},\"data\":{\"from_id\":\"5\",\"to_id\":\"8\"}},{\"id\":\"action-9\",\"type\":\"action\",\"position\":{\"x\":2870,\"y\":555},\"data\":{\"from_id\":\"7\",\"to_id\":\"8\"}},{\"id\":\"action-10\",\"type\":\"action\",\"position\":{\"x\":2860,\"y\":72},\"data\":{\"from_id\":\"8\",\"to_id\":\"5\"}},{\"id\":\"action-11\",\"type\":\"action\",\"position\":{\"x\":2860,\"y\":795},\"data\":{\"from_id\":\"8\",\"to_id\":\"7\"}},{\"id\":\"action-12\",\"type\":\"action\",\"position\":{\"x\":3400,\"y\":420},\"data\":{\"from_id\":\"8\",\"to_id\":\"9\"}},{\"id\":\"10\",\"type\":\"state\",\"position\":{\"x\":4170,\"y\":420}},{\"id\":\"11\",\"type\":\"state\",\"position\":{\"x\":4670,\"y\":420}},{\"id\":\"12\",\"type\":\"state\",\"position\":{\"x\":5170,\"y\":420}},{\"id\":\"13\",\"type\":\"state\",\"position\":{\"x\":5670,\"y\":420}},{\"id\":\"action-13\",\"type\":\"action\",\"position\":{\"x\":3920,\"y\":420},\"data\":{\"from_id\":\"9\",\"to_id\":\"10\"}},{\"id\":\"action-14\",\"type\":\"action\",\"position\":{\"x\":4420,\"y\":420},\"data\":{\"from_id\":\"10\",\"to_id\":\"11\"}},{\"id\":\"action-15\",\"type\":\"action\",\"position\":{\"x\":4420,\"y\":680},\"data\":{\"from_id\":\"11\",\"to_id\":\"10\"}},{\"id\":\"action-16\",\"type\":\"action\",\"position\":{\"x\":4920,\"y\":420},\"data\":{\"from_id\":\"11\",\"to_id\":\"12\"}},{\"id\":\"action-17\",\"type\":\"action\",\"position\":{\"x\":5420,\"y\":420},\"data\":{\"from_id\":\"12\",\"to_id\":\"13\"}},{\"id\":\"14\",\"type\":\"state\",\"position\":{\"x\":565,\"y\":120}},{\"id\":\"action-18\",\"type\":\"action\",\"position\":{\"x\":820,\"y\":60},\"data\":{\"from_id\":\"14\",\"to_id\":\"2\"}},{\"id\":\"action-19\",\"type\":\"action\",\"position\":{\"x\":820,\"y\":-105},\"data\":{\"from_id\":\"2\",\"to_id\":\"14\"}},{\"id\":\"action-20\",\"type\":\"action\",\"position\":{\"x\":820,\"y\":235},\"data\":{\"from_id\":\"2\",\"to_id\":\"14\"}},{\"id\":\"action-21\",\"type\":\"action\",\"position\":{\"x\":300,\"y\":-60},\"data\":{\"from_id\":\"1\",\"to_id\":\"14\"}},{\"id\":\"action-22\",\"type\":\"action\",\"position\":{\"x\":650,\"y\":365},\"data\":{\"from_id\":\"1\",\"to_id\":\"2\"}}]"
   }
 }

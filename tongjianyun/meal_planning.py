@@ -377,6 +377,9 @@ def _plan_values(doc, source, day, slot, headcount):
 def share_linked_plans(doc):
 	"""Mirror explicit week readers to its own new plans, without global grants."""
 	users = {doc.owner, frappe.session.user}
+	from tongjianyun.canteen_ops.menu_handoff import assignments
+	if staff := assignments(doc):
+		users.update(staff)
 	users.update(
 		frappe.get_all(
 			"DocShare",
