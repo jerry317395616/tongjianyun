@@ -254,8 +254,11 @@ def _effective_day(week, meal_date, lock=False, *, check_plan_read=True, kitchen
 		if not meal.get("production_plan") or not meal.get("recipe_hash"):
 			_fail("有效餐次缺少已冻结的生产计划或配方依据。")
 		plan = frappe.get_doc("Production Plan", meal.production_plan, for_update=lock)
-		if check_plan_read:
-			plan.check_permission("read")
+		if check_plan_read and not plan.has_permission("read"):
+			frappe.throw(
+				_("当前账号无法查阅 {0} {1} 的生产计划。请园所管理员在该餐的生产计划中，通过「分享」开放读取权限，再返回原单继续核对。").format(meal_date, meal.meal_type),
+				frappe.PermissionError, title=_("缺少餐次生产计划的查阅权限"),
+			)
 		if (
 			plan.docstatus != 1
 			or plan.company != week.company

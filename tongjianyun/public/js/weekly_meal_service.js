@@ -1,5 +1,5 @@
 (() => {
-    async function showStock(frm) {
+    async function showStock(frm, refreshEvidence) {
         const name = frm.doc.name;
         if (frm._weeklyStockLoading === name || frm._weeklyStockDialog?.$wrapper.is(":visible")) return;
         frm._weeklyStockLoading = name;
@@ -13,6 +13,8 @@
         }
         if (window.cur_frm !== frm || frm.doc.name !== name) return;
         const dates = [...new Set(data.rows.map(row => row.date))];
+        const ready = data.status === "全周已备齐";
+        const refresh = ready && frm.doc.stock_route !== data.status && frm.has_perm("write");
         let dialog;
         dialog = new frappe.ui.Dialog({
             title: "本周备料依据", size: "large",
@@ -21,9 +23,11 @@
                     default: dates[0], hidden: !dates.length, onchange: render},
                 {fieldtype: "HTML", fieldname: "balance"}
             ],
-            primary_action_label: "查看采购需求预览",
+            primary_action_label: refresh ? "刷新办理依据" : ready ? "返回周单" : "查看采购需求预览",
             primary_action() {
                 dialog.hide();
+                if (refresh) return refreshEvidence();
+                if (ready) return;
                 frappe.tjy_week_task_destination = {name: data.week, section: "procurement"};
                 return frappe.set_route("Form", "Meal Planning Week", data.week);
             }
@@ -33,6 +37,11 @@
             const body = dialog.fields_dict.balance.$wrapper.empty();
             if (!dates.length) {
                 $("<p>", {class: "text-muted", text: data.note}).appendTo(body);
+                if (ready) {
+                    const action = frm.doc.workflow_state === "采购与备料中" ? "确认备料，开始供餐" : "库存充足，开始供餐";
+                    const next = refresh ? "刷新后，请从周单「操作」选择" : "请膳食经办员从周单「操作」选择";
+                    $("<p>").text(next + "「" + action + "」。").appendTo(body);
+                }
                 return;
             }
             const day = dialog.get_value("day") || dates[0];
@@ -132,11 +141,11 @@
             }
             if (frappe.model.can_read("Meal Planning Week")) {
                 $("<button>", {type: "button", class: "btn btn-primary", text: "查看备料依据"})
-                    .on("click", () => showStock(frm)).appendTo(controls);
+                    .on("click", () => showStock(frm, refreshEvidence)).appendTo(controls);
             }
             if (frappe.tjyWeeklyStockTarget === frm.doc.name && frappe.model.can_read("Meal Planning Week")) {
                 delete frappe.tjyWeeklyStockTarget;
-                showStock(frm);
+                showStock(frm, refreshEvidence);
             }
         }
         if (!stockStage && frm.has_perm("write")) frm.add_custom_button("刷新办理依据", refreshEvidence);

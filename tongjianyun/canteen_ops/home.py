@@ -145,6 +145,7 @@ def personal_work(site, today, meals):
     home_tasks.stock_tasks(q, site, weeks)
     home_tasks.receipt_tasks(q, site)
     home_tasks.kitchen_tasks(q, site, weeks)
+    home_tasks.weekly_kitchen_tasks(q, weeks)
     split_terms = set(frappe.get_all(common.TERM, filters={**scope, "docstatus":1,"separate_week_tasks":1}, pluck="name"))
     tasks = _list(common.TASK, {**scope,"docstatus":0,"assigned_to":q.user},
                   ["name","company","task_kind","week_start","due_date","term_project","management_task","meal_week"])
@@ -204,7 +205,7 @@ def personal_work(site, today, meals):
                 if purchase["status"] in ("申请已提交","无需采购","待采购审核"):
                     continue
             elif r.task_kind == "周核销" and menu:
-                if frappe.db.get_value(common.WEEK,menu.name,"kitchen_reconciled"):
+                if menu.kitchen_reconciled or ("kitchen-week", menu.name) in q.rows:
                     continue
         if frappe.has_permission(common.TASK,"write",doc=r.name) and not (r.management_task and
                 frappe.db.get_value("Task",r.management_task,"status") in ("Completed","Cancelled")):
@@ -222,6 +223,12 @@ def personal_work(site, today, meals):
                 q.add((common.DELIVERY,d.name),"核对到货配送",dict(kind="receive",delivery=d.name,label="扫码验收"),
                       date=d.expected_on,detail=f"{d.supplier} · {d.name}",group="stock",priority=9)
     for m in meals:
+        action = m.get("action") or {}
+        if (action.get("kind") == "kitchen" and action.get("date") == today and m.get("planned")
+                and home_tasks.can_start_prep(q)):
+            q.add(("prep", action["week"], today), "核对今日厨房备料",
+                  dict(action, view="prep", label="领用备料"), date=today, priority=16,
+                  detail="按当天食谱核对领用数量，生成草稿后由库存主管审核。")
         if m.get("stop_confirmation"):
             q.add(("meal",today,m["slot"]), "确认"+m["slot"]+"停供",m["stop_confirmation"],
                   detail=m["menu"],date=today,priority=24)

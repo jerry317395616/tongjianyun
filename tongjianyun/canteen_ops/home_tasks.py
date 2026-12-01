@@ -74,6 +74,7 @@ def scoped_weeks(site):
             "kitchen_warehouse",
             "week_start",
             "stock_reviewed",
+            "kitchen_reconciled",
             "review_pending",
             "review_return_note",
             "docstatus",
@@ -515,6 +516,11 @@ def receipt_tasks(q, site):
         )
 
 
+def can_start_prep(q):
+    return (bool(q.roles & {"Stock User", "膳食业务经办员"}) and not q.roles.intersection(meal_kitchen.MANAGER_ROLES)
+            and frappe.has_permission("Stock Entry", "create"))
+
+
 def kitchen_tasks(q, site, weeks):
     from tongjianyun.canteen_ops.safety import sample_scope_dishes
 
@@ -575,6 +581,10 @@ def kitchen_tasks(q, site, weeks):
         )
         pending_meal = next((m for m in day.meals if not m.actual_confirmed), None)
         if pending_meal:
+            if (is_today and day.items and can_record and can_start_prep(q)
+                    and not frappe.db.exists("Stock Entry", {"custom_meal_kitchen_day": day.name, "docstatus": ("<", 2)})):
+                q.add(("prep", day.name), "核对今日厨房备料", form(common.DAY, day.name, "领用备料", view="prep"),
+                      detail=f"{day.name} · 核对当日领用数量", date=day.meal_date, priority=16)
             if not is_today and can_record:
                 q.add(
                     ("meals", day.name), "补齐实际供餐人数",
@@ -638,6 +648,38 @@ def kitchen_tasks(q, site, weeks):
                     date=day.meal_date, deadline=True,
                     priority=20,
                 )
+
+
+def weekly_kitchen_tasks(q, weeks):
+    from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates, effective_dates
+
+    if not q.roles.intersection(meal_kitchen.MANAGER_ROLES):
+        return
+    today = getdate(q.today)
+    candidates = [week.name for week in weeks if week.docstatus == 1 and not week.kitchen_reconciled
+                  and getdate(week.week_start) <= today]
+    eligible = visible(common.WEEK, {"name": ("in", candidates)}) if candidates else []
+    if not eligible:
+        return
+    closed = {}
+    for day in visible(common.DAY, {"meal_week": ("in", [row.name for row in eligible]), "docstatus": 1},
+                       ["meal_week", "meal_date"]):
+        closed.setdefault(day.meal_week, set()).add(getdate(day.meal_date))
+    for row in eligible:
+        week = frappe.get_doc(common.WEEK, row.name)
+        dates = effective_dates(week)
+        if dates:
+            if max(dates) > today or not dates.issubset(closed.get(row.name, set())):
+                continue
+            progress = f"{len(dates)} 个供餐日已日结"
+        else:
+            stopped = confirmed_suspension_dates(week)
+            if not stopped or max(stopped) > today:
+                continue
+            progress = "本周各餐均已确认停供"
+        q.add(("kitchen-week", row.name), "复核厨房周核销", form(common.WEEK, row.name, "打开周食谱"),
+              date=week.week_start, priority=18,
+              detail=f"{week.week_start} 起 · {progress} · 从「厨房执行」核对并办理周核销")
 
 
 def personal_drafts(q, site):
