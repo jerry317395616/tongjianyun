@@ -10,7 +10,7 @@ from frappe.model.document import copy_doc
 from frappe.utils import cint
 
 from tongjianyun.standard_recipes import (
-    CATEGORY, CATEGORIES, DISH, DISH_CATEGORY, DRAFT, MARKER, NET_QTY, PENDING, PUBLISHED, REPLACES, STATE,
+    AGE, CATEGORY, CATEGORIES, DISH, DISH_CATEGORY, DRAFT, MARKER, NET_QTY, PENDING, PUBLISHED, REPLACES, STATE,
 )
 
 PAGE_SIZE = 20
@@ -250,6 +250,7 @@ def recipe_preview(dish: str, company: str | None = None):
             "name": bom.name,
             "inline_edit": _supports_inline_ingredients(bom),
             "ingredients": _preview_ingredients(bom),
+            "age": bom.get(AGE),
         }
     draft_info = None
     if draft:
@@ -257,7 +258,8 @@ def recipe_preview(dish: str, company: str | None = None):
         state = draft.get(STATE) or DRAFT
         draft_info = {"name": bom.name, "state": state,
                       "can_edit": state == DRAFT and _valid_production_item(item) and bom.has_permission("write"),
-                      "inline_edit": _supports_inline_ingredients(bom), "ingredients": _preview_ingredients(bom)}
+                      "inline_edit": _supports_inline_ingredients(bom), "ingredients": _preview_ingredients(bom),
+                      "age": bom.get(AGE)}
     can_create = _valid_production_item(item) and frappe.has_permission("BOM", "create")
     return {
         "company": company, "companies": sorted(companies), "current": preview,
