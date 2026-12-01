@@ -8,6 +8,20 @@ from tongjianyun import meal_procurement as procurement
 
 
 class ProcurementRequestValidationTests(TestCase):
+	def test_reopening_purchase_uses_only_serving_plans_as_sources(self):
+		week = frappe._dict(company="园所", meals=[
+			frappe._dict(production_plan="breakfast", service_suspended=0),
+			frappe._dict(production_plan="dinner", service_suspended=1),
+		])
+		source = frappe._dict(name="ingredient", item_code="flour")
+		plans = {name: frappe._dict(mr_items=[source]) for name in procurement._serving_plan_names(week)}
+		row = frappe._dict(production_plan="breakfast", material_request_plan_item=source.name, item_code="flour")
+		request = frappe._dict(company=week.company, material_request_type="Purchase", items=[row])
+		procurement._verify_existing_request(week, request, plans)
+		with patch.dict(row, production_plan="dinner"), patch.object(procurement, "_", side_effect=str), \
+			patch.object(frappe, "throw", side_effect=ValueError), self.assertRaises(ValueError):
+			procurement._verify_existing_request(week, request, plans)
+
 	def test_operator_access_is_limited_to_submitted_source_of_matching_week_and_meal(self):
 		meal = frappe._dict(production_plan="P", meal_type="午餐", meal_date="2026-12-01")
 		week = frappe._dict(name="W", company="园所")

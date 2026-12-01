@@ -107,6 +107,10 @@ def _load_week(week_name):
 	return week
 
 
+def _serving_plan_names(week):
+	return [row.production_plan for row in week.meals if row.production_plan and not row.get("service_suspended")]
+
+
 def _may_read_meal_sources(week):
 	# A procurement operator can read the approved demand through the meal week.
 	# Users with native plan access keep its per-document restrictions.
@@ -120,7 +124,7 @@ def _may_read_meal_sources(week):
 	for doctype, values in (
 		("Company", [week.company]),
 		("Warehouse", [week.raw_material_warehouse]),
-		("Production Plan", [meal.production_plan for meal in week.meals if meal.production_plan]),
+		("Production Plan", _serving_plan_names(week)),
 	):
 		allowed = get_allowed_docs_for_doctype(restrictions.get(doctype, []), "Production Plan")
 		if allowed and any(value not in allowed for value in values):
@@ -1134,10 +1138,7 @@ def create_material_request(week_name):
 			_("You do not have permission to create purchase material requests."), frappe.PermissionError
 		)
 	if week.get("material_request"):
-		plans = {
-			row.production_plan: frappe.get_doc("Production Plan", row.production_plan, for_update=True)
-			for row in week.meals if row.production_plan
-		}
+		plans = {name: frappe.get_doc("Production Plan", name, for_update=True) for name in _serving_plan_names(week)}
 		_check_create_permission(week, plans.values())
 		existing = frappe.get_doc("Material Request", week.material_request, for_update=True)
 		if not existing.has_permission("read"):
