@@ -4,7 +4,7 @@ from copy import deepcopy
 from hashlib import sha256
 from unicodedata import normalize
 
-AGES = ("2～3岁", "4～5岁", "6岁")
+AGES = ("2～3岁", "4～5岁", "6岁", "3～6岁")
 STRUCTURE = {
     "早餐": {"主食": 1, "蛋奶": 1, "蔬果": 0},
     "早点": {"水果": 1, "乳品": 0},
@@ -24,7 +24,9 @@ def default_rule():
 
 
 def canonical_age(text):
-    return normalize("NFKC", text or "").replace(" ", "").replace("～", "-").replace("~", "-").replace("至", "-").replace("—", "-")
+    value = normalize("NFKC", text or "").replace(" ", "")
+    separators = str.maketrans({"~": "-", "至": "-", "—": "-", "–": "-"})
+    return value.translate(separators).replace("岁-", "-")
 
 
 def validate_rule(config):
