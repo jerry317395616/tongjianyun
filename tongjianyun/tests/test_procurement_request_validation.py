@@ -41,17 +41,38 @@ class ProcurementRequestValidationTests(TestCase):
 				for value in ("2026-11-30", "午餐", "豆油", label, f"{saved} {unit}", f"{expected} {unit}"):
 					self.assertIn(value, message)
 
-	def test_past_date_warning_counts_only_lines_that_still_require_purchase(self):
+	def test_request_scope_includes_today_and_counts_only_positive_purchase_rows(self):
 		def row(day, qty="1", status="purchase"):
 			return dict(meal_date=day, purchase_qty=qty, status=status)
 
 		today = date(2026, 12, 1)
 		current = [row("2026-12-01"), row("2026-12-02"), row("2026-11-29", qty="0"),
 		           row("2026-11-28", status="kitchen_water")]
-		self.assertIsNone(procurement._past_purchase_warning(current, today))
-		with patch.object(procurement, "_", side_effect=str):
-			message = procurement._past_purchase_warning(current + [row("2026-11-30")] * 2, today)
-		self.assertIn("2026-12-01", message)
-		self.assertIn("2 ingredient lines", message)
-		self.assertEqual(message.count("2026-11-30"), 1)
-		self.assertNotIn("2026-11-29", message)
+		self.assertEqual(procurement._request_date_scope(current, today)["expired_count"], 0)
+		past = [row("2026-11-30")] * 2
+		scope = procurement._request_date_scope(current + past, today)
+		self.assertEqual(scope, dict(cutoff="2026-12-01", eligible_count=2, expired_count=2,
+			first_date="2026-12-01", last_date="2026-12-02", expired_dates=["2026-11-30"]))
+		self.assertEqual(procurement._request_date_scope(past, today)["eligible_count"], 0)
+		self.assertIsNone(procurement._request_date_scope([], today)["first_date"])
+
+	def test_a_skipped_purchase_cannot_supply_a_later_meal_from_pack_rounding(self):
+		today = date(2026, 12, 1)
+		week = frappe._dict(name="W", company="园", week_start="2026-11-30", week_end="2026-12-04")
+		native = dict(item_code="X", warehouse="STORE", required_bom_qty=1)
+		demands = [dict(meal_date=d, meal_type="午餐", production_plan=d, native=native, headcount=1)
+		           for d in ("2026-11-30", "2026-12-01")]
+		item = frappe._dict(name="X", item_name="大米", stock_uom="Kg", purchase_uom="Box",
+		                    uoms=[frappe._dict(uom="Box", conversion_factor=2)], is_purchase_item=1,
+		                    custom_meal_procurement_policy=procurement.POLICY_PURCHASE)
+		context = dict(items={"X": item}, bins={}, purchase_orders=[], requests=[], prices=[], whole_uoms={"Box": True})
+		with (
+			patch.object(procurement, "_", side_effect=str),
+			patch.object(procurement, "_native_demands", return_value=({}, demands, [])),
+			patch.object(procurement, "_load_context", return_value=context),
+			patch.object(procurement, "_quantity_precision", return_value=3),
+		):
+			_, _, _, preview = procurement._compute(week, request_date=today)
+		self.assertEqual([row["purchase_qty"] for row in preview["rows"]], ["1", "0"])
+		self.assertEqual(preview["totals"]["blocked_count"], 1)
+		self.assertIn("2026-12-01 午餐", preview["blockers"][0])

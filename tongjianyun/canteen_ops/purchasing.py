@@ -147,7 +147,8 @@ def prepare_dispatch(week_name, meal_adjustment=None):
         if meal_adjustment:
             return {"request": None}
         result = create_material_request(week.name)
-        return {"request": result.get("material_request"), "needs_submit": bool(result.get("material_request"))}
+        return {"request": result.get("material_request"), "needs_submit": bool(result.get("material_request")),
+                "request_scope": result.get("request_scope")}
     request = linked(REQUEST, request_name)
     if not request.docstatus:
         return {"request": request.name, "needs_submit": True}
