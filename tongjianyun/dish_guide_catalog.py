@@ -8,7 +8,7 @@ from tongjianyun.dish_library import DEFAULT_DISH_GROUP
 from tongjianyun.food_reference_import import REFERENCE_FIELD
 from tongjianyun.ingredient_library import MARKER as INGREDIENT
 from tongjianyun.meal_planning import SLOT_FIELDS
-from tongjianyun.standard_recipes import AGE, CATEGORY, DISH, DISH_CATEGORY, MARKER, NET_QTY
+from tongjianyun.standard_recipes import AGE, CATEGORY, DISH, DISH_CATEGORY, DISH_DEFAULT_AGE, MARKER, NET_QTY
 
 GUIDE_FIELD = "custom_tjy_dish_guide_id"
 
@@ -40,7 +40,8 @@ def _dish_item(dish):
         return None
     return frappe.get_doc({
         "doctype": "Item", "item_code": code, "item_name": dish["name"], DISH: 1, GUIDE_FIELD: code,
-        DISH_CATEGORY: dish["category"], "stock_uom": "份", "item_group": DEFAULT_DISH_GROUP,
+        DISH_CATEGORY: dish["category"], DISH_DEFAULT_AGE: dish["default_age"],
+        "stock_uom": "份", "item_group": DEFAULT_DISH_GROUP,
         "is_stock_item": 1, "is_purchase_item": 0, "is_sales_item": 0,
         "description": dish_description(dish),
         **{field: int(slot in dish["meals"]) for slot, field in SLOT_FIELDS.items()},
