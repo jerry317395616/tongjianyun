@@ -473,6 +473,8 @@ def on_submit_adjustment(doc):
 
 
 def _create_delta_request(adjustment, week, plan, rows):
+	from tongjianyun.meal_procurement import plan_quantity_matches
+
 	previous_user = frappe.session.user
 	try:
 		frappe.set_user(adjustment.owner)
@@ -492,7 +494,7 @@ def _create_delta_request(adjustment, week, plan, rows):
 			if (
 				source.item_code != row["item_code"]
 				or source.warehouse != row["warehouse"]
-				or Decimal(str(source.required_bom_qty)) != Decimal(row["required_qty"])
+				or not plan_quantity_matches(source.required_bom_qty, row["required_qty"])
 			):
 				_fail("变更补采缺少原生生产计划来源。")
 			if row["status"] != "purchase" or Decimal(row["purchase_qty"]) <= 0:
