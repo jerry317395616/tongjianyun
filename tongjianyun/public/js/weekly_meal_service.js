@@ -86,7 +86,14 @@
         if (field) {
             const refresh = async () => {
                 if (!frappe.tjyWeeklyChecklist) await frappe.require("/assets/tongjianyun/js/meal_service_flow.js");
-                return frappe.tjyWeeklyChecklist({name: frm.doc.name}, field.$wrapper);
+                await frappe.tjyWeeklyChecklist({name: frm.doc.name}, field.$wrapper, {
+                    state: frm.doc.workflow_state, savedReady: !!frm.doc.archive_ready, returnReason: frm.doc.return_reason,
+                    canPrepare: frm.has_perm("write") && frappe.user_roles.includes("膳食业务经办员"), refresh: refreshEvidence
+                });
+                if (window.cur_frm === frm && frappe.tjyWeeklyArchiveTarget === frm.doc.name) {
+                    delete frappe.tjyWeeklyArchiveTarget;
+                    field.$wrapper.find("h4").first().trigger("focus");
+                }
             };
             const button = $("<button>", {type: "button", class: "btn btn-default btn-sm", text: "查看本周业务核验清单"});
             field.$wrapper.empty().append(button.on("click", refresh));
@@ -97,6 +104,14 @@
                 await frappe.call({method: "tongjianyun.canteen_ops.weekly_obligations.acknowledge_recheck",
                     args: {name: frm.doc.name}, freeze: true});
                 await frm.reload_doc();
+            });
+        }
+        if (frm.doc.docstatus === 2 && frm.doc.workflow_state === "已撤销归档" && frappe.perm.get_perm(frm.doctype)[0]?.amend && frappe.model.can_create(frm.doctype)) {
+            frm.add_custom_button("建立或打开修订稿", async () => {
+                const {message} = await frappe.call({method: "tongjianyun.canteen_ops.service_flow.prepare_week",
+                    args: {canteen: frm.doc.canteen, week: frm.doc.week_start, term_project: frm.doc.term_project, amended_from: frm.doc.name},
+                    freeze: true});
+                return frappe.set_route("Form", frm.doctype, message);
             });
         }
         if (frm.doc.docstatus !== 0) return;

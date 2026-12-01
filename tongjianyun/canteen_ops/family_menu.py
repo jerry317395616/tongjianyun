@@ -29,6 +29,23 @@ def publication_source(company, canteen, meal_week=None):
     return result
 
 
+def pending_publication(site, monday, week_name=None):
+    """Return the editable publication for this canteen/week, or defaults for a new draft."""
+    scope = dict(company=site.company, canteen=site.name, week_start=str(monday))
+    current = frappe.db.get_value(PUBLIC, {**scope, "docstatus": ("<", 2)}, ["name", "docstatus"], as_dict=True)
+    if current:
+        if current.docstatus == 0 and frappe.has_permission(PUBLIC, "write", doc=current.name):
+            return dict(kind="form", doctype=PUBLIC, name=current.name, label="继续办理公示")
+        return None
+    if site.service_mode != "园外供餐":
+        if not (week_name and frappe.has_permission(WEEK, "read", doc=week_name)
+                and frappe.db.get_value(WEEK, week_name, "docstatus") == 1):
+            return None
+        scope["meal_week"] = week_name
+    if frappe.get_doc(dict(doctype=PUBLIC, **scope)).has_permission("create"):
+        return dict(kind="new", doctype=PUBLIC, defaults=scope, label="准备本周食谱公示")
+
+
 @frappe.whitelist(methods=["GET"])
 def upcoming_publications():
     permission(frappe.has_permission(PUBLIC, "read"))

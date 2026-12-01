@@ -21,23 +21,30 @@ def ensure_weekly_workflow():
     if existing_type != bundle["target_doctype"]["name"]:
         frappe.throw("同名工作流已用于其他单据类型，请核对「本周供餐」配置。")
     sync_weekly_access()
-    _upgrade_menu_stages(bundle)
+    _upgrade_packaged_graph(bundle)
     return name
 
 
 
-def _upgrade_menu_stages(bundle):
+def _upgrade_packaged_graph(bundle):
     """Patch the packaged graph in place. Keep local workflows and the activation choice."""
     definition = bundle["workflow"]
     workflow = frappe.get_doc("Workflow", definition["workflow_name"], for_update=True)
-    if any(row.state == "周食谱编排中" for row in workflow.states):
+    if any(row.action == "复核修订周的供餐记录" for row in workflow.transitions):
         return
+    has_menu_stage = any(row.state == "周食谱编排中" for row in workflow.states)
     fields = (("states", ("state","doc_status","allow_edit","workflow_builder_id","update_field","update_value")),
               ("transitions", ("state","action","next_state","allowed","condition","allow_self_approval","workflow_builder_id","transition_tasks")))
     rows = [[tuple(str(r.get(k) if r.get(k) is not None else "") for k in keys) for r in workflow.get(table)] for table, keys in fields]
     digest = hashlib.sha256(json.dumps(rows, ensure_ascii=False).encode()).hexdigest()
     layout = hashlib.sha256(json.dumps(json.loads(workflow.workflow_data or "[]"), sort_keys=True).encode()).hexdigest()
-    if digest != "3af639838886dff8be1e7e826964b2f7bad76c15b653e62682f8197e7bc3df9f" or layout != "775af06d3f3ebb5921f7ed7a8265b80f71f05772c41a2c0292b747ab8a171c00":
+    packaged = {
+        ("3af639838886dff8be1e7e826964b2f7bad76c15b653e62682f8197e7bc3df9f", "775af06d3f3ebb5921f7ed7a8265b80f71f05772c41a2c0292b747ab8a171c00"),
+        # Version 4 was shipped with the original canvas and with its builder-normalized layout.
+        ("1a4ff24cf5935d3ebebbda8beb1b8dbfc902d762ce57b893456f2d1437b537a7", "f992b9e5bf0c4eb24dee64ae3651fe468a0648a16e5ace7a5079013c945f9835"),
+        ("1a4ff24cf5935d3ebebbda8beb1b8dbfc902d762ce57b893456f2d1437b537a7", "8fb4fb8a708a4b03dadacc76979528786ba515922d9c401b16e8b60e09ab3d30"),
+    }
+    if (digest, layout) not in packaged:
         return
     for table, key in (("workflow_states","workflow_state_name"),("workflow_actions","workflow_action_name")):
         for row in bundle[table]:
@@ -58,6 +65,9 @@ def _upgrade_menu_stages(bundle):
         workflow.get(table).sort(key=lambda r: r.idx)
     workflow.workflow_data = definition["workflow_data"]
     workflow.save()
+    if has_menu_stage:
+        frappe.clear_cache(doctype=workflow.document_type)
+        return
     from tongjianyun.canteen_ops.task_menus import WeekMenus
     from frappe.utils import getdate
     dt = workflow.document_type
@@ -122,7 +132,7 @@ def install():
     if frappe.db.exists("Workflow", {"document_type": bundle["target_doctype"]["name"], "is_active": 1}):
         frappe.throw("请在总工作流停用时更新定义。")
     if frappe.db.exists("Workflow", bundle["workflow"]["workflow_name"]):
-        _upgrade_menu_stages(bundle)
+        _upgrade_packaged_graph(bundle)
     return _install(bundle)
 
 

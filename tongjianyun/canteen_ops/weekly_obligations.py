@@ -15,13 +15,13 @@ from tongjianyun.canteen_ops.term_schedule import KINDS, term_weeks
 RULES = (
     ("term", "园方负责人", "有效学期项目和本周供餐日历", "学期膳食项目"),
     ("site", "园方负责人", "食堂档案、经营方式和供餐来源", "食堂资质与场所档案"),
-    ("policy", "园方负责人", "逐供餐日匹配已提交的地方规则", "地方采购与财务流程"),
+    ("policy", "采购经办与授权审核人", "逐供餐日匹配已提交的地方规则", "地方采购与财务流程"),
     ("credential", "安全员", "经营资质及当班人员健康证覆盖业务日", "食堂证照与健康证|食堂证照到期提醒"),
     ("roster", "园方负责人", "适用岗位的排班和实际到岗覆盖", "食堂岗位配置|人员配置分析"),
     ("training", "园方负责人", "逐项核对培训计划及合格结果", "从业人员培训记录"),
     ("tasks", "任务负责人", "本学期本周适用任务已办结", "每周膳食任务"),
     ("menu", "食谱审核员", "本周已审核有效菜单及其配方食材", "自定义周食谱|标准菜品库|标准食材库|周食谱报表"),
-    ("public", "食谱经办员", "本周有效菜单已公示", "食谱公示"),
+    ("public", "食谱公示负责人", "本周有效菜单已公示", "食谱公示"),
     ("procure", "采购审核员", "食谱需求及其关联采购申请和订单", "采购申请|采购订单"),
     ("receive", "库存主管", "订单行实收、拒收差异和补送", "供应商配送批次|食材扫码验收|食材采购报表"),
     ("kitchen", "库存主管", "应供日日结、批次库存与厨房周核销", "逐餐供餐与日结|实时库存与效期|食堂盘点报表|食材批次流转|食材采购与消耗分析"),
@@ -395,8 +395,10 @@ def assess(doc, site):
         if (getdate(r.due_date), r.reference) not in references:
             pending.append(f"{r.due_date} 缺少计划凭证申请 · {r.reference}")
     result.check("journal", pending, bool(journals or scheduled_journals), "本周无另行申请的会计凭证")
-    result.check("summary", ["供餐或随餐记录尚待核实"] if any(result.rows[k]["missing"] for k in
-                 ("public", "outside", "kitchen", "sample", "companion", "feedback", "diet")) else [])
+    summary_sources = {"public": "食谱公示", "outside": "成品交接", "kitchen": "厨房周核销",
+                       "sample": "食品留样", "companion": "陪餐", "feedback": "班级反馈", "diet": "特殊餐交接"}
+    pending_sources = [label for key, label in summary_sources.items() if result.rows[key]["missing"]]
+    result.check("summary", ["完成" + "、".join(pending_sources) + "后，系统会自动核实汇总。"] if pending_sources else [])
     return result
 
 
@@ -436,6 +438,17 @@ def checklist(name=None, canteen=None, week=None, term_project=None):
     data = result.public_rows()
     for row in data:
         row["links"] = [visible[n] for n in row["features"] if n in visible]
+        if row["key"] == "policy":
+            row["links"] = [dict(link, filters={"company": doc.company, "canteen": site.name})
+                            if link["kind"] == "DocType" else link for link in row["links"]]
+        if row["key"] == "public" and row["missing"] and name:
+            from tongjianyun.canteen_ops.family_menu import pending_publication
+            menus = result.sources.get(c.WEEK) or []
+            action = pending_publication(site, doc.week_start, menus[0] if len(menus) == 1 else None)
+            if action and action["kind"] == "new":
+                row["create"] = action
+            elif not action:
+                row["detail"] = ["请有食谱公示权限的负责人打开本周清单，核对并发布家长可见的食谱。"]
         row["records"] = []
         for dt in relevant.get(row["key"], ()):
             names = result.sources.get(dt)

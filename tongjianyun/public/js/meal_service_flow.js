@@ -11,30 +11,59 @@
     }
     function resource(item) {
         if (item.kind === "Report") return frappe.set_route("query-report", item.key);
-        if (item.kind === "URL") return frappe.set_route(item.key);
+        if (item.kind === "URL" || item.kind === "Page") return frappe.set_route(item.key);
         if (item.key === "Purchase Order") return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink());
-        return frappe.set_route("List", item.key);
+        return item.filters ? frappe.set_route("List", item.key, item.filters) : frappe.set_route("List", item.key);
     }
-    async function checklist(args, container) {
+    async function checklist(args, container, workflow) {
+        const request = {};
+        container.data("archiveRequest", request);
         const result = (await frappe.call({method: "tongjianyun.canteen_ops.weekly_obligations.checklist",
             args, type: "GET", freeze: true})).message;
-        const pending = result.rows.filter(row => row.missing).length;
-        const panel = $("<section>").appendTo(container.empty());
-        $("<h4>").text(result.changed ? "归档后依据已变化，请复核并修订" :
-            pending ? pending + " 组业务待办理" : "适用业务已全部核实").appendTo(panel);
-        const ordered = result.rows.slice().sort((a, b) => Boolean(b.missing) - Boolean(a.missing));
-        ordered.forEach(row => {
-            const item = $("<details>").addClass("tjy-flow-step").appendTo(panel);
-            const title = $("<summary>").appendTo(item);
-            $("<strong>").text(row.features.join("、")).appendTo(title);
-            $("<span>").addClass(row.missing ? "text-warning" : "text-muted").text(" · " + row.status).appendTo(title);
-            $("<p>").text(row.role + " · " + row.rule).appendTo(item);
-            row.detail.forEach(note => $("<div>").text(note).appendTo(item));
-            (row.records || []).forEach(ref => $("<button>", {type: "button", class: "btn btn-default btn-xs",
-                text: ref.label}).on("click", () => form(ref.doctype, ref.name)).appendTo(item));
-            row.links.forEach(link => $("<button>", {type: "button", class: "btn btn-default btn-xs",
-                text: link.label}).on("click", () => resource(link)).appendTo(item));
-        });
+        if (container.data("archiveRequest") !== request) return;
+        const pending = result.rows.filter(row => row.missing);
+        const panel = $("<section>", {class: "tjy-archive-checklist", "aria-label": "本周办结清单"}).appendTo(container.empty());
+        const header = $("<div>", {class: "tjy-archive-heading"}).appendTo(panel);
+        $("<h4>", {tabindex: -1}).text(result.changed ? "归档依据已变化，请复查" :
+            pending.length ? pending.length + " 组业务待办理" : "本周适用业务已核实").appendTo(header);
+        if (workflow?.state === "待全部办结" && workflow.returnReason) {
+            $("<p>", {class: "tjy-archive-next"}).text("归档退回原因　" + workflow.returnReason).appendTo(panel);
+        }
+        if (workflow && result.ready && workflow.state === "待全部办结" && workflow.canPrepare) {
+            if (workflow.savedReady) $("<p>", {class: "tjy-archive-next"}).text("从周单「操作」送交归档复核，由另一位园方负责人核实并归档。").appendTo(panel);
+            else $("<button>", {type: "button", class: "btn btn-primary btn-sm", text: "刷新依据，准备送核"})
+                .on("click", workflow.refresh).appendTo(header);
+        }
+        const ordered = [...pending, ...result.rows.filter(row => !row.missing)];
+        let onlyPending = pending.length > 0;
+        const toggle = pending.length && pending.length < ordered.length
+            ? $("<button>", {type: "button", class: "btn btn-default btn-sm"}).appendTo(header) : null;
+        const list = $("<div>", {class: "tjy-archive-rows"}).appendTo(panel);
+        function render() {
+            if (toggle) toggle.text(onlyPending ? "显示全部 " + ordered.length + " 组" : "只看待办 " + pending.length + " 组");
+            list.empty();
+            (onlyPending ? pending : ordered).forEach((row, index) => {
+                const item = $("<details>", {class: "tjy-archive-row"}).appendTo(list);
+                if (row.missing && index === 0) item.prop("open", true);
+                const summary = $("<summary>").appendTo(item);
+                $("<strong>").text(row.features[0]).appendTo(summary);
+                $("<span>", {class: "tjy-archive-role"}).text(row.role).appendTo(summary);
+                $("<span>", {class: "tjy-archive-state", "data-pending": !!row.missing})
+                    .text(row.missing ? row.missing + " 项待办" : row.status).appendTo(summary);
+                const body = $("<div>", {class: "tjy-archive-body"}).appendTo(item);
+                $("<p>").text(row.rule).appendTo(body);
+                row.detail.forEach(note => $("<p>").text(note).appendTo(body));
+                const actions = $("<div>", {class: "tjy-archive-actions"}).appendTo(body);
+                if (row.create) $("<button>", {type: "button", class: "btn btn-primary btn-sm", text: row.create.label})
+                    .on("click", () => frappe.new_doc(row.create.doctype, row.create.defaults)).appendTo(actions);
+                (row.records || []).forEach(ref => $("<button>", {type: "button", class: "btn btn-default btn-sm",
+                    text: ref.label}).on("click", () => form(ref.doctype, ref.name)).appendTo(actions));
+                row.links.forEach(link => $("<button>", {type: "button", class: "btn btn-default btn-sm",
+                    text: link.label}).on("click", () => resource(link)).appendTo(actions));
+            });
+        }
+        if (toggle) toggle.on("click", () => { onlyPending = !onlyPending; render(); });
+        render();
     }
 
     async function previewChecklist(data) {

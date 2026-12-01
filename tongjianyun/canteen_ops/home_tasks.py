@@ -8,6 +8,7 @@ from tongjianyun.canteen_ops import common
 from tongjianyun.canteen_ops.meal_operations import (
     DELIVERY as HANDOVER,
     FEEDBACK,
+    OPINION,
     SAFETY,
     HANDOVER as DIET_HANDOVER,
 )
@@ -150,7 +151,7 @@ class WorkQueue:
 def purchasing_setup_tasks(q, site):
     scope = {"company": site.company, "canteen": site.name, "docstatus": 0}
     for dt, filters, fields in (
-        (common.POLICY, {"to_date": (">=", q.today)}, ["policy_name", "from_date", "to_date"]),
+        (common.POLICY, {}, ["policy_name", "from_date", "to_date"]),
         (common.DISPATCH, {}, ["material_request", "needed_by"]),
     ):
         can_submit = frappe.has_permission(dt, "submit")
@@ -733,6 +734,12 @@ def personal_drafts(q, site):
                 detail=doc.name,
                 priority=20,
             )
+    if OPINION in scoped and frappe.has_permission(OPINION, "submit"):
+        for opinion in visible(OPINION, {"company": site.company, "canteen": site.name, "docstatus": 0},
+                               ["name", "service_date", "category"]):
+            if frappe.has_permission(OPINION, "write", doc=opinion.name) and frappe.has_permission(OPINION, "submit", doc=opinion.name):
+                q.add((OPINION, opinion.name), "答复家长膳食意见", form(OPINION, opinion.name, "办理答复"),
+                      date=opinion.service_date, detail=f"{opinion.service_date} · {opinion.category} · {opinion.name}", priority=16)
     for dt in (FEEDBACK, SAFETY, DIET_HANDOVER, HANDOVER, common.COMPANION, common.SAMPLE):
         if dt not in scoped:
             continue

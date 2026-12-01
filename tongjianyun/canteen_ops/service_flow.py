@@ -320,8 +320,13 @@ def resources():
     for title, _, entries in GROUPS:
         items = []
         for kind, key, label, _ in entries:
-            if kind == "Report":
-                if not frappe.get_cached_doc("Report", key).is_permitted():
+            if kind in ("Report", "Page"):
+                if not frappe.db.exists(kind, key, cache=True):
+                    continue
+                resource = frappe.get_cached_doc(kind, key)
+                if not resource.is_permitted():
+                    continue
+                if kind == "Report" and (resource.disabled or not frappe.has_permission(resource.ref_doctype, "report")):
                     continue
             elif not frappe.has_permission("Item" if key == INGREDIENT_URL else key, "read"):
                 continue
@@ -392,6 +397,21 @@ def _review_source(doctype, name, director_review, *, lock=False):
     return c.linked(doctype, name, lock=lock)
 
 
+def _amendment_source(scope, term, requested=None):
+    cancelled = c.locked_rows(SERVICE, {**scope, "docstatus": 2}, ["name", "term_project", "amended_from", "workflow_state"])
+    if not cancelled:
+        c.require(not requested, "请选择同一园所、食堂和周次的已撤销归档原单。")
+        return None
+    replaced = {row.amended_from for row in cancelled}
+    latest = [row for row in cancelled if row.name not in replaced]
+    c.require(len(latest) == 1 and latest[0].workflow_state == "已撤销归档" and latest[0].term_project == term,
+              "请先核对本周最近一次撤销的归档记录和所属学期。")
+    source = latest[0].name
+    c.require(not requested or requested == source, "请从本周最近一次撤销的归档总单办理修订。")
+    c.permission(frappe.has_permission(SERVICE, "read", doc=source) and frappe.has_permission(SERVICE, "amend", doc=source), "请由有周总单修订权限的经办员办理。")
+    return source
+
+
 def validate_service(doc, method=None):
     """Recheck the underlying evidence in the same transaction as any native transition."""
     from tongjianyun import meal_kitchen
@@ -409,12 +429,15 @@ def validate_service(doc, method=None):
     previous = before.workflow_state if before else "准备中"
     state = doc.workflow_state or "准备中"
     if before:
-        c.require(all(before.get(k) == doc.get(k) for k in ("company", "canteen", "term_project"))
-                  and getdate(before.week_start) == monday, "已建立的周总记录不能更换园所、食堂、学期或周次。")
+        c.require(all(before.get(k) == doc.get(k) for k in ("company", "canteen", "term_project", "amended_from"))
+                  and getdate(before.week_start) == monday, "已建立的周总记录不能更换园所、食堂、学期、周次或修订来源。")
         if previous != "准备中":
             c.require(before.service_mode == site.service_mode, "供餐方式已变更，请先核对本周已办理记录。")
     else:
         c.require(state == "准备中", "周总记录须从准备中开始。")
+        source = _amendment_source(dict(company=doc.company, canteen=doc.canteen, week_start=monday),
+                                   doc.term_project, doc.amended_from)
+        c.require(not source or doc.amended_from == source, "本周已有撤销的归档，请从原单点击「建立或打开修订稿」。")
     doc.service_mode = site.service_mode
     doc.review_requested_by = before.review_requested_by if before else None
     director_review = previous in ("待周核验", "待归档复核") and "膳食园方负责人" in c.roles()
@@ -445,7 +468,11 @@ def validate_service(doc, method=None):
             doc.evidence_note = "请从本周食谱完成编排并送审。"
             if match and match.review_return_note:
                 doc.evidence_note = "退回原因：" + match.review_return_note
-        if state != previous and "周食谱编排中" in (previous, state) and previous != "准备中":
+        restoring = previous in ("准备中", "周食谱编排中") and state == "供餐执行中"
+        if restoring:
+            c.require(doc.amended_from and match and match.docstatus == 1, "修订周须关联原归档和本周已审核的食谱。")
+            _amendment_source(dict(company=doc.company, canteen=doc.canteen, week_start=monday), doc.term_project, doc.amended_from)
+        elif state != previous and "周食谱编排中" in (previous, state) and previous != "准备中":
             pending = state == "待食谱审核"
             c.require(match and match.docstatus == 0 and bool(match.review_pending) == pending,
                       "请先在本食堂的周食谱上办理送审、退回或修改。")
@@ -549,7 +576,7 @@ def action_source(action):
 
 
 @frappe.whitelist(methods=["POST"])
-def prepare_week(canteen, week, term_project):
+def prepare_week(canteen, week, term_project, amended_from=None):
     """Create once or refresh the native weekly document when that workflow is active."""
     c.permission(frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}),
                  "周总审批暂未启用。")
@@ -563,11 +590,15 @@ def prepare_week(canteen, week, term_project):
     if names:
         doc = c.linked(SERVICE, names[0].name, lock=True)
         c.require(doc.term_project == term_project, "已有周总记录的学期与所选学期不同，请核对归属。")
+        if amended_from:
+            c.require(doc.amended_from == amended_from, "本周已有其他修订记录，请从当前周总单查看。")
+            return doc.name
         if not doc.docstatus and doc.has_permission("write"):
             doc.save()
         return doc.name
     c.permission(frappe.has_permission(SERVICE, "create"))
-    return frappe.get_doc({"doctype": SERVICE, **common_scope, "term_project": term_project,
+    source = _amendment_source(common_scope, term_project, amended_from)
+    return frappe.get_doc({"doctype": SERVICE, **common_scope, "term_project": term_project, "amended_from": source,
                            "service_mode": site.service_mode, "workflow_state": "准备中"}).insert().name
 
 
@@ -625,19 +656,39 @@ def signoff_tasks(queue, site):
     if not frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}):
         return
     rows = home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name, "docstatus": 0},
-                              ["name", "owner", "week_start", "workflow_state", "stock_route", "review_requested_by", "archive_requested_by"])
+                              ["name", "owner", "week_start", "workflow_state", "stock_route", "review_requested_by", "archive_requested_by", "return_reason", "amended_from", "menu_ready"])
+    if "膳食业务经办员" in queue.roles and frappe.has_permission(SERVICE, "amend") and frappe.has_permission(SERVICE, "create"):
+        cancelled = home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name,
+                "docstatus": 2, "workflow_state": "已撤销归档"}, ["name", "week_start"])
+        if cancelled:
+            successors = frappe.get_all(SERVICE, filters={"company": site.company, "canteen": site.name,
+                "week_start": ("in", [r.week_start for r in cancelled])}, fields=["week_start", "docstatus", "amended_from"])
+            active = {r.week_start for r in successors if r.docstatus < 2}
+            replaced = {r.amended_from for r in successors if r.amended_from}
+            for old in cancelled:
+                if old.week_start not in active and old.name not in replaced and frappe.has_permission(SERVICE, "amend", doc=old.name):
+                    queue.add(("amend", old.name), "修订已撤销的周总单", home_tasks.form(SERVICE, old.name, "打开原单修订"),
+                              date=old.week_start, detail=f"{old.week_start} 起 · 从原单建立修订稿，保留归档记录。", priority=17)
     if "膳食园方负责人" in queue.roles:
         for archived in home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name,
                 "docstatus": 1, "workflow_state": "已归档", "archive_recheck": 1}, ["name", "week_start"]):
             queue.add((SERVICE, archived.name), "复查归档后业务变更",
-                      home_tasks.form(SERVICE, archived.name, "核对归档依据"), date=archived.week_start,
+                      home_tasks.form(SERVICE, archived.name, "核对归档依据", view="archive"), date=archived.week_start,
                       detail="对照本周清单核实变更，必要时撤销归档并修订。", priority=16)
     for row in rows:
         if not frappe.has_permission(SERVICE, "read", doc=row.name):
             continue
-        if row.workflow_state in ("周食谱编排中", "待食谱审核") and frappe.db.exists(c.TASK,
+        if not row.amended_from and row.workflow_state in ("周食谱编排中", "待食谱审核") and frappe.db.exists(c.TASK,
                 {"canteen":site.name, "week_start":row.week_start, "task_kind":"编排周食谱","docstatus":["<",2]}):
             continue  # The assigned source task already targets the actionable menu.
+        if row.workflow_state == "待全部办结" and (frappe.has_permission(ops.PUBLIC, "create") or frappe.has_permission(ops.PUBLIC, "write")):
+            from tongjianyun.canteen_ops.family_menu import pending_publication
+            monday = getdate(row.week_start)
+            menu, _ = WeekMenus(site.company, [monday]).match(site.name, monday) if site.service_mode != "园外供餐" else (None, [])
+            publication = pending_publication(site, monday, menu.name if menu else None)
+            if publication:
+                queue.add(("week-publication", row.name), "办理本周食谱公示", publication,
+                          date=monday, detail=f"{monday} 起 · 核对后发布给家长", priority=18)
         review = row.workflow_state in ("待周核验", "待归档复核")
         responsible = "膳食园方负责人" if review else "膳食业务经办员"
         mine = responsible in queue.roles and frappe.has_permission(SERVICE, "write", doc=row.name)
@@ -646,7 +697,7 @@ def signoff_tasks(queue, site):
             mine = mine and queue.user not in (row.owner, requester)
             if row.workflow_state == "待归档复核":
                 mine = mine and frappe.has_permission(SERVICE, "submit", doc=row.name)
-        if mine or queue.user in (row.owner, row.review_requested_by):
+        if mine or queue.user in (row.owner, row.review_requested_by, row.archive_requested_by):
             title = "复核本周供餐" if review else "办理本周供餐"
             action = "办理周核验" if mine and review else "查看周总记录"
             detail = f"{row.week_start} · {row.workflow_state}"
@@ -658,6 +709,19 @@ def signoff_tasks(queue, site):
                 if frappe.has_permission(c.WEEK, "read"):
                     action = "查看备料依据"
                     target["view"] = "stock"
+            if row.amended_from and row.menu_ready and site.service_mode != "园外供餐" and row.workflow_state in ("准备中", "周食谱编排中"):
+                title, action = "复核修订周的供餐记录", "打开修订稿"
+                detail += " · 本周食谱已审核，可从「操作」核对原有供餐记录"
+            if row.workflow_state == "供餐已核验":
+                title, action = "接手本周归档准备", "打开周单"
+                detail += " · 从「操作」选择「办理剩余业务」"
+            elif row.workflow_state in ("待全部办结", "待归档复核"):
+                if row.workflow_state == "待全部办结":
+                    title = "补办退回的归档事项" if row.return_reason else "核对本周剩余业务"
+                else:
+                    title = "复核本周归档" if mine else "等待园方负责人归档"
+                action = "查看办结清单"
+                target["view"] = "archive"
             queue.add((SERVICE, row.name), title, home_tasks.form(SERVICE, row.name, action, **target),
                       detail=detail, date=row.week_start,
                       priority=16 if review else 36, waiting=not mine)

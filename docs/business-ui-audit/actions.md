@@ -120,9 +120,9 @@
 | 刷新办理依据<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;刷新办理依据</small> | 本周供餐 → 刷新办理依据 | System Manager、膳食业务经办员、膳食园方负责人、食谱审核员、食谱编排员 | 在本周供餐中办理「刷新办理依据」。<br>使用可办理该动作的岗位与适用状态样本，打开「刷新办理依据」并核对提示、结果和回读。 | [已实测刷新成功、阶段回读、卡片无重复](evidence/weekly-stock/README.md) |
 | 查看备料依据（新增） | 经办员首页 → 本周备料，或在周单中打开 | 膳食业务经办员 | 选择供餐日，核对每种食材的可用数量和缺口，进入对应周食谱的采购预览。 | [已实测横屏、竖屏、重复点击与权限限制](evidence/weekly-stock/README.md) |
 | 办理待结供餐日<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;办理待结供餐日</small> | 本周供餐 → 办理待结供餐日 | System Manager、膳食业务经办员、膳食园方负责人、食谱审核员、食谱编排员 | 在本周供餐中办理「办理待结供餐日」。<br>使用可办理该动作的岗位与适用状态样本，打开「办理待结供餐日」并核对提示、结果和回读。 | 源代码盘点，界面待实测 |
-| 复查归档依据<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;复查归档依据</small> | 本周供餐 → 复查归档依据 | System Manager、膳食业务经办员、膳食园方负责人、食谱审核员、食谱编排员 | 在本周供餐中办理「复查归档依据」。<br>使用可办理该动作的岗位与适用状态样本，打开「复查归档依据」并核对提示、结果和回读。 | 源代码盘点，界面待实测 |
+| 复查归档依据<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;复查归档依据</small> | 本周供餐 → 复查归档依据 | System Manager、膳食业务经办员、膳食园方负责人、食谱审核员、食谱编排员 | 在本周供餐中办理「复查归档依据」。<br>使用可办理该动作的岗位与适用状态样本，打开「复查归档依据」并核对提示、结果和回读。 | [停供周跨岗实测](evidence/weekly-archive/README.md)。 |
 | 按接收份数开票<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;按接收份数开票</small> | 本周供餐 → 按接收份数开票 | System Manager、膳食业务经办员、膳食园方负责人、食谱审核员、食谱编排员 | 在本周供餐中办理「按接收份数开票」。<br>使用可办理该动作的岗位与适用状态样本，打开「按接收份数开票」并核对提示、结果和回读。 | 源代码盘点，界面待实测 |
-| 本周业务核验清单<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;本周业务核验清单</small> | 本周供餐 → 本周业务核验清单 | System Manager、膳食业务经办员、膳食园方负责人、食谱审核员、食谱编排员 | 在本周供餐中办理「本周业务核验清单」。<br>使用可办理该动作的岗位与适用状态样本，打开「本周业务核验清单」并核对提示、结果和回读。 | 源代码盘点，界面待实测 |
+| 本周业务核验清单<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;本周业务核验清单</small> | 本周供餐 → 本周业务核验清单 | System Manager、膳食业务经办员、膳食园方负责人、食谱审核员、食谱编排员 | 在本周供餐中办理「本周业务核验清单」。<br>使用可办理该动作的岗位与适用状态样本，打开「本周业务核验清单」并核对提示、结果和回读。 | [停供周跨岗实测](evidence/weekly-archive/README.md)。 |
 | 本周供餐总流程<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;本周供餐总流程</small> | 本周供餐 → 本周供餐总流程 | System Manager、膳食业务经办员、膳食园方负责人、食谱审核员、食谱编排员 | 在本周供餐中办理「本周供餐总流程」。<br>使用可办理该动作的岗位与适用状态样本，打开「本周供餐总流程」并核对提示、结果和回读。 | 源代码盘点，界面待实测 |
 | 查看关联供餐周<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;查看关联供餐周</small> | 本周供餐 → 查看关联供餐周 | System Manager、膳食业务经办员、膳食园方负责人、食谱审核员、食谱编排员 | 在本周供餐中办理「查看关联供餐周」。<br>使用可办理该动作的岗位与适用状态样本，打开「查看关联供餐周」并核对提示、结果和回读。 | 源代码盘点，界面待实测 |
 | 查看本周流程图<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;查看本周流程图</small> | 本周供餐 → 查看本周流程图 | System Manager、膳食业务经办员、膳食园方负责人、食谱审核员、食谱编排员 | 从总览选择阶段，核对每步的办理依据和业务单据。<br>使用可办理该动作的岗位与适用状态样本，打开「查看本周流程图」并核对提示、结果和回读。 | 源代码盘点，界面待实测 |
@@ -187,3 +187,5 @@
 | 查看业务办理步骤<br><small>Action:Workspace:膳食与食堂&#124;查看业务办理步骤</small> | 膳食与食堂 → 查看业务办理步骤 | 沿用主单权限，待逐岗核对 | 按岗位和状态展示办理步骤、关联记录、异常提示与下一步链接。<br>使用可办理该动作的岗位与适用状态样本，打开「查看业务办理步骤」并核对提示、结果和回读。 | 源代码盘点，界面待实测 |
 | 查看本期检查<br><small>Action:Workspace:膳食与食堂&#124;查看本期检查</small> | 膳食与食堂 → 查看本期检查 | 沿用主单权限，待逐岗核对 | 在膳食与食堂中办理「查看本期检查」。<br>使用可办理该动作的岗位与适用状态样本，打开「查看本期检查」并核对提示、结果和回读。 | 源代码盘点，界面待实测 |
 | 查看记录<br><small>Action:Workspace:膳食与食堂&#124;查看记录</small> | 膳食与食堂 → 查看记录 | 沿用主单权限，待逐岗核对 | 在膳食与食堂中办理「查看记录」。<br>使用可办理该动作的岗位与适用状态样本，打开「查看记录」并核对提示、结果和回读。 | 源代码盘点，界面待实测 |
+| 建立或打开修订稿<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;建立或打开修订稿</small> | 本周供餐 → 建立或打开修订稿 | 膳食业务经办员 | 读取已撤销的周总单，重复办理打开同一修订稿。 | [停供周跨岗实测](evidence/weekly-archive/README.md)。 |
+| 刷新依据，准备送核<br><small>Action:DocType:Tongjianyun Weekly Meal Service&#124;刷新依据，准备送核</small> | 本周供餐 → 刷新依据，准备送核 | 膳食业务经办员 | 重新计算适用业务的完成情况，核对后送交独立负责人。 | [停供周跨岗实测](evidence/weekly-archive/README.md)。 |

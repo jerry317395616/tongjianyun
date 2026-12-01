@@ -52,6 +52,18 @@ class WeeklyNativeFlowTests(unittest.TestCase):
             self.assertEqual((edge["state"], edge["next_state"], edge["allowed"]), (before, after, role))
             self.assertTrue(edge["condition"])
 
+    def test_amended_week_can_reuse_approved_internal_menu(self):
+        spec = Path(__file__).resolve().parents[1] / "canteen_ops/weekly_meal_workflow.json"
+        transitions = json.loads(spec.read_text(encoding="utf-8"))["workflow"]["transitions"]
+        edges = [r for r in transitions if r["action"] == "复核修订周的供餐记录"]
+        self.assertEqual({r["state"] for r in edges}, {"准备中", "周食谱编排中"})
+        for edge in edges:
+            self.assertEqual(edge["allowed"], "膳食业务经办员")
+            self.assertEqual(edge["next_state"], "供餐执行中")
+            self.assertIn("doc.amended_from", edge["condition"])
+            self.assertIn("doc.menu_ready == 1", edge["condition"])
+            self.assertIn('doc.service_mode in ("自主经营", "委托承包")', edge["condition"])
+
     def test_workflow_roles_separate_creation_and_final_submission(self):
         spec = Path(__file__).resolve().parents[1] / "canteen_ops/weekly_meal_workflow.json"
         grants = {p["role"]: p for p in json.loads(spec.read_text(encoding="utf-8"))["target_doctype"]["permissions"]}

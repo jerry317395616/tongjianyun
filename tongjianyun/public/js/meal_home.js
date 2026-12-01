@@ -167,10 +167,12 @@ function choose(date,focus) {
   return load({company:model.company,canteen:model.canteen,service_date:date},false,focus);
 }
 async function act(a) {
+  if(a.kind==="new" && a.doctype==="Tongjianyun Meal Publication") return frappe.new_doc(a.doctype,a.defaults);
   if(a.kind==="source-flow") return frappe.tjyMealDesk.openServiceFlow({doctype:a.doctype,name:a.name,act});
   if(a.kind==="form") {
     if(a.doctype==="Purchase Order") return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(a.name));
     if(a.doctype==="Tongjianyun Weekly Meal Service" && a.view==="stock") frappe.tjyWeeklyStockTarget=a.name;
+    if(a.doctype==="Tongjianyun Weekly Meal Service" && a.view==="archive") frappe.tjyWeeklyArchiveTarget=a.name;
     if(a.doctype==="Meal Kitchen Day" && a.view) frappe.tjyKitchenOpen={...a};
     return frappe.set_route("Form",a.doctype,a.name);
   }
