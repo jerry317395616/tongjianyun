@@ -28,6 +28,14 @@ class MenuRecommendationTests(unittest.TestCase):
         cfg["shape"]["午餐"]["主食"]=3
         self.assertEqual(lunch()[1]["status"], "待补充")
 
+    def test_mixed_age_group_matches_the_whole_recipe_range(self):
+        self.assertIn("3～6岁", engine.AGES)
+        group = engine.canonical_age("3～6岁")
+        for label in ("3-6岁", "3岁至6岁", "3 ～ 6 岁"):
+            self.assertEqual(engine.canonical_age(label), group)
+        for label in ("2～3岁", "4～5岁", "6岁"):
+            self.assertNotEqual(engine.canonical_age(label), group)
+
     def test_shape_validation_and_age_normalisation(self):
         cfg = engine.default_rule()
         self.assertEqual(engine.validate_rule(cfg), cfg)

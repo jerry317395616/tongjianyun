@@ -1,7 +1,7 @@
 frappe.pages["meal-menu-rules"].on_page_load = function (wrapper) {
     const page = frappe.ui.make_app_page({ parent: wrapper, title: __("配餐推荐规则"), single_column: true });
     const root = $('<div class="tjy-recs">').appendTo(page.main);
-    const ages = ["2～3岁", "4～5岁", "6岁"];
+    const ages = ["2～3岁", "4～5岁", "6岁", "3～6岁"];
     const days = ["一", "二", "三", "四", "五"];
     const slots = ["早餐", "早点", "午餐", "午点", "晚餐"];
     const esc = (s) => frappe.utils.escape_html(String(s ?? ""));
