@@ -39,7 +39,9 @@
 			await onSuccess?.(response.message);
 		} catch (error) {
 			// Frappe displays detailed server validation messages; this covers network failures too.
-			if (!error?._server_messages && !error?.responseJSON?._server_messages) {
+			// Desk consumes the server messages while presenting a permission dialog.
+			const permissionShown = error?.status === 403 && error.responseJSON?.exc_type === "PermissionError";
+			if (!permissionShown && !error?._server_messages && !error?.responseJSON?._server_messages) {
 				frappe.msgprint({
 					title: __("操作未完成"),
 					indicator: "red",
@@ -79,6 +81,31 @@
             ({reason}) => runAction(frm, null, method, {name, modified:frm.doc.modified, action:"return", reason}, () => frm.reload_doc()), "退回编排", "确认退回"));
     }
 
+	function requestAction(frm, button) {
+		if (frm.doc.material_request) {
+			const name = frm.doc.material_request;
+			return runAction(frm, button, "frappe.client.has_permission",
+				{ doctype: "Material Request", docname: name }, (access) => {
+					if (access.has_permission) return frappe.set_route("Form", "Material Request", name);
+					frappe.msgprint(__("本周已有采购申请，请由原经办人或有读取权限的采购审核人打开原单继续办理。"));
+				});
+		}
+		return runAction(frm, button, "tongjianyun.meal_procurement.create_material_request",
+			{ week_name: frm.doc.name }, async (result) => {
+				await frm.reload_doc();
+				const name = result?.material_request || result?.name || frm.doc.material_request;
+				if (name) {
+					const summary = frappe.tjyMealRequestResultText(result?.request_scope);
+					if (summary) frappe.show_alert({ message: escape(summary), indicator: "blue" }, 12);
+					return frappe.set_route("Form", "Material Request", name);
+				}
+				if (result?.no_purchase_required || result?.request_scope?.eligible_count === 0) {
+					return frappe.msgprint(__("本次没有需要采购的明细，无需生成采购申请。"));
+				}
+				throw new Error(__("未返回采购申请编号，请刷新后核对。"));
+			});
+	}
+
 	async function openProcurementPreview(frm, preview) {
 		if (!preview || preview.week_name !== frm.doc.name) return;
 		const wrapper = frm.fields_dict.procurement_html?.$wrapper;
@@ -86,7 +113,7 @@
 		const assets = "/assets/tongjianyun";
 		previewAssets ??= Promise.resolve(frappe.require([
 			`${assets}/css/meal_procurement_preview.css?v=procurement-inline-3.css`,
-			`${assets}/js/meal_procurement_preview.js?v=procurement-open-dates-1.js`,
+			`${assets}/js/meal_procurement_preview.js?v=procurement-request-actions-2.js`,
 		])).catch((error) => {
 			previewAssets = undefined;
 			throw error;
@@ -97,7 +124,11 @@
 			frm.layout.select_tab("custom_tjy_week_basic_tab");
 		}
 		const canReview = canReviewStock() && frm.doc.docstatus === 0 && frm.doc.meals?.length;
-		window.tjyProcurementPreview.render(wrapper, preview, canReview ? (button) => reviewStock(frm, button) : null);
+		const canRequest = frm.doc.docstatus === 1 && (frm.doc.material_request
+			? frappe.model.can_read("Material Request")
+			: canCreateRequest() && preview.request_scope?.eligible_count > 0 && !preview.blockers?.length);
+		window.tjyProcurementPreview.render(wrapper, preview, canReview ? (button) => reviewStock(frm, button) : null,
+			canRequest ? (button) => requestAction(frm, button) : null);
 		const card = wrapper.closest(".tgy-basic-procurement")[0] || wrapper.find(".tjy-proc-shell")[0];
 		card?.scrollIntoView({ block: "start" });
 	}
@@ -367,21 +398,9 @@
 							}));
 					}, __("采购操作"));
 				}
-				if (!frm.doc.material_request && canCreateRequest()) {
-					actionButton(frm, "生成采购申请草稿", "tongjianyun.meal_procurement.create_material_request",
-						() => ({ week_name: frm.doc.name }), async (result) => {
-							await frm.reload_doc();
-							const name = result?.material_request || result?.name || frm.doc.material_request;
-							if (name) {
-								const summary = frappe.tjyMealRequestResultText(result?.request_scope);
-								if (summary) frappe.show_alert({ message: escape(summary), indicator: "blue" }, 12);
-								return frappe.set_route("Form", "Material Request", name);
-							}
-							if (result?.no_purchase_required || result?.request_scope?.eligible_count === 0) {
-								return frappe.msgprint(__("本次没有需要采购的明细，无需生成采购申请。"));
-							}
-							throw new Error(__("未返回采购申请编号，请刷新后核对。"));
-						});
+				if (frm.doc.material_request ? frappe.model.can_read("Material Request") : canCreateRequest()) {
+					const label = frm.doc.material_request ? "查看采购申请" : "生成采购申请草稿";
+					const button = frm.add_custom_button(__(label), () => requestAction(frm, button));
 				}
 				if (hasRole("System Manager", "食谱编排员")) {
 					const button = frm.add_custom_button(__("复制到下一周"), () => {

@@ -98,6 +98,7 @@ doc_events = {
         "before_submit": ["tongjianyun.meal_portions.submit_adjustment", "tongjianyun.recipe_nutrition.freeze_adjustment"],
     },
     "Material Request": {
+        "before_validate": "tongjianyun.meal_purchasing.check_meal_request_submit_access",
         "on_cancel": "tongjianyun.canteen_ops.term_projects.queue_request",
     },
     "Purchase Order": {

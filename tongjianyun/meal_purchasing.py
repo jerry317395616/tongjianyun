@@ -907,6 +907,23 @@ def validate_material_request(doc, method=None):
 			)
 
 
+def check_meal_request_submit_access(doc, method=None):
+	"""Explain the meal approval requirements before native item validation runs."""
+	if getattr(doc, "_action", None) != "submit" or doc.material_request_type != "Purchase":
+		return
+	plans = {row.production_plan for row in doc.items if row.get("production_plan")}
+	if not plans or not frappe.db.exists("Production Plan", {
+		"name": ["in", list(plans)], "custom_meal_week": ["is", "set"],
+	}):
+		return
+	if not {"Purchase Manager", "System Manager"}.intersection(frappe.get_roles()):
+		frappe.throw(_("膳食采购申请需由另一位有审核权限的采购主管提交。请将这张申请交给采购主管，从岗位首页打开「审核申请」。"),
+			frappe.PermissionError)
+	if not frappe.has_permission("Item", "read"):
+		frappe.throw(_("审核采购申请需要读取食材档案。请管理员为本园采购审核账号核对物料读取权限，再打开本单提交。"),
+			frappe.PermissionError)
+
+
 def before_submit_material_request(doc, method=None):
 	if doc.get("custom_meal_superseded_by"):
 		frappe.throw(_("A superseded meal material request cannot be submitted."))

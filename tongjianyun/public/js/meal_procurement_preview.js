@@ -48,7 +48,13 @@
 			message = preview.material_request
 				? `已有采购申请涵盖 ${period}，共 ${scope.eligible_count} 行。`
 				: `${period} 有 ${scope.eligible_count} 行可生成采购申请。`;
-			if (scope.expired_count > 0) message += `另有 ${scope.expired_count} 行已过期，未纳入申请。`;
+			if (!preview.material_request && preview.blockers?.length) {
+				message = `${period} 有 ${scope.eligible_count} 行在申请日期范围内。请先处理下方的待处理项。`;
+			}
+			if (scope.expired_count > 0) {
+				const dates = (scope.expired_dates || []).join("、");
+				message += `${dates ? dates + " 的" : "另有"} ${scope.expired_count} 行已过期，未纳入申请。`;
+			}
 		} else if (scope.expired_count > 0) {
 			message = `全部 ${scope.expired_count} 行采购需求均已过期，无法生成采购申请。`;
 		} else {
@@ -173,11 +179,11 @@
 				${isNumber(row.purchase_stock_qty) && Number(row.purchase_stock_qty) - remainder > 0.0000005 && purchase
 					? '<p class="tjy-proc-meta">测算采购量已按采购单位进位。</p>' : ""}
 				${inventoryDetails(preview, row)}
-				${row.production_plan ? `<button type="button" class="tjy-proc-link" data-action="plan">查看对应生产计划</button>` : ""}
+				${row.production_plan && preview.can_open_source_plans !== false ? `<button type="button" class="tjy-proc-link" data-action="plan">查看对应生产计划</button>` : ""}
 			</div>`;
 	}
 
-	function render(wrapper, preview, review) {
+	function render(wrapper, preview, review, request) {
 		const rows = preview.rows || [];
 		const totals = preview.totals || {};
 		const blockers = preview.blockers || [];
@@ -221,6 +227,8 @@
 				</div>
 				<div class="tjy-proc-footer">
 					<strong role="status">${icon("info")} <span>${reviewed ? "账面库存已核对" : "账面库存待核对"}</span></strong>
+					${request ? `<button type="button" class="is-primary" data-action="request">${preview.material_request
+						? "查看采购申请" : `生成 ${escape(preview.request_scope.eligible_count)} 行采购申请草稿`}</button>` : ""}
 					${review ? `<button type="button" class="is-primary" data-action="review" ${blockers.length ? "disabled" : ""}>${reviewed ? "重新核对账面库存" : "核对账面库存"}</button>` : ""}
 				</div>
 			</div>
@@ -289,6 +297,7 @@
 					$body.find(`[data-row="${index}"]`).trigger("focus");
 					break;
 				}
+				case "request": request?.($(button)); break;
 				case "review": review?.($(button)); break;
 				case "plan": frappe.set_route("Form", "Production Plan", rows[selectedIndex].production_plan); break;
 			}

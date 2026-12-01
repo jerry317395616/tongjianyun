@@ -1,13 +1,50 @@
 from datetime import date
 from decimal import Decimal
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import frappe
 from tongjianyun import meal_procurement as procurement
 
 
 class ProcurementRequestValidationTests(TestCase):
+	def test_operator_access_is_limited_to_submitted_source_of_matching_week_and_meal(self):
+		meal = frappe._dict(production_plan="P", meal_type="午餐", meal_date="2026-12-01")
+		week = frappe._dict(name="W", company="园所")
+		plan = frappe._dict(name="P", company=week.company, docstatus=1, custom_meal_week="W",
+			custom_meal_date=meal.meal_date, custom_meal_type=meal.meal_type, check_permission=Mock())
+		procurement._check_meal_source(week, meal, plan, "read", True)
+		plan.check_permission.assert_not_called()
+		for field, changed in (("name", "P2"), ("company", "另一园"), ("docstatus", 0),
+				("custom_meal_week", "W2"), ("custom_meal_type", "早点"), ("custom_meal_date", "2026-12-02")):
+			with self.subTest(field=field), patch.dict(plan, {field: changed}), \
+				patch.object(procurement, "_", side_effect=str), \
+				patch.object(frappe, "throw", side_effect=frappe.PermissionError), self.assertRaises(frappe.PermissionError):
+				procurement._check_meal_source(week, meal, plan, "read", True)
+		procurement._check_meal_source(week, meal, plan, "write", False)
+		plan.check_permission.assert_called_once_with("write")
+
+	def test_approved_quantity_keeps_its_precision_and_checks_the_native_source(self):
+		source = frappe._dict(item_code="R", warehouse="W", uom="Kg", quantity=1, required_bom_qty=0.108,
+			from_bom="B", main_item_code="D")
+		plan = frappe._dict(mr_items=[source], for_warehouse="W")
+		meal = frappe._dict(meal_type="午餐", meal_date="2026-12-01")
+		row = dict(item_code="R", warehouse="W", purchase_uom="Kg", purchase_qty="1",
+			required_qty="0.10799999999999998", meal_date=meal.meal_date, meal_type=meal.meal_type)
+		with patch("tongjianyun.meal_planning._recipe_signature", return_value="hash"), \
+				patch.object(procurement, "_", side_effect=str), patch.object(frappe, "throw", side_effect=ValueError):
+			native = procurement._approved_ingredient_rows(plan, meal, [row], "hash")
+			self.assertEqual(native[0]["required_bom_qty"], row["required_qty"])
+			self.assertEqual(native[0]["from_bom"], "B")
+			for change in ({"purchase_qty": "2"}, {"required_qty": "0.2"}, {"warehouse": "Other"},
+					{"item_code": "X"}, {"purchase_uom": "Box"}):
+				with self.subTest(change=change), self.assertRaises(ValueError):
+					procurement._approved_ingredient_rows(plan, meal, [dict(row, **change)], "hash")
+			with self.assertRaises(ValueError):
+				procurement._approved_ingredient_rows(plan, meal, [row], "previous")
+			with self.assertRaises(ValueError):
+				procurement._approved_ingredient_rows(plan, meal, [], "hash")
+
 	def test_compare_quantities_at_native_storage_precision(self):
 		for saved, calculated in (
 			("0.108", "0.10799999999999998"),

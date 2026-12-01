@@ -107,20 +107,61 @@ def _load_week(week_name):
 	return week
 
 
+def _may_read_meal_sources(week):
+	# A procurement operator can read the approved demand through the meal week.
+	# Users with native plan access keep its per-document restrictions.
+	if week.docstatus != 1 or not week.get("stock_reviewed") or "膳食业务经办员" not in frappe.get_roles():
+		return False
+	if frappe.has_permission("Production Plan", "read"):
+		return False
+	from frappe.permissions import get_allowed_docs_for_doctype, get_user_permissions
+
+	restrictions = get_user_permissions(frappe.session.user)
+	for doctype, values in (
+		("Company", [week.company]),
+		("Warehouse", [week.raw_material_warehouse]),
+		("Production Plan", [meal.production_plan for meal in week.meals if meal.production_plan]),
+	):
+		allowed = get_allowed_docs_for_doctype(restrictions.get(doctype, []), "Production Plan")
+		if allowed and any(value not in allowed for value in values):
+			return False
+	request = frappe.get_doc({
+		"doctype": "Material Request", "company": week.company, "material_request_type": "Purchase",
+	})
+	return request.has_permission("create")
+
+
+def _check_meal_source(week, meal, plan, permission, scoped):
+	if not scoped or permission != "read":
+		plan.check_permission(permission)
+		return
+	if not (
+		meal and meal.production_plan == plan.name and plan.docstatus == 1
+		and plan.company == week.company and plan.get("custom_meal_week") == week.name
+		and plan.get("custom_meal_type") == meal.meal_type
+		and str(plan.get("custom_meal_date")) == str(meal.meal_date)
+	):
+		frappe.throw(_("采购申请的餐次来源与已审核周食谱不一致，请核对本周的食谱计划。"), frappe.PermissionError)
+
+
 def _check_create_permission(week, plans):
 	week.check_permission("read")
 	roles = set(frappe.get_roles())
 	if not {"System Manager", "Purchase Manager", "膳食业务经办员"}.intersection(roles):
 		frappe.throw(
-			_("Only a System Manager or Purchase Manager may create meal purchase requests."),
+			_("请由有采购申请创建权限的膳食业务经办员、采购主管或系统管理员办理。"),
 			frappe.PermissionError,
 		)
 	if not frappe.has_permission("Material Request", "create"):
 		frappe.throw(
 			_("You do not have permission to create purchase material requests."), frappe.PermissionError
 		)
-	for plan in plans:
-		plan.check_permission("read" if "膳食业务经办员" in roles else "write")
+	if plans:
+		permission = "read" if "膳食业务经办员" in roles else "write"
+		scoped = _may_read_meal_sources(week)
+		meals = {meal.production_plan: meal for meal in week.meals}
+		for plan in plans:
+			_check_meal_source(week, meals.get(plan.name), plan, permission, scoped)
 
 
 def _verify_existing_request(week, existing, plans):
@@ -142,7 +183,31 @@ def _verify_existing_request(week, existing, plans):
 		)
 
 
-def _native_demands(week, *, for_update=False):
+def _approved_ingredient_rows(plan, meal, approved, recipe_hash):
+	"""Use the exact reviewed demand, checking it against the submitted native rows."""
+	from tongjianyun.meal_planning import _recipe_signature
+
+	if not recipe_hash or _recipe_signature(plan) != recipe_hash:
+		frappe.throw(_("「{0} {1}」的配方与审核记录不一致。请在周食谱中核对并修订此餐。").format(
+			meal.meal_date, escape(str(meal.meal_type))))
+	if not approved or len(plan.mr_items) != len(approved):
+		frappe.throw(_("「{0} {1}」的已审核食材行数与生产计划不一致。请核对该餐的采购需求。").format(
+			meal.meal_date, escape(str(meal.meal_type))))
+	result = []
+	for source, row in zip(plan.mr_items, approved, strict=True):
+		if (row.get("meal_date") != str(meal.meal_date) or row.get("meal_type") != meal.meal_type
+			or row.get("item_code") != source.item_code or row.get("warehouse") != source.warehouse
+			or source.warehouse != plan.for_warehouse or row.get("purchase_uom") != source.uom
+			or not plan_quantity_matches(source.required_bom_qty, row.get("required_qty"))
+			or not plan_quantity_matches(source.quantity, row.get("purchase_qty"))):
+			frappe.throw(_("「{0} {1}」的「{2}」与已审核食材明细不一致。请核对采购单位和数量。").format(
+				meal.meal_date, escape(str(meal.meal_type)), escape(str(row.get("item_name") or source.item_code))))
+		result.append(dict(item_code=source.item_code, from_bom=source.from_bom,
+			main_item_code=source.main_item_code, required_bom_qty=row["required_qty"]))
+	return result
+
+
+def _native_demands(week, *, for_update=False, scoped=False):
 	"""Read native full-demand BOM expansion; never persist or invoke a create method."""
 	from erpnext.manufacturing.doctype.production_plan.services.material_request import (
 		get_items_for_material_requests,
@@ -152,6 +217,13 @@ def _native_demands(week, *, for_update=False):
 	demands = []
 	blockers = []
 	seen_meals = set()
+	if scoped:
+		from tongjianyun.meal_planning import _json
+
+		approved = defaultdict(list)
+		for row in _json(week.procurement_snapshot).get("rows", []):
+			approved[row["production_plan"]].append(row)
+		recipe_hashes = _json(week.population_snapshot).get("recipe_hashes", {})
 	start, end = _date(week.week_start), _date(week.week_end)
 	if end < start:
 		frappe.throw(_("The meal week end cannot precede its start."))
@@ -177,7 +249,7 @@ def _native_demands(week, *, for_update=False):
 		if meal.production_plan in plans:
 			frappe.throw(_("A Production Plan cannot be assigned to more than one meal."))
 		plan = frappe.get_doc("Production Plan", meal.production_plan, for_update=for_update)
-		plan.check_permission("read")
+		_check_meal_source(week, meal, plan, "read", scoped)
 		if plan.company != week.company or plan.docstatus == 2:
 			frappe.throw(_("A meal Production Plan has an invalid company or is cancelled."))
 		if not plan.po_items or any(_decimal(row.planned_qty) != headcount for row in plan.po_items):
@@ -198,11 +270,14 @@ def _native_demands(week, *, for_update=False):
 				_("A meal raw material warehouse is disabled, a group, or belongs to another company.")
 			)
 		plans[plan.name] = plan
-		data = plan.as_dict()
-		# In this ERPNext release, 1 enables projected stock deduction. Use 0 to
-		# expand full demand, then allocate verified dated supply once below.
-		data.update(ignore_existing_ordered_qty=0, include_safety_stock=0, consider_minimum_order_qty=0)
-		for native in get_items_for_material_requests(data):
+		if scoped:
+			ingredients = _approved_ingredient_rows(plan, meal, approved[plan.name], recipe_hashes.get(plan.name))
+		else:
+			data = plan.as_dict()
+			# Expand full demand before allocating dated supply.
+			data.update(ignore_existing_ordered_qty=0, include_safety_stock=0, consider_minimum_order_qty=0)
+			ingredients = get_items_for_material_requests(data)
+		for native in ingredients:
 			native = dict(native)
 			native.update(warehouse=warehouse, schedule_date=meal_date.isoformat(), requested_qty=0)
 			demands.append(
@@ -681,13 +756,13 @@ def _allocate(week, demands, context, blockers=None, *, as_of=None):
 	return rows, warnings, blockers
 
 
-def _compute(week, include_draft_requests=False, *, for_update=False, request_date=None):
+def _compute(week, include_draft_requests=False, *, for_update=False, request_date=None, scoped=False):
 	for_update = bool(for_update or include_draft_requests)
 	if for_update:
 		from tongjianyun.meal_stock_claims import lock_claim_scope
 
 		lock_claim_scope(week.company)
-	plans, demands, blockers = _native_demands(week, for_update=for_update)
+	plans, demands, blockers = _native_demands(week, for_update=for_update, scoped=scoped)
 	context = _load_context(
 		week, demands, include_draft_requests=include_draft_requests, for_update=for_update
 	)
@@ -853,9 +928,18 @@ def get_procurement_preview(week_name):
 	"""Read-only dated demand and stock allocation for an authorized meal week."""
 	week = _load_week(week_name)
 	new_request = week.docstatus == 1 and not week.get("material_request")
-	preview = _compute(week, request_date=_today() if new_request else None)[3]
+	scoped = _may_read_meal_sources(week)
+	if not scoped and any(m.production_plan and not m.get("service_suspended") for m in week.meals) and not frappe.has_permission("Production Plan", "read"):
+		frappe.throw(_("当前账号可以查看周食谱。请由有权限的膳食经办员核对已审核周的采购明细，草稿由有生产计划读取权限的岗位核对。"),
+			frappe.PermissionError)
+	preview = _compute(week, request_date=_today() if new_request else None, scoped=scoped)[3]
+	preview["can_open_source_plans"] = not scoped
 	if week.docstatus == 1 and week.get("material_request"):
-		preview["request_scope"] = _linked_request_date_scope(week, frappe.get_doc("Material Request", week.material_request))
+		request = frappe.get_doc("Material Request", week.material_request)
+		if request.has_permission("read"):
+			preview["request_scope"] = _linked_request_date_scope(week, request)
+		else:
+			preview["warnings"].append(_("本周已有采购申请，请由原经办人或有读取权限的采购审核人查看申请明细。"))
 	item_codes = sorted({row["item_code"] for row in preview["rows"]})
 	# Display metadata stays outside the calculation and its stock review hash.
 	images = frappe.get_all("Item", filters={"name": ["in", item_codes]}, fields=["name", "image"]) if item_codes else []
@@ -1013,11 +1097,13 @@ def create_material_request(week_name):
 	if week.get("material_request"):
 		plans = {
 			row.production_plan: frappe.get_doc("Production Plan", row.production_plan, for_update=True)
-			for row in week.meals
+			for row in week.meals if row.production_plan
 		}
 		_check_create_permission(week, plans.values())
 		existing = frappe.get_doc("Material Request", week.material_request, for_update=True)
-		existing.check_permission("read")
+		if not existing.has_permission("read"):
+			frappe.throw(_("本周已有采购申请，请由原经办人或有读取权限的采购审核人打开原单继续办理。"),
+				frappe.PermissionError)
 		_verify_existing_request(week, existing, plans)
 		if existing.docstatus == 2:
 			frappe.throw(
@@ -1026,7 +1112,7 @@ def create_material_request(week_name):
 		return {"material_request": existing.name, "name": existing.name, "created": False,
 		        "request_scope": _linked_request_date_scope(week, existing)}
 	today = _today()
-	plans, rows, snapshot, preview = _compute(week, for_update=True, request_date=today)
+	plans, rows, snapshot, preview = _compute(week, for_update=True, request_date=today, scoped=_may_read_meal_sources(week))
 	_check_create_permission(week, plans.values())
 	if preview["blockers"]:
 		frappe.throw("\n".join(preview["blockers"]))
