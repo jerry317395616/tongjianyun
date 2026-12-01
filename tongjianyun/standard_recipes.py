@@ -7,6 +7,7 @@ MARKER = "custom_tjy_standard_recipe"
 CATEGORY = "custom_tjy_recipe_category"
 DISH = "custom_tjy_standard_dish"
 DISH_CATEGORY = "custom_tjy_dish_category"
+DISH_DEFAULT_AGE = "custom_tjy_dish_default_age"
 CATEGORIES = ("主食", "荤菜", "素菜", "汤羹", "点心", "水果", "饮品", "其他")
 REPLACES = "custom_tjy_recipe_previous_version"
 AGE = "custom_tjy_recipe_age"
@@ -17,6 +18,14 @@ NET_QTY = "custom_tjy_recipe_net_qty"
 
 DRAFT, PENDING, PUBLISHED = "草稿", "待审核", "已发布"
 APPROVERS = {"Manufacturing Manager", "System Manager", "膳食管理员"}
+
+
+def default_new_recipe_age(doc, method=None):
+    if (doc.get(MARKER) and doc.item and not doc.get(AGE) and not doc.get(REPLACES)
+            and not doc.flags.get("tjy_skip_default_age")):
+        dish = frappe.get_cached_doc("Item", doc.item)
+        if dish.get(DISH) and dish.get(DISH_DEFAULT_AGE):
+            doc.set(AGE, dish.get(DISH_DEFAULT_AGE))
 
 
 def validate_recipe(doc, method=None):

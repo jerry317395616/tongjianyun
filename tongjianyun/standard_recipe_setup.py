@@ -9,8 +9,9 @@ from frappe.desk.doctype.dock.dock import get_dock, resolve_app_dock, save_site_
 
 from tongjianyun.canteen_ops.navigation import install_navigation
 from tongjianyun.dish_library import enroll_dish
+from tongjianyun.menu_recommendation_engine import AGES
 from tongjianyun.standard_recipes import (
-    AGE, ALLERGENS, CATEGORIES, CATEGORY, DISH, DISH_CATEGORY, DRAFT, MARKER, METHOD, NET_QTY,
+    AGE, ALLERGENS, CATEGORIES, CATEGORY, DISH, DISH_CATEGORY, DISH_DEFAULT_AGE, DRAFT, MARKER, METHOD, NET_QTY,
     PENDING, PUBLISHED, REPLACES, STATE,
 )
 
@@ -42,6 +43,9 @@ FIELDS = {
          "insert_after": "item_name", "default": "0", "hidden": 1, "no_copy": 1},
         {"fieldname": DISH_CATEGORY, "label": "菜品分类", "fieldtype": "Select", "insert_after": DISH,
          "options": "\n" + "\n".join(CATEGORIES), "depends_on": f"eval:doc.{DISH}"},
+        {"fieldname": DISH_DEFAULT_AGE, "label": "默认适用年龄", "fieldtype": "Select",
+         "insert_after": DISH_CATEGORY, "options": "\n" + "\n".join(AGES), "depends_on": f"eval:doc.{DISH}",
+         "description": "新建配方时自动带入，可按配方调整。"},
     ],
     "BOM": [
         {"fieldname": MARKER, "label": "标准菜品", "fieldtype": "Check",
@@ -131,7 +135,7 @@ def _arrange_dish_details(metadata, fields):
     stop = next(i for i, row in enumerate(metadata) if i > start and row.fieldtype == "Tab Break")
     first_meal, *other_meals = SLOT_FIELDS.values()
     names = [
-        "section_break_zlmj", "item_name", "item_group", "column_break0", DISH_CATEGORY, "stock_uom",
+        "section_break_zlmj", "item_name", "item_group", "column_break0", DISH_CATEGORY, DISH_DEFAULT_AGE, "stock_uom",
         SECTION, first_meal,
     ]
     for column, meal in zip(
