@@ -20,6 +20,7 @@
 - [浏览器入口走查](evidence/navigation.md)覆盖 20 个测试账号在两个童健云侧栏中实际可见的 43 个单据、报表或专用页入口。列表、无数据报表、表单写入和跨岗交接分别记录。
 - [标准配方送审与发布](evidence/recipe-review/README.md)记录厨房经办与独立审核员对同一配方的交接。
 - [家长意见与园方答复](evidence/family-menu/README.md)记录手机端提交意见、园方答复和家长回查。
+- [厨房逐餐登记（平板）](evidence/kitchen-service.md)记录经办员从首页进入厨房、确认五餐和刷新后的实供人数。
 
 ## 待继续验收
 
