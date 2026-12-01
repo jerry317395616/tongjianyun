@@ -180,6 +180,11 @@ async function act(a) {
     if (a.view) frappe.tjyKitchenOpen={...a,name:res.message.name};
     return frappe.set_route("Form","Meal Kitchen Day",res.message.name);
   }
+  if(a.kind==="start-statement") {
+    const r=await frappe.call({method:"tongjianyun.canteen_ops.reconciliation_tasks.start_statement",type:"POST",
+      args:{receipt:a.receipt,item:a.item},freeze:true});
+    return frappe.set_route("Form","Tongjianyun Canteen Reconciliation",r.message);
+  }
   if(a.kind==="receive") {
     const receive=async code=>{
       const r=await frappe.call({method:"tongjianyun.canteen_ops.purchasing.receiving_from_code",type:"POST",args:{code,expected_delivery:a.delivery},freeze:true});

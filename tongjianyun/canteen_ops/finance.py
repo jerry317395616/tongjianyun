@@ -46,6 +46,26 @@ def committed_qty(receipt_item, current=None, lock=False):
     return sum((decimal(row.quantity) for row in rows), ZERO)
 
 
+def allocated_receipt_lines(receipts, exclude=None, lock=False):
+    """Drafts reserve their quantities. Submitted disputes remain open with their explanation."""
+    filters = {"parenttype": STATEMENT, "purchase_receipt": ("in", receipts), "docstatus": ("<", 2)}
+    if exclude:
+        filters["parent"] = ("!=", exclude)
+    allocated, disputes = {}, {}
+    if receipts:
+        query = dict(filters=filters, fields=["receipt_item", "quantity", "docstatus", "disputed", "reason"],
+                     order_by="modified asc, name asc")
+        rows = (frappe.qb.get_query(STATEMENT_ITEM, for_update=True, **query).run(as_dict=True)
+                if lock else frappe.get_all(STATEMENT_ITEM, **query))
+        for row in rows:
+            key = row.receipt_item
+            if row.docstatus == 1 and row.disputed:
+                disputes[key] = row.reason
+            else:
+                allocated[key] = allocated.get(key, ZERO) + decimal(row.quantity)
+    return allocated, disputes
+
+
 def _statement_policy(doc):
     policy = active_policy(doc.canteen, getdate(doc.to_date))
     doc.policy = policy.name
@@ -98,11 +118,12 @@ class Statement(Handler):
         doc.net_total = float(totals)
         attached_file(doc, doc.supplier_response)
         # Any changes to a confirmed basis reopen supplier confirmation.
-        if old and old.supplier_confirmed_at:
-            if statement_signature(old) != statement_signature(doc):
-                doc.supplier_confirmed_at = None
-        else:
-            doc.supplier_confirmed_at = None
+        changed = old and statement_signature(old) != statement_signature(doc)
+        doc.supplier_confirmed_at = old.supplier_confirmed_at if old and not changed else None
+        if changed and old.supplier_response and doc.supplier_response == old.supplier_response:
+            doc.supplier_response = None
+            if doc.supplier_statement_no == old.supplier_statement_no:
+                doc.supplier_statement_no = None
 
     def before_submit(self):
         doc = self.doc
@@ -140,34 +161,89 @@ class Statement(Handler):
 
 def statement_signature(doc):
     return doc.company, doc.canteen, doc.supplier, doc.currency, str(doc.from_date), str(doc.to_date), tuple(
-        (row.receipt_item, decimal(row.quantity), cint(row.disputed), decimal(row.net_value)) for row in doc.items
+        (row.receipt_item, decimal(row.quantity), cint(row.disputed), row.reason or "", decimal(row.unit_rate), decimal(row.net_value)) for row in doc.items
     )
 
 
 @frappe.whitelist(methods=["GET"])
-def preview_statement(canteen, supplier, from_date, to_date, currency):
+def preview_statement(canteen, supplier, from_date, to_date, currency, name=None):
     site = linked(CANTEEN, canteen)
     permission(not restricted_supplier() and frappe.has_permission(STATEMENT, "create"))
     linked("Supplier", supplier)
     dates(from_date, to_date)
+    current = linked(STATEMENT, name, "write") if name else None
+    if current:
+        require(not current.docstatus, "只有草稿可以重新加载验收明细。")
+    own_rows = {r.receipt_item: r for r in current.items} if current else {}
+    receipts = active_receipts(site.company, site.name, supplier, getdate(from_date), getdate(to_date))
+    allocated, disputes = allocated_receipt_lines([r.name for r in receipts], name)
     result = []
-    for receipt in active_receipts(site.company, site.name, supplier, getdate(from_date), getdate(to_date)):
+    for receipt in receipts:
         if receipt.currency != currency:
             continue
         for row, qty in net_receipt_lines(receipt).values():
-            pending = qty - committed_qty(row.name)
+            pending = qty - allocated.get(row.name, ZERO)
+            existing = own_rows.get(row.name)
+            reason = existing.reason if existing else disputes.get(row.name)
             if pending > 0:
                 result.append({"purchase_receipt": receipt.name, "receipt_item": row.name, "item_code": row.item_code,
-                               "quantity": float(pending), "unit_rate": row.get("net_rate") or row.rate})
+                               "quantity": float(pending), "unit_rate": row.get("net_rate") or row.rate,
+                               "disputed": cint(existing.disputed if existing else bool(reason)), "reason": reason})
     return result
 
 
+def check_viewed_statement(doc, modified):
+    require(not modified or str(doc.modified) == str(modified), "对账明细已有更新。请刷新并核对最新数量、金额和争议原因。")
+
+
 @frappe.whitelist(methods=["POST"])
-def confirm_statement(name):
+def dispute_statement_row(name, row_name, reason, modified):
+    doc = linked(STATEMENT, name, "write", lock=True)
+    permission(restricted_supplier(), "请用本供应商的账号反馈对账差异。")
+    require(not doc.docstatus, "该对账单已结束审核，请联系园方财务处理后续差异。")
+    row = next((r for r in doc.items if r.name == row_name), None)
+    require(row, "请选择本张对账单的食材明细。")
+    reason = str(reason or "").strip()
+    require(reason, "请说明哪一项数量、单价或凭证需要核对。")
+    if row.disputed and row.reason == reason:
+        return doc.name
+    check_viewed_statement(doc, modified)
+    row.disputed, row.reason = 1, reason
+    doc.net_total = float(sum((decimal(r.net_value) for r in doc.items if not r.disputed), ZERO))
+    doc.supplier_confirmed_at = None
+    doc.supplier_statement_no = doc.supplier_response = None
+    doc.flags.supplier_confirming = True
+    doc.save()
+    return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def resolve_statement_row(name, row_name, explanation, modified):
+    doc = linked(STATEMENT, name, "write", lock=True)
+    permission(not restricted_supplier(), "请由园方财务登记核实结果。")
+    require(not doc.docstatus, "请在待核对的对账草稿中登记核实结果。")
+    row = next((r for r in doc.items if r.name == row_name), None)
+    require(row, "请选择本张对账单的食材明细。")
+    explanation = str(explanation or "").strip()
+    require(explanation, "请写明核对了哪份凭证，以及本行可以结算的依据。")
+    entry = f"园方核实：{explanation}"
+    if not row.disputed and (row.reason or "").endswith("\n" + entry):
+        return doc.name
+    check_viewed_statement(doc, modified)
+    require(row.disputed, "该行已完成核实，请刷新查看最新结果。")
+    row.disputed, row.reason = 0, f"{row.reason}\n{entry}"
+    doc.save()
+    return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_statement(name, modified=None):
     doc = linked(STATEMENT, name, "write", lock=True)
     permission(restricted_supplier(), "须由本供应商账号确认。")
     require(not doc.docstatus, "须在财务提交前确认。")
     if not doc.supplier_confirmed_at:
+        check_viewed_statement(doc, modified)
+        require(any(not r.disputed for r in doc.items), "所有明细均有争议。请联系园方财务核对后再确认。")
         doc.flags.supplier_confirming = True
         doc.supplier_confirmed_at = now_datetime()
         doc.save()

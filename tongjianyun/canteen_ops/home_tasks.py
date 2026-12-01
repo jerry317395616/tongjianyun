@@ -636,6 +636,9 @@ def deliveries_with_receipts(site, delivery_names, docstatus):
 
 
 def settlement_tasks(q, site):
+    from tongjianyun.canteen_ops.reconciliation_tasks import add_to_queue
+
+    add_to_queue(q, site)
     supplier = common.restricted_supplier()
     scope = {"company": site.company, "canteen": site.name, "docstatus": 0}
     if supplier:
@@ -665,11 +668,15 @@ def settlement_tasks(q, site):
                 continue
             own = doc.owner == q.user
             if supplier:
-                if dt == common.STATEMENT and not doc.supplier_confirmed_at and frappe.has_permission(ptype="write", doc=doc):
+                if dt == common.STATEMENT and frappe.has_permission(ptype="write", doc=doc):
+                    confirmed = doc.supplier_confirmed_at or (doc.supplier_statement_no and doc.supplier_response)
+                    waiting = bool(confirmed) or all(r.disputed for r in doc.items)
+                    title = "等待园方财务复核" if confirmed else "等待园方核实争议" if waiting else "确认供应商对账单"
                     q.add(
                         (dt, doc.name),
-                        "确认供应商对账单",
-                        form(dt, doc.name, "核对明细"),
+                        title,
+                        form(dt, doc.name, "查看进度" if waiting else "核对明细"),
+                        waiting=waiting,
                         group="buying",
                         detail=doc.name,
                     )
@@ -678,17 +685,20 @@ def settlement_tasks(q, site):
                 frappe.db.get_value(common.POLICY, doc.policy, "finance_reviewer") if doc.policy else None
             )
             ready = (
-                (doc.supplier_confirmed_at or doc.supplier_statement_no and doc.supplier_response)
+                (doc.supplier_confirmed_at or doc.supplier_statement_no and doc.supplier_response) and any(not r.disputed for r in doc.items)
                 if dt == common.STATEMENT
                 else doc.evidence
             )
             approve = ready and (not reviewer or reviewer == q.user) and frappe.has_permission(ptype="submit", doc=doc)
-            wait = own and ready and not approve
+            disputes = dt == common.STATEMENT and any(r.disputed for r in doc.items)
+            awaiting_supplier = dt == common.STATEMENT and not ready and not disputes
+            wait = own and (ready and not approve or awaiting_supplier)
             if approve or wait or own and frappe.has_permission(ptype="write", doc=doc):
                 label = "查看进度" if wait else "去复核" if approve else "继续办理"
                 q.add(
                     (dt, doc.name),
-                    ("复核" if approve or wait else "办理") + title,
+                    ("等待供应商确认" if awaiting_supplier else "核对争议明细" if disputes and not ready
+                     else ("复核" if approve or wait else "办理") + title),
                     form(dt, doc.name, label),
                     group="buying",
                     waiting=wait,

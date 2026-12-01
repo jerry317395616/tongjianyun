@@ -363,11 +363,8 @@
 						frm.set_df_property(field.df.fieldname, "read_only", 1);
 					}
 				});
-				if (saved(frm) && !frm.doc.docstatus && !frm.doc.supplier_confirmed_at) {
-					frm.add_custom_button("确认供应商对账", async () => {
-						await api("finance.confirm_statement", { name: frm.doc.name });
-						await frm.reload_doc();
-					});
+				if (saved(frm) && !frm.doc.docstatus && !frm.doc.supplier_confirmed_at && frm.doc.items.some(row => !row.disputed)) {
+					frm.add_custom_button("确认供应商对账", () => frm.trigger("confirm_reconciliation"));
 				}
 				return;
 			}
@@ -380,20 +377,23 @@
 						await new Promise((resolve, reject) => f.confirm("重新加载会替换当前未提交明细。", resolve, reject));
 					}
 					const { canteen, supplier, from_date, to_date, currency } = frm.doc;
-					const rows = await api("finance.preview_statement", { canteen, supplier, from_date, to_date, currency }, "GET");
+					const rows = await api("finance.preview_statement", { canteen, supplier, from_date, to_date, currency, name: saved(frm) ? frm.doc.name : undefined }, "GET");
 					frm.clear_table("items");
 					for (const row of rows) frm.add_child("items", row);
 					frm.refresh_field("items");
 				});
 			}
 			if (frm.doc.docstatus === 1 && allowed("Purchase Invoice")) {
-				const receipts = [...new Set(frm.doc.items.filter((row) => !row.disputed).map((row) => row.purchase_receipt))];
-				frm.add_custom_button("生成采购发票草稿", () => dialog("核对供应商发票", [
-					option("receipt", "采购收货单", "Select", receipts),
-					option("bill_no", "供应商发票号码", "Data"),
-					option("bill_date", "发票日期", "Date", undefined, f.datetime.get_today())
-				], async (values) => open("Purchase Invoice", await api("finance.make_invoice", { name: frm.doc.name, ...values }))));
+				frm.add_custom_button("生成采购发票草稿", () => frm.trigger("create_reconciliation_invoice"));
 			}
+		},
+		create_reconciliation_invoice(frm) {
+			const receipts = [...new Set(frm.doc.items.filter(row => !row.disputed).map(row => row.purchase_receipt))];
+			dialog("核对供应商发票", [
+				option("receipt", "采购收货单", "Select", receipts),
+				option("bill_no", "供应商发票号码", "Data"),
+				option("bill_date", "发票日期", "Date", undefined, f.datetime.get_today())
+			], async values => open("Purchase Invoice", await api("finance.make_invoice", {name:frm.doc.name, ...values})));
 		}
 	});
 	f.ui.form.on(voucher, {
