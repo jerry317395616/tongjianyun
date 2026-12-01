@@ -9,6 +9,9 @@
 .mpo-head { margin-bottom:18px; }
 .mpo-title { gap:12px; margin-bottom:3px; }
 .mpo-title h1,.mpo-title h2 { margin:0; font-size:clamp(24px,2.1vw,35px); letter-spacing:-.04em; color:var(--heading-color); }
+.mpo-remaining { background: var(--po-soft, #eff5f0); border: 1px solid var(--po-line); border-radius: 12px; padding: 14px 18px; }
+.mpo-remaining h3 { margin: 0 0 6px; font-size: 15px; }
+.mpo-remaining ul { max-height: 12rem; overflow: auto; margin: 0; padding-inline-start: 18px; }
 .mpo-state { background:#f8edcf; color:#845a09; font-weight:600; border-radius:20px; padding:4px 10px; font-size:12px; }
 .mpo-head small,.mpo footer,.mpo-invite small { color:var(--po-muted); }
 .mpo-banner { position:relative; border:1px solid var(--po-line); padding:18px clamp(14px,2vw,26px); border-radius:14px;

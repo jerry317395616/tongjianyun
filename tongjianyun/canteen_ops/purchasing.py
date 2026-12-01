@@ -520,6 +520,10 @@ def remaining_delivery_items(order):
             yield row, remaining
 
 
+def first_delivery_date(remaining, order_date):
+    return min((row.schedule_date for row, _qty in remaining if row.schedule_date), default=order_date or getdate())
+
+
 @frappe.whitelist(methods=["POST"])
 def create_delivery(purchase_order):
     order = submitted(linked(ORDER, purchase_order))
@@ -531,12 +535,13 @@ def create_delivery(purchase_order):
                                           "progress": ("!=", "拒接")}, order_by="creation asc")), None)
     if pending:
         return pending.name
+    remaining = list(remaining_delivery_items(order))
+    require(remaining, "本订单已全部安排配送。")
     doc = frappe.get_doc({"doctype": DELIVERY, "company": order.company, "canteen": site, "supplier": order.supplier,
-                          "purchase_order": order.name, "expected_on": order.schedule_date or getdate(),
+                          "purchase_order": order.name, "expected_on": first_delivery_date(remaining, order.schedule_date),
                           "package_reference": order.name, "items": []})
-    for row, remaining in remaining_delivery_items(order):
-        doc.append("items", {"order_item": row.name, "item_code": row.item_code, "uom": row.uom, "quantity": float(remaining)})
-    require(doc.items, "本订单已全部安排配送。")
+    for row, qty in remaining:
+        doc.append("items", {"order_item": row.name, "item_code": row.item_code, "uom": row.uom, "quantity": float(qty)})
     doc.insert()
     return doc.name
 

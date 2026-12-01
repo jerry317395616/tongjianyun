@@ -75,10 +75,15 @@ def order_delivery_status(purchase_order):
         )
         result["pending"] = next((batch.name for batch in result["batches"]
                                   if batch.docstatus == 0 and batch.progress != "拒接"), None)
-    if order.status in purchasing.FINAL_ORDER_STATES or not frappe.has_permission(DELIVERY, "create"):
+    if order.status in purchasing.FINAL_ORDER_STATES or purchasing.restricted_supplier() or not frappe.has_permission(DELIVERY, "create"):
         return result
     if purchasing.order_site(order, strict=False):
-        result["can_create"] = any(purchasing.remaining_delivery_items(order))
+        remaining = list(purchasing.remaining_delivery_items(order))
+        result["can_create"] = bool(remaining)
+        if not result.get("pending") and any(batch.docstatus == 1 for batch in result["batches"]):
+            result["remaining"] = [
+                {"name": row.name, "quantity": float(qty)} for row, qty in remaining
+            ]
     else:
         requests = {row.material_request for row in order.items if row.material_request}
         if len(requests) == 1:

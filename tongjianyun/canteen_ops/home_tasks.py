@@ -235,6 +235,26 @@ def buying_tasks(q, site, weeks):
                     (purchasing.QUOTE, row.name), "核对供应商食材报价", form(purchasing.QUOTE, row.name, "审核供应商报价"),
                     group="buying", date=row.transaction_date, priority=11, detail=f"{row.supplier} · {row.name}",
                 )
+    if not common.restricted_supplier() and frappe.has_permission(common.DELIVERY, "create"):
+        # Follow up only orders already dispatched for this canteen, excluding batches still being prepared.
+        batches = visible(common.DELIVERY, {"company": site.company, "canteen": site.name, "docstatus": ("<", 2)},
+                          ["purchase_order", "progress", "docstatus"])
+        shipped = {b.purchase_order for b in batches if b.docstatus == 1}
+        pending = {b.purchase_order for b in batches if b.docstatus == 0 and b.progress != "拒接"}
+        if shipped - pending:
+            orders = visible(po, {"company": site.company, "custom_meal_week": ("in", names), "docstatus": 1,
+                                  "name": ("in", list(shipped - pending)),
+                                  "status": ("not in", list(purchasing.FINAL_ORDER_STATES))}, ["name", "supplier", "schedule_date"])
+            for row in orders:
+                remaining = list(purchasing.remaining_delivery_items(frappe.get_doc(po, row.name)))
+                if remaining:
+                    q.add((po, row.name), "安排剩余食材配送", form(po, row.name, "核对待配送量"),
+                          group="buying", date=purchasing.first_delivery_date(remaining, row.schedule_date), priority=10,
+                          detail=f"{row.name} · {row.supplier} · {len(remaining)} 行待配送",
+                          context={"title": "待配送明细", "rows": [
+                              (item.item_name or item.item_code, f"{qty.normalize():f} {frappe._(item.uom or '')}")
+                              for item, qty in remaining[:4]
+                          ]})
     for row in visible(
         po,
         {"company": site.company, "custom_meal_week": ("in", names), "docstatus": 0},

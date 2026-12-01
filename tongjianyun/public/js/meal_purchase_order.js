@@ -70,6 +70,7 @@
 		if (doc.docstatus === 1) {
 			const state = view.delivery;
 			if (state?.pending) return ["配送批次已建立", "openDelivery", "打开配送批次"];
+			if (state?.remaining?.length) return ["待安排剩余配送", "delivery", "为剩余食材建立配送批次"];
 			if (state?.can_create) return ["待安排配送", "delivery", "建立配送批次"];
 			if (state?.dispatch_request) return ["待下发采购申请", "dispatch", "查看采购申请"];
 			return [__(doc.status || "Submitted")];
@@ -162,13 +163,14 @@
 			{label: frappe.tjyMealDesk.purchaseOrderLayout, href: frappe.tjyMealDesk.purchaseOrderLink()},
 			{label: doc.name},
 		]);
-		frappe.require("/assets/tongjianyun/css/meal_purchase_order.css?v=1.css");
+		frappe.require("/assets/tongjianyun/css/meal_purchase_order.css?v=20261202.css");
 		const same = previous?.doc.name === doc.name;
 		const view = { doc, byDate:same && previous.byDate, fields:same && previous.fields, invitation:null };
 		const panel = view.panel = $('<section class="mpo" aria-label="膳食采购订单"></section>').insertBefore(frm.layout.page);
 		frm.__mealOrderView = view;
 		const rows = doc.items || [];
 		panel.html(`<header class="mpo-head"><div><div class="mpo-title"><h2>膳食采购订单</h2><span class="mpo-state"></span></div><small>${esc(doc.name)}</small></div><div class="mpo-next"></div></header>
+		<section class="mpo-remaining" hidden aria-label="待配送明细"></section>
 		<div class="mpo-banner"><div><span>${icon("building")} 供应商</span><strong>${esc(doc.supplier_name || doc.supplier)}</strong></div><div><span>${icon("calendar")} 配送周期</span><strong>${period(datesOf(rows))}</strong></div><div><span>${icon("book-open")} 来源周食谱</span>${link("Meal Planning Week",doc.custom_meal_week,doc.custom_meal_week)}</div><p><b>${new Set(rows.map(r=>r.item_code)).size}</b> 种食材 <i></i> <b>${rows.length}</b> 条配送明细</p></div>
 		<div class="mpo-controls"><div class="mpo-tabs" role="group" aria-label="明细查看方式">${btn("items","按食材汇总")}${btn("days","按配送日期")}</div>${btn("fields","订单字段")}</div>
 		<div class="mpo-scroll"><table><thead><tr><th>食材名称</th><th class="mpo-number mpo-qty">采购总量</th><th>单位</th><th class="mpo-number">报价单价</th><th class="mpo-number">金额</th><th>需求日期</th></tr></thead><tbody></tbody></table></div>
@@ -206,6 +208,18 @@
 				.then(({ message }) => {
 					if (frm.__mealOrderView !== view) return;
 					view.delivery = message;
+					const outstanding = message.remaining || [];
+					if (outstanding.length) {
+						const items = new Map(rows.map(row => [row.name, row]));
+						const section = panel.find(".mpo-remaining").prop("hidden", false);
+						$("<h3>").text("待配送明细").appendTo(section);
+						const list = $("<ul>").appendTo(section);
+						for (const entry of outstanding) {
+							const item = items.get(entry.name);
+							if (item) $("<li>").text([item.item_name || item.item_code, fmtDate(item.schedule_date),
+								formatQty(entry.quantity) + " " + __(item.uom)].join(" · ")).appendTo(list);
+						}
+					}
 					panel.find(".mpo-deliveries").html(message.batches.map(b => link(deliveryType, b.name, b.name + " · " + b.progress)).join("　"));
 					renderHeader(frm, view);
 				});
