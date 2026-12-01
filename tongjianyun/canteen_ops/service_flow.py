@@ -383,6 +383,15 @@ def overview(canteen, week):
                 can_design="System Manager" in c.roles() and frappe.has_permission("Workflow", "read", doc="本周供餐"))
 
 
+def _review_source(doctype, name, director_review, *, lock=False):
+    if director_review and not frappe.has_permission(doctype, "read", doc=name):
+        label = LABELS[doctype]
+        frappe.throw(f"当前账号缺少关联{label}的读取权限。请园所管理员打开对应{label}，通过右侧「分享」"
+                     "向本次园方负责人开放读取权限，再回到本周供餐办理核验。",
+                     frappe.PermissionError, title="周核验缺少来源资料")
+    return c.linked(doctype, name, lock=lock)
+
+
 def validate_service(doc, method=None):
     """Recheck the underlying evidence in the same transaction as any native transition."""
     from tongjianyun import meal_kitchen
@@ -408,7 +417,8 @@ def validate_service(doc, method=None):
         c.require(state == "准备中", "周总记录须从准备中开始。")
     doc.service_mode = site.service_mode
     doc.review_requested_by = before.review_requested_by if before else None
-    term = c.linked(c.TERM, doc.term_project)
+    director_review = previous in ("待周核验", "待归档复核") and "膳食园方负责人" in c.roles()
+    term = _review_source(c.TERM, doc.term_project, director_review)
     c.require(term.company == site.company and term.canteen == site.name and term.docstatus == 1
               and getdate(term.from_date) <= monday + timedelta(days=6) and getdate(term.to_date) >= monday,
               "请选择覆盖本周的已提交学期项目。")
@@ -446,7 +456,7 @@ def validate_service(doc, method=None):
         if previous == "待食谱审核" and state == "待库存核对":
             c.require(match and match.docstatus == 1, "本食堂的周食谱尚未审核提交。")
         if match and match.docstatus == 1:
-            week = c.linked(c.WEEK, match.name, lock=True)
+            week = _review_source(c.WEEK, match.name, director_review, lock=True)
             doc.menu_ready = 1
             expected = effective_dates(week, lock=True)
             days = c.locked_rows(c.DAY, {"meal_week": week.name, "company": site.company, "docstatus": ("<", 2)},
@@ -487,7 +497,8 @@ def validate_service(doc, method=None):
                     doc.evidence_note = f"请复查厨房周核销。{error}"
                 else:
                     doc.week_verified = 1
-                    doc.evidence_note = "应供日均已日结，厨房周核销依据已复核。"
+                    doc.evidence_note = ("整周停供及厨房周核销依据已复核。" if suspended else
+                                         "应供日均已日结，厨房周核销依据已复核。")
     doc.archive_recheck = before.get("archive_recheck") if before else 0
     doc.archive_ready = 0
     doc.archive_requested_by = before.get("archive_requested_by") if before else None
