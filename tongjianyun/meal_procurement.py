@@ -12,7 +12,8 @@ import hashlib
 import json
 from collections import defaultdict, deque
 from datetime import date, datetime
-from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, InvalidOperation
+from html import escape
 
 import frappe
 from frappe import _
@@ -36,6 +37,16 @@ def _decimal(value) -> Decimal:
 
 def _text(value: Decimal) -> str:
 	return format(value.normalize(), "f") if value else "0"
+
+
+def stored_plan_quantity(value):
+	# Native plan rows receive a Python float and persist in DECIMAL(21,9) columns.
+	return Decimal(str(float(_decimal(value)))).quantize(Decimal("1e-9"), rounding=ROUND_HALF_UP)
+
+
+def plan_quantity_matches(saved, expected):
+	saved = _decimal(saved)
+	return saved == _decimal(expected) or saved == stored_plan_quantity(expected)
 
 
 def _date(value) -> date:
@@ -823,6 +834,10 @@ def get_procurement_preview(week_name):
 	"""Read-only dated demand and stock allocation for an authorized meal week."""
 	week = _load_week(week_name)
 	preview = _compute(week)[3]
+	if week.docstatus == 1 and not week.get("material_request"):
+		date_warning = _past_purchase_warning(preview["rows"], _today())
+		if date_warning:
+			preview["warnings"].insert(0, date_warning)
 	item_codes = sorted({row["item_code"] for row in preview["rows"]})
 	# Display metadata stays outside the calculation and its stock review hash.
 	images = frappe.get_all("Item", filters={"name": ["in", item_codes]}, fields=["name", "image"]) if item_codes else []
@@ -895,6 +910,20 @@ def prepare_adjustment_procurement(week_proxy):
 	}
 
 
+def _past_purchase_warning(rows, today):
+	past_dates = [
+		_date(row["meal_date"]) for row in rows
+		if row["status"] == "purchase" and _decimal(row["purchase_qty"]) > ZERO and _date(row["meal_date"]) < today
+	]
+	if not past_dates:
+		return None
+	return _(
+		"Today is {0}. This weekly request includes {1} ingredient lines for past meal dates ({2}). "
+		"Check the original purchase records for those dates. To plan next week's purchases, "
+		"use Copy to Next Week and submit the new menu for review."
+	).format(today.isoformat(), len(past_dates), ", ".join(d.isoformat() for d in sorted(set(past_dates))))
+
+
 def _find_source_rows(plans, rows):
 	available = {}
 	for name, plan in plans.items():
@@ -912,14 +941,21 @@ def _find_source_rows(plans, rows):
 		if not sources:
 			frappe.throw(_("A native material source row is missing. Revise and review the meal week."))
 		source = sources.popleft()
-		if _decimal(source.quantity) != _decimal(public["purchase_qty"]) or _decimal(
-			source.required_bom_qty
-		) != _decimal(public["required_qty"]):
-			frappe.throw(
-				_(
-					"Frozen Production Plan quantities differ from the procurement calculation. Revise the meal week."
-				)
-			)
+		for field, quantity, unit in (
+			("quantity", "purchase_qty", "purchase_uom"),
+			("required_bom_qty", "required_qty", "stock_uom"),
+		):
+			if not plan_quantity_matches(source.get(field), public[quantity]):
+				label = _("Purchase quantity") if field == "quantity" else _("Ingredient requirement")
+				frappe.throw(_(
+					"{0} {1}, {2}: the submitted plan records {3} as {4} {6}, "
+					"but the procurement preview shows {5} {6}. Open Procurement Preview, select "
+					"this ingredient for that meal, and check its calculation and linked production plan."
+				).format(
+					public["meal_date"], escape(str(public["meal_type"])), escape(str(public["item_name"])),
+					label, _text(_decimal(source.get(field))), _text(stored_plan_quantity(public[quantity])),
+					escape(str(public[unit])),
+				), title=_("Cannot create purchase request"))
 		if _decimal(source.get("requested_qty")) > ZERO:
 			frappe.throw(_("A Production Plan source row has already been requested outside this meal week."))
 		if public["status"] == "purchase" and _decimal(public["purchase_qty"]) > ZERO:
@@ -986,16 +1022,16 @@ def create_material_request(week_name):
 			"no_purchase_required": True,
 			"preview": preview,
 		}
-	if any(_date(public["meal_date"]) < _today() for public, _source in sources):
-		frappe.throw(
-			_("Purchase requests cannot use past meal requirement dates. Create a future meal week.")
-		)
+	today = _today()
+	date_warning = _past_purchase_warning((public for public, _source in sources), today)
+	if date_warning:
+		frappe.throw(date_warning, title=_("Cannot create purchase request"))
 	mr = frappe.new_doc("Material Request")
 	mr.update(
 		{
 			"company": week.company,
 			"material_request_type": "Purchase",
-			"transaction_date": _today().isoformat(),
+			"transaction_date": today.isoformat(),
 		}
 	)
 	if mr.meta.has_field("title"):

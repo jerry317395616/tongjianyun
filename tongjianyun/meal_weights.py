@@ -63,6 +63,7 @@ def verify_purchase_weight_basis(week, material_requests=None):
 	"""Validate a controlled gross-weight acknowledgement and native demand sources."""
 	from tongjianyun.meal_adjustments import get_effective_meals
 	from tongjianyun.meal_planning import _digest, _json, _recipe_signature
+	from tongjianyun.meal_procurement import stored_plan_quantity
 
 	if isinstance(week, str):
 		week = frappe.get_doc("Meal Planning Week", week)
@@ -114,7 +115,7 @@ def verify_purchase_weight_basis(week, material_requests=None):
 			expected, actual = defaultdict(Decimal), defaultdict(Decimal)
 			for row in frozen:
 				if row.get("production_plan") == plan.name:
-					expected[(row["item_code"], row["warehouse"])] += _number(row.get("required_qty"))
+					expected[(row["item_code"], row["warehouse"])] += stored_plan_quantity(row.get("required_qty"))
 			for row in plan.mr_items:
 				actual[(row.item_code, row.warehouse)] += _number(row.required_bom_qty)
 			if not expected or dict(expected) != dict(actual):
