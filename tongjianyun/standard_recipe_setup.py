@@ -9,6 +9,7 @@ from frappe.desk.doctype.dock.dock import get_dock, resolve_app_dock, save_site_
 
 from tongjianyun.canteen_ops.navigation import install_navigation
 from tongjianyun.dish_library import enroll_dish
+from tongjianyun.dish_guide_catalog import GUIDE_FIELD
 from tongjianyun.standard_recipes import (
     AGE, ALLERGENS, CATEGORIES, CATEGORY, DISH, DISH_CATEGORY, DRAFT, MARKER, METHOD, NET_QTY,
     PENDING, PUBLISHED, REPLACES, STATE,
@@ -38,12 +39,16 @@ DISH_LAYOUT_FIELDS = {
 
 FIELDS = {
     "Item": [
+        {"fieldname": GUIDE_FIELD, "label": "指南菜品编号", "fieldtype": "Data",
+         "insert_after": DISH_CATEGORY, "read_only": 1, "no_copy": 1, "hidden": 1, "unique": 1},
         {"fieldname": DISH, "label": "标准菜品", "fieldtype": "Check",
          "insert_after": "item_name", "default": "0", "hidden": 1, "no_copy": 1},
         {"fieldname": DISH_CATEGORY, "label": "菜品分类", "fieldtype": "Select", "insert_after": DISH,
          "options": "\n" + "\n".join(CATEGORIES), "depends_on": f"eval:doc.{DISH}"},
     ],
     "BOM": [
+        {"fieldname": GUIDE_FIELD, "label": "指南配方编号", "fieldtype": "Data",
+         "insert_after": AGE, "read_only": 1, "no_copy": 1, "hidden": 1, "search_index": 1},
         {"fieldname": MARKER, "label": "标准菜品", "fieldtype": "Check",
          "insert_after": "item", "default": "0", "hidden": 1},
         {"fieldname": CATEGORY, "label": "菜品分类", "fieldtype": "Select", "insert_after": MARKER,

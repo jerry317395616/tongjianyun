@@ -87,6 +87,9 @@ def ensure_food_masters(_args=None):
     result = install_reference_foods()
     if result["review"]:
         frappe.logger("tongjianyun", allow_site=True).warning("内置食材待核对：%s", result["review"])
+    from tongjianyun.dish_guide_catalog import install_catalog
+
+    install_catalog()
 
 
 def _initial_item_group_root():

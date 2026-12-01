@@ -55,6 +55,7 @@ extend_doctype_class = {
     "BOM": ["tongjianyun.meal_portions.MealExecutionBOM"],
 }
 doc_events = {
+    "Company": {"on_update": "tongjianyun.dish_guide_catalog.on_company_created"},
     "Item": {
         "before_insert": [
             "tongjianyun.dish_library.validate_new_dish",
