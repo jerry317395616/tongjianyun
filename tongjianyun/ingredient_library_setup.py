@@ -11,7 +11,7 @@ from tongjianyun.dish_library import DEFAULT_DISH_GROUP
 from tongjianyun.food_group_catalog import create_food_groups
 from tongjianyun.food_nutrition import MISSING, STATUS
 from tongjianyun.food_reference_import import REFERENCE_FIELD, install_reference_foods
-from tongjianyun.ingredient_library import ALIASES, CLASSIFIED_GROUPS, LAYOUT, MARKER
+from tongjianyun.ingredient_library import ALIASES, CLASSIFIED_GROUPS, LAYOUT, MARKER, fill_missing_purchase_policies
 from tongjianyun.standard_recipe_setup import DISH_LAYOUT_FIELDS, DISH_OPTIONS, MODULE, _save_layout
 
 FIELDS = [
@@ -63,6 +63,7 @@ def install():
     _install_layout()
     ensure_food_masters()
     frappe.db.set_value("Item", {MARKER: 1, STATUS: ["is", "not set"]}, STATUS, MISSING, update_modified=False)
+    fill_missing_purchase_policies()
     install_navigation(MODULE, json.dumps(DISH_OPTIONS, ensure_ascii=False))
     frappe.clear_cache()
 
