@@ -1,0 +1,26 @@
+{
+ "doctype": "Page",
+ "name": "meal-menu-rules",
+ "page_name": "meal-menu-rules",
+ "title": "配餐推荐规则",
+ "module": "Tongjianyun",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "膳食管理员"
+  },
+  {
+   "role": "食谱编排员"
+  },
+  {
+   "role": "食谱审核员"
+  },
+  {
+   "role": "膳食保健员"
+  }
+ ]
+}

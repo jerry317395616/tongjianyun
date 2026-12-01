@@ -132,6 +132,7 @@ def calendar(week_name: str):
     meals = [dict(
         date=str(row.meal_date), slot=row.meal_type, menu=row.menu, headcount=row.planned_headcount,
         stopped=bool(row.get("service_suspended")), reason=row.get("suspension_reason"),
+        recommendation=row.get("custom_tjy_recommendation"),
     ) for row in rows]
     if week.docstatus == 0 and not week.meals:
         serving = scheduled_dates(week)
@@ -360,28 +361,36 @@ def save_meal(week_name: str, meal_date: str, meal_type: str, modified: str, bom
         for dish in rows:
             if dish.bom_no in changes:
                 dish.bom_no = resolve(week, meal_date, meal_type, dish.bom_no, changes[dish.bom_no])
-        values = planning._plan_values(week, frappe._dict(name=plan.custom_meal_source, po_items=rows),
-                                         day, meal_type, count)
         with planning._managed():
-            plan.set("po_items", values["po_items"])
-            plan.set("mr_items", [])
-            plan.custom_meal_title = values["custom_meal_title"]
-            plan.custom_meal_menu = values["custom_meal_menu"]
-            plan.custom_meal_headcount = 0 if stopped else count
-            plan.save(ignore_permissions=True)
-            row.update(dict(menu=plan.custom_meal_menu, excluded_count=excluded_count,
-                            planned_headcount=plan.custom_meal_headcount, adjustment_reason=adjustment_reason.strip(),
-                            service_suspended=cint(bool(stopped)), suspension_reason=reason.strip() if stopped else None))
-            snapshot = planning._json(week.population_snapshot)
-            snapshot["recipe_hashes"][plan.name] = planning._recipe_signature(plan)
-            week.population_snapshot = frappe.as_json(snapshot)
-            week.stock_reviewed = 0
-            week.procurement_snapshot = None
-            week.requirement_weight_basis = "待确认"
-            week.requirement_weight_snapshot = None
-            week.revision = cint(week.revision) + 1
+            _write_menu(week, row, plan, rows, day, meal_type, count, stopped)
+            row.update(dict(excluded_count=excluded_count, adjustment_reason=adjustment_reason.strip(),
+                            service_suspended=cint(bool(stopped)), suspension_reason=reason.strip() if stopped else None,
+                            custom_tjy_recommendation=None))
+            _invalidate_procurement(week)
             week.save()
         return {"name": week.name, "modified": str(week.modified)}
+
+
+def _write_menu(week, row, plan, rows, day, slot, count, stopped=False):
+    values = planning._plan_values(week, frappe._dict(name=plan.custom_meal_source, po_items=rows), day, slot, count)
+    plan.set("po_items", values["po_items"])
+    plan.set("mr_items", [])
+    plan.custom_meal_title = values["custom_meal_title"]
+    plan.custom_meal_menu = values["custom_meal_menu"]
+    plan.custom_meal_headcount = 0 if stopped else count
+    plan.save(ignore_permissions=True)
+    row.update(dict(menu=plan.custom_meal_menu, planned_headcount=plan.custom_meal_headcount))
+    snapshot = planning._json(week.population_snapshot)
+    snapshot["recipe_hashes"][plan.name] = planning._recipe_signature(plan)
+    week.population_snapshot = frappe.as_json(snapshot)
+
+
+def _invalidate_procurement(week):
+    week.stock_reviewed = 0
+    week.procurement_snapshot = None
+    week.requirement_weight_basis = "待确认"
+    week.requirement_weight_snapshot = None
+    week.revision = cint(week.revision) + 1
 
 
 def _dish_rows(week, plan, names):

@@ -16,8 +16,16 @@ def install_week_canteen():
                                   "module": "Tongjianyun"}]})
 
 
+def install_recommendation_source():
+    import frappe
+    meal_row = frappe.get_meta(WEEK).get_field("meals").options
+    create_custom_fields({meal_row: [{"fieldname": "custom_tjy_recommendation", "label": "配餐推荐规则版本",
+        "fieldtype": "Data", "read_only": 1, "no_copy": 1, "hidden": 1, "module": "Tongjianyun"}]})
+
+
 def install():
     install_week_canteen()
+    install_recommendation_source()
     saved_only = "eval:!doc.__islocal"
     create_custom_fields({WEEK: [
         {"fieldname": BASIC_TAB, "fieldtype": "Tab Break", "label": "基本信息",

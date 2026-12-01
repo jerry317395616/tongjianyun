@@ -1,0 +1,233 @@
+"""Permission-scoped menu rules and recommendations for the native weekly meal calendar."""
+from collections import defaultdict
+from datetime import timedelta
+
+import frappe
+from frappe.utils import cint, flt, getdate, today
+
+from tongjianyun import meal_planning as planning
+from tongjianyun import menu_recommendation_engine as engine
+from tongjianyun import weekly_menu_editor as editor
+from tongjianyun.canteen_ops.common import permission, require
+from tongjianyun.canteen_ops.service_calendar import scheduled_dates
+from tongjianyun.dish_library import _visible
+from tongjianyun.meal_portions import SOURCE
+from tongjianyun.standard_recipes import AGE, CATEGORY, DISH, MARKER, METHOD, NET_QTY, PUBLISHED, STATE
+
+RULE = "Tongjianyun Menu Recommendation Rule"
+MANAGE = {"System Manager", "膳食管理员", "膳食保健员"}
+ACCESS = MANAGE | {"食谱编排员", "食谱审核员"}
+ORIGIN = "custom_tjy_recommendation"
+
+
+def _access(company, age):
+    permission(not ACCESS.isdisjoint(frappe.get_roles()))
+    require(age in engine.AGES, "请选择有效的儿童年龄组。")
+    _visible("Company", company)
+
+
+def _manage():
+    return not MANAGE.isdisjoint(frappe.get_roles())
+
+
+def _document(company, age, lock=False):
+    name = "RULE-" + planning._digest([company, age])[:32]
+    if lock:
+        frappe.db.get_value("Company", company, "name", for_update=True)
+    if frappe.db.get_value(RULE, name, "name", for_update=lock):
+        return frappe.get_doc(RULE, name, for_update=lock)
+    return frappe.new_doc(RULE).update(dict(name=name, company=company, age_group=age, version_no=0))
+
+
+def _payload(doc):
+    active = frappe.parse_json(doc.active_config) if doc.active_config else None
+    draft = frappe.parse_json(doc.draft_config) if _manage() and doc.draft_config else None
+    return dict(active=active, config=draft or active or engine.default_rule(), version=cint(doc.version_no),
+                stamp="" if doc.is_new() else str(doc.modified), manage=_manage(), categories={s: list(parts) for s, parts in engine.STRUCTURE.items()})
+
+
+def _config(value):
+    try:
+        return engine.validate_rule(frappe.parse_json(value))
+    except (TypeError, ValueError) as err:
+        frappe.throw(str(err))
+
+
+@frappe.whitelist(methods=["GET"])
+def settings(company, age):
+    _access(company, age)
+    return _payload(_document(company, age))
+
+
+def _save_rule(doc, config, stamp, activate):
+    permission(_manage())
+    require(stamp == ("" if doc.is_new() else str(doc.modified)), "规则已被其他人修改，请刷新后再试。")
+    doc.draft_config = frappe.as_json(config)
+    if activate and config != (frappe.parse_json(doc.active_config) if doc.active_config else None):
+        doc.active_config = doc.draft_config
+        doc.version_no = cint(doc.version_no) + 1
+    if doc.is_new():
+        doc.insert(ignore_permissions=True, set_name=doc.name)
+    else:
+        doc.save(ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_rule(company, age, config, stamp="", activate=0):
+    _access(company, age)
+    permission(_manage())
+    doc = _document(company, age, lock=True)
+    _save_rule(doc, _config(config), stamp, cint(activate))
+    return _payload(doc)
+
+
+def _pool(company, age):
+    fields = ["name", "item", AGE, CATEGORY, METHOD]
+    recipes = frappe.get_list("BOM", filters={"company": company, MARKER: 1, STATE: PUBLISHED,
+        "docstatus": 1, "quantity": 1, "is_active": 1, SOURCE: ["is", "not set"]},
+        fields=fields, order_by="is_default desc, modified desc, name asc", limit_page_length=0)
+    recipes = [r for r in recipes if engine.canonical_age(r.get(AGE)) == engine.canonical_age(age)]
+    if not recipes:
+        return []
+    items = {r.name: r for r in frappe.get_list("Item", filters={"name": ["in", [r.item for r in recipes]],
+        DISH: 1, "disabled": 0, "is_purchase_item": 0, "has_variants": 0},
+        fields=["name", "item_name", *planning.SLOT_FIELDS.values()], limit_page_length=0)}
+    lines = frappe.get_all("BOM Item", filters={"parenttype": "BOM", "parentfield": "items",
+        "parent": ["in", [r.name for r in recipes]]}, fields=["parent", "item_code", "bom_no", "stock_qty", "conversion_factor", NET_QTY], order_by="idx")
+    codes = sorted({r.item_code for r in lines})
+    materials = {r.name: r for r in frappe.get_all("Item", filters={"name": ["in", codes], "disabled": 0},
+        fields=["name", "item_name", "item_group"])} if codes else {}
+    parents = dict(frappe.get_all("Item Group", fields=["name", "parent_item_group"], as_list=True))
+    by_bom = defaultdict(list)
+    for line in lines:
+        by_bom[line.parent].append(line)
+    choices = {}
+    for recipe in recipes:
+        item = items.get(recipe.item)
+        if not item or item.name in choices:
+            continue
+        rows = by_bom[recipe.name]
+        # Nested BOMs need a complete ingredient review before participating in this catalog.
+        if any(r.bom_no or r.item_code not in materials for r in rows):
+            continue
+        ingredients = []
+        for row in sorted(rows, key=lambda r: flt(r.get(NET_QTY)) * flt(r.conversion_factor) or flt(r.stock_qty), reverse=True):
+            food = materials[row.item_code]
+            group, ancestry = food.item_group, set()
+            while group and group not in ancestry:
+                ancestry.add(group)
+                group = parents.get(group)
+            ingredients.append((food.item_name, ancestry))
+        desc = engine.describe_recipe(item.item_name, recipe.get(METHOD), recipe.get(CATEGORY), ingredients)
+        if desc:
+            slots = [s for s, f in planning.SLOT_FIELDS.items() if item.get(f)] or list(planning.SLOTS)
+            choices[item.name] = dict(item=item.name, bom=recipe.name, label=item.item_name, category=recipe.get(CATEGORY),
+                                      slots=slots, parts=desc[0], protein=desc[1])
+    return list(choices.values())
+
+
+def _chosen_config(doc, config):
+    if config:
+        candidate = _config(config)
+        if _manage() or (doc.active_config and candidate == frappe.parse_json(doc.active_config)):
+            return candidate
+        permission(False, "请由膳食管理员先启用这组规则。")
+    require(doc.active_config, "本年龄组还没有启用配餐规则。")
+    return frappe.parse_json(doc.active_config)
+
+
+def _calendar(company, week):
+    if not week:
+        start = getdate(today())
+        start -= timedelta(days=start.weekday())
+        days = [str(start + timedelta(days=d)) for d in range(5)]
+        return days, set(days), {}, [], True
+    require(week.company == company, "周食谱须属于所选园所。")
+    days = list(map(str, planning._dates(week)))
+    current = {f"{r.meal_date}|{r.meal_type}": dict(menu=r.menu, stopped=r.service_suspended, source=r.get(ORIGIN))
+               for r in week.meals}
+    cautions = set()
+    canteen = week.get("custom_tjy_canteen")
+    if not canteen:
+        from tongjianyun.canteen_ops.task_menus import WeekMenus
+        monday = getdate(week.week_start)
+        index = WeekMenus(week.company, [monday])
+        owners = [s.name for s in index.sites if (m := index.match(s.name, monday)[0]) and m.name == week.name]
+        canteen = owners[0] if len(owners) == 1 else None
+    if canteen:
+        from tongjianyun.canteen_ops.outside_meals import external
+        require(not external(canteen), "园外供餐请登记供餐方提供的食谱。")
+        records = frappe.get_all("Tongjianyun Meal Diet Arrangement", filters={"company": company,
+            "canteen": canteen, "docstatus": 1, "from_date": ["<=", days[-1]], "to_date": [">=", days[0]]},
+            fields=["from_date", "to_date"])
+        cautions = {d for d in days if any(str(r.from_date) <= d <= str(r.to_date) for r in records)}
+    return days, set(map(str, scheduled_dates(week))), current, sorted(cautions), bool(canteen)
+
+
+def _trial(company, age, config, week, overrides):
+    days, serving, current, cautions, known_site = _calendar(company, week)
+    catalog_access = all(frappe.has_permission(dt, "read") for dt in ("BOM", "Item"))
+    pool = _pool(company, age) if catalog_access else []
+    choices = frappe.parse_json(overrides) if overrides else {}
+    require(isinstance(choices, dict) and len(choices) <= 300 and all(isinstance(v, str) for v in choices.values()), "换菜格式有误。")
+    try:
+        cells = engine.arrange(config, days, serving, current, pool, choices)
+    except ValueError as err:
+        frappe.throw(str(err))
+    return dict(days=days, cells=cells, special_days=cautions, candidates=len(pool), catalog_access=bool(catalog_access),
+                modified=str(week.modified) if week else "", known_site=known_site,
+                can_fill=bool(week and week.has_permission("write") and not week.get("review_pending")
+                              and set(frappe.get_roles()).intersection({"System Manager", "食谱编排员", "食谱审核员"})))
+
+
+@frappe.whitelist(methods=["POST"])
+def preview(company, age, config=None, week_name=None, overrides=None):
+    _access(company, age)
+    doc = _document(company, age)
+    week = _visible("Meal Planning Week", week_name) if week_name else None
+    if week:
+        require(week.docstatus == 0, "请选择草稿周食谱进行试排。")
+    return _trial(company, age, _chosen_config(doc, config), week, overrides)
+
+
+@frappe.whitelist(methods=["POST"])
+def apply(company, age, week_name, modified, version, selected, overrides=None, activate_config=None, stamp=""):
+    _access(company, age)
+    require(week_name, "请先选择要填入的周食谱。")
+    with editor._meal_lock(week_name):
+        week = editor._editable_week(week_name, lock=True)
+        require(week.company == company and not week.get("review_pending"), "请选择本园尚未送审的周食谱草稿。")
+        from tongjianyun.canteen_ops.menu_handoff import assignments
+        pair = assignments(week)
+        permission(not pair or frappe.session.user == pair[0], "请由本周指定的食谱编排人填入推荐。")
+        require(str(week.modified) == modified, "周食谱已更新，请重新试排。")
+        doc = _document(company, age, lock=True)
+        require(cint(version) == cint(doc.version_no), "规则版本已变动，请重新试排。")
+        if activate_config:
+            _save_rule(doc, _config(activate_config), stamp, True)
+        config = _chosen_config(doc, None)
+        trial = _trial(company, age, config, week, overrides)
+        requested = frappe.parse_json(selected)
+        require(isinstance(requested, dict) and 0 < len(requested) <= 25, "请选择可填入的餐次。")
+        ready = {c["key"]: [v["selected"]["bom"] for v in c["dishes"]] for c in trial["cells"] if c["status"] == "可填入"}
+        require(all(key in ready and boms == ready[key] for key, boms in requested.items()),
+                "候选配方或餐次内容已变动，请重新试排。")
+        if not week.meals:
+            editor._initialize_week(week, scheduled_dates(week))
+        source = f"{age} · V{doc.version_no}"
+        with planning._managed():
+            for key, boms in requested.items():
+                day, slot = key.split("|")
+                row = editor._meal(week, day, slot)
+                plan = planning._bound_plan(week, row)
+                plan.check_permission("read")
+                require(not plan.docstatus and not plan.po_items and not row.menu and not row.service_suspended,
+                        "餐次已有编排或停供，请重新试排。")
+                count = cint(row.base_student_count) - cint(row.excluded_count)
+                require(count > 0, "请先核对该餐的在园人数。")
+                rows = editor._dish_rows(week, plan, boms)
+                editor._write_menu(week, row, plan, rows, getdate(day), slot, count)
+                row.set(ORIGIN, source)
+            editor._invalidate_procurement(week)
+            week.save()
+        return dict(count=len(requested), week=week.name, version=doc.version_no)

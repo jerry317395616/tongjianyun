@@ -186,9 +186,12 @@
 		const period = `${dateLabel(start, true)} – ${dateLabel(end, start.slice(0, 4) !== end.slice(0, 4))}`;
 		$("<div>", { class: "tgy-week-period" }).text(frm.doc.company || "供餐周历").appendTo($heading);
 		$("<h3>", { class: "tgy-week-title" }).text(period).appendTo($heading);
-		if (canEdit && !initialized) {
+		if (canEdit && !frm.doc.review_pending) {
 			const $actions = $("<div>", { class: "tgy-week-actions" }).appendTo($headBand);
-			button($actions, "复制上周", () => copyPreviousWeek(frm));
+			button($actions, "按规则推荐", () => {
+                if (canAct(frm)) frappe.set_route("meal-menu-rules", frm.doc.name);
+            });
+            if (!initialized) button($actions, "复制上周", () => copyPreviousWeek(frm));
 		}
 		if (initialized) {
 			const $progress = $("<div>", { class: "tgy-week-progress" }).appendTo($headBand);
@@ -234,7 +237,8 @@
 					for (const dish of names.slice(0, 3)) {
 						$("<span>", { class: "tgy-meal-name" }).text(dish).appendTo($card);
 					}
-					const rest = names.length > 3 ? `另有 ${names.length - 3} 道 · ` : "";
+					if (meal.recommendation) $("<small>", { class: "tgy-meal-note" }).text("规则推荐 · " + meal.recommendation).appendTo($card);
+                    const rest = names.length > 3 ? `另有 ${names.length - 3} 道 · ` : "";
 					$("<span>", { class: "tgy-meal-note" }).text(`${rest}${meal.headcount} 人`).appendTo($card);
 				} else {
 					const text = state === "pending" && canEdit ? "+ 添加菜品" : label;

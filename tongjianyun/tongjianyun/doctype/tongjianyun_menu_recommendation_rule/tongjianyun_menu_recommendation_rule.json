@@ -1,0 +1,54 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Menu Recommendation Rule",
+ "module": "Tongjianyun",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "track_changes": 1,
+ "field_order": [
+  "company",
+  "age_group",
+  "draft_config",
+  "active_config",
+  "version_no"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "园所",
+   "fieldtype": "Link",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "age_group",
+   "label": "适用年龄",
+   "fieldtype": "Data",
+   "read_only": 1
+  },
+  {
+   "fieldname": "draft_config",
+   "label": "规则草稿",
+   "fieldtype": "Long Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "active_config",
+   "label": "已启用规则",
+   "fieldtype": "Long Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "version_no",
+   "label": "启用版本",
+   "fieldtype": "Int",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}
