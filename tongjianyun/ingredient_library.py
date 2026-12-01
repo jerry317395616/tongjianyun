@@ -8,10 +8,12 @@ import frappe
 from erpnext.stock.doctype.item.item import get_uom_conv_factor
 
 from tongjianyun.food_group_catalog import available_catalog_leaves
+from tongjianyun.meal_procurement import POLICY_PURCHASE
 from tongjianyun.standard_recipes import DISH, MARKER as RECIPE
 
 MARKER = "custom_tjy_standard_ingredient"
 ALIASES = "custom_tjy_ingredient_aliases"
+PROCUREMENT_POLICY = "custom_meal_procurement_policy"
 LAYOUT = "标准食材档案"
 LIBRARY = "标准食材库"
 INGREDIENT_GROUPS = (
@@ -73,6 +75,8 @@ def validate_ingredient(doc, method=None):
         return
     if doc.get(DISH) or doc.is_fixed_asset:
         frappe.throw("标准食材须使用独立的食材物料。")
+    if not doc.get(PROCUREMENT_POLICY):
+        doc.set(PROCUREMENT_POLICY, POLICY_PURCHASE)
     if doc.is_new():
         name = (doc.item_name or "").strip()
         if not name or name == (doc.item_code or "").strip():
@@ -86,6 +90,15 @@ def validate_ingredient(doc, method=None):
     doc.set(ALIASES, "\n".join(aliases.values()))
 
 
+def fill_missing_purchase_policies(names=None):
+    filters = {MARKER: 1, PROCUREMENT_POLICY: ["is", "not set"]}
+    if names is not None:
+        if not names:
+            return
+        filters["name"] = ["in", names]
+    frappe.db.set_value("Item", filters, PROCUREMENT_POLICY, POLICY_PURCHASE, update_modified=False)
+
+
 def enroll_items(codes):
     if not codes:
         return 0
@@ -95,6 +108,7 @@ def enroll_items(codes):
     }, pluck="name")
     if names:
         frappe.db.set_value("Item", {"name": ["in", names], MARKER: 0}, MARKER, 1, update_modified=False)
+        fill_missing_purchase_policies(names)
     return len(names)
 
 

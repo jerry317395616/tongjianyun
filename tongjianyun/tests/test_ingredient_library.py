@@ -14,6 +14,7 @@ class IngredientLibraryTests(unittest.TestCase):
         standard_recipes.DISH = "dish"
         standard_recipes.MARKER = "recipe"
         self.frappe = ModuleType("frappe")
+        self.frappe._ = lambda message: message
         self.frappe.whitelist = lambda **kwargs: lambda fn: fn
         self.frappe.validate_and_sanitize_search_inputs = lambda fn: fn
         self.frappe.has_permission = Mock()
@@ -88,6 +89,28 @@ class IngredientLibraryTests(unittest.TestCase):
             doc.item_group = group
             with self.subTest(group=group), self.assertRaises(ValueError):
                 library.validate_ingredient(doc)
+
+    def test_only_standard_ingredients_default_to_purchase_and_explicit_policies_survive(self):
+        library = self.library
+        for standard, policy, expected in (
+            (1, None, "采购"), (1, "", "采购"), (1, "厨房用水", "厨房用水"), (0, None, None),
+        ):
+            with self.subTest(standard=standard, policy=policy):
+                fields = {library.MARKER: standard, library.PROCUREMENT_POLICY: policy}
+                doc = SimpleNamespace(get=fields.get, set=fields.__setitem__, item_name="大米",
+                                      is_fixed_asset=False, is_new=lambda: True, item_code="RICE", item_group="粮油及主食")
+                library.validate_ingredient(doc)
+                self.assertEqual(fields[library.PROCUREMENT_POLICY], expected)
+
+    def test_recipe_enrollment_fills_only_missing_policies_for_enrolled_items(self):
+        library = self.library
+        self.frappe.get_all = Mock(return_value=["RICE"])
+        self.frappe.db = Mock()
+        self.assertEqual(library.enroll_items(["RICE"]), 1)
+        self.frappe.db.set_value.assert_called_with(
+            "Item", {library.MARKER: 1, library.PROCUREMENT_POLICY: ["is", "not set"],
+                     "name": ["in", ["RICE"]]}, library.PROCUREMENT_POLICY, "采购", update_modified=False,
+        )
 
     def test_catalog_is_site_scoped_and_recipe_sample_remains_available_only_for_recipes(self):
         library = self.library
