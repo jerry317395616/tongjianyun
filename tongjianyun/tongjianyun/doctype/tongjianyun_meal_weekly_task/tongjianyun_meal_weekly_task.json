@@ -118,6 +118,14 @@
    "report": 1,
    "export": 1,
    "print": 1
+  },
+  {
+   "role": "食谱编排员",
+   "read": 1
+  },
+  {
+   "role": "食谱审核员",
+   "read": 1
   }
  ],
  "is_submittable": 1,
@@ -194,7 +202,7 @@
    "fieldtype": "Select",
    "reqd": 1,
    "in_list_view": 1,
-   "options": "食谱审核\n准备采购\n逐餐供餐与日结\n周核销"
+   "options": "编排周食谱\n食谱审核\n准备采购\n逐餐供餐与日结\n周核销\n供餐方菜单公示\n到园成品交接"
   },
   {
    "fieldname": "due_date",

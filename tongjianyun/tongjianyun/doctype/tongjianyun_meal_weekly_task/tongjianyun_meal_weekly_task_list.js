@@ -4,10 +4,13 @@
 	const settings = frappe.listview_settings[type] ||= {};
 	const previous = settings.refresh;
 	const stages = [
+		["编排周食谱", "edit", "编排菜品并送审", "menu"],
 		["食谱审核", "book-open", "核对本周菜单", "menu"],
 		["准备采购", "shopping-cart", "跟进食材需求", "buy"],
 		["逐餐供餐与日结", "calendar-days", "查看每日供餐记录", "serve"],
-		["周核销", "clipboard-check", "复核一周厨房收支", "close"]
+		["周核销", "clipboard-check", "复核一周厨房收支", "close"],
+		["供餐方菜单公示", "book-open", "登记园外菜单", "menu"],
+		["到园成品交接", "clipboard-check", "核对到园餐次", "serve"]
 	];
 	settings.add_fields = [...new Set([...(settings.add_fields || []), "week_start", "task_kind", "assigned_to", "due_date", "canteen"])];
 	const css = "/assets/tongjianyun/css/weekly_tasks.css";
@@ -83,7 +86,7 @@
 		const period = weekDate ? "供餐周 · " + weekDate + " 至 " + frappe.datetime.add_days(weekDate, 6) : "今日 · " + today;
 		$("<div>", {class:"twt-period"}).append(frappe.utils.icon("calendar-days", "sm"), document.createTextNode(period)).appendTo(banner);
 		$("<h2>").text("每周膳食任务").appendTo(banner);
-		$("<p>").text("从食谱审核到周核销，按环节查找任务，打开记录即可办理。").appendTo(banner);
+		$("<p>").text("园内供餐从编排食谱开始，园外供餐从登记供餐方菜单开始。").appendTo(banner);
 
 		const stagesBar = $("<div>", {class:"twt-stages", role:"group", "aria-label":"按办理环节筛选"}).appendTo(head);
 		for (const [name, icon, note, tone] of stages) {

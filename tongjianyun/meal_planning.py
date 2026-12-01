@@ -149,6 +149,8 @@ def _title(doc):
 
 
 def validate_week(doc):
+	from tongjianyun.canteen_ops.menu_handoff import guard_save
+	guard_save(doc)
 	old = doc.get_doc_before_save()
 	if old and doc.owner != old.owner:
 		frappe.throw(_("周食谱经办人不能更换；请保留原创建人和审核记录。"), frappe.PermissionError)
@@ -679,6 +681,8 @@ def submit_week(doc):
 	from tongjianyun.meal_stock_claims import lock_claim_scope
 
 	lock_claim_scope(doc.company)
+	from tongjianyun.canteen_ops.menu_handoff import guard_submit
+	guard_submit(doc)
 	original_owner = frappe.db.get_value("Meal Planning Week", doc.name, "owner", for_update=True)
 	if not original_owner or doc.owner != original_owner:
 		frappe.throw(_("周食谱经办人与原始创建记录不一致，不能审核。"), frappe.PermissionError)

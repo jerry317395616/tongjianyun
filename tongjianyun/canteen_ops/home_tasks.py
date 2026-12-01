@@ -68,6 +68,8 @@ def scoped_weeks(site):
             "kitchen_warehouse",
             "week_start",
             "stock_reviewed",
+            "review_pending",
+            "review_return_note",
             "docstatus",
             "owner",
             "material_request",

@@ -12,7 +12,10 @@ KINDS = ("食谱审核", "准备采购", "逐餐供餐与日结", "周核销")
 DAY = timedelta(days=1)
 
 
-def build_weeks(start, end, holidays):
+OUTSIDE = ("供餐方菜单公示", "到园成品交接")
+
+
+def build_weeks(start, end, holidays, *, separate=False, external=False):
     start, end = getdate(start), getdate(end)
     groups = {}
     for offset in range((end - start).days + 1):
@@ -28,7 +31,10 @@ def build_weeks(start, end, holidays):
         prep = max(prep, start)
         if prep.weekday() >= 5 or prep in holidays:
             prep = days[0]
-        weeks[monday] = {"days": days, "due": dict(zip(KINDS, (prep, prep, days[-1], days[-1]), strict=True))}
+        due = dict(zip(KINDS, (prep, prep, days[-1], days[-1]), strict=True))
+        if separate:
+            due = dict(zip(OUTSIDE, (prep, days[-1]), strict=True)) if external else {"编排周食谱": prep, **due}
+        weeks[monday] = {"days": days, "due": due}
     return weeks
 
 
@@ -47,10 +53,24 @@ def term_weeks(term):
         holidays = json.loads(term.service_holidays_snapshot)
     else:
         holidays = holidays_for(term.company, term.get("service_holiday_list"), term.from_date, term.to_date)
-    return build_weeks(term.from_date, term.to_date, {getdate(day) for day in holidays})
+    from tongjianyun.canteen_ops.outside_meals import external
+    return build_weeks(term.from_date, term.to_date, {getdate(day) for day in holidays},
+                       separate=term.get("separate_week_tasks"), external=external(term.canteen))
+
+
+def validate_week_owners(term):
+    from tongjianyun.canteen_ops.common import WEEK, require
+    from tongjianyun.canteen_ops.outside_meals import external
+    if not external(term.canteen):
+        require(term.menu_reviewer and term.menu_reviewer != term.responsible_user, "园内供餐请选择一位与项目负责人不同的食谱审核人。")
+        for user, action in ((term.responsible_user, "write"), (term.menu_reviewer, "submit")):
+            require(frappe.db.get_value("User", user, "enabled") and frappe.has_permission(WEEK, action, user=user),
+                    "编排人需要周食谱编辑权限，审核人需要周食谱提交权限，两个账号均须启用。")
 
 
 def freeze_calendar(term, method=None):
+    validate_week_owners(term)
+    term.separate_week_tasks = 1
     holidays = holidays_for(term.company, term.service_holiday_list, term.from_date, term.to_date)
     term.service_holidays_snapshot = json.dumps(sorted(map(str, holidays)))
     if not term_weeks(term):
@@ -58,12 +78,16 @@ def freeze_calendar(term, method=None):
 
 
 @frappe.whitelist(methods=["GET"])
-def preview(company, from_date, to_date, holiday_list=None):
+def preview(company, from_date, to_date, holiday_list=None, canteen=None):
     permission(frappe.has_permission(TERM, "read") or frappe.has_permission(TERM, "create"))
     linked("Company", company)
     dates(from_date, to_date)
     holidays = holidays_for(company, holiday_list, from_date, to_date)
-    weeks = build_weeks(from_date, to_date, {getdate(day) for day in holidays})
+    from tongjianyun.canteen_ops.common import CANTEEN, require
+    site = linked(CANTEEN, canteen) if canteen else None
+    require(not site or site.company == company, "请核对园所和食堂。")
+    weeks = build_weeks(from_date, to_date, {getdate(day) for day in holidays}, separate=True,
+                        external=bool(site and site.service_mode == "园外供餐"))
     return {"weeks": [{"monday": monday, "first": data["days"][0], "last": data["days"][-1],
                        "steps": [{"kind": k, "due": due} for k, due in data["due"].items()]}
                       for monday, data in weeks.items()]}

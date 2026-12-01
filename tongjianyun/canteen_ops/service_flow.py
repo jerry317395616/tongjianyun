@@ -159,8 +159,14 @@ def weekly_stages(site, monday, rows):
         out.append(stage(title, role, text, rows, *types, status=status))
     external = site.service_mode == "园外供餐"
     add("学期安排与本周任务", "园方负责人 · 各任务负责人", "核对供餐日历，打开任务查看负责人、期限和办理依据。", c.TERM, c.TASK)
-    add("确认菜单与公示", "食谱经办 · 食谱审核员", "核对餐次、人数及停餐安排，审核后公示。" if not external else "核对供餐方本周菜单，按公示餐次办理交接。", c.WEEK, ops.PUBLIC)
     menu = frappe.get_doc(c.WEEK, rows[c.WEEK][0].name) if rows[c.WEEK] else None
+    if not external:
+        add("编排周食谱", "编排责任人", "确定餐次、菜品和人数，核对采购需求后送审。", c.WEEK,
+            status="已完成编排" if menu and menu.docstatus == 1 else "已送审" if menu and menu.review_pending else
+                   "退回待修改" if menu and menu.review_return_note else "继续编排" if menu else "待创建食谱")
+    add("登记并公示供餐方菜单" if external else "审核食谱与公示", "供餐经办" if external else "食谱审核员",
+        "核对供餐方菜单，按公示餐次办理交接。" if external else "按送审记录核对菜单，审核通过后办理公示。", ops.PUBLIC if external else c.WEEK,
+        *(() if external else (ops.PUBLIC,)))
     if external:
         pubs = [r for r in rows[ops.PUBLIC] if r.docstatus == 1]
         status = "待核对供餐菜单"

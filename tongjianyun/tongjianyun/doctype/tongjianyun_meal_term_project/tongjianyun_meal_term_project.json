@@ -125,6 +125,8 @@
   "basics",
   "company",
   "responsible_user",
+  "menu_reviewer",
+  "separate_week_tasks",
   "term_dates_column",
   "canteen",
   "target_group",
@@ -176,6 +178,22 @@
    "fieldtype": "Link",
    "reqd": 1,
    "options": "User"
+  },
+  {
+   "fieldname": "menu_reviewer",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "园内食谱审核人",
+   "description": "园内供餐由项目负责人编排，另选一名有食谱提交权限的用户审核。"
+  },
+  {
+   "fieldname": "separate_week_tasks",
+   "fieldtype": "Check",
+   "label": "分岗周任务",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0"
   },
   {
    "fieldname": "term_dates_column",

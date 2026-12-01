@@ -52,6 +52,19 @@
 		return button;
 	}
 
+    async function showHandoff(frm) {
+        const name = frm.doc.name;
+        const {message:s} = await frappe.call({method:"tongjianyun.canteen_ops.menu_handoff.get_handoff", type:"GET", args:{name}});
+        if (!s || frm.doc.name !== name || frm.doc.docstatus !== 0) return;
+        const hint = s.pending ? "已送审，等待 " + s.reviewer + " 审核。" : s.note ? "请修改后重新送审。退回原因：" + s.note : "编排完成并核对库存后，由 " + s.planner + " 送审。";
+        frm.set_intro(escape(hint), s.pending ? "blue" : "orange");
+        const method = "tongjianyun.canteen_ops.menu_handoff.handoff";
+        if (s.can_send) actionButton(frm, "送交食谱审核", method, () => ({name, modified:frm.doc.modified, action:"send"}), () => frm.reload_doc());
+        if (s.can_review) frm.add_custom_button("退回编排", () => frappe.prompt(
+            {fieldname:"reason",fieldtype:"Small Text",label:"退回原因",reqd:1},
+            ({reason}) => runAction(frm, null, method, {name, modified:frm.doc.modified, action:"return", reason}, () => frm.reload_doc()), "退回编排", "确认退回"));
+    }
+
 	async function openProcurementPreview(frm, preview) {
 		if (!preview || preview.week_name !== frm.doc.name) return;
 		const wrapper = frm.fields_dict.procurement_html?.$wrapper;
@@ -286,6 +299,7 @@
 			frm.set_intro(__("供餐人数来自教育管理的在园学生名册，属于计划人数。请核对各餐停餐调整，再预览采购需求并核对账面库存。"), "blue");
 			frm.$intro_message?.addClass("tgy-basic-intro");
 			if (frm.is_new()) return;
+			if (!frm.doc.docstatus) showHandoff(frm);
 			if (editable(frm) && !(frm.doc.meals || []).length) {
 				actionButton(frm, "从上一周编排", "tongjianyun.meal_planning.initialize_week",
 					() => ({ name: frm.doc.name }), async () => { await frm.reload_doc(); });

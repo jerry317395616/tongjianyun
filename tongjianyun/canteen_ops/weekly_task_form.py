@@ -52,8 +52,8 @@ def _procurement(task, week):
                                       ["name", "docstatus"], as_dict=True)
         if request and request.docstatus != 2:
             if not _readable("Material Request", request.name):
-                return {"status": "已关联采购申请", "request": None}
-            return {"status": "申请已提交" if request.docstatus else "申请草稿", "request": request.name}
+                return {"status": "申请已提交" if request.docstatus else "待采购审核", "request": None}
+            return {"status": "申请已提交" if request.docstatus else "待采购审核", "request": request.name}
     return {"status": "无需采购" if _covered_by_stock(week.procurement_snapshot) else "待生成申请"}
 
 
@@ -65,12 +65,16 @@ def get_context(task):
     from tongjianyun.canteen_ops import outside_meals
     if outside_meals.external(doc.canteen):
         pub, expected, accepted = outside_meals.evidence(doc.company, doc.canteen, monday=getdate(doc.week_start))
-        return {"external": True, "menu": {"state": "outside"}, "publication": pub.name if pub and pub.has_permission("read") else None,
+        return {"external": True, "separate":bool(frappe.db.get_value(TERM,doc.term_project,"separate_week_tasks")), "menu": {"state": "outside"}, "publication": pub.name if pub and pub.has_permission("read") else None,
                 "published":bool(pub), "can_publish":frappe.has_permission(outside_meals.PUBLIC,"create"),
                 "total":len(expected), "accepted":len(expected & accepted), "canteen_title":site_name,
                 "term_title":term.project_title if term else None}
     menu = _menu_context(doc)
     result = {"menu": menu, "canteen_title": site_name, "term_title": term.project_title if term else None}
+    result["separate"] = bool(frappe.db.get_value(TERM, doc.term_project, "separate_week_tasks"))
+    if menu["state"] == "linked" and result["separate"]:
+        from tongjianyun.canteen_ops.menu_handoff import context
+        result["handoff"] = context(frappe.get_doc(WEEK, menu["menu"]))
     if doc.task_kind == "逐餐供餐与日结":
         result["service"] = _service_days(doc, term, menu)
     elif menu["state"] == "linked" and doc.task_kind in ("准备采购", "周核销"):
