@@ -146,6 +146,34 @@ class WorkQueue:
         )
 
 
+def purchasing_setup_tasks(q, site):
+    scope = {"company": site.company, "canteen": site.name, "docstatus": 0}
+    for dt, filters, fields in (
+        (common.POLICY, {"to_date": (">=", q.today)}, ["policy_name", "from_date", "to_date"]),
+        (common.DISPATCH, {}, ["material_request", "needed_by"]),
+    ):
+        can_submit = frappe.has_permission(dt, "submit")
+        if not can_submit:
+            filters["owner"] = q.user
+        drafts = visible(dt, {**scope, **filters}, ["name", "owner", *fields])
+        for row in drafts:
+            review = can_submit and frappe.has_permission(dt, "submit", doc=row.name)
+            if not review and row.owner != q.user:
+                continue
+            if dt == common.POLICY:
+                title = "审核食堂采购与结算规则" if review else "食堂采购规则待审核"
+                label = "审核规则" if review else "查看规则"
+                date = row.from_date
+                detail = f"{row.policy_name} · {date} 至 {row.to_date}"
+            else:
+                title = "审核采购申请下发单" if review else "采购申请待审核下发"
+                label = "审核下发" if review else "查看下发单"
+                date = row.needed_by
+                detail = f"采购申请 {row.material_request} · 提交后交给采购经办人"
+            q.add((dt, row.name), title, form(dt, row.name, label), group="buying",
+                  waiting=not review, detail=detail, date=date, priority=12)
+
+
 def buying_tasks(q, site, weeks):
     names = [w.name for w in weeks if w.docstatus == 1]
     if not names:

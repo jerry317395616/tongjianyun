@@ -140,6 +140,7 @@ def personal_work(site, today, meals):
     q = home_tasks.WorkQueue(today)
     scope = {"company": site.company, "canteen": site.name}
     weeks = home_tasks.scoped_weeks(site)
+    home_tasks.purchasing_setup_tasks(q, site)
     home_tasks.buying_tasks(q, site, weeks)
     home_tasks.stock_tasks(q, site, weeks)
     home_tasks.receipt_tasks(q, site)
