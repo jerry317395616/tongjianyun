@@ -53,13 +53,20 @@
 	}
 
     async function showHandoff(frm) {
-        const name = frm.doc.name;
+        const {name, modified} = frm.doc;
         const {message:s} = await frappe.call({method:"tongjianyun.canteen_ops.menu_handoff.get_handoff", type:"GET", args:{name}});
-        if (!s || frm.doc.name !== name || frm.doc.docstatus !== 0) return;
+        if (frm.doc.name !== name || frm.doc.modified !== modified || frm.doc.docstatus !== 0 || frm.is_dirty()) return;
+        frm.__tjy_handoff = {name, modified, state:s};
+        if (!s) return;
         const hint = s.pending ? "已送审，等待 " + s.reviewer + " 审核。" : s.note ? "请修改后重新送审。退回原因：" + s.note : "编排完成并核对库存后，由 " + s.planner + " 送审。";
         frm.set_intro(escape(hint), s.pending ? "blue" : "orange");
         const method = "tongjianyun.canteen_ops.menu_handoff.handoff";
-        if (s.can_send) actionButton(frm, "送交食谱审核", method, () => ({name, modified:frm.doc.modified, action:"send"}), () => frm.reload_doc());
+        if (s.can_send) {
+            frm.page.set_primary_action("送交食谱审核", () => runAction(frm, null, method,
+                {name, modified, action:"send"}, () => frm.reload_doc()), "check");
+        } else if (!s.can_review && frm.toolbar.get_action_status() === "Submit") {
+            frm.page.clear_primary_action();
+        }
         if (s.can_review) frm.add_custom_button("退回编排", () => frappe.prompt(
             {fieldname:"reason",fieldtype:"Small Text",label:"退回原因",reqd:1},
             ({reason}) => runAction(frm, null, method, {name, modified:frm.doc.modified, action:"return", reason}, () => frm.reload_doc()), "退回编排", "确认退回"));

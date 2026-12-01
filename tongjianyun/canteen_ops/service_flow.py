@@ -164,9 +164,9 @@ def weekly_stages(site, monday, rows):
         add("编排周食谱", "编排责任人", "确定餐次、菜品和人数，核对采购需求后送审。", c.WEEK,
             status="已完成编排" if menu and menu.docstatus == 1 else "已送审" if menu and menu.review_pending else
                    "退回待修改" if menu and menu.review_return_note else "继续编排" if menu else "待创建食谱")
-    add("登记并公示供餐方菜单" if external else "审核食谱与公示", "供餐经办" if external else "食谱审核员",
-        "核对供餐方菜单，按公示餐次办理交接。" if external else "按送审记录核对菜单，审核通过后办理公示。", ops.PUBLIC if external else c.WEEK,
-        *(() if external else (ops.PUBLIC,)))
+        add("审核食谱与公示", "食谱审核员", "核对送审菜单，审核通过后办理公示。", c.WEEK, ops.PUBLIC)
+    else:
+        add("登记并公示供餐方菜单", "供餐经办", "核对供餐方菜单，按公示餐次办理交接。", ops.PUBLIC)
     if external:
         pubs = [r for r in rows[ops.PUBLIC] if r.docstatus == 1]
         status = "待核对供餐菜单"

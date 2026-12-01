@@ -54,6 +54,9 @@ def _procurement(task, week):
             if not _readable("Material Request", request.name):
                 return {"status": "申请已提交" if request.docstatus else "待采购审核", "request": None}
             return {"status": "申请已提交" if request.docstatus else "待采购审核", "request": request.name}
+    from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates
+    if confirmed_suspension_dates(week):
+        return {"status":"无需采购"}
     return {"status": "无需采购" if _covered_by_stock(week.procurement_snapshot) else "待生成申请"}
 
 
@@ -72,7 +75,7 @@ def get_context(task):
     menu = _menu_context(doc)
     result = {"menu": menu, "canteen_title": site_name, "term_title": term.project_title if term else None}
     result["separate"] = bool(frappe.db.get_value(TERM, doc.term_project, "separate_week_tasks"))
-    if menu["state"] == "linked" and result["separate"]:
+    if menu["state"] == "linked" and result["separate"] and not menu["docstatus"]:
         from tongjianyun.canteen_ops.menu_handoff import context
         result["handoff"] = context(frappe.get_doc(WEEK, menu["menu"]))
     if doc.task_kind == "逐餐供餐与日结":
