@@ -37,7 +37,8 @@
 .twt-period, .twt-list-title, .twt-shortcuts, .twt-actions, .twt-context, .twt-source, .twt-empty-actions {
 	display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
-.twt-period { font-variant-numeric: tabular-nums; }
+.twt-banner .twt-period { display: inline-flex; width: fit-content; justify-content: flex-start; font-variant-numeric: tabular-nums; }
+.twt-list-page .tjy-view-choices[aria-label="按任务筛选"] .tjy-view-choice:not([value=""]) { display: none; }
 .twt-list-head svg, .twt-empty-icon svg { --icon-stroke: currentColor; }
 .twt-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0 18px; }
 .twt-stage, .twt-shortcut, .twt-action {

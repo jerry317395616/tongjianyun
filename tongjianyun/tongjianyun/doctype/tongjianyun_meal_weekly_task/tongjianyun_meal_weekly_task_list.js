@@ -32,8 +32,14 @@
 			btn.prop("disabled", true);
 			const key = btn.attr("data-filter-key");
 			try {
-				if (filters.length) await list.filter_area.remove(field);
-				if (!active) await list.filter_area.add([[type, field, "=", value]], false);
+				const control = list.page.fields_dict[field];
+				const toolbarFilter = list.filter_area.get_standard_filters().some(f => f[0] === type && f[1] === field);
+				if (control && toolbarFilter) {
+					await control.set_value(active ? "" : value);
+				} else {
+					if (filters.length) await list.filter_area.remove(field);
+					if (!active) await list.filter_area.add([[type, field, "=", value]], false);
+				}
 				list.start = 0;
 				await list.refresh();
 				if (!document.activeElement || document.activeElement === document.body) {
