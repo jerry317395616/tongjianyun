@@ -151,20 +151,56 @@
 			});
 		}
 	});
+	const rfq = "Request for Quotation";
+
+	function showInquiries(rows) {
+		if (rows.length === 1) return open(rfq, rows[0].name);
+		const choices = rows.map(row => ({
+			value: row.name, label: row.name + (row.docstatus ? " · 已提交" : " · 草稿")
+		}));
+		dialog("本次采购的询价单", [option("inquiry", "询价单", "Select", choices, rows[0].name)],
+			({ inquiry }) => open(rfq, inquiry));
+	}
+
+	async function startInquiry(frm, separate = false) {
+		if (frm.tjyStartingInquiry) return;
+		const name = frm.doc.name;
+		frm.tjyStartingInquiry = true;
+		try {
+			if (!separate) {
+				const existing = await api("ui.dispatch_quotations", { name }, "GET");
+				if (f.get_route().at(-1) !== name) return;
+				if (existing.length) return showInquiries(existing);
+				if (!allowed(rfq)) return f.msgprint("当前没有可查看的询价单。");
+			}
+			const result = await f.call({
+				method: "erpnext.stock.doctype.material_request.mapper.make_request_for_quotation",
+				args: { source_name: frm.doc.material_request }, freeze: true
+			});
+			if (f.get_route().at(-1) !== name) return;
+			if (!result.message?.items?.length) return f.msgprint("这张采购申请已没有剩余的待订货明细。");
+			const [draft] = f.model.sync(result.message);
+			return open(rfq, draft.name);
+		} finally {
+			frm.tjyStartingInquiry = false;
+		}
+	}
+
 	f.ui.form.on(dispatch, {
 		setup: setSiteQuery,
-		refresh(frm) {
+		async refresh(frm) {
 			if (frm.doc.docstatus !== 1) return;
 			frm.add_custom_button("查看采购申请", () => open("Material Request", frm.doc.material_request));
-			if (!allowed("Request for Quotation")) return;
-			frm.add_custom_button("生成食材询价单", async () => {
-				const result = await f.call({
-					method: "erpnext.stock.doctype.material_request.mapper.make_request_for_quotation",
-					args: { source_name: frm.doc.material_request }
-				});
-				f.model.sync(result.message);
-				open("Request for Quotation", result.message.name);
-			});
+			if (!f.model.can_read(rfq)) return;
+			const name = frm.doc.name;
+			const rows = await api("ui.dispatch_quotations", { name }, "GET");
+			if (f.get_route().at(-1) !== name) return;
+			if (rows.length) {
+				frm.add_custom_button("查看食材询价单", () => startInquiry(frm));
+				if (allowed(rfq)) frm.add_custom_button("另建询价单", () => startInquiry(frm, true), "询价操作");
+			} else if (allowed(rfq)) {
+				frm.add_custom_button("生成食材询价单", () => startInquiry(frm));
+			}
 		}
 	});
 	f.ui.form.on("Request for Quotation", {

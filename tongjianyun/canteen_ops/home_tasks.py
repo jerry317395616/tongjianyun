@@ -207,6 +207,34 @@ def buying_tasks(q, site, weeks):
                 detail=f"{row.name} · {len(items)} 行采购明细",
                 context={"title": "申请明细预览", "rows": items[:4]},
             )
+    from tongjianyun.canteen_ops import purchasing
+
+    dispatches = visible(common.DISPATCH, {"canteen": site.name, "company": site.company, "docstatus": 1},
+                         ["material_request"])
+    requests = {row.material_request for row in dispatches if row.material_request}
+    inquiries = purchasing.request_quotations(site.company, requests)
+    for row in inquiries:
+        if row.docstatus:
+            continue
+        can_submit = frappe.has_permission(purchasing.RFQ, "submit", doc=row.name)
+        if can_submit or row.owner == q.user:
+            q.add(
+                (purchasing.RFQ, row.name), "审核食材询价单" if can_submit else "食材询价待审核",
+                form(purchasing.RFQ, row.name, "审核询价单" if can_submit else "查看询价单"),
+                group="buying", waiting=not can_submit, date=row.transaction_date, priority=11,
+                detail=f"{row.name} · 核对采购明细和询价供应商",
+            )
+    submitted_inquiries = [row.name for row in inquiries if row.docstatus == 1]
+    if submitted_inquiries and frappe.has_permission(purchasing.QUOTE, "submit"):
+        parents = purchasing.native_parents("Supplier Quotation Item", "request_for_quotation", submitted_inquiries,
+                                            purchasing.QUOTE)
+        for row in visible(purchasing.QUOTE, {"company": site.company, "docstatus": 0, "name": ("in", parents)},
+                           ["name", "supplier", "transaction_date"]) if parents else []:
+            if frappe.has_permission(purchasing.QUOTE, "submit", doc=row.name):
+                q.add(
+                    (purchasing.QUOTE, row.name), "核对供应商食材报价", form(purchasing.QUOTE, row.name, "审核供应商报价"),
+                    group="buying", date=row.transaction_date, priority=11, detail=f"{row.supplier} · {row.name}",
+                )
     for row in visible(
         po,
         {"company": site.company, "custom_meal_week": ("in", names), "docstatus": 0},

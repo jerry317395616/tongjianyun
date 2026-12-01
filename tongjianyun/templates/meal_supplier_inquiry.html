@@ -1,0 +1,49 @@
+{% extends "templates/web.html" %}
+{% block head_include %}
+{{ super() }}
+<link rel="stylesheet" href="/assets/tongjianyun/css/meal_supplier_inquiry.css">
+{% endblock %}
+{% block header %}{% endblock %}
+{% block header_actions %}{% endblock %}
+{% block page_content %}
+<main class="meal-inquiry" data-inquiry="{{ doc.name | e }}" data-supplier="{{ doc.supplier | e }}" data-currency="{{ doc.currency | e }}" data-price-list="{{ (doc.buying_price_list or '') | e }}">
+  <header class="mi-header">
+    <div><p>{{ doc.company | e }} · {{ doc.name | e }}</p><h1>食材询价</h1><p>{{ doc.supplier | e }}</p></div>
+    <span class="mi-status">{{ "已登记报价" if doc.rfq_links else "待报价" }}</span>
+  </header>
+  {% if doc.rfq_links %}
+  <section class="mi-card"><h2>本单报价</h2>
+    {% for quote in doc.rfq_links %}
+    <a class="mi-receipt" href="/supplier-quotations/{{ quote.name | urlencode }}">{{ quote.name | e }} · {{ "待园方审核" if quote.status == "Draft" else _(quote.status) | e }} →</a>
+    {% endfor %}
+  </section>
+  {% else %}
+  <form class="mi-card">
+    <h2>填写食材单价</h2>
+    <p>共 {{ meal_groups | length }} 组食材、{{ doc.items | length }} 行需求。相同食材和单位填写一次。展开明细可调整各行数量和价格。</p>
+    <label class="mi-search">查找食材<input type="search" placeholder="食材名称或编码"></label>
+    <p class="mi-no-match" hidden>没有匹配的食材，请更换关键词。</p>
+    {% for group in meal_groups %}
+    <section class="mi-group" data-search="{{ (group.label ~ ' ' ~ group.code) | e }}">
+      <div class="mi-product"><strong>{{ group.label | e }}</strong><small>{{ group.quantity }} {{ _(group.uom) | e }} · {{ group.lines | length }} 行</small></div>
+      <label class="mi-price-label">单价（{{ doc.currency | e }}/{{ _(group.uom) | e }}）<input class="mi-price" type="number" step="any" min="0" inputmode="decimal" aria-label="{{ group.label | e }}统一单价"></label>
+      <details><summary>查看日期与数量</summary>
+        {% if group.description and group.description != group.label %}<p>{{ group.description | striptags | e }}</p>{% endif %}
+        <div class="mi-linehead"><span>需求日期</span><span>可供数量</span><span>本行单价</span></div>
+        {% for row in group.lines %}
+        <div class="mi-line" data-id="{{ row.name | e }}" data-initial="{{ row.qty }}">
+          <span>{{ row.schedule_date or '—' }}<small>原需 {{ row.qty }} {{ _(row.uom) | e }}</small></span>
+          <input class="mi-qty" type="number" min="0" step="any" value="{{ row.qty }}" inputmode="decimal" aria-label="{{ group.label | e }}第{{ row.idx }}行可供数量">
+          <input class="mi-line-price" type="number" min="0" step="any" placeholder="同上" inputmode="decimal" aria-label="{{ group.label | e }}第{{ row.idx }}行单价">
+        </div>
+        {% endfor %}
+      </details>
+    </section>
+    {% endfor %}
+    <label class="mi-notes">报价备注<textarea rows="2"></textarea></label>
+    <div class="mi-footer"><span class="mi-feedback" role="status" aria-live="polite">无法供应的明细可将可供数量填为 0。</span><button type="submit">提交报价</button></div>
+  </form>
+  {% endif %}
+</main>
+{% endblock %}
+{% block script %}{{ super() }}<script src="/assets/tongjianyun/js/meal_supplier_inquiry.js"></script>{% endblock %}

@@ -99,3 +99,12 @@ def dispatch_source(request):
         if names:
             doc = linked(kind,names[0])
             return {"week_name":doc.meal_week,"meal_adjustment":doc.name} if kind=="Meal Plan Adjustment" else {"week_name":doc.name}
+
+
+@frappe.whitelist(methods=["GET"])
+def dispatch_quotations(name):
+    dispatch = submitted(linked(purchasing.DISPATCH, name))
+    request = submitted(linked(purchasing.REQUEST, dispatch.material_request))
+    require(request.company == dispatch.company, "采购申请与下发单须属于同一园所。")
+    return [{"name": row.name, "docstatus": row.docstatus}
+            for row in purchasing.request_quotations(dispatch.company, [request.name])]

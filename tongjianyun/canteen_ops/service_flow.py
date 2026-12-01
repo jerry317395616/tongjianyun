@@ -92,7 +92,8 @@ def weekly_links(site, monday):
     source_orders = children("Purchase Order Item", ORDER, "material_request", links[REQUEST], "parent")
     links[ORDER] = sorted(set(links[ORDER]) | set(by(ORDER, "name", source_orders, **company)))
     orders = links[ORDER]
-    links[RFQ] = by(RFQ, "custom_tjy_source_order", orders, **company)
+    request_rfqs = children("Request for Quotation Item", RFQ, "material_request", links[REQUEST], "parent")
+    links[RFQ] = sorted(set(by(RFQ, "custom_tjy_source_order", orders, **company)) | set(by(RFQ, "name", request_rfqs, **company)))
     quotes = set(children("Purchase Order Item", ORDER, "parent", orders, "supplier_quotation"))
     quotes.update(children("Supplier Quotation Item", QUOTE, "request_for_quotation", links[RFQ], "parent"))
     links[QUOTE] = by(QUOTE, "name", quotes, **company)
@@ -268,9 +269,11 @@ def _candidate_weeks(doc):
         orders = [name]
     elif dt == RFQ:
         orders = [doc.custom_tjy_source_order]
+        requests = [row.material_request for row in doc.items if row.material_request]
     elif dt == QUOTE:
         rfqs = children("Supplier Quotation Item", QUOTE, "parent", [name], "request_for_quotation")
         orders = by(RFQ, "name", rfqs, "custom_tjy_source_order")
+        requests = children("Request for Quotation Item", RFQ, "parent", rfqs, "material_request")
         orders += children("Purchase Order Item", ORDER, "supplier_quotation", [name], "parent")
     elif dt == STOCK:
         kitchens = [doc.custom_meal_kitchen_day]
@@ -286,6 +289,7 @@ def _candidate_weeks(doc):
         plans = children("Material Request Item", REQUEST, "parent", requests, "production_plan")
         week_names.update(by("Production Plan", "name", plans, "custom_meal_week"))
         week_names.update(by(c.WEEK, "material_request", requests))
+        week_names.update(by("Meal Plan Adjustment", "material_request", requests, "meal_week"))
     return {getdate(day) for day in by(c.WEEK, "name", week_names, "week_start")}
 
 

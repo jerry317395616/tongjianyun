@@ -73,11 +73,11 @@
 | 生产计划<br><small>DocType:Production Plan</small> | Desk → 生产计划 | 待按站点岗位授权核对 | 在原生生产计划上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
 | 采购发票<br><small>DocType:Purchase Invoice</small> | Desk → 采购发票 | 待按站点岗位授权核对 | 在原生采购发票上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
 | 采购收货<br><small>DocType:Purchase Receipt</small> | Desk → 采购收货 | 待按站点岗位授权核对 | 在原生采购收货上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
-| 询价<br><small>DocType:Request for Quotation</small> | Desk → 询价 | 待按站点岗位授权核对 | 在原生询价上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
+| 询价<br><small>DocType:Request for Quotation</small> | Desk → 询价 | 待按站点岗位授权核对 | 在原生询价上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | [采购受理人建单、采购主管提交、供应商接收](evidence/inquiry/README.md) |
 | 角色<br><small>DocType:Role</small> | Desk → 角色 | 待按站点岗位授权核对 | 在原生角色上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
 | 班次计划分配<br><small>DocType:Shift Schedule Assignment</small> | Desk → 班次计划分配 | 待按站点岗位授权核对 | 在原生班次计划分配上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
 | 库存单<br><small>DocType:Stock Entry</small> | Desk → 库存单 | 待按站点岗位授权核对 | 在原生库存单上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
-| 供应商报价<br><small>DocType:Supplier Quotation</small> | Desk → 供应商报价 | 待按站点岗位授权核对 | 在原生供应商报价上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
+| 供应商报价<br><small>DocType:Supplier Quotation</small> | Desk → 供应商报价 | 待按站点岗位授权核对 | 在原生供应商报价上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | [供应商提交报价、采购主管接手审核](evidence/inquiry/README.md) |
 | 任务<br><small>DocType:Task</small> | Desk → 任务 | 待按站点岗位授权核对 | 在原生任务上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
 | 用户<br><small>DocType:User</small> | Desk → 用户 | 待按站点岗位授权核对 | 在原生用户上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |
 | 工作流<br><small>DocType:Workflow</small> | Desk → 工作流 | 待按站点岗位授权核对 | 在原生工作流上扩展童健云业务。<br>在隔离样本核对扩展字段、动作和事件后的状态。 | 源代码盘点，界面待实测 |

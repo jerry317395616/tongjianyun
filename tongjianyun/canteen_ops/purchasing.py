@@ -133,6 +133,40 @@ def native_parents(child, field, values, parent, *, positive_only=False):
     return frappe.get_all(child, filters=filters, pluck="parent", distinct=True)
 
 
+def has_meal_inquiry(suppliers, name=None):
+    """Check an invitation's meal origin without exposing other suppliers or inquiries."""
+    if not suppliers:
+        return False
+    inquiry = frappe.qb.DocType(RFQ)
+    recipient = frappe.qb.DocType("Request for Quotation Supplier")
+    query = (frappe.qb.from_(inquiry).join(recipient).on(recipient.parent == inquiry.name)
+             .select(inquiry.name).where((inquiry.docstatus == 1) & (recipient.parenttype == RFQ)
+                                        & recipient.supplier.isin(suppliers)).limit(1))
+    if name:
+        query = query.where(inquiry.name == name)
+    order = frappe.qb.DocType(ORDER)
+    if (query.join(order).on((order.name == inquiry.custom_tjy_source_order) & (order.company == inquiry.company))
+            .where(order.custom_meal_week != "").run()):
+        return True
+    item = frappe.qb.DocType("Request for Quotation Item")
+    dispatch = frappe.qb.DocType(DISPATCH)
+    return bool(query.join(item).on((item.parent == inquiry.name) & (item.parenttype == RFQ))
+                .join(dispatch).on((dispatch.material_request == item.material_request)
+                                   & (dispatch.company == inquiry.company) & (dispatch.docstatus == 1)).run())
+
+
+def request_quotations(company, requests):
+    if not requests or not frappe.has_permission(RFQ, "read"):
+        return []
+    parents = native_parents("Request for Quotation Item", "material_request", requests, RFQ)
+    if not parents:
+        return []
+    return frappe.get_list(
+        RFQ, filters={"company": company, "name": ("in", parents), "docstatus": ("<", 2)},
+        fields=["name", "docstatus", "owner", "transaction_date"], order_by="creation desc", limit_page_length=0,
+    )
+
+
 @frappe.whitelist(methods=["POST"])
 def prepare_dispatch(week_name, meal_adjustment=None):
     from tongjianyun.meal_procurement import create_material_request
