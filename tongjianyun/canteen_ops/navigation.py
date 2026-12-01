@@ -90,6 +90,7 @@ GROUPS = (
     ("台账分析", "chart-bar", _links(1, 3) + _links(2, 4, 5) + _links(3, 1)
      + (("Report", "Tongjianyun Meal Quality Indicators", "膳食质量指标", "chart-bar"),)),
     ("基础设置", "settings", _links(0, 0, 1) + (
+        ("Page", "dish-recipe-review", "标准菜品配方审核", "list-checks"),
         ("Page", "meal-menu-rules", "配餐推荐规则", "list-checks"),) + _links(1, 0) + _links(4, 0, 1, 2) + _links(5, 0, 1, 2)
      + _links(6, 0) + (("DocType", "Tongjianyun Meal Diet Arrangement", "特殊膳食安排", "book-open"),)),
     ("财务结算", "wallet", _links(6, 1, 2, 3, 4, 5, 6)),

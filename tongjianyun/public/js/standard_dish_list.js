@@ -192,11 +192,19 @@
 		const $org = $("<select>", {class:"form-control input-sm w-auto mr-auto", "aria-label":"配方所属园所"}).appendTo($head);
 		const $all = $("<button>", {type:"button",class:"btn btn-default btn-sm mr-2"}).text("选择全部筛选结果").appendTo($head);
 		const $send = $("<button>", {type:"button",class:"btn btn-primary btn-sm"}).text("批量提交审核").appendTo($head);
+		const mayReview = frappe.session.user === "Administrator" || ["标准配方审核员", "膳食管理员",
+			"Manufacturing Manager", "System Manager"].some((role) => frappe.user_roles.includes(role));
+		const review = (rows) => {
+			frappe.tjy_recipe_review_selection = { company, names: rows.flatMap((r) =>
+				r.versions.filter((v) => v.state === "待审核").map((v) => v.name)) };
+			return frappe.set_route("dish-recipe-review");
+		};
 		const $chips = $('<div class="d-flex flex-wrap align-items-center"></div>').appendTo($bar);
 		const reload = () => { list.start = 0; list.last_args = null; return list.refresh(true); };
 		const reset = () => { list.clear_checked_items(); return reload(); };
 		$org.on("change", () => { company = $org.val(); return reset(); });
 		const open = (rows) => {
+			if (filter === "pending" && mayReview) return review(rows);
 			if (!rows.length) return frappe.msgprint("请先勾选菜品，或点击「选择全部筛选结果」。");
 			preview(rows, company, reset);
 		};
@@ -209,7 +217,8 @@
 		list.$result.on("click", "[data-review-dish]", function (event) {
 			event.stopPropagation();
 			const row = records.get(this.dataset.reviewDish);
-			if (row) open([row]);
+			if (row && mayReview && visibleIn(row, "pending") && (filter === "pending" || !visibleIn(row, "ready"))) review([row]);
+			else if (row) open([row]);
 		});
 		const nativeFilters = list.get_filters_for_args.bind(list);
 		const nativeSearch = list.get_search_params.bind(list);
@@ -245,7 +254,8 @@
 			const row = records.get(doc.name);
 			let status = "—";
 			if (row) {
-				const action = row.versions.some((v) => v.ready) ? "送审" : "查看";
+				const action = mayReview && visibleIn(row, "pending") && (filter === "pending" || !visibleIn(row, "ready"))
+					? "审核" : row.versions.some((v) => v.ready) ? "送审" : "查看";
 				status = row.versions.length ? '<button type="button" class="btn btn-reset text-left" data-review-dish="'
 					+ escape(row.name) + '" title="' + action + '">' + badges(row) + '<small class="ml-1">' + action + '</small></button>'
 					: '<a href="' + escape(dishLink(row)) + '" title="打开菜品档案">' + badges(row) + '<small class="ml-1">打开</small></a>';
@@ -290,6 +300,9 @@
 				available = false; records.clear(); filtered = [];
 				$chips.empty().append($("<span>", {class:"text-muted"}).text("配方状态加载失败，请刷新重试。"));
 			}
+			const pending = filter === "pending";
+			$send.text(pending ? "批量审核发布" : "批量提交审核").toggle(!pending || mayReview);
+			$all.toggle(!pending || mayReview);
 			$send.add($all).prop("disabled", !available);
 			return nativeRefresh(...args);
 		};

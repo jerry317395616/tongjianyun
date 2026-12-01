@@ -1,0 +1,31 @@
+.tjy-pub { max-width: 1120px; margin: 1.25rem auto; color: var(--text-color); }
+.tjy-pub-panel { border: 1px solid var(--border-color); border-radius: 14px; overflow: hidden; background: var(--card-bg); }
+.tjy-pub-tools, .tjy-pub-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 24px; }
+.tjy-pub-tools { border-bottom: 1px solid var(--border-color); }
+.tjy-pub-tools label, .tjy-pub-pages { display: flex; align-items: center; gap: 8px; margin: 0; }
+.tjy-pub-tools select { width: auto; max-width: 16rem; }
+.tjy-pub-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--subtle-fg); margin-right: auto; }
+.tjy-pub-tabs button, .tjy-pub-dish { background: transparent; border: 0; color: inherit; }
+.tjy-pub-tabs button { padding: 6px 15px; border-radius: 6px; }
+.tjy-pub-tabs [aria-pressed="true"] { background: #245c48; color: white; }
+.tjy-pub-search { max-width: 15rem; }
+.tjy-pub-info { padding: 12px 24px; color: var(--text-muted); }
+.tjy-pub-body { overflow-x: auto; }
+.tjy-pub table { width: 100%; border-collapse: collapse; }
+.tjy-pub :is(td, th) { padding: 11px 16px; border-bottom: 1px solid var(--border-color); text-align: left; }
+.tjy-pub th { background: var(--subtle-fg); font-weight: 500; white-space: nowrap; }
+.tjy-pub-check { width: 3rem; }
+.tjy-pub-dish { padding: 0; font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; }
+.tjy-pub-dish[aria-expanded="true"] { color: var(--green-700); }
+.tjy-pub small { display: block; color: var(--text-muted); margin-top: 4px; overflow-wrap: anywhere; }
+.tjy-pub-detail { padding: 8px 16px; background: var(--subtle-fg); border-radius: 8px; }
+.tjy-pub-detail table { margin: 6px 0; }
+.tjy-pub-detail p { white-space: pre-wrap; margin: 8px 0; }
+.tjy-pub-foot { justify-content: space-between; }
+.tjy-pub [data-publish] { background: #245c48; color: white; }
+.tjy-pub-empty { padding: 24px; text-align: center; color: var(--text-muted); }
+@media (max-width: 640px) {
+  .tjy-pub-tools, .tjy-pub-foot { padding: 12px; }
+  .tjy-pub :is(td, th) { padding: 8px; }
+  .tjy-pub-search { max-width: 100%; }
+}

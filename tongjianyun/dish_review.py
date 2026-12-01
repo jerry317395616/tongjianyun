@@ -55,9 +55,13 @@ def submit_batch(company: str, choices: list | str):
     _require("BOM")
     if not company or not _can_select_company(company):
         frappe.throw("无法查看所选园所。", frappe.PermissionError)
+    return _batch_results(company, choices, _submit_one, "记录不存在或无送审权限")
+
+
+def _batch_results(company, choices, process, denied, required=("name", "dish", "modified")):
     choices = frappe.parse_json(choices)
     if not isinstance(choices, list) or not choices or len(choices) > 25 or any(
-        not isinstance(c, dict) or not all(isinstance(c.get(k), str) and c[k] for k in ("name", "dish", "modified"))
+        not isinstance(c, dict) or not all(isinstance(c.get(k), str) and c[k] for k in required)
         for c in choices
     ):
         frappe.throw("请选择 1 至 25 份有效配方。")
@@ -70,10 +74,10 @@ def submit_batch(company: str, choices: list | str):
         frappe.db.savepoint("dish_review_row")
         messages = len(frappe.local.message_log or [])
         try:
-            result = _submit_one(company, choice)
+            result = process(company, choice)
         except (frappe.PermissionError, frappe.DoesNotExistError):
             frappe.db.rollback(save_point="dish_review_row")
-            result = ("failed", "记录不存在或无送审权限")
+            result = ("failed", denied)
         except frappe.ValidationError as exc:
             frappe.db.rollback(save_point="dish_review_row")
             result = ("failed", str(exc))
