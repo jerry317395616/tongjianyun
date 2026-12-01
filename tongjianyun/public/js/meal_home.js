@@ -170,6 +170,7 @@ async function act(a) {
   if(a.kind==="source-flow") return frappe.tjyMealDesk.openServiceFlow({doctype:a.doctype,name:a.name,act});
   if(a.kind==="form") {
     if(a.doctype==="Purchase Order") return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(a.name));
+    if(a.doctype==="Tongjianyun Weekly Meal Service" && a.view==="stock") frappe.tjyWeeklyStockTarget=a.name;
     if(a.doctype==="Meal Kitchen Day" && a.view) frappe.tjyKitchenOpen={...a};
     return frappe.set_route("Form",a.doctype,a.name);
   }

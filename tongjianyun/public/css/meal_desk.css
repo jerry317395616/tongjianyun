@@ -369,3 +369,35 @@ body.tjy-meal-desk {
 	.tjy-meal-desk .tjy-overview { display: none; }
 	.tjy-meal-desk .page-body .layout-main-section { padding: 0; background: transparent; }
 }
+
+.tjy-week-stock .modal-title { color: var(--tjy-ink, #193c2c); }
+.tjy-week-stock h5 { font-weight: 650; margin-bottom: .4rem; }
+.tjy-week-stock .table-responsive {
+    max-height: min(48dvh, 32rem);
+    overflow: auto;
+    border: 1px solid var(--border-color);
+    border-radius: .6rem;
+}
+.tjy-week-stock table { margin: 0; font-variant-numeric: tabular-nums; }
+.tjy-week-stock thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    color: #244d38;
+    background: #edf4ed;
+    white-space: nowrap;
+}
+.tjy-week-stock tbody th { font-weight: 500; min-width: 7rem; }
+.tjy-week-stock tr > :nth-child(n+3) { text-align: end; }
+.tjy-week-stock tbody strong { color: #894718; }
+.tjy-week-stock .modal-footer .btn-primary { background: #265b43; color: white; }
+
+.tjy-week-stock-summary {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: .85rem; padding: 1rem 1.25rem; margin-bottom: .85rem;
+    background: #edf4ed; border: 1px solid #d5e4d7; border-radius: .75rem; color: #244d38;
+}
+.tjy-week-stock-summary p { margin: .25rem 0 0; }
+.tjy-week-stock-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.tjy-week-stock-actions button { min-height: 40px; }
+.tjy-week-stock-actions .btn-primary { background: #265b43; color: white; }

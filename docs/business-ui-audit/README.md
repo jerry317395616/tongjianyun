@@ -21,6 +21,7 @@
 - [标准配方送审与发布](evidence/recipe-review/README.md)记录厨房经办与独立审核员对同一配方的交接。
 - [家长意见与园方答复](evidence/family-menu/README.md)记录手机端提交意见、园方答复和家长回查。
 - [厨房逐餐登记（平板）](evidence/kitchen-service.md)记录经办员从首页进入厨房、确认五餐和刷新后的实供人数。
+- [本周供餐备料核对](evidence/weekly-stock/README.md)记录经办员逐日查看缺口、进入采购预览、按原生工作流推进和重复操作的结果。
 - [部分采购需求生成与独立审核](evidence/procurement/README.md)记录经办员核对过期食材、生成剩余 122 行、重复打开，以及采购主管从首页接手提交。
 
 - [采购申请下发与岗位交接](evidence/dispatch/README.md)记录地方规则缺失和待提交时的提示，以及采购受理人从首页接手同一张已下发申请的过程。

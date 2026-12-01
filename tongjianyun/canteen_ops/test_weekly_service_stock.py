@@ -37,7 +37,15 @@ class WeeklyServiceStockTests(TestCase):
             status, message = check()
             self.assertEqual(status, "首日已备齐")
             self.assertIn(str(second), message)
+            shortage_rows = []
+            self.assertEqual(stock.readiness(week, site, {first, second}, [], shortages=shortage_rows), check())
+            self.assertEqual([(r["date"], r["shortage"]) for r in shortage_rows], [(second, 1)])
             lot.expires_on = first - timedelta(days=1)
+            shortage_rows = []
+            status, _ = stock.readiness(week, site, {first, second}, [], shortages=shortage_rows)
+            self.assertEqual(status, "待补料")
+            self.assertEqual([(r["date"], r["planned"], r["issued"], r["allocated"], r["shortage"])
+                              for r in shortage_rows], [(first, 1, 0, 0, 1), (second, 1, 0, 0, 1)])
             self.assertEqual(check()[0], "待补料")
             lot.expires_on = second
             claims["other"][key] = Decimal("2")

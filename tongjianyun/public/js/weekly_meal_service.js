@@ -1,5 +1,77 @@
-frappe.ui.form.on("Tongjianyun Weekly Meal Service", {
-    refresh(frm) {
+(() => {
+    async function showStock(frm) {
+        const name = frm.doc.name;
+        if (frm._weeklyStockLoading === name || frm._weeklyStockDialog?.$wrapper.is(":visible")) return;
+        frm._weeklyStockLoading = name;
+        let data;
+        try {
+            ({message: data} = await frappe.call({
+                method: "tongjianyun.canteen_ops.service_flow.stock_shortages", args: {name}, freeze: true
+            }));
+        } finally {
+            if (frm._weeklyStockLoading === name) delete frm._weeklyStockLoading;
+        }
+        if (window.cur_frm !== frm || frm.doc.name !== name) return;
+        const dates = [...new Set(data.rows.map(row => row.date))];
+        let dialog;
+        dialog = new frappe.ui.Dialog({
+            title: "本周备料依据", size: "large",
+            fields: [
+                {fieldtype: "Select", fieldname: "day", label: "供餐日", options: dates.join("\n"),
+                    default: dates[0], hidden: !dates.length, onchange: render},
+                {fieldtype: "HTML", fieldname: "balance"}
+            ],
+            primary_action_label: "查看采购需求预览",
+            primary_action() {
+                dialog.hide();
+                frappe.tjy_week_task_destination = {name: data.week, section: "procurement"};
+                return frappe.set_route("Form", "Meal Planning Week", data.week);
+            }
+        });
+        function render() {
+            if (!dialog) return;
+            const body = dialog.fields_dict.balance.$wrapper.empty();
+            if (!dates.length) {
+                $("<p>", {class: "text-muted", text: data.note}).appendTo(body);
+                return;
+            }
+            const day = dialog.get_value("day") || dates[0];
+            const rows = data.rows.filter(row => row.date === day);
+            $("<h5>").text(day + " · " + rows.length + " 种食材待补料").appendTo(body);
+            const hint = day < data.today
+                ? "这个供餐日已过。请核对当时的验收、领用和实际供餐记录；仍需采购的后续日期可在采购需求预览中办理。"
+                : "采购经办员核对尚未申请的需求，验收员登记实际到货。收货后回到周单，点击「刷新办理依据」。";
+            $("<p>", {class: "text-muted", text: hint}).appendTo(body);
+            const table = $("<table>", {class: "table table-sm", "aria-label": "备料缺口"}).appendTo(
+                $("<div>", {class: "table-responsive"}).appendTo(body));
+            const header = $("<tr>").appendTo($("<thead>").appendTo(table));
+            for (const label of ["食材", "单位", "计划量", "已领备料", "可分配库存", "缺口"]) {
+                $("<th>", {scope: "col", text: label}).appendTo(header);
+            }
+            const tbody = $("<tbody>").appendTo(table);
+            const quantity = new Intl.NumberFormat("zh-CN", {maximumSignificantDigits: 9});
+            for (const row of rows) {
+                const tr = $("<tr>").appendTo(tbody);
+                $("<th>", {scope: "row", text: row.item_name}).appendTo(tr);
+                $("<td>").text(__(row.uom)).appendTo(tr);
+                for (const key of ["planned", "issued", "allocated", "shortage"]) {
+                    const td = $("<td>", {class: "text-nowrap"}).appendTo(tr);
+                    (key === "shortage" ? $("<strong>").appendTo(td) : td).text(quantity.format(row[key]));
+                }
+            }
+        }
+        frm._weeklyStockDialog = dialog;
+        dialog.$wrapper.addClass("tjy-week-stock").one("hidden.bs.modal", () => {
+            if (frm._weeklyStockDialog === dialog) delete frm._weeklyStockDialog;
+        });
+        dialog.show();
+        render();
+    }
+
+    $(document).on("form-refresh.tjyWeeklyService", (_event, frm) => {
+        if (frm.doctype !== "Tongjianyun Weekly Meal Service") return;
+        const layout = $(frm.layout.wrapper);
+        layout.prev(".tjy-week-stock-summary").remove();
         if (frm.is_new()) return;
         const field = frm.fields_dict.archive_checklist;
         if (field) {
@@ -38,17 +110,36 @@ frappe.ui.form.on("Tongjianyun Weekly Meal Service", {
                 return frappe.set_route("Form", invoice.doctype, invoice.name);
             });
         }
-        if (frm.has_perm("write")) {
-            frm.add_custom_button("刷新办理依据", async () => {
-                if (frm.is_dirty()) await frm.save();
-                await frappe.call({
-                    method: "tongjianyun.canteen_ops.service_flow.prepare_week",
-                    args: {canteen: frm.doc.canteen, week: frm.doc.week_start, term_project: frm.doc.term_project},
-                    freeze: true
-                });
-                await frm.reload_doc();
+        const stockStage = frm.doc.service_mode !== "园外供餐" && ["待库存核对", "采购与备料中"].includes(frm.doc.workflow_state);
+        async function refreshEvidence() {
+            if (frm.is_dirty()) await frm.save();
+            await frappe.call({
+                method: "tongjianyun.canteen_ops.service_flow.prepare_week",
+                args: {canteen: frm.doc.canteen, week: frm.doc.week_start, term_project: frm.doc.term_project},
+                freeze: true
             });
+            await frm.reload_doc();
         }
+        if (stockStage) {
+            const panel = $("<section>", {class: "tjy-week-stock-summary", "aria-label": "本周备料"}).insertBefore(layout);
+            const body = $("<div>").appendTo(panel);
+            $("<strong>").text("本周备料 · " + (frm.doc.stock_route || "待核对")).appendTo(body);
+            $("<p>").text(frm.doc.evidence_note || "请刷新办理依据，核对合格库存。").appendTo(body);
+            const controls = $("<div>", {class: "tjy-week-stock-actions"}).appendTo(panel);
+            if (frm.has_perm("write")) {
+                $("<button>", {type: "button", class: "btn btn-default", text: "刷新办理依据"})
+                    .on("click", refreshEvidence).appendTo(controls);
+            }
+            if (frappe.model.can_read("Meal Planning Week")) {
+                $("<button>", {type: "button", class: "btn btn-primary", text: "查看备料依据"})
+                    .on("click", () => showStock(frm)).appendTo(controls);
+            }
+            if (frappe.tjyWeeklyStockTarget === frm.doc.name && frappe.model.can_read("Meal Planning Week")) {
+                delete frappe.tjyWeeklyStockTarget;
+                showStock(frm);
+            }
+        }
+        if (!stockStage && frm.has_perm("write")) frm.add_custom_button("刷新办理依据", refreshEvidence);
         if (frm.doc.service_mode !== "园外供餐" && frm.doc.workflow_state === "供餐执行中" && !frm.doc.service_ready) {
             frm.add_custom_button("办理待结供餐日", async () => {
                 const result = await frappe.call({
@@ -59,5 +150,5 @@ frappe.ui.form.on("Tongjianyun Weekly Meal Service", {
                 return frappe.set_route("Form", "Meal Kitchen Day", result.message);
             });
         }
-    }
-});
+    });
+})();

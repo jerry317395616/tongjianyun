@@ -560,6 +560,35 @@ def prepare_week(canteen, week, term_project):
                            "service_mode": site.service_mode, "workflow_state": "准备中"}).insert().name
 
 
+@frappe.whitelist()
+def stock_shortages(name):
+    """Show this canteen's weekly allocation without reserving or posting any stock."""
+    from tongjianyun.canteen_ops.weekly_service_stock import readiness
+
+    doc = c.linked(SERVICE, name)
+    site = site_for_user(doc.canteen)
+    c.require(doc.company == site.company and doc.docstatus == 0 and site.service_mode != "园外供餐"
+              and doc.workflow_state in ("待库存核对", "采购与备料中"), "请从正在核对库存或备料的周单查看缺口。")
+    monday = getdate(doc.week_start)
+    match, _ = WeekMenus(site.company, [monday]).match(site.name, monday)
+    c.require(match and match.docstatus == 1, "请先核对已提交的本周食谱。")
+    week = c.linked(c.WEEK, match.name)
+    days = frappe.get_all(c.DAY, filters={"company": site.company, "meal_week": week.name, "docstatus": ("<", 2)},
+                          fields=["name", "meal_date", "docstatus"])
+    dates = effective_dates(week)
+    shortages = []
+    if not dates and confirmed_suspension_dates(week):
+        status, note = "全周已备齐", "已审核食谱全部停餐，无备料需求。"
+    else:
+        status, note = readiness(week, site, dates, days, shortages=shortages, lock=False)
+    codes = {row["item_code"] for row in shortages}
+    labels = dict(frappe.get_all("Item", filters={"name": ("in", sorted(codes))},
+                                 fields=["name", "item_name"], as_list=True)) if codes else {}
+    for row in shortages:
+        row["item_name"] = labels.get(row["item_code"]) or row["item_code"]
+    return {"week": week.name, "today": getdate(), "status": status, "note": note, "rows": shortages}
+
+
 @frappe.whitelist(methods=["POST"])
 def pending_day(name):
     from tongjianyun.meal_kitchen import get_kitchen_day
@@ -585,7 +614,7 @@ def signoff_tasks(queue, site):
     if not frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}):
         return
     rows = home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name, "docstatus": 0},
-                              ["name", "owner", "week_start", "workflow_state", "review_requested_by", "archive_requested_by"])
+                              ["name", "owner", "week_start", "workflow_state", "stock_route", "review_requested_by", "archive_requested_by"])
     if "膳食园方负责人" in queue.roles:
         for archived in home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name,
                 "docstatus": 1, "workflow_state": "已归档", "archive_recheck": 1}, ["name", "week_start"]):
@@ -607,9 +636,19 @@ def signoff_tasks(queue, site):
             if row.workflow_state == "待归档复核":
                 mine = mine and frappe.has_permission(SERVICE, "submit", doc=row.name)
         if mine or queue.user in (row.owner, row.review_requested_by):
-            queue.add((SERVICE, row.name), "复核本周供餐" if review else "办理本周供餐",
-                      home_tasks.form(SERVICE, row.name, "办理周核验" if mine and review else "查看周总记录"),
-                      detail=f"{row.week_start} · {row.workflow_state}", date=row.week_start,
+            title = "复核本周供餐" if review else "办理本周供餐"
+            action = "办理周核验" if mine and review else "查看周总记录"
+            detail = f"{row.week_start} · {row.workflow_state}"
+            target = {}
+            if row.workflow_state in ("待库存核对", "采购与备料中"):
+                title = "核对本周备料" if row.workflow_state == "待库存核对" else "跟进本周备料"
+                if row.stock_route:
+                    detail += f" · {row.stock_route}"
+                if frappe.has_permission(c.WEEK, "read"):
+                    action = "查看备料依据"
+                    target["view"] = "stock"
+            queue.add((SERVICE, row.name), title, home_tasks.form(SERVICE, row.name, action, **target),
+                      detail=detail, date=row.week_start,
                       priority=16 if review else 36, waiting=not mine)
 
 
