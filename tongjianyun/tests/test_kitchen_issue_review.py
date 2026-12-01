@@ -41,6 +41,33 @@ class KitchenIssueReviewTests(unittest.TestCase):
     def approve(self, issue_date=None):
         return self.kitchen.approve_kitchen_issue("DAY", "TRANSFER", self.token, issue_date)
 
+    def test_kitchen_source_requires_matching_week_and_day_permissions(self):
+        week = SimpleNamespace(name="WEEK", company="School", docstatus=1)
+        day = self.day
+        day.is_new = lambda: False
+        day.has_permission = Mock(return_value=True)
+        self.kitchen._date = date.fromisoformat
+        service_date = date.fromisoformat(day.meal_date)
+        verify = self.kitchen._can_verify_kitchen_source
+
+        self.assertTrue(verify(day, week, service_date))
+        day.has_permission.assert_called_once_with("write")
+        day.has_permission.return_value = False
+        self.assertFalse(verify(day, week, service_date))
+        day.name = None
+        day.has_permission.return_value = True
+        self.assertTrue(verify(day, week, service_date))
+        day.has_permission.assert_called_with("create")
+        self.assertFalse(verify(day, week, date(2026, 11, 29)))
+        week.docstatus = 0
+        self.assertFalse(verify(day, week, service_date))
+        week.docstatus = 1
+        day.company = "Other"
+        self.assertFalse(verify(day, week, service_date))
+        day.company = "School"
+        self.frappe.get_roles = lambda: ["膳食班级教师"]
+        self.assertFalse(verify(day, week, service_date))
+
     def test_day_close_delegates_only_effective_meal_plans_and_restores_permissions(self):
         day = self.day
         day._action, day.docstatus, day.owner, day.approved_by = "submit", 1, "clerk", "reviewer"

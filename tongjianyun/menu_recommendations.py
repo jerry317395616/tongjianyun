@@ -3,6 +3,7 @@ from collections import defaultdict
 from datetime import timedelta
 
 import frappe
+from frappe.core.doctype.user_permission.user_permission import get_user_permissions
 from frappe.utils import cint, flt, getdate, today
 
 from tongjianyun import meal_planning as planning
@@ -20,10 +21,22 @@ ACCESS = MANAGE | {"食谱编排员", "食谱审核员"}
 ORIGIN = "custom_tjy_recommendation"
 
 
-def _access(company, age):
+@frappe.whitelist(methods=["GET"])
+def company_choices():
     permission(not ACCESS.isdisjoint(frappe.get_roles()))
+    assigned = {row.doc for row in get_user_permissions().get("Company", [])
+                if not row.applicable_for or row.applicable_for == RULE}
+    if frappe.has_permission("Company", "read"):
+        filters = {"name": ["in", sorted(assigned)]} if assigned else {}
+        return frappe.get_list("Company", filters=filters, pluck="name", order_by="name", limit_page_length=0)
+    return sorted(assigned)
+
+
+def _access(company, age):
+    permission(company in company_choices(), "该园所不在当前账号的配餐范围。请切换到已分配的园所。")
     require(age in engine.AGES, "请选择有效的儿童年龄组。")
-    _visible("Company", company)
+    if frappe.has_permission("Company", "read"):
+        _visible("Company", company)
 
 
 def _manage():

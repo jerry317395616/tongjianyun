@@ -66,13 +66,44 @@ function account() {
   const name=frappe.boot.user?.full_name || frappe.session.user;
   return `<div class="mh-account"><span class="mh-avatar" aria-hidden="true">${esc(Array.from(name)[0])}</span><span><strong>${esc(name)}</strong><small>${esc((model.roles || []).join(" · "))}</small></span></div>`;
 }
+// The sidebar already applies module, role and user customizations. Use its links
+// so a home shortcut opens the same scoped list or page as the sidebar.
+const roleDestinations = [
+  [["膳食班级教师"], ["Tongjianyun Meal Class Feedback", "Tongjianyun Meal Diet Handover"]],
+  [["膳食供应商"], ["Tongjianyun Canteen Delivery", "Tongjianyun Canteen Reconciliation"]],
+  [["膳食园方负责人"], ["Tongjianyun Meal Safety Check", "Tongjianyun Meal Companion", "Tongjianyun Canteen Finding"]],
+  [["膳食安全员"], ["Tongjianyun Meal Safety Check", "Tongjianyun Canteen Finding", "Tongjianyun Food Sample"]],
+  [["膳食保健员"], ["Tongjianyun Meal Diet Arrangement", "Tongjianyun Meal Diet Handover"]],
+  [["食谱审核员", "食谱编排员"], ["Meal Planning Week", "Tongjianyun Meal Weekly Task"]],
+  [["标准配方审核员"], ["dish-recipe-review"]],
+  [["膳食管理员"], ["meal-menu-rules", "dish-recipe-review"]],
+  [["Purchase User", "Purchase Manager"], ["Material Request", "Purchase Order"]],
+  [["Accounts User", "Accounts Manager"], ["Tongjianyun Canteen Reconciliation", "Tongjianyun Canteen Finance Request"]],
+  [["膳食教育监管", "膳食食品安全监管", "膳食财政监管"], ["Tongjianyun Canteen Finding", "Tongjianyun Canteen Data Quality"]],
+];
+function businessLinks() {
+  const shell = "膳食与食堂";
+  const items = (frappe.boot.module_sidebars?.[shell]?.items || [])
+    .filter(item => item.type === "Link" && ["DocType", "Page", "Report"].includes(item.link_type));
+  const roles = new Set(frappe.user_roles || []);
+  const preferred = roleDestinations.filter(([group]) => group.some(role => roles.has(role)))
+    .flatMap(([, targets]) => targets);
+  const preferredItems = preferred.map(target => items.find(item => item.link_to === target)).filter(Boolean);
+  const entries = (preferredItems.length ? [...new Set(preferredItems)] : items).slice(0, 3);
+  const links = entries.map(item => {
+    const href = frappe.ui.sidebar_item.get_route(item, false, shell);
+    return href ? `<a href="${esc(href)}">${esc(item.label)}${icon("arrow")}</a>` : "";
+  }).join("");
+  return links ? `<nav class="mh-business-links" aria-label="岗位业务入口">${links}</nav>` : "";
+}
 function priority(task) {
   const theme=task?.group || (model.roles?.includes("采购审核员") ? "buying" : model.roles?.includes("库存主管") ? "stock" : "kitchen");
   const text=task ? task.title : model.canteen ? "当前待办已清空" : "暂无可查看的食堂";
-  const detail=task?.detail || (model.waiting?.length ? `另有 ${model.waiting.length} 项正在等待他人处理。` : "");
+  const detail=task?.detail || (!model.canteen ? "工作台需要可查看的食堂才能汇总待办。若需查看食堂待办，请联系园所管理员确认账号范围。" :
+    model.waiting?.length ? `另有 ${model.waiting.length} 项正在等待他人处理。` : "");
   return `<section class="mh-priority mh-art-${theme}"><div class="mh-priority-copy">
-    <div class="mh-eyebrow">${icon(task?"clock":"check")}${task?"优先处理":"我的待办"}</div><h2>${esc(text)}</h2>
-    ${detail?`<p>${esc(detail)}</p>`:""}${task?actionButton(task.action,"mh-primary","",icon("arrow")):""}</div></section>`;
+    <div class="mh-eyebrow">${icon(task?"clock":"check")}${task?"优先处理":model.canteen?"我的待办":"食堂范围"}</div><h2>${esc(text)}</h2>
+    ${detail?`<p>${esc(detail)}</p>`:""}${task?actionButton(task.action,"mh-primary","",icon("arrow")):businessLinks()}</div></section>`;
 }
 function todos() {
   const all=waitingTab?(model.waiting || []):model.todos;
@@ -105,7 +136,7 @@ function render() {
   actions=[];
   const first=model.todos[0];
   root.innerHTML=`<header class="mh-header"><div class="mh-title-line"><h1>我的工作台</h1><div class="mh-identity">${account()}<button class="mh-refresh" type="button" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button></div></div>${model.sites.length?filters():""}</header>
-    <div class="mh-grid" aria-live="polite">${priority(first)}${todos()}${context(first)}${calendar()}${model.canteen?meals():""}</div>`;
+    <div class="mh-grid" aria-live="polite">${priority(first)}${model.canteen ? todos()+context(first)+calendar()+meals() : ""}</div>`;
   const week=root.querySelector(".mh-days"), selected=week?.querySelector(".mh-selected");
   if(selected && week.scrollWidth>week.clientWidth) week.scrollLeft=Math.max(0,selected.getBoundingClientRect().right-week.getBoundingClientRect().right+8);
 }

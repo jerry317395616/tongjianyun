@@ -1,0 +1,32 @@
+# 来源记录与子表
+
+[返回验收清单](README.md)
+
+| 功能与类型 | 入口 | 岗位 | 用途与下一步 | 检查结果 |
+| --- | --- | --- | --- | --- |
+| AI 运行日志<br><small>DocType:I-ONE AI Run Log</small> | I-ONE AI → 运行日志 | I-ONE AI Operator、I-ONE Auditor、I-ONE Manager、I-ONE User、System Manager | 管理AI 运行日志，记录AI 任务、智能体、事件类型、级别、耗时（毫秒）。<br>从来源业务打开相应记录，核对关联单号、事件或流转时间。 | 源代码盘点，界面待实测 |
+| I-ONE AI 任务步骤<br><small>DocType:I-ONE AI Task Step</small> | AI 工作单 → 执行步骤 | I-ONE AI Operator、I-ONE Auditor、I-ONE Manager、I-ONE User、System Manager | 在AI 工作单 → 执行步骤记录步骤、操作、状态、进度、输入、输出。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| I-ONE 代理知识库<br><small>DocType:I-ONE Agent Knowledge Base</small> | AI 员工 → 知识库 | I-ONE AI Operator、I-ONE Manager、I-ONE User、System Manager | 在AI 员工 → 知识库记录Flow 知识库。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| I-ONE 代理角色<br><small>DocType:I-ONE Agent Role</small> | AI 员工 → 业务角色 | I-ONE AI Operator、I-ONE Manager、I-ONE User、System Manager | 在AI 员工 → 业务角色记录业务角色。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| I-ONE 代理工具<br><small>DocType:I-ONE Agent Tool</small> | AI 员工 → 可用工具；I-ONE 流程执行策略 → 自动执行工具 | I-ONE AI Operator、I-ONE Manager、I-ONE User、System Manager | 在AI 员工 → 可用工具；I-ONE 流程执行策略 → 自动执行工具记录Flow 工具。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 商机视频分镜<br><small>DocType:I-ONE Deal Video Scene</small> | 商机视频 → 分镜 | I-ONE AI Operator、I-ONE Manager、Sales Manager、Sales User、System Manager | 在商机视频 → 分镜记录顺序、场景类型、标题、时长（秒）、副标题、要点。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| I-ONE 专家消息<br><small>DocType:I-ONE Expert Message</small> | Desk → I-ONE 专家消息 | I-ONE AI Operator、I-ONE Auditor、I-ONE Manager、I-ONE User、System Manager | 管理I-ONE 专家消息，记录专家对话、消息角色、状态、来源、内容。<br>从来源业务打开相应记录，核对关联单号、事件或流转时间。 | 源代码盘点，界面待实测 |
+| I-ONE MCP 审计日志<br><small>DocType:I-ONE MCP Audit Log</small> | Desk → I-ONE MCP 审计日志 | I-ONE Auditor、I-ONE Manager、System Manager | 管理I-ONE MCP 审计日志，记录调用用户、工具名称、操作类型、状态、耗时（毫秒）。<br>从来源业务打开相应记录，核对关联单号、事件或流转时间。 | 源代码盘点，界面待实测 |
+| I-ONE 记录操作<br><small>DocType:I-ONE Record Action</small> | I-ONE 智能记录 → 业务动作 | I-ONE AI Operator、I-ONE Auditor、I-ONE Manager、I-ONE User、System Manager | 在I-ONE 智能记录 → 业务动作记录序号、动作标题、动作类型、目标应用、目标单据类型、执行方式。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 单餐变更菜品明细<br><small>DocType:Meal Adjustment Dish</small> | 单餐变更申请 → 变更后的完整菜品配方 | Purchase Manager、Stock Manager、System Manager、膳食业务经办员、食谱审核员、食谱编排员 | 在单餐变更申请 → 变更后的完整菜品配方记录菜品配方。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 厨房计划食材明细<br><small>DocType:Meal Kitchen Item</small> | 逐餐供餐与日结 → 计划食材 | Stock Manager、Stock User、System Manager、膳食业务经办员 | 在逐餐供餐与日结 → 计划食材记录食材、计划用量、库存单位。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 厨房逐餐执行明细<br><small>DocType:Meal Kitchen Meal</small> | 逐餐供餐与日结 → 五餐执行 | Stock Manager、Stock User、System Manager、膳食业务经办员 | 在逐餐供餐与日结 → 五餐执行记录餐次、计划人数、实际供餐人数、人数已确认、调整或停供原因。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 周食谱餐次明细<br><small>DocType:Meal Plan Meal</small> | 自定义周食谱 → 餐次计划 | Purchase Manager、Stock Manager、Stock User、System Manager、膳食业务经办员、食谱审核员、食谱编排员 | 在自定义周食谱 → 餐次计划记录供餐日期、餐次、本餐菜品、在园学生数、停餐调整人数、计划供餐人数。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 引导答复明细<br><small>DocType:I-ONE Onboarding Answer</small> | 用户引导记录 → 答案 | I-ONE AI Operator、I-ONE Auditor、I-ONE Manager、I-ONE User、System Manager | 在用户引导记录 → 答案记录步骤编码、选择结果、填写内容。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 引导选项明细<br><small>DocType:I-ONE Onboarding Option</small> | 手机端引导流程 → 选项 | I-ONE Manager、System Manager | 在手机端引导流程 → 选项记录所属步骤编码、选项编码、选项名称、图标、选项说明、顺序。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 引导步骤明细<br><small>DocType:I-ONE Onboarding Step</small> | 手机端引导流程 → 步骤 | I-ONE Manager、System Manager | 在手机端引导流程 → 步骤记录步骤编码、步骤类型、标题、说明、顺序、必填。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 配送随货票证明细<br><small>DocType:Tongjianyun Canteen Delivery Evidence</small> | 供应商配送批次 → 随货票证及检验报告 | Purchase Manager、Purchase User、Stock Manager、Stock User、System Manager、膳食业务经办员、膳食供应商、膳食教育监管、膳食食品安全监管 | 在供应商配送批次 → 随货票证及检验报告记录票证类型、对应食材、适用批号、票证号、有效期、票证或检验报告。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 配送批次食材明细<br><small>DocType:Tongjianyun Canteen Delivery Item</small> | 供应商配送批次 → 配送批次明细 | Purchase Manager、Purchase User、Stock Manager、Stock User、System Manager、膳食业务经办员、膳食供应商、膳食教育监管、膳食食品安全监管 | 在供应商配送批次 → 配送批次明细记录订单明细编号、食材、采购单位、发货数量、供应商批号、批号来源。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 食材验收票证规则明细<br><small>DocType:Tongjianyun Canteen Evidence Rule</small> | 地方采购与财务流程 → 验收票证清单 | Accounts Manager、Accounts User、HR Manager、HR User、Purchase Manager、Purchase User、Stock Manager、Stock User、System Manager、膳食业务经办员、膳食教育监管、膳食财政监管、膳食食品安全监管 | 在地方采购与财务流程 → 验收票证清单记录食材分类、所需票证类型、核对批号、核对有效期。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 扫码验收食材明细<br><small>DocType:Tongjianyun Canteen Receiving Item</small> | 食材扫码验收 → 称重与验收数量 | Accounts Manager、Accounts User、Purchase Manager、Purchase User、Stock Manager、Stock User、System Manager、膳食业务经办员、膳食教育监管、膳食食品安全监管 | 在食材扫码验收 → 称重与验收数量记录送货单异常说明、配送明细编号、食材、随货数量、采购单位、随货批号。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 供应商对账明细<br><small>DocType:Tongjianyun Canteen Reconciliation Item</small> | 供应商对账单 → 按验收明细核对 | Accounts Manager、Accounts User、Purchase Manager、Purchase User、System Manager、膳食供应商、膳食财政监管 | 在供应商对账单 → 按验收明细核对记录采购收货单、收货明细编号、食材、本次结算数量、发票币种单价、税前核对金额。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 食材批次流转<br><small>DocType:Tongjianyun Canteen Stock Lot Movement</small> | 膳食与食堂 → 台账分析 → 食材批次流转 | 膳食业务经办员、Stock Manager、Stock User、System Manager、膳食食品安全监管 | 管理食材批次流转，记录园所 / 账套、食堂、追溯编号、供应商批号、批号来源。<br>从来源业务打开相应记录，核对关联单号、事件或流转时间。 | [已打开列表或表单](evidence/navigation.md) |
+| 菜品反馈<br><small>DocType:Tongjianyun Meal Dish Feedback</small> | 班级进餐反馈 → 菜品观察 | System Manager、膳食保健员、膳食园方负责人、膳食班级教师 | 在班级进餐反馈 → 菜品观察记录实际菜品、接受程度、已称重、实际供出量（克）、餐盘剩余（克）、观察或原因。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 公示餐次<br><small>DocType:Tongjianyun Meal Public Line</small> | 食谱公示 → 园外供应餐单 | System Manager、膳食业务经办员、膳食保健员、膳食园方负责人、膳食安全员 | 在食谱公示 → 园外供应餐单记录日期、餐次、公开菜品、本餐计划份数、核准减餐份数、份数核定依据。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 检查明细<br><small>DocType:Tongjianyun Safety Check Item</small> | 食品安全检查 → 风险清单 | System Manager、膳食业务经办员、膳食园方负责人、膳食安全员 | 在食品安全检查 → 风险清单记录检查项目、检查结果、事实及处置。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |
+| 每周应办事项明细<br><small>DocType:Tongjianyun Weekly Duty</small> | 地方采购与财务流程 → 有日期的培训和凭证计划 | Accounts Manager、Accounts User、HR Manager、HR User、Purchase Manager、Purchase User、Stock Manager、Stock User、System Manager、膳食业务经办员、膳食教育监管、膳食财政监管、膳食食品安全监管 | 在地方采购与财务流程 → 有日期的培训和凭证计划记录应办日期、应办事项、参训人员、培训主题或凭证业务编号。<br>在父单据查看已有明细，并用隔离草稿核对字段、添加与回读。 | 源代码盘点，界面待实测 |

@@ -40,6 +40,12 @@ def role_labels(roles):
         (("膳食园方负责人",), "园方负责人"),
         (("膳食供应商",), "供应商"),
         (common.REGULATORS, "监管人员"),
+        (("膳食管理员",), "膳食管理员"),
+        (("标准配方审核员",), "标准配方审核员"),
+        (("周食谱审核资料查阅",), "周食谱审核资料查阅"),
+        (("Purchase User",), "采购经办"),
+        (("Accounts User",), "财务经办"),
+        (("Manufacturing User",), "生产经办"),
         (("System Manager",), "系统管理员"),
     ]
     return [

@@ -151,7 +151,7 @@ def _day(name, lock=False, week_name=None):
 
 
 def _refresh_day_plan(doc, week):
-	meals, items = _effective_day(week, doc.meal_date, lock=True)
+	meals, items = _effective_day(week, doc.meal_date, lock=True, kitchen_day=doc)
 	changed = _item_signature(doc.items) != _item_signature(items) or {
 		row.meal_type: _decimal(row.planned_headcount) for row in doc.meals
 	} != {row.meal_type: _decimal(row.planned_headcount) for row in meals}
@@ -219,7 +219,17 @@ def configure_kitchen_warehouse(week_name, kitchen_warehouse):
 	return {"name": week.name, "kitchen_warehouse": kitchen_warehouse, "changed": True}
 
 
-def _effective_day(week, meal_date, lock=False, *, check_plan_read=True):
+def _can_verify_kitchen_source(day, week, meal_date):
+	# Kitchen operators work from the approved week's frozen quantities. The
+	# underlying manufacturing document is never returned by the kitchen API.
+	if not day or day.meal_week != week.name or day.company != week.company or _date(day.meal_date) != meal_date:
+		return False
+	if week.docstatus != 1 or not {"Stock User", "Stock Manager", "膳食业务经办员"}.intersection(frappe.get_roles()):
+		return False
+	return day.has_permission("create" if not day.name or day.is_new() else "write")
+
+
+def _effective_day(week, meal_date, lock=False, *, check_plan_read=True, kitchen_day=None):
 	# Delayed import: the adjustment module owns effective menu selection.
 	from tongjianyun.meal_adjustments import get_effective_meals
 	from tongjianyun.meal_planning import _recipe_signature
@@ -227,6 +237,8 @@ def _effective_day(week, meal_date, lock=False, *, check_plan_read=True):
 	meal_date = _date(meal_date)
 	if not _date(week.week_start) <= meal_date <= _date(week.week_end):
 		_fail("厨房日期不在所选食谱周内。")
+	if check_plan_read and not frappe.has_permission("Production Plan", "read"):
+		check_plan_read = not _can_verify_kitchen_source(kitchen_day, week, meal_date)
 	meals = [row for row in get_effective_meals(week, lock=lock) if _date(row.meal_date) == meal_date]
 	if len(meals) != 5 or {row.meal_type for row in meals} != set(SLOTS):
 		_fail("厨房日期必须有完整且不重复的五个有效餐次。")
@@ -307,7 +319,7 @@ def _verify_effective_source(day, week, lock=False, *, stock_review=None):
 		):
 			_fail("没有审核本日库存单的权限。", permission=True)
 	meals, expected = _effective_day(
-		week, day.meal_date, lock=lock, check_plan_read=stock_review is None and not _reviewing_day_submission(day)
+		week, day.meal_date, lock=lock, kitchen_day=day, check_plan_read=stock_review is None and not _reviewing_day_submission(day)
 	)
 	if _item_signature(day.items) != _item_signature(expected):
 		_fail("厨房食材计划与当前有效食谱不一致，请先核对食谱调整。")
@@ -331,7 +343,7 @@ def _item_signature(items):
 def validate_day(doc, method=None):
 	week = _week(doc.meal_week, lock=True)
 	_warehouses(doc, week)
-	meals, expected = _effective_day(week, doc.meal_date, lock=True, check_plan_read=not _reviewing_day_submission(doc))
+	meals, expected = _effective_day(week, doc.meal_date, lock=True, kitchen_day=doc, check_plan_read=not _reviewing_day_submission(doc))
 	doc.active_day_key = _hash([doc.meal_week, str(_date(doc.meal_date))]) if doc.docstatus != 2 else None
 	old = doc.get_doc_before_save()
 	if not _MANAGED.get():
@@ -395,9 +407,6 @@ def get_kitchen_day(week_name, meal_date, kitchen_warehouse=None):
 		(week.name, meal_date),
 	):
 		_fail("已取消的同日厨房记录仍有有效库存流水，请先处理原库存更正。")
-	meals, items = _effective_day(week, meal_date, lock=True)
-	if all(row.service_suspended for row in meals):
-		_fail("该日已全部停供，无需建立厨房日结。")
 	doc = frappe.get_doc(
 		{
 			"doctype": "Meal Kitchen Day",
@@ -407,18 +416,18 @@ def get_kitchen_day(week_name, meal_date, kitchen_warehouse=None):
 			"source_warehouse": week.raw_material_warehouse,
 			"kitchen_warehouse": kitchen_warehouse or week.get("kitchen_warehouse"),
 			"prepared_by": frappe.session.user,
-			"items": items,
-			"meals": [
-				{
-					"meal_type": row.meal_type,
-					"planned_headcount": row.planned_headcount,
-					"actual_headcount": 0,
-					"actual_confirmed": 0,
-				}
-				for row in meals
-			],
 		}
 	)
+	doc.check_permission("create")
+	meals, items = _effective_day(week, meal_date, lock=True, kitchen_day=doc)
+	if all(row.service_suspended for row in meals):
+		_fail("该日已全部停供，无需建立厨房日结。")
+	doc.set("items", items)
+	doc.set("meals", [
+		{"meal_type": row.meal_type, "planned_headcount": row.planned_headcount,
+		 "actual_headcount": 0, "actual_confirmed": 0, "reason": None}
+		for row in meals
+	])
 	with _managed():
 		doc.insert()
 	return {"name": doc.name, "created": True}

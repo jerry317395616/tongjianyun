@@ -11,7 +11,7 @@ app_license = "mit"
 required_apps = ["erpnext"]
 app_include_js = ["/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261128.2", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261128.work2", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261129.flow1"]
 app_include_css = ["/assets/tongjianyun/css/meal_desk.css?v=20261124.7", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261127.2", "/assets/tongjianyun/css/canteen_delivery.css?v=20261127.lots2", "/assets/tongjianyun/css/canteen_receiving.css?v=20261127.manifest1", "/assets/tongjianyun/css/kitchen_day.css?v=20261128.4"]
-app_home = "/desk/tongjianyun/query-report/Tongjianyun%20Weekly%20Menu"
+app_home = "/desk/膳食与食堂"
 app_logo_url = "/assets/tongjianyun/images/tongjianyun-logo-20261029.svg"
 add_to_apps_screen = [{"name": app_name, "title": app_title, "route": app_home, "logo": app_logo_url}]
 before_install = "tongjianyun.canteen_ops.setup.ensure_roles"

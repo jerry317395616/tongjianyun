@@ -29,7 +29,11 @@ frappe.pages["meal-menu-rules"].on_page_load = function (wrapper) {
             fieldtype: "Link", fieldname: selector.slice(1), label, options, onchange: onChange, get_query: query
         }, render_input: true});
     }
-    const companyField = field(".rec-company", "园所", "Company", async () => {
+    const companyField = frappe.ui.form.make_control({
+        parent: root.find(".rec-company"), render_input: true,
+        df: {fieldtype: "Select", fieldname: "company", label: "园所", options: [], onchange: changeCompany}
+    });
+    async function changeCompany() {
         if (contextBusy) return;
         const next = companyField.get_value() || "";
         if (next === company) return;
@@ -37,7 +41,7 @@ frappe.pages["meal-menu-rules"].on_page_load = function (wrapper) {
         contextBusy = true;
         try { await weekField.set_value(""); } finally { contextBusy = false; }
         week = ""; tab = "settings"; await load();
-    });
+    }
     const weekField = field(".rec-week", "目标周食谱", "Meal Planning Week", async () => {
         if (contextBusy) return;
         week = weekField.get_value() || "";
@@ -76,16 +80,37 @@ frappe.pages["meal-menu-rules"].on_page_load = function (wrapper) {
     }
     async function start() {
         const requested = frappe.get_route()[1] || "";
-        if (initialRoute === requested) { if (data && !busy) await load(); return; }
+        if (initialRoute === requested && data) { if (!busy) await load(); return; }
         initialRoute = requested;
         contextBusy = true;
         try {
-            let org = frappe.defaults.get_user_default("Company") || "";
-            if (requested) org = (await frappe.db.get_value("Meal Planning Week", requested, "company")).message?.company || "";
-            if (!org) org = (await frappe.db.get_list("Company", {fields: ["name"], limit: 1}))[0]?.name || "";
+            const choices = await api("company_choices", {}, "GET");
+            companyField.df.options = ["", ...choices]; companyField.refresh();
+            if (!choices.length) {
+                company = ""; week = ""; data = null;
+                root.find(".rec-context").hide();
+                body.html(`<div class="rec-panel"><h3>尚未分配配餐园所</h3><p>请联系园所管理员，在「用户权限」为本账号分配对应的公司（园所），再重新读取。</p>${button("重新读取", "reload-scope")}</div>`);
+                return;
+            }
+            root.find(".rec-context").show();
+            const preferred = frappe.defaults.get_user_default("Company");
+            let org = choices.includes(preferred) ? preferred : choices.length === 1 ? choices[0] : "";
+            if (requested) {
+                org = (await frappe.db.get_value("Meal Planning Week", requested, "company")).message?.company || "";
+                if (!choices.includes(org)) {
+                    company = ""; week = ""; data = null;
+                    await companyField.set_value(""); await weekField.set_value("");
+                    body.text("该周食谱所属园所不在当前账号的配餐范围。请选择有权限的园所。");
+                    return;
+                }
+            }
             await companyField.set_value(org); company = org;
             await weekField.set_value(requested); week = requested;
             tab = requested ? "preview" : "settings";
+        } catch {
+            data = null;
+            body.html(`<div class="rec-panel">未能载入配餐园所或目标周食谱，请检查网络和访问权限。${button("重新读取", "reload-scope")}</div>`);
+            return;
         } finally { contextBusy = false; }
         await load();
     }
@@ -178,6 +203,7 @@ frappe.pages["meal-menu-rules"].on_page_load = function (wrapper) {
     }
     const confirm = (message) => new Promise((resolve) => frappe.confirm(message, () => resolve(true), () => resolve(false)));
     async function handle(action, el) {
+        if (action === "reload-scope") return start();
         if (action === "retry") return load();
         if (!data) return;
         if (["day","slot","count","pref"].includes(action)) return changeConfig(action, el.dataset.val, el.dataset.cat);
