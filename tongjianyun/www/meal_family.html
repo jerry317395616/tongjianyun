@@ -3,54 +3,63 @@
 {% block footer %}{% endblock %}
 {% block banner %}{% endblock %}
 {% block style %}{{ super() }}
-<link rel="stylesheet" href="/assets/tongjianyun/css/family_menu.css?v=1">
-<style>body[data-path="meal_family"]{background:#f3f3ec}.tfm-family-bar{font-size:17px;text-align:center;padding:10px;background:white;border-bottom:1px solid #e7e9e0;font-weight:650}</style>
+<link rel="stylesheet" href="/assets/tongjianyun/css/family_menu.css?v=2">
 {% endblock %}
 {% block content %}
 <main class="tfm-family">
   <header class="tfm-family-bar">食谱公示</header>
+  {% if menu %}
   <p id="updated-menu" class="tfm-update" role="status" hidden><a href="">食谱有更新，查看最新版本</a></p>
   <div id="family-card" data-menu="{{ menu | tojson | forceescape }}"></div>
-  <noscript><h1>{{ menu.company | e }} · 本周食谱</h1>
-  {% for row in menu.meals %}<p>{{ row.date | e }} · {{ row.slot | e }} · {{ '本日停供' if row.stopped else row.menu | e }}</p>{% endfor %}
+  <noscript>
+    <h1>{{ menu.company | e }} · 本周食谱</h1>
+    {% for row in menu.meals %}
+    <p>{{ row.date | e }} · {{ row.slot | e }} · {{ '本餐停供' if row.stopped else row.menu | e }}</p>
+    {% endfor %}
+    <p>提交意见或查询答复需要启用浏览器的 JavaScript。</p>
   </noscript>
-  <details class="tfm-feedback"><summary>给园方提意见</summary>
-  <form id="family-opinion"><label>类别 <select name="category"><option>菜品与营养</option><option>食品安全</option><option>供餐服务</option></select></label>
-  <label>相关餐次或菜品 <select name="menu_detail"><option value="">整周意见</option>
-  {% for row in menu.meals %}<option>{{ row.date | e }} · {{ row.slot | e }} · {{ row.menu | e }}</option>{% endfor %}</select></label>
-  <label class="d-block">意见<textarea class="form-control" name="opinion" required maxlength="1500"></textarea></label><button class="btn btn-primary">提交意见</button></form>
-  <form id="family-reply" class="mt-3"><label>回执码 <input name="receipt" required></label> <button class="btn btn-default">查询答复</button></form>
-  <p id="family-result" role="status"></p></details>
+  <div id="family-feedback" hidden>
+    <details class="tfm-feedback">
+      <summary>给园方提意见</summary>
+      <form id="family-opinion">
+        <label>意见类别
+          <select name="category"><option>菜品与营养</option><option>食品安全</option><option>供餐服务</option></select>
+        </label>
+        <label>相关餐次或菜品
+          <select name="menu_detail"><option value="">整周意见</option>
+            {% for row in menu.meals %}<option>{{ row.date | e }} · {{ row.slot | e }} · {{ row.menu | e }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>意见内容<textarea name="opinion" rows="3" required maxlength="1500"></textarea></label>
+        <button type="submit">提交意见</button>
+        <p class="tfm-response" role="status" aria-live="polite"></p>
+      </form>
+    </details>
+    <details class="tfm-feedback">
+      <summary>查询园方答复</summary>
+      <form id="family-reply">
+        <label>回执码
+          <input name="receipt" required autocomplete="off" autocapitalize="none" spellcheck="false"
+                 aria-describedby="receipt-help">
+        </label>
+        <small id="receipt-help">粘贴在这份食谱提交意见时收到的完整回执码。</small>
+        <button type="submit">查询答复</button>
+        <p class="tfm-response" role="status" aria-live="polite"></p>
+      </form>
+    </details>
+  </div>
   <p class="tfm-version">公示版本 {{ menu.revision | e }}</p>
+  {% else %}
+  <section class="tfm-unavailable">
+    <h1>这份食谱暂时无法查看</h1>
+    <p>链接可能不完整，或园方已撤回这份食谱。请重新打开园方分享的完整链接，或向园方索取最新二维码。</p>
+  </section>
+  {% endif %}
 </main>
 {% endblock %}
 {% block script %}{{ super() }}
-<script src="/assets/tongjianyun/js/family_menu_card.js?v=1"></script>
-<script>
-const card = document.getElementById("family-card");
-window.tjyFamilyMenu.render(card, JSON.parse(card.dataset.menu));
-async function checkMenuVersion() {
-  if (document.hidden) return;
-  try {
-    const url = new URL("/api/method/tongjianyun.canteen_ops.family_menu.current_revision", location.origin);
-    url.searchParams.set("key", new URLSearchParams(location.search).get("key"));
-    const response = await fetch(url, {cache:"no-store"});
-    if (response.ok && (await response.json()).message > {{ menu.revision | int }}) document.getElementById("updated-menu").hidden = false;
-  } catch {}
-}
-document.addEventListener("visibilitychange", checkMenuVersion);
-setInterval(checkMenuVersion, 120000);
-for (const [id, method] of [["family-opinion","send_opinion"],["family-reply","read_reply"]]) {
-  document.getElementById(id).addEventListener("submit",async e=>{
-    e.preventDefault(); const form=e.currentTarget, button=form.querySelector("button"), output=document.getElementById("family-result");
-    button.disabled=true;
-    try {
-      const args=Object.fromEntries(new FormData(form)); args.key=new URLSearchParams(location.search).get("key");
-      const res=await frappe.call({method:"tongjianyun.canteen_ops.family_menu."+method, args});
-      output.textContent=method==="send_opinion"?"已收到，请保存回执码："+res.message:res.message;
-      if (method==="send_opinion") { document.querySelector('[name="receipt"]').value=res.message; form.reset(); }
-    } catch {output.textContent="办理失败，请核对输入后重试。";} finally {button.disabled=false;}
-  });
-}
-</script>
+{% if menu %}
+<script src="/assets/tongjianyun/js/family_menu_card.js?v=2"></script>
+<script src="/assets/tongjianyun/js/family_menu_feedback.js?v=1"></script>
+{% endif %}
 {% endblock %}

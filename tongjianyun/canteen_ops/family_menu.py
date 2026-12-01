@@ -78,13 +78,21 @@ def download_qr(name):
                                  filecontent=buffer.getvalue(), content_type="image/png")
 
 
-def _published(key):
-    require(isinstance(key, str) and 32 <= len(key) <= 80, "查看码无效。")
+def _find_publication(key):
+    if not isinstance(key, str) or not 32 <= len(key) <= 80:
+        return None
     name = frappe.db.get_value(PUBLIC, {"public_key": key, "docstatus": 1})
-    require(name, "这份公示已撤回或查看码无效。")
+    if not name:
+        return None
     pub = frappe.get_doc(PUBLIC, name)
-    if pub.meal_week:
-        require(frappe.db.get_value(WEEK, pub.meal_week, "docstatus") == 1, "来源食谱已撤回。")
+    if pub.docstatus != 1 or (pub.meal_week and frappe.db.get_value(WEEK, pub.meal_week, "docstatus") != 1):
+        return None
+    return pub
+
+
+def _published(key):
+    pub = _find_publication(key)
+    require(pub, "这份食谱公示当前无法查看，请向园方索取最新链接或二维码。")
     return pub
 
 
@@ -128,7 +136,7 @@ def read_reply(key, receipt):
     require(isinstance(receipt, str) and 32 <= len(receipt) <= 80, "请输入有效回执码。")
     row = frappe.db.get_value(OPINION, {"receipt_hash": hashlib.sha256(receipt.encode()).hexdigest(),
         "publication": pub.name, "docstatus": ["<", 2]}, ["docstatus", "reply"], as_dict=True)
-    require(row, "未找到该回执。")
+    require(row, "这份食谱下没有找到该回执。请打开提交意见时的食谱，核对完整回执码后再查询。")
     return row.reply if row.docstatus == 1 else "已收到，正在办理。"
 
 
@@ -139,6 +147,8 @@ def current_revision(key):
 
 
 def public_view(key):
-    pub = _published(key)
+    pub = _find_publication(key)
+    if not pub:
+        return None
     return dict(company=pub.company, start=str(pub.week_start), operator=pub.operator_name, origins=pub.origins,
                 revision=pub.public_revision or 1, change_notice=pub.change_notice, additives=pub.additives, meals=json.loads(pub.public_menu or "[]"))

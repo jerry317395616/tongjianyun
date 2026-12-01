@@ -61,7 +61,7 @@
 					row.dataset.slot = slot;
 					const food = element("div", "tfm-food");
 					const stopped = group.every(r => r.stopped);
-					food.append(element("span", stopped ? "tfm-stopped" : "", stopped ? "本日停供" : group.map(r => r.menu).filter(Boolean).join("、") || "暂无菜品"));
+					food.append(element("span", stopped ? "tfm-stopped" : "", stopped ? "本餐停供" : group.filter(r => !r.stopped).map(r => r.menu).filter(Boolean).join("、") || "暂无菜品"));
 					if (group.some(r => r.changed)) food.append(element("small","tfm-changed","已调整"));
 					row.append(icon(slot), element("b", "", slot), food);
 					items.append(row);

@@ -1,0 +1,44 @@
+{
+  "recipe": "BOM-QA20261201-D-7B36F9-001",
+  "dish": "QA20261201-D-7B36F9",
+  "fixture": "全新合成菜品、配方、食材",
+  "submitter": "qa-kitchen@audit.example.org",
+  "submitterRole": [
+    "Manufacturing User"
+  ],
+  "reviewer": "qa-recipe-review@audit.example.org",
+  "reviewerRole": [
+    "标准配方审核员"
+  ],
+  "reviewerScope": "单园所",
+  "submitterRoute": "/desk/bom/[合成单号]?layout=标准菜品",
+  "reviewerRoute": "/desk/dish-recipe-review",
+  "browserLogin": "两次独立浏览器表单登录",
+  "actions": [
+    "打开配方草稿",
+    "提交审核",
+    "读取待审核配方及每份食材",
+    "审核发布",
+    "确认发布",
+    "刷新后从已发布列表读回"
+  ],
+  "states": [
+    "草稿",
+    "待审核",
+    "已发布"
+  ],
+  "published": 1,
+  "skipped": 0,
+  "failed": 0,
+  "readbackAfterReload": true,
+  "timestamp": "2026-12-01T13:57:49.253Z",
+  "databaseReadback": {
+    "docstatus": 1,
+    "state": "已发布",
+    "modified_by": "qa-recipe-review@audit.example.org",
+    "sameDish": true,
+    "inPublishedQueue": true,
+    "absentFromPendingQueue": true,
+    "reviewerHasGenericBomSubmit": false
+  }
+}
