@@ -1,0 +1,23 @@
+{
+ "doctype": "Page",
+ "name": "dish-recipe-review",
+ "page_name": "dish-recipe-review",
+ "title": "标准菜品配方审核",
+ "module": "Tongjianyun",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "标准配方审核员"
+  },
+  {
+   "role": "膳食管理员"
+  },
+  {
+   "role": "Manufacturing Manager"
+  },
+  {
+   "role": "System Manager"
+  }
+ ]
+}
