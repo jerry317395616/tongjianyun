@@ -13,6 +13,8 @@
 .bl-common { background:var(--bl-soft); align-items:end; }
 .bl-common > div { margin-right:auto; align-self:center; }
 .bl-common small { margin-top:4px; }
+.tjy-bulk-lots .bl-common-source { flex:0 1 194px; min-width:170px; }
+.bl-common small:empty { display:none; }
 .tjy-bulk-lots label { display:grid; gap:4px; min-width:0; font-size:12px; color:var(--text-muted); }
 .tjy-bulk-lots :is(input:not([type=checkbox]),select) { width:100%; min-width:0; padding:5px 7px; min-height:35px; border:1px solid var(--bl-line);
 	border-radius:7px; background:var(--card-bg,#fff); color:var(--text-color); font:inherit; }
@@ -58,6 +60,7 @@
 	.bl-filters > span { flex-basis:100%; margin-left:0; }
 	.bl-common > div { flex-basis:100%; }
 	.bl-common label { flex:1; }
+	.tjy-bulk-lots .bl-common-source { flex:1 0 100%; }
 	.bl-scroll { padding:8px 10px; max-height:45vh; }
 	.bl-row { grid-template-columns:minmax(0,1fr) auto; gap:7px; }
 	.bl-fields { grid-row:2; grid-column:1/-1; grid-template-columns:repeat(2,minmax(0,1fr)); }

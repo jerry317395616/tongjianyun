@@ -11,13 +11,16 @@
 	const blank = () => ({lot_source: upstream, lot_number: "", manufactured_on: "", expires_on: "", reuse_row: ""});
 	const fields = row => ({...blank(), lot_source: row.lot_source || upstream, lot_number: reference(row),
 		manufactured_on: row.manufactured_on || "", expires_on: row.expires_on || ""});
+	const option = (value, label, selected) =>
+		`<option value="${escape(value)}"${value === selected ? " selected" : ""}>${escape(label)}</option>`;
+	const sourceOptions = selected => sourceLabels.map(([value, label]) => option(value, label, selected)).join("");
 	const button = (action, label, cls = "") => `<button type="button" class="${cls}" data-bulk-action="${action}">${label}</button>`;
 
 	async function openBulk(frm) {
 		if (!active(frm)) return;
 		const name = frm.doc.name;
 		const path = "/assets/tongjianyun/css/delivery_lots_bulk.css";
-		await frappe.assets.load_asset(path, path + "?v=20261202.bulk1");
+		await frappe.assets.load_asset(path, path + "?v=20261202.bulk-source1");
 		if (window.cur_frm !== frm || frm.doc.name !== name || !active(frm)) return;
 		const dialog = new frappe.ui.Dialog({title: "统一填写配送批次", size: "extra-large", no_submit_on_enter: true,
 			fields: [{fieldname: "bulk_lots", fieldtype: "HTML"}]});
@@ -25,7 +28,8 @@
 		const root = dialog.fields_dict.bulk_lots.$wrapper.addClass("tjy-bulk-lots");
 		let rows, version, names, dates, groups, known, saved;
 		let nextKey = 0, search = "", date = "", error = "", phase = "edit", busy = false, needsReload = false, switching = false;
-		let common = {manufactured_on: "", expires_on: ""};
+		const common = {lot_source: "", manufactured_on: "", expires_on: ""};
+		let commonNotice = "";
 		const checked = new Set(), expanded = new Set(), issues = new Map();
 		const title = group => names[group.code] || group.code;
 		const demand = row => dates[row.order_item] || "";
@@ -72,15 +76,14 @@
 
 		function inputs(group, lot, slot) {
 			const choice = lot.reuse_row ? "reuse:" + lot.reuse_row : lot.lot_source;
-			const option = (value, label) => `<option value="${escape(value)}"${value === choice ? " selected" : ""}>${escape(label)}</option>`;
 			const prior = known.get(group.code);
 			const usingOld = Boolean(lot.reuse_row);
 			const automatic = !usingOld && lot.lot_source !== upstream;
 			const batchLabel = lot.lot_source === bulk ? "到货追溯号" : "供应商批号";
 			return `<div class="bl-fields" data-bulk-slot="${slot}">
-				<label>批号来源<select data-bulk-source>${sourceLabels.map(([value,label]) => option(value,label)).join("")}
+				<label>批号来源<select data-bulk-source>${sourceOptions(choice)}
 				${prior?.size ? `<optgroup label="复用本单同食材批次">${[...prior.values()].map(row =>
-					option("reuse:" + row.name, `${reference(row)} · ${row.manufactured_on} 至 ${row.expires_on}`)).join("")}</optgroup>` : ""}</select></label>
+					option("reuse:" + row.name, `${reference(row)} · ${row.manufactured_on} 至 ${row.expires_on}`, choice)).join("")}</optgroup>` : ""}</select></label>
 				<label>${batchLabel}<input type="text" data-bulk-field="lot_number" maxlength="140" value="${escape(automatic ? "" : lot.lot_number)}"
 					placeholder="${automatic ? "保存时生成" : "按实际批号填写"}" ${automatic || usingOld ? "readonly" : ""}></label>
 				<label>生产日期<input type="date" data-bulk-field="manufactured_on" value="${escape(lot.manufactured_on)}" ${usingOld ? "readonly" : ""}></label>
@@ -97,7 +100,7 @@
 				<strong>${escape(quantity([line]))}</strong></label>`).join("");
 			return `<article class="bl-group${issues.has(group.id) ? " bl-invalid" : ""}" data-bulk-group="${group.id}">
 				<div class="bl-row"><div class="bl-identity">
-					<input type="checkbox" data-bulk-pick aria-label="${escape(title(group))} 批量填日期"${checked.has(group.id) ? " checked" : ""}>
+					<input type="checkbox" data-bulk-pick aria-label="${escape(title(group))} 统一填写"${checked.has(group.id) ? " checked" : ""}>
 					<div><h3>${escape(title(group))}</h3><small>${group.lines.length} 行 · ${escape(quantity(group.lines))}</small>
 					<small>${escape(schedule(group.lines))}</small></div>
 				</div>${inputs(group, group.lot, "lot")}
@@ -146,12 +149,15 @@
 					<label>需用日期<select data-bulk-date><option value="">全部日期</option>${days.map(day =>
 						`<option value="${escape(day)}"${day === date ? " selected" : ""}>${escape(day)}</option>`).join("")}</select></label>
 					<span>筛选用于查找食材组，分批时可指定组内明细。</span>${button("single", "切换逐项核对", "bl-link")}</div>
-				${groups.length ? `<div class="bl-common"><div><strong>统一填日期</strong>
-					<small>只应用于本次勾选且日期相同的食材批次。</small></div>
+				${groups.length ? `<div class="bl-common"><div><strong>统一填写</strong>
+					<small>批号来源和日期可分别应用。</small>
+					<small aria-live="polite">${escape(commonNotice)}</small></div>
+					<label class="bl-common-source">批号来源<select data-bulk-common="lot_source">
+						${option("", "保留各组来源", common.lot_source)}${sourceOptions(common.lot_source)}</select></label>
 					<label>生产日期<input type="date" data-bulk-common="manufactured_on" value="${escape(common.manufactured_on)}"></label>
 					<label>有效期至<input type="date" data-bulk-common="expires_on" value="${escape(common.expires_on)}"></label>
 					${button("pick-visible", selectedCount && selectedCount === visibleGroups.length ? "取消勾选当前组" : "勾选当前筛选", "bl-link")}
-					${button("apply-date", "应用到勾选组", "bl-outline")}</div>` : ""}` : ""}
+					${button("apply-common", "应用到勾选组", "bl-outline")}</div>` : ""}` : ""}
 				${error ? `<div class="bl-error" role="alert">${escape(error)}</div>` : ""}
 				${saved ? `<details class="bl-saved"><summary>已保存 ${saved.groups.length} 组，共 ${saved.rows} 行，查看批号</summary>
 					<ul>${saved.groups.map(group => `<li>${escape(names[group.item_code] || group.item_code)} · ${escape(group.references.join("、"))}</li>`).join("")}</ul></details>` : ""}
@@ -165,7 +171,7 @@
 			root.find(".bl-scroll").scrollTop(oldTop);
 			root.find('[data-bulk-action="preview"]').prop("disabled", !changed.length || needsReload);
 			root.find('[data-bulk-action="save"]').prop("disabled", needsReload);
-			root.find('[data-bulk-action="apply-date"]').prop("disabled", !selectedCount);
+			root.find('[data-bulk-action="apply-common"]').prop("disabled", !selectedCount);
 			root.find('[data-bulk-action="pick-visible"]').prop("disabled", !visibleGroups.length);
 			for (const group of visibleGroups.filter(g => g.second)) updateRest(group, root.find(`[data-bulk-group="${group.id}"]`));
 		}
@@ -218,6 +224,7 @@
 			if (window.cur_frm !== frm || frm.doc.name !== name || !active(frm)) { needsReload = true; return false; }
 			read();
 			phase = "edit";
+			commonNotice = "";
 			needsReload = false;
 			error = "";
 			return true;
@@ -276,9 +283,9 @@
 			if (this.checked) checked.add(group.id);
 			else checked.delete(group.id);
 			const count = visible().filter(item => checked.has(item.id)).length;
-			root.find('[data-bulk-action="apply-date"]').prop("disabled", !count);
+			root.find('[data-bulk-action="apply-common"]').prop("disabled", !count);
 			root.find(".bl-footer > span").text(`${selectedGroups().length} 组待保存${count ? " · 当前筛选已勾选 " + count + " 组" : ""}`);
-		}).on("input", "[data-bulk-common]", function () {
+		}).on("input change", "[data-bulk-common]", function () {
 			common[this.dataset.bulkCommon] = this.value;
 		}).on("change", "[data-bulk-date]", function () {
 			date = this.value;
@@ -332,18 +339,28 @@
 				const all = matches.every(item => checked.has(item.id));
 				for (const item of matches) all ? checked.delete(item.id) : checked.add(item.id);
 			}
-			if (action === "apply-date") {
-				const values = Object.fromEntries(Object.entries(common).filter(([, value]) => value));
-				let filled = 0;
-				for (const selected of visible().filter(item => checked.has(item.id))) {
-					for (const lot of [selected.lot, selected.second].filter(Boolean)) {
-						if (lot.reuse_row || !Object.keys(values).length) continue;
-						Object.assign(lot, values);
-						selected.edited = true;
-						filled++;
+			if (action === "apply-common") {
+				const values = Object.entries(common).filter(([, value]) => value);
+				error = values.length ? "" : "请选择批号来源或填写要共用的日期。";
+				let updated = 0, reused = 0;
+				if (values.length) {
+					for (const selected of visible().filter(item => checked.has(item.id))) {
+						for (const lot of [selected.lot, selected.second].filter(Boolean)) {
+							if (lot.reuse_row) {
+								reused++;
+								continue;
+							}
+							const changes = values.filter(([key, value]) => lot[key] !== value);
+							if (!changes.length) continue;
+							if (common.lot_source && lot.lot_source !== common.lot_source) lot.lot_number = "";
+							Object.assign(lot, Object.fromEntries(changes));
+							selected.edited = true;
+							issues.delete(selected.id);
+							updated++;
+						}
 					}
 				}
-				error = filled ? "" : "请填写要共用的日期，并勾选未复用原批次的食材组。";
+				commonNotice = values.length ? `已更新 ${updated} 批${reused ? " · 保留 " + reused + " 批复用资料" : ""}` : "";
 			}
 			render();
 		});
