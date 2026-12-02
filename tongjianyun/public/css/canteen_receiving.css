@@ -198,3 +198,32 @@
 	.tri-input input {min-height:40px;}
 	.tri-weigh-toggle,.tri-ticket label {min-height:38px;}
 }
+
+.tr-bulk-dialog .modal-dialog { width:min(900px,calc(100% - 28px)); max-width:900px; }
+.tr-bulk { --tr-soft:var(--subtle-fg,#edf4ee); --tr-border:var(--border-color,#d9e6dc); --tr-edge:var(--tr-border); --tr-accent:#245b46; }
+.tr-bulk-intro { background:var(--tr-soft); border:1px solid var(--tr-border); border-radius:10px; padding:12px 14px; }
+.tr-bulk-intro strong { font-size:15px; }
+.tr-bulk-intro p, .tr-bulk-confirm p { margin:4px 0 0; color:var(--text-muted); font-size:12px; }
+.tr-bulk-tools { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:12px 0; }
+.tr-bulk-tools .tr-search { flex:1; margin:0; }
+.tr-bulk-tools button { white-space:nowrap; }
+.tr-bulk-head, .tr-bulk-line { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(100px,.65fr) minmax(105px,.9fr); gap:10px; align-items:center; padding:9px 12px; }
+.tr-bulk-head { color:var(--text-muted); background:var(--tr-soft); border-radius:8px 8px 0 0; font-size:12px; padding-left:39px; }
+.tr-bulk-list { max-height:min(48vh,480px); overflow:auto; border:1px solid var(--tr-border); border-radius:0 0 8px 8px; }
+.tr-bulk-line { border-bottom:1px solid var(--tr-border); margin:0; cursor:pointer; font-size:13px; }
+.tr-bulk-line:last-child { border-bottom:0; }
+.tr-bulk-line:has(input:checked) { background:var(--tr-soft); }
+.tr-bulk-food { display:flex; gap:9px; align-items:center; min-width:0; }
+.tr-bulk-food small { display:block; color:var(--text-muted); overflow-wrap:anywhere; }
+.tr-bulk input[type=checkbox] { flex:none; width:15px; height:15px; accent-color:var(--tr-accent); }
+.tr-bulk .tr-pill { justify-self:start; }
+.tr-bulk-confirm { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; }
+.tr-bulk-confirm label { display:flex; margin:0; align-items:center; gap:6px; font-size:13px; }
+@media (max-width:600px) {
+	.tr-bulk-dialog .modal-dialog { width:calc(100% - 12px); margin:6px auto; }
+	.tr-bulk-head, .tr-bulk-line { grid-template-columns:minmax(0,1fr) minmax(78px,.7fr); gap:5px; }
+	.tr-bulk-head { padding:6px 9px; }
+	.tr-bulk-head span:last-child { display:none; }
+	.tr-bulk-line .tr-pill { grid-column:1/-1; margin-left:24px; }
+	.tr-bulk-confirm { flex-wrap:wrap; margin-top:8px; }
+}

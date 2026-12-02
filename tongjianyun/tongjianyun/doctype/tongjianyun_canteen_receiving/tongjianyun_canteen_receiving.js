@@ -45,13 +45,16 @@
 	function board(frm) {
 		return frm.fields_dict.inspection_board.$wrapper;
 	}
+	function matchesSearch(frm, row, query) {
+		return [title(frm, row), row.item_code, row.lot_number, row.receipt_trace_no, line(frm, row).due]
+			.some(value => String(value || "").toLowerCase().includes(query));
+	}
 	function drawLines(frm) {
 		const root = board(frm), state = frm._inspectionView;
 		const list = rows(frm).filter(r => {
 			if (state.filter === "pending" && recorded(r)) return false;
 			if (state.filter === "issues" && !issues(frm,r).length) return false;
-			return [title(frm,r),r.item_code,r.lot_number,r.receipt_trace_no,line(frm,r).due]
-				.some(v => String(v || "").toLowerCase().includes(state.query));
+			return matchesSearch(frm, r, state.query);
 		});
 		root.find("[data-filter]").each((_,el) => el.setAttribute("aria-pressed",String(el.dataset.filter === state.filter)));
 		root.find(".tr-results").text(list.length + " 行");
@@ -90,6 +93,7 @@
 			<progress max="${all.length || 1}" value="${done}"></progress></div></section>
 			<div class="tr-next"><div><strong>${frm.doc.docstatus ? "验收结果" : "现场核对与复核"}</strong><p>${helper}</p></div><div class="tr-actions">
 			${frm.doc.docstatus === 1 && frm.doc.purchase_receipt && frappe.model.can_read("Purchase Receipt") ? act("receipt","查看采购收货单") : ""}
+			${editable && all.some(row => canBulk(frm, row)) ? act("bulk", "批量核对") : ""}
 			${act("proof","现场凭证"+(policy?.require_photo && !frm.doc.photo ? " · 待传照片" : ""))}
 			${editable && all.length ? act(frm.is_dirty() ? "save" : "continue", frm.is_dirty() ? "保存现场记录" : !done ? "开始核对" : done < all.length ? "继续核对" : "查看核对明细","tr-primary") : ""}</div></div>
 			${info(frm).delivery_notes?.length ? `<section class="tr-manifest"><div>${icon("clipboard")} <strong>本次配送送货单</strong>
@@ -114,6 +118,7 @@
 			if (row) inspect(frm, row);
 		}).on("click.inspection","[data-act]", async e => {
 			const action = e.currentTarget.dataset.act;
+			if (action === "bulk") return bulkInspect(frm);
 			if (action === "manifest") return reviewDeliveryNote(frm);
 			if (action === "proof") return fieldTab(frm,"photo");
 			if (action === "receipt") return frappe.set_route("Form","Purchase Receipt",frm.doc.purchase_receipt);
@@ -125,6 +130,107 @@
 			}
 			if (action === "continue" && all.length) inspect(frm, nextRow(frm) || all[0]);
 		});
+	}
+
+	function canBulk(frm, row) {
+		if (recorded(row) || [row.accepted_qty, row.rejected_qty, row.record_weight, row.gross_weight, row.tare_weight]
+			.some(value => Number(value)) || hasReason(row.reason) || row.delivery_note_exception) return false;
+		const arrival = (frm.doc.arrived_at || "").slice(0, 10);
+		const made = line(frm, row).made;
+		return Number(row.expected_qty) > 0 && Boolean((row.lot_number || row.receipt_trace_no || "").trim()) &&
+			Boolean(arrival && made && row.expires_on && made <= arrival && arrival <= row.expires_on);
+	}
+
+	function bulkInspect(frm) {
+		if (!writable(frm)) return;
+		const name = frm.doc.name;
+		const candidates = rows(frm).filter(row => canBulk(frm, row));
+		if (!candidates.length) return;
+		const selected = new Set();
+		let query = frm._inspectionView.query, applying = false;
+		const matches = () => candidates.filter(row => matchesSearch(frm, row, query));
+		const dialog = new frappe.ui.Dialog({title: "批量核对食材", size: "extra-large", no_submit_on_enter: true,
+			fields: [{fieldname: "bulk_inspection", fieldtype: "HTML"}]});
+		dialog.$wrapper.addClass("tr-bulk-dialog");
+		const root = dialog.fields_dict.bulk_inspection.$wrapper.addClass("tr-bulk");
+		root.html(`<section class="tr-bulk-intro">
+			<div><strong>${candidates.length} 行可批量登记</strong>
+				<p>只勾选现场已核实、足量合格的食材。短送、拒收和称重请在明细中逐项登记。</p></div></section>
+			<div class="tr-bulk-tools"><label class="tr-search">${icon("search")}<input type="search" data-bulk-query
+				value="${esc(query)}" placeholder="查食材、批号或需求日期" aria-label="查食材、批号或需求日期"></label>
+				<button type="button" class="tr-alternate" data-bulk-all></button></div>
+			<div class="tr-bulk-head" aria-hidden="true"><span>食材 / 批次</span><span>合格数量</span><span>随货票证</span></div>
+			<div class="tr-bulk-list" role="region" aria-label="待核对食材" tabindex="0"></div>
+			<div class="tr-bulk-confirm">
+				<p data-bulk-summary aria-live="polite"></p>
+				<label><input type="checkbox" data-bulk-confirm> 我已核对所选实物，确认足量合格</label>
+			</div>`);
+		const ack = root.find("[data-bulk-confirm]");
+
+		function update(visible = matches()) {
+			const includeAll = visible.length && visible.every(row => selected.has(row.name));
+			root.find("[data-bulk-all]").text(includeAll ? "取消勾选当前筛选" : "勾选当前筛选")
+				.prop("disabled", !visible.length || applying);
+			const needsTicket = candidates.filter(row => selected.has(row.name) && ticket(frm, row)[1] !== "ok").length;
+			root.find("[data-bulk-summary]").text(`已选 ${selected.size} 行${needsTicket ? " · " + needsTicket + " 行票证待核对" : ""}`);
+			ack.prop("disabled", !selected.size || applying);
+			dialog.get_primary_btn().prop("disabled", !selected.size || !ack.prop("checked") || applying);
+		}
+
+		function draw() {
+			const visible = matches();
+			root.find(".tr-bulk-list").html(visible.map(row => {
+				const [status, tone] = ticket(frm, row);
+				const details = [line(frm, row).due, row.receipt_trace_no || row.lot_number].filter(Boolean).join(" · ");
+				return `<label class="tr-bulk-line"><span class="tr-bulk-food">
+					<input type="checkbox" data-bulk-row="${esc(row.name)}" aria-label="${esc(title(frm, row) + " 第 " + row.idx + " 行")}"
+						${selected.has(row.name) ? "checked" : ""}>
+					<span><strong>${esc(title(frm, row))}</strong><small>${esc(details)}</small></span></span>
+					<strong>${qty(row.expected_qty)} ${esc(__(row.uom || ""))}</strong>
+					<span class="tr-pill tr-${tone}">${esc(status)}</span></label>`;
+			}).join("") || `<p class="tr-empty">当前筛选没有可批量登记的明细。</p>`);
+			update(visible);
+		}
+
+		root.on("input", "[data-bulk-query]", event => {
+			query = event.currentTarget.value.trim().toLowerCase();
+			draw();
+		}).on("change", "[data-bulk-row]", function () {
+			if (this.checked) selected.add(this.dataset.bulkRow);
+			else selected.delete(this.dataset.bulkRow);
+			ack.prop("checked", false);
+			update();
+		}).on("click", "[data-bulk-all]", () => {
+			const visible = matches();
+			const remove = visible.every(row => selected.has(row.name));
+			for (const row of visible) {
+				if (remove) selected.delete(row.name);
+				else selected.add(row.name);
+			}
+			ack.prop("checked", false);
+			draw();
+		}).on("change", "[data-bulk-confirm]", () => update());
+
+		dialog.set_primary_action("应用到所选明细", async () => {
+			if (applying || !selected.size || !ack.prop("checked") || window.cur_frm !== frm || frm.doc.name !== name || !writable(frm)) return;
+			const chosen = rows(frm).filter(row => selected.has(row.name) && canBulk(frm, row));
+			if (chosen.length !== selected.size) return frappe.msgprint("部分明细已更新，请重新打开批量核对。");
+			applying = true;
+			dialog.get_primary_btn().prop("disabled", true);
+			try {
+				for (const row of chosen) {
+					await frappe.model.set_value(row.doctype, row.name, {accepted_qty: Number(row.expected_qty), rejected_qty: 0, reason: ""});
+				}
+				render(frm);
+				dialog.hide();
+				frappe.show_alert({message: `已登记 ${chosen.length} 行足量合格，请保存现场记录。`, indicator: "green"});
+			} finally {
+				applying = false;
+				update();
+			}
+		});
+		draw();
+		dialog.show();
 	}
 
 	function reviewDeliveryNote(frm) {
