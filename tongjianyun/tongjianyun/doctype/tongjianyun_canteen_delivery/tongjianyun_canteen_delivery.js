@@ -18,7 +18,7 @@
 	async function quickEntry(frm) {
 		if (frm.is_dirty()) await frm.save();
 		if (frm.is_dirty()) return;
-		if (window.cur_frm === frm) frappe.tjyDeliveryLots.open(frm);
+		if (window.cur_frm === frm) frappe.tjyDeliveryLots.openBulk(frm);
 	}
 
 	async function advance(frm, target, note) {
@@ -93,7 +93,7 @@
 				buttons.append(action(note ? "补充随货票证" : "上传本批送货单", () => frm.trigger("delivery_add_evidence")));
 			}
 			if (state === "分拣" && missing.length && perm.write) {
-				buttons.append(action("快速补录（" + missing.length + " 行待补）", () => quickEntry(frm), true));
+				buttons.append(action("统一填写（" + missing.length + " 行待补）", () => quickEntry(frm), true));
 			} else if (target && perm.write && (target !== "配送" || perm.submit)) {
 				buttons.append(action(info[2], () => advance(frm, target), true));
 			} else if (state === "到货" && doc.docstatus === 1) {
@@ -104,7 +104,7 @@
 		const grid = frm.fields_dict.items.grid;
 		grid.wrapper.find(".tjy-del-grid-entry").remove();
 		if (!isNew && doc.docstatus === 0 && perm.write && step >= 0 && step <= 3 && items.length) {
-			action("快速补录", () => quickEntry(frm)).addClass("tjy-del-grid-entry btn btn-xs btn-default")
+			action("统一填写批次", () => quickEntry(frm)).addClass("tjy-del-grid-entry btn btn-xs btn-default")
 				.prependTo(grid.wrapper);
 		}
 
