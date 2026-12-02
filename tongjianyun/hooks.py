@@ -44,6 +44,7 @@ doctype_js = {
     **{doctype: "public/js/canteen_forms.js" for doctype in (*_CANTEEN_DOCTYPES, "Meal Kitchen Day",
                                                            "Request for Quotation")},
     "Tongjianyun Canteen Delivery": ["public/js/canteen_forms.js", "public/js/delivery_lots.js"],
+    "Tongjianyun Canteen Purchase Dispatch": ["public/js/canteen_forms.js", "public/js/canteen_dispatch.js"],
     "Tongjianyun Meal Weekly Task": ["public/js/canteen_forms.js", "public/js/weekly_task_menu.js"],
     "Tongjianyun Meal Term Project": ["public/js/canteen_forms.js", "public/js/meal_term_project.js"],
 }

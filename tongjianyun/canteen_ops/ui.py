@@ -1,5 +1,5 @@
 import frappe
-from frappe.utils import cint, get_url_to_form
+from frappe.utils import cint, get_url_to_form, getdate
 from frappe.utils.print_format_generator import get_qr_code
 
 from tongjianyun.canteen_ops import purchasing
@@ -133,6 +133,50 @@ def dispatch_source(request):
         if names:
             doc = linked(kind,names[0])
             return {"week_name":doc.meal_week,"meal_adjustment":doc.name} if kind=="Meal Plan Adjustment" else {"week_name":doc.name}
+
+
+@frappe.whitelist(methods=["GET"])
+def dispatch_overview(name):
+    dispatch = linked(purchasing.DISPATCH, name)
+    links = {}
+    for key, doctype, label_field in (
+        ("canteen", CANTEEN, "canteen_name"),
+        ("meal_week", purchasing.WEEK, "title"),
+        ("meal_adjustment", purchasing.ADJUSTMENT, None),
+        ("policy", purchasing.POLICY, "policy_name"),
+    ):
+        value = dispatch.get(key)
+        if not value:
+            continue
+        allowed = frappe.has_permission(doctype, "read", doc=value)
+        label = frappe.db.get_value(doctype, value, label_field) if allowed and label_field else None
+        links[key] = dict(title=label or value, readable=bool(allowed))
+        if key == "meal_week" and allowed:
+            links[key]["period"] = frappe.db.get_value(doctype, value, ["week_start", "week_end"])
+
+    overview = dict(
+        links=links,
+        assignee=frappe.get_cached_value("User", dispatch.assigned_to, "full_name") if dispatch.assigned_to else None,
+        due_passed=bool(dispatch.needed_by and getdate(dispatch.needed_by) < getdate()),
+        request=None,
+    )
+    if not dispatch.material_request or not frappe.has_permission(purchasing.REQUEST, "read", doc=dispatch.material_request):
+        return overview
+    request = linked(purchasing.REQUEST, dispatch.material_request)
+    require(request.company == dispatch.company, "采购申请与下发单须属于同一园所。")
+    precision = frappe.get_precision("Material Request Item", "qty")
+    overview["request"] = dict(
+        row_count=len(request.items),
+        item_count=len({row.item_code for row in request.items if row.item_code}),
+        order_closed=request.docstatus != 1 or request.status in ("Stopped", "Cancelled") or (request.per_ordered or 0) >= 100,
+        preview=[dict(title=row.item_name or row.item_code, quantity=row.qty,
+                      unit=row.uom, precision=precision if precision is not None else 3,
+                      date=row.schedule_date or request.schedule_date) for row in request.items[:2]],
+    )
+    if dispatch.docstatus == request.docstatus == 1:
+        overview["inquiries"] = [dict(name=row.name, docstatus=row.docstatus)
+                                 for row in purchasing.request_quotations(dispatch.company, [request.name])]
+    return overview
 
 
 @frappe.whitelist(methods=["GET"])
