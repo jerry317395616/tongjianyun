@@ -1,0 +1,489 @@
+(() => {
+const paths = {
+  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>',
+  quote: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8m-8 4h5"/>',
+  cart: '<path d="M3 4h2l2.2 10.5A2 2 0 0 0 9.2 16H18a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>',
+  truck: '<path d="M1 5h14v12H1zM15 9h4l3 4v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
+  wallet: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 8V6l13-3v3m5 6h-5v4h5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
+  left: '<path d="m15 6-6 6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  check: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7.5 12 3 3 6-6"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  sort: '<path d="M4 6h16M4 12h11M4 18h6"/>',
+  inbox: '<path d="M3 13 6 5h12l3 8v6H3zM3 13h5l2 3h4l2-3h5"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m16 16 4.5 4.5"/>',
+  paste: '<rect x="8" y="2" width="8" height="5" rx="1"/><path d="M16 4h3v17H5V4h3m1 8h6m-6 4h6"/>',
+  download: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/>',
+  alert: '<path d="m12 3 10 17H2zM12 9v4m0 3h.01"/>',
+  school: '<path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-5h6v5M9 11h6"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'
+};
+const icon = key => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[key] + '</svg>';
+
+const root = document.getElementById("supplier-portal");
+const model = JSON.parse(root.dataset.model);
+const quote = model.detail;
+const board = model.dashboard;
+const supplier = model.suppliers.find(record => record.name === model.supplier);
+const quoteTab = Boolean(quote);
+const safe = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+})[ch]);
+const portalUrl = (params = {}) => "/meal-supplier?" + new URLSearchParams({supplier: model.supplier, ...params});
+
+function nav(key, title, href, active) {
+  return `<a class="nav-link${active ? " active" : ""}" href="${safe(href)}"${active ? ' aria-current="page"' : ""}>${icon(key)}${title}</a>`;
+}
+
+function navigation() {
+  return [
+    nav("home", "工作台", model.urls.work, board?.tab === "work"),
+    nav("quote", "询价与报价", model.urls.sent, quoteTab || board?.tab === "sent"),
+    nav("cart", "采购订单", "/purchase-orders", false),
+    nav("truck", "待配送", model.urls.delivery, board?.tab === "delivery"),
+    nav("wallet", "财务单据", "/purchase-invoices", false),
+  ].join("");
+}
+
+function frame(content) {
+  return `<div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="${safe(model.urls.work)}">
+        <img src="/assets/tongjianyun/images/tongjianyun-logo-20261029.svg" alt="">
+        <div><strong>童健云</strong><small>供应商门户</small></div>
+      </a>
+      <nav class="nav-block" aria-label="主导航">${navigation()}</nav>
+      <div class="nav-account">${nav("user", "我的账号", "/me", false)}</div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="crumbs">${quoteTab ? `<a href="${safe(model.urls.work)}">工作台</a>${icon("chevron")}<strong>${safe(quote.name)}</strong>` : "<strong>供应商工作台</strong>"}</div>
+        <details class="account-menu">
+          <summary class="account"><span class="avatar">供</span><span>${safe(supplier.supplier_name || supplier.name)}</span>${icon("down")}</summary>
+          <div class="account-links">
+            ${model.suppliers.length > 1 ? model.suppliers.map(row =>
+              `<a href="${safe(portalUrl({supplier: row.name}))}">${safe(row.supplier_name || row.name)}</a>`).join("") : ""}
+            <a href="/me">我的账号</a><a href="/logout">退出登录</a>
+          </div>
+        </details>
+      </header>
+      <nav class="mobile-nav" aria-label="门户导航">${navigation()}</nav>
+      ${content}
+    </main>
+  </div>`;
+}
+
+function stat(key, label, count, unit, href, active) {
+  return `<a class="stat${active ? " current" : ""}" href="${safe(href)}">
+    <span class="tile-icon">${icon(key)}</span>
+    <div><h2>${label}</h2><p><strong>${count}</strong>${unit}</p></div>
+    ${icon("chevron").replace("<svg ", '<svg class="stat-arrow" ')}
+  </a>`;
+}
+
+function task(row, sent = false) {
+  const date = row.due_date ? "最早需求 " + safe(row.due_date) : "到货时间待确认";
+  return `<article class="task">
+    <div class="task-info"><span class="task-icon">${icon("quote")}</span>
+      <div>
+        <div class="task-title"><h3>${safe(row.company)} · 食材询价</h3><span class="badge${sent ? " sent" : ""}">${safe(row.state)}</span></div>
+        <p class="task-kv"><span>${safe(row.name)}</span><span>${row.row_count} 行食材</span><span>${date}</span></p>
+        ${sent ? `<p class="task-preview">报价单 ${safe(row.quote)}</p>` :
+          `<p class="task-preview">${row.preview.map(safe).join("、")}${row.row_count > row.preview.length ? "等" : ""}</p>`}
+      </div>
+    </div>
+    <a class="button${sent ? "" : " primary"}" href="${safe(row.url)}">${sent ? "查看报价" : row.state === "报价草稿" ? "继续报价" : "去报价"} ${icon("arrow")}</a>
+  </article>`;
+}
+
+function empty(text) {
+  return `<div class="empty dashboard-empty">${icon("inbox")} ${text}</div>`;
+}
+
+function boardView() {
+  const counts = board.pending.length;
+  const showSent = board.tab === "sent";
+  const showDelivery = board.tab === "delivery";
+  const orders = board.deliveries.map(row => `<article class="task">
+    <div class="task-info"><span class="task-icon">${icon("truck")}</span>
+      <div><div class="task-title"><h3>${safe(row.company)} · 待配送订单</h3></div>
+      <p class="task-kv"><span>${safe(row.name)}</span><span>需求日期 ${safe(row.schedule_date || "待确认")}</span></p></div>
+    </div>
+    <a class="button" href="/purchase-orders/${encodeURIComponent(row.name)}">查看订单 ${icon("arrow")}</a>
+  </article>`).join("");
+  const tasks = showSent ? board.sent.map(row => task(row, true)).join("") || empty("暂无已报送的报价")
+    : showDelivery ? orders || empty("暂无待配送订单")
+    : board.pending.map(row => task(row)).join("") || empty("暂无待报价询价");
+  return `<div class="content">
+    <section class="hero">
+      <h1>${counts ? `有 ${counts} 张询价待报价` : "暂无待报价询价"}</h1>
+      <p>${counts ? "核对到货日期和食材数量，填写单价后报送给园方。" : "新收到的园方询价会出现在待办列表中。"}</p>
+    </section>
+    <section class="stats" aria-label="办理情况">
+      ${stat("quote", "待报价", counts, "张", model.urls.work, !showSent && !showDelivery)}
+      ${stat("truck", "待配送", board.deliveries.length, "张订单", model.urls.delivery, showDelivery)}
+      ${stat("check", "已报送", board.sent.length, "张", model.urls.sent, showSent)}
+    </section>
+    <section class="panel">
+      <header class="panel-head"><h2>${showSent ? "报价记录" : showDelivery ? "待配送订单" : "待处理事项"}</h2>
+        ${showSent ? "" : '<span class="quiet">' + icon("sort") + '按需求日期</span>'}
+      </header>
+      <div class="queue tasks">${tasks}</div>
+    </section>
+    ${!showSent && !showDelivery ? `<section class="panel archive">
+      <header class="panel-head"><h2>最近报价</h2>
+        <a class="quiet" href="${safe(model.urls.sent)}">查看报价记录 ${icon("arrow")}</a></header>
+      ${board.sent.length ? '<div class="queue tasks">' + board.sent.slice(0, 3).map(row => task(row, true)).join("") + "</div>"
+        : empty("暂无已报送的报价")}
+    </section>` : ""}
+  </div>`;
+}
+
+function quoteView() {
+  const dates = [...new Set(quote.rows.map(row => row.schedule).filter(Boolean))].sort();
+  const sent = Boolean(quote.quote);
+  return `<div class="content quote-content">
+    <div class="quote-title"><h1>${sent ? "食材报价" : "填写食材报价"}</h1><span class="badge draft" id="quote-state">${safe(quote.state)}</span></div>
+    <div class="quote-meta">
+      <span>${icon("school")} 园所 <strong>${safe(quote.company)}</strong></span>
+      <span>${icon("calendar")} 询价日期 <strong>${safe(quote.date)}</strong></span>
+      <span>${icon("list")} 食材明细 <strong>${quote.rows.length} 行</strong></span>
+    </div>
+    ${sent ? `<p class="quote-receipt"><strong>${quote.quote.docstatus ? "园方已确认报价" : "报价已报送，等待园方确认"}</strong>
+      <a class="quiet" href="/supplier-quotations/${encodeURIComponent(quote.quote.name)}">${safe(quote.quote.name)} ${icon("arrow")}</a></p>` : ""}
+    <div class="quote-grid">
+      <section class="panel table-card">
+        <header class="panel-head">
+          <div><h2>食材清单</h2><p class="subtle">单价按清单中的采购单位填写。</p></div>
+          ${sent ? "" : `<button class="button" id="paste-prices" type="button">${icon("paste")} 粘贴 Excel 单价</button>`}
+        </header>
+        <div class="table-filters">
+          <label class="field-control search">${icon("search")}<input id="search-items" type="search" aria-label="搜索食材" placeholder="搜索食材名称或编码"></label>
+          <label class="field-control">${icon("calendar")}<select id="due-date" aria-label="按需求日期筛选">
+            <option value="">全部需求日期</option>${dates.map(date => `<option>${safe(date)}</option>`).join("")}</select></label>
+          ${sent ? "" : '<label class="only"><input type="checkbox" id="only-missing"> 只看未报价</label>'}
+        </div>
+        <div class="table-wrap"><table aria-label="询价食材">
+          <colgroup><col style="width:27%"><col style="width:18%"><col style="width:10%"><col style="width:10%"><col style="width:20%"><col style="width:15%"></colgroup>
+          <thead><tr><th>食材</th><th>需求日期</th><th>数量</th><th>单位</th><th>单价（${safe(quote.currency)}）</th><th>小计</th></tr></thead>
+          <tbody id="quote-rows"></tbody>
+        </table></div>
+        <footer class="table-page">
+          <span id="page-status"></span>
+          <nav class="pagination" aria-label="分页">
+            <button class="page-button" id="prev-page" type="button" aria-label="上一页">${icon("left")}</button>
+            <span id="page-number"></span>
+            <button class="page-button" id="next-page" type="button" aria-label="下一页">${icon("chevron")}</button>
+          </nav>
+        </footer>
+      </section>
+      <aside class="rail" aria-label="本次报价">
+        <section class="panel rail-card">
+          <h2>报价进度</h2>
+          <p class="number"><strong data-filled></strong> / ${quote.rows.length} 行已填</p>
+          <div class="meter" id="quote-meter" role="progressbar" aria-valuemin="0" aria-valuemax="${quote.rows.length}" aria-label="已报价行数"><span></span></div>
+          <p class="remaining" id="quote-remaining"></p>
+          <div class="subtotal"><span>已填明细小计</span><strong id="quote-total"></strong></div>
+        </section>
+        ${sent ? "" : `<section class="panel rail-card">
+          <h2>用 Excel 批量填价</h2>
+          <p class="hint">下载报价表填写单价，再复制「明细编号、单价」两列。粘贴后先核对预览。</p>
+          <button type="button" class="quiet" id="export-prices">${icon("download")} 下载报价表</button>
+        </section>`}
+        ${quote.overdue ? `<section class="panel rail-card alert">
+          <div class="inline">${icon("alert")}<h2>请确认到货时间</h2></div>
+          <p class="hint">有 ${quote.overdue} 行需求日期早于询价日期。可与园方确认实际到货安排。</p>
+        </section>` : ""}
+        ${sent ? "" : `<details class="panel rail-card quote-remarks"${quote.notes ? " open" : ""}>
+          <summary>报价备注</summary><textarea id="quote-notes" maxlength="1500" aria-label="报价备注" placeholder="如有说明，可填写后一起报送。">${safe(quote.notes)}</textarea>
+        </details>`}
+      </aside>
+    </div>
+  </div>
+  ${sent ? "" : `<div class="bottom-bar">
+    <div class="bottom-inner">
+      <div class="status">已填 <strong><span data-filled></span> / ${quote.rows.length}</strong> 行 <span id="save-status" class="save-status" role="status"></span></div>
+      <div class="action"><button class="button" type="button" id="save-quote">保存草稿</button>
+        <button class="button primary" type="button" id="review-quote">核对并报送 ${icon("arrow")}</button></div>
+    </div>
+  </div>
+  <dialog class="portal-dialog" id="quote-dialog" aria-labelledby="dialog-title"></dialog>`}`;
+}
+
+function runQuote() {
+  const $field = id => document.getElementById(id);
+  const prices = new Map(quote.rows.map(row => [row.id, String(row.rate ?? "")]));
+  const entriesByNumber = new Map(quote.rows.map(row => [row.number, row]));
+  const limit = 15;
+  const readonly = Boolean(quote.quote);
+  const amountFormatter = new Intl.NumberFormat("zh-CN", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const quantityFormatter = new Intl.NumberFormat("zh-CN", {maximumFractionDigits: 6});
+  const search = $field("search-items");
+  const dates = $field("due-date");
+  const missing = $field("only-missing");
+  const rates = $field("quote-rows");
+  let page = 0, changed = false, busy = false, revision = quote.revision;
+
+  function valid(value) {
+    const [whole, decimals = ""] = String(value).split(".");
+    return /^[0-9]{1,12}(\.[0-9]+)?$/.test(value) && whole.length <= 12 && decimals.length <= quote.precision;
+  }
+
+  function clean(value) {
+    return value.trim().replace(/^([0-9]{1,3})(,[0-9]{3})+(\.[0-9]+)?$/, grouped => grouped.replace(/,/g, ""));
+  }
+
+  function amount(row) {
+    const price = prices.get(row.id);
+    return valid(price) ? amountFormatter.format(Math.round((Number(price) * row.qty + Number.EPSILON) * 100) / 100) : "—";
+  }
+
+  function totals() {
+    let filled = 0, subtotal = 0;
+    for (const row of quote.rows) {
+      const price = prices.get(row.id);
+      if (!valid(price)) continue;
+      filled += 1;
+      subtotal += Math.round((Number(price) * row.qty + Number.EPSILON) * 100) / 100;
+    }
+    return {filled, subtotal, remaining: quote.rows.length - filled};
+  }
+
+  function updateTotals() {
+    const state = totals();
+    for (const count of root.querySelectorAll("[data-filled]")) count.textContent = state.filled;
+    $field("quote-meter").setAttribute("aria-valuenow", state.filled);
+    $field("quote-meter").firstElementChild.style.width = (state.filled / Math.max(1, quote.rows.length) * 100) + "%";
+    $field("quote-remaining").textContent = state.remaining ? `还有 ${state.remaining} 行未填写有效单价` : "所有食材均已填写单价";
+    $field("quote-total").textContent = quote.currency + " " + amountFormatter.format(state.subtotal);
+  }
+
+  function displayRows() {
+    const term = search.value.trim().toLowerCase();
+    const matches = quote.rows.filter(row =>
+      (!dates.value || dates.value === row.schedule) && (!missing?.checked || !valid(prices.get(row.id))) &&
+      (!term || [row.label, row.number, row.code].some(text => String(text).toLowerCase().includes(term))));
+    const pages = Math.max(1, Math.ceil(matches.length / limit));
+    page = Math.min(page, pages - 1);
+    const current = matches.slice(page * limit, (page + 1) * limit);
+    rates.innerHTML = current.map(row => {
+      const value = prices.get(row.id);
+      return `<tr data-key="${safe(row.id)}">
+        <td><strong>${safe(row.label)}</strong><small>${safe(row.number)} · ${safe(row.code)}</small></td>
+        <td data-label="需求日期">${safe(row.schedule || "—")}</td>
+        <td data-label="数量">${quantityFormatter.format(row.qty)}</td><td data-label="单位">${safe(row.unit || "—")}</td>
+        <td data-label="单价（${safe(quote.currency)}）"><input class="price${!value ? " blank" : !valid(value) ? " invalid" : ""}" type="text" inputmode="decimal"
+          aria-label="${safe(row.label)} ${safe(row.number)} 单价" placeholder="填写单价" value="${safe(value)}"
+          maxlength="${quote.precision + 14}"${readonly ? " readonly" : ""}></td>
+        <td class="line-amount" data-label="小计">${amount(row)}</td>
+      </tr>`;
+    }).join("") || '<tr><td class="table-empty" colspan="6">没有符合条件的食材</td></tr>';
+    $field("page-status").textContent = matches.length ? `显示 ${page * limit + 1}–${page * limit + current.length} 行，符合条件 ${matches.length} 行` : "显示 0 行";
+    $field("page-number").textContent = (page + 1) + " / " + pages;
+    $field("prev-page").disabled = page === 0;
+    $field("next-page").disabled = page + 1 >= pages;
+  }
+
+  for (const input of [search, dates, missing].filter(Boolean)) {
+    input.addEventListener(input === search ? "input" : "change", () => { page = 0; displayRows(); });
+  }
+  $field("prev-page").onclick = () => { page -= 1; displayRows(); };
+  $field("next-page").onclick = () => { page += 1; displayRows(); };
+  displayRows();
+  updateTotals();
+  if (readonly) return;
+
+  const rowsById = new Map(quote.rows.map(row => [row.id, row]));
+  const notes = $field("quote-notes");
+  const save = $field("save-quote");
+  const review = $field("review-quote");
+  const dialog = $field("quote-dialog");
+
+  function status(message, error = false) {
+    const node = $field("save-status");
+    node.textContent = message;
+    node.classList.toggle("error", error);
+  }
+
+  function markChanged() {
+    changed = true;
+    status("有未保存的修改");
+  }
+
+  notes.addEventListener("input", markChanged);
+  rates.addEventListener("input", event => {
+    const input = event.target.closest(".price");
+    if (!input) return;
+    const line = input.closest("tr");
+    const row = rowsById.get(line.dataset.key);
+    const value = clean(input.value);
+    prices.set(row.id, value);
+    input.classList.toggle("blank", !value);
+    input.classList.toggle("invalid", Boolean(value) && !valid(value));
+    input.setAttribute("aria-invalid", String(Boolean(value) && !valid(value)));
+    line.querySelector(".line-amount").textContent = amount(row);
+    markChanged();
+    updateTotals();
+  });
+  window.addEventListener("beforeunload", event => {
+    if (changed) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+
+  function openDialog(title, contents) {
+    dialog.innerHTML = `<h2 id="dialog-title">${title}</h2>${contents}`;
+    if (!dialog.open) dialog.showModal();
+    dialog.querySelector("[data-close]").onclick = () => dialog.close();
+  }
+
+  function parsePaste(text) {
+    const changes = [];
+    const seen = new Set();
+    for (const [index, line] of text.replace(/^\uFEFF/, "").split(/\r?\n/).entries()) {
+      if (!line.trim()) continue;
+      const cells = line.split(line.includes("\t") ? "\t" : ",").map(value => value.trim());
+      if (cells[0] === "明细编号" && cells[1] === "单价") continue;
+      if (cells.length !== 2) throw Error(`第 ${index + 1} 行需要两列，依次为明细编号、单价。`);
+      const row = entriesByNumber.get(cells[0].toUpperCase());
+      if (!row) throw Error(`第 ${index + 1} 行的明细编号不属于本次询价。`);
+      if (seen.has(row.id)) throw Error(`明细 ${row.number} 重复出现。`);
+      seen.add(row.id);
+      if (!cells[1]) continue;
+      const price = clean(cells[1]);
+      if (!valid(price)) throw Error(`明细 ${row.number} 单价格式不正确，最多保留 ${quote.precision} 位小数。`);
+      changes.push({row, price});
+    }
+    if (!changes.length) throw Error("没有可填入的单价。");
+    return changes;
+  }
+
+  $field("paste-prices").onclick = () => {
+    openDialog("粘贴 Excel 单价", `
+      <p>从报价表复制「明细编号、单价」两列。空白单价会跳过。</p>
+      <textarea id="paste-source" aria-label="Excel 内容" maxlength="400000" placeholder="R001    5.60"></textarea>
+      <p id="paste-error" class="error-text" role="alert" hidden></p>
+      <div class="dialog-actions"><button class="button" data-close type="button">取消</button>
+        <button class="button primary" id="preview-paste" type="button">预览</button></div>`);
+    $field("paste-source").focus();
+    $field("preview-paste").onclick = () => {
+      let changes;
+      try { changes = parsePaste($field("paste-source").value); }
+      catch (error) {
+        const warn = $field("paste-error");
+        warn.textContent = error.message;
+        warn.hidden = false;
+        return;
+      }
+      const preview = changes.slice(0, 15).map(({row, price}) =>
+        `<div><span>${safe(row.number)} · ${safe(row.label)}</span><strong>${safe(prices.get(row.id) || "—")} → ${safe(price)}</strong></div>`).join("");
+      openDialog("核对批量填价", `
+        <p>将填入 ${changes.length} 行。已填写的同一明细会更新为本次粘贴的单价。</p>
+        <div class="paste-preview">${preview}</div>
+        <div class="dialog-actions"><button class="button" data-close type="button">取消</button>
+          <button class="button primary" id="apply-paste" type="button">确认填入</button></div>`);
+      $field("apply-paste").onclick = () => {
+        for (const {row, price} of changes) prices.set(row.id, price);
+        dialog.close();
+        markChanged();
+        updateTotals();
+        displayRows();
+      };
+    };
+  };
+
+  $field("export-prices").onclick = () => {
+    const csvCell = value => {
+      const text = String(value ?? "");
+      return '"' + (/^[=+\-@\t\r\n]/.test(text) ? "'" : "") + text.replace(/"/g, '""') + '"';
+    };
+    const fields = [["明细编号", "单价", "食材", "需求日期", "数量", "单位"],
+      ...quote.rows.map(row => [row.number, prices.get(row.id), row.label, row.schedule, row.qty, row.unit])];
+    const content = "\uFEFF" + fields.map(row => row.map(csvCell).join(",")).join("\r\n");
+    const href = URL.createObjectURL(new Blob([content], {type: "text/csv;charset=utf-8"}));
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = quote.name + "-报价表.csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+  };
+
+  function errorMessage(payload) {
+    try {
+      const first = JSON.parse(payload._server_messages)[0];
+      const template = document.createElement("template");
+      template.innerHTML = JSON.parse(first).message;
+      return template.content.textContent.trim();
+    } catch {
+      return "操作未完成，请刷新页面后重试。";
+    }
+  }
+
+  async function persist(send) {
+    if (busy) return;
+    const invalidCount = [...prices.values()].filter(value => value !== "" && !valid(value)).length;
+    if (invalidCount) {
+      status(`有 ${invalidCount} 行单价格式不正确，请核对标红的输入框。`, true);
+      return;
+    }
+    if (send && totals().remaining) return;
+    busy = true;
+    for (const button of [save, review]) button.disabled = true;
+    status(send ? "正在报送…" : "正在保存…");
+    try {
+      const response = await fetch("/api/method/tongjianyun.meal_supplier_portal.save_quote", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-Frappe-CSRF-Token": frappe.csrf_token},
+        body: JSON.stringify({name: quote.name, supplier: model.supplier, prices: Object.fromEntries(prices),
+          revision, notes: notes.value, send: send ? 1 : 0}),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw Error(errorMessage(payload));
+      changed = false;
+      if (payload.message.quote) {
+        window.location.reload();
+        return;
+      }
+      revision = payload.message.revision;
+      $field("quote-state").textContent = "报价草稿";
+      status("草稿已保存");
+    } catch (error) {
+      status(error.message || "操作未完成，请重试。", true);
+    } finally {
+      busy = false;
+      for (const button of [save, review]) button.disabled = false;
+    }
+  }
+
+  save.onclick = () => { void persist(false); };
+  review.onclick = () => {
+    const state = totals();
+    if (state.remaining) {
+      openDialog("还有食材待报价", `<p>有 ${state.remaining} 行单价待填写或核对。</p>
+        <div class="dialog-actions"><button class="button" data-close type="button">返回</button>
+          <button class="button primary" id="show-missing" type="button">查看待报价明细</button></div>`);
+      $field("show-missing").onclick = () => {
+        search.value = "";
+        dates.value = "";
+        missing.checked = true;
+        page = 0;
+        displayRows();
+        dialog.close();
+      };
+      return;
+    }
+    openDialog("核对并报送报价", `<p>共 ${state.filled} 行。小计 ${safe(quote.currency)} ${amountFormatter.format(state.subtotal)}。</p>
+      <p>报送后由园方确认，本页将保留已报送的报价记录。</p>
+      <div class="dialog-actions"><button class="button" data-close type="button">返回核对</button>
+        <button class="button primary" id="send-quote" type="button">确认报送</button></div>`);
+    $field("send-quote").onclick = () => { dialog.close(); void persist(true); };
+  };
+}
+
+root.innerHTML = frame(quoteTab ? quoteView() : boardView());
+if (quoteTab) runQuote();
+})();

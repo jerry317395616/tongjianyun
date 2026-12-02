@@ -1,0 +1,284 @@
+"""Supplier-facing meal inquiries, with draft prices isolated from ERPNext quotations."""
+
+import json
+import re
+from decimal import Decimal
+from hashlib import sha256
+from html import escape
+from urllib.parse import urlencode
+
+import frappe
+from frappe.utils import cint, flt
+from frappe.website.utils import build_response
+from erpnext.accounts.party import get_party_account_currency
+from erpnext.buying.doctype.request_for_quotation.mapper import create_supplier_quotation, get_quotable_rfq
+from erpnext.controllers.website_list_for_contact import get_parents_for_user
+
+from tongjianyun.meal_order_quotation import ORDER_FIELD
+
+ROOT = "/meal-supplier"
+RFQ = "Request for Quotation"
+DRAFT = "Tongjianyun Supplier Quote Draft"
+DISPATCH = "Tongjianyun Canteen Purchase Dispatch"
+DECIMAL = re.compile(r"[0-9]{1,12}(?:\.[0-9]+)?\Z")
+
+
+def _suppliers(user=None):
+    user = user or frappe.session.user
+    if user == "Guest" or "Supplier" not in frappe.get_roles(user):
+        return []
+    if frappe.get_cached_value("User", user, "user_type") != "Website User":
+        return []
+    names = get_parents_for_user("Supplier", user)
+    if not names:
+        return []
+    return frappe.get_all("Supplier", filters={"name": ["in", names], "disabled": 0},
+                          fields=["name", "supplier_name"], order_by="supplier_name asc, name asc")
+
+
+def _supplier_scope(supplier=None):
+    records = _suppliers()
+    if not records or (supplier and (not isinstance(supplier, str) or supplier not in {row.name for row in records})):
+        frappe.throw("请使用本供应商的门户账号办理。", frappe.PermissionError)
+    return records, supplier or records[0].name
+
+
+def _address(supplier=None, *, rfq=None, tab=None):
+    params = {key: value for key, value in (("supplier", supplier), ("rfq", rfq), ("tab", tab)) if value}
+    return ROOT + ("?" + urlencode(params) if params else "")
+
+
+def _meal_requests(requests):
+    if not requests:
+        return set()
+    return set(frappe.get_all(DISPATCH, filters={"material_request": ["in", tuple(requests)], "docstatus": 1},
+                              pluck="material_request", distinct=True))
+
+
+def _meal_orders(orders):
+    if not orders:
+        return set()
+    return set(frappe.get_all("Purchase Order", filters={"name": ["in", tuple(orders)],
+        "custom_meal_week": ["is", "set"], "docstatus": ["<", 2]}, pluck="name"))
+
+
+def _is_meal_rfq(rfq):
+    if order := rfq.get(ORDER_FIELD):
+        if _meal_orders({order}):
+            return True
+    sources = {row.material_request for row in rfq.items}
+    return bool(sources and all(sources) and sources.issubset(_meal_requests(sources)))
+
+
+def _invitations(supplier):
+    names = frappe.get_all("Request for Quotation Supplier", filters={"supplier": supplier, "docstatus": 1},
+                           pluck="parent", distinct=True)
+    if not names:
+        return []
+    fields = ["name", "company", "transaction_date", "schedule_date"]
+    if frappe.get_meta(RFQ).has_field(ORDER_FIELD):
+        fields.append(ORDER_FIELD)
+    rfqs = frappe.get_all(RFQ, filters={"name": ["in", names], "docstatus": 1}, fields=fields)
+    rows = frappe.get_all("Request for Quotation Item", filters={"parent": ["in", names], "parenttype": RFQ},
+                          fields=["parent", "material_request", "schedule_date", "item_name", "item_code"],
+                          order_by="idx asc")
+    by_rfq = {}
+    for row in rows:
+        by_rfq.setdefault(row.parent, []).append(row)
+    meal_requests = _meal_requests({row.material_request for row in rows if row.material_request})
+    meal_orders = _meal_orders({row.get(ORDER_FIELD) for row in rfqs if row.get(ORDER_FIELD)})
+    result = []
+    for rfq in rfqs:
+        items = by_rfq.get(rfq.name, [])
+        sources = {row.material_request for row in items}
+        if items and (rfq.get(ORDER_FIELD) in meal_orders or sources.issubset(meal_requests)):
+            rfq.row_count = len(items)
+            rfq.due_date = min((row.schedule_date for row in items if row.schedule_date), default=rfq.schedule_date)
+            rfq.preview = list(dict.fromkeys(row.item_name or row.item_code for row in items))[:4]
+            result.append(rfq)
+    return result
+
+
+def _quotations(supplier, names, *, lock=False):
+    if not names:
+        return {}
+    quote = frappe.qb.DocType("Supplier Quotation")
+    item = frappe.qb.DocType("Supplier Quotation Item")
+    rfq = frappe.qb.DocType(RFQ)
+    query = (frappe.qb.from_(quote).join(item).on(item.parent == quote.name)
+              .join(rfq).on(rfq.name == item.request_for_quotation)
+              .select(item.request_for_quotation, quote.name, quote.docstatus, quote.modified)
+              .where((item.request_for_quotation.isin(tuple(names))) & (quote.supplier == supplier)
+                     & (quote.company == rfq.company) & (quote.docstatus < 2))
+              .orderby(quote.modified, order=frappe.qb.desc))
+    linked = (query.limit(1).for_update() if lock else query.distinct()).run(as_dict=True)
+    result = {}
+    for row in linked:
+        result.setdefault(row.request_for_quotation, row)
+    return result
+
+
+def _pending_orders(supplier):
+    fields = ["name", "company", "schedule_date", "per_received"]
+    return frappe.get_all("Purchase Order",
+        filters={"supplier": supplier, "docstatus": 1, "custom_meal_week": ["is", "set"],
+                 "per_received": ["<", 100], "status": ["not in", ["Closed", "Completed", "On Hold"]]},
+        fields=fields, order_by="schedule_date asc, name asc")
+
+
+def dashboard(supplier, tab):
+    invitations = _invitations(supplier)
+    names = [row.name for row in invitations]
+    quotations = _quotations(supplier, names)
+    drafts = set(frappe.get_all(DRAFT, filters={"supplier": supplier, "request_for_quotation": ["in", names]},
+                                pluck="request_for_quotation")) if names else set()
+    pending, sent = [], []
+    for row in sorted(invitations, key=lambda row: (str(row.due_date or "9999-12-31"), row.name)):
+        row.url = _address(supplier, rfq=row.name)
+        if existing := quotations.get(row.name):
+            row.state = "园方已确认" if existing.docstatus == 1 else "已报送"
+            row.quote = existing.name
+            row.updated = existing.modified
+            sent.append(row)
+        else:
+            row.state = "报价草稿" if row.name in drafts else "待报价"
+            pending.append(row)
+    sent.sort(key=lambda row: row.updated, reverse=True)
+    return {"pending": pending, "sent": sent, "deliveries": _pending_orders(supplier),
+            "tab": tab if tab in {"sent", "delivery"} else "work"}
+
+
+def _draft_key(rfq, supplier):
+    return sha256(json.dumps([rfq, supplier], ensure_ascii=False).encode()).hexdigest()
+
+
+def _read_draft(rfq, supplier, *, lock=False):
+    name = frappe.db.get_value(DRAFT, _draft_key(rfq, supplier), 'name', for_update=lock)
+    return frappe.get_doc(DRAFT, name, for_update=lock) if name else None
+
+
+def _currency_and_precision(rfq, supplier):
+    currency = (frappe.get_cached_value("Supplier", supplier, "default_currency")
+                or get_party_account_currency("Supplier", supplier, rfq.company))
+    quote = frappe.new_doc("Supplier Quotation")
+    quote.currency = currency
+    return currency, quote.precision("rate", "items")
+
+
+def _rfq(name, supplier, *, lock=False):
+    rfq = frappe.get_doc(RFQ, name, for_update=True) if lock else get_quotable_rfq(name, supplier)
+    if rfq.docstatus != 1 or supplier not in {row.supplier for row in rfq.suppliers}:
+        frappe.throw("该询价未向本供应商开放。", frappe.PermissionError)
+    if not _is_meal_rfq(rfq):
+        frappe.throw("该询价不在食堂供应商门户办理。", frappe.PermissionError)
+    return rfq
+
+
+def quote_details(name, supplier):
+    rfq = _rfq(name, supplier)
+    currency, precision = _currency_and_precision(rfq, supplier)
+    existing = _quotations(supplier, [name]).get(name)
+    draft = _read_draft(name, supplier) if not existing else None
+    rates = json.loads(draft.rates_json or "{}") if draft else {}
+    notes = draft.notes if draft else ""
+    if existing:
+        doc = frappe.get_doc("Supplier Quotation", existing.name)
+        rates = {row.request_for_quotation_item: format(flt(row.rate), f".{precision}f") for row in doc.items
+                 if row.request_for_quotation == name}
+    rows = [{"id": row.name, "number": f"R{row.idx:03}", "code": row.item_code,
+             "label": row.item_name or row.item_code, "qty": flt(row.qty),
+             "unit": frappe._(row.uom), "schedule": str(row.schedule_date or rfq.schedule_date or ""),
+             "rate": rates.get(row.name, "")} for row in rfq.items]
+    return {"name": rfq.name, "company": rfq.company, "date": str(rfq.transaction_date),
+            "currency": currency, "precision": precision, "rows": rows, "notes": notes or "",
+            "revision": cint(draft.revision) if draft else 0, "quote": existing,
+            "state": "园方已确认" if existing and existing.docstatus else "已报送" if existing
+                     else "报价草稿" if draft else "待报价",
+            "overdue": sum(1 for row in rows if row["schedule"] and row["schedule"] < str(rfq.transaction_date))}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_quote(name, supplier, prices, revision=0, notes="", send=0):
+    _records, supplier = _supplier_scope(supplier)
+    rfq = _rfq(name, supplier, lock=True)
+    existing = _quotations(supplier, [name], lock=True).get(name)
+    if existing:
+        return {"quote": existing.name}
+    draft = _read_draft(name, supplier, lock=True)
+    version = cint(draft.revision) if draft else 0
+    if version != cint(revision):
+        frappe.throw("这份草稿已在另一个页面更新。请刷新页面后再试。")
+    if not isinstance(notes, str) or len(notes) > 1500:
+        frappe.throw("报价备注请控制在 1500 字以内。")
+    values = frappe.parse_json(prices)
+    items = {row.name: row for row in rfq.items}
+    if not isinstance(values, dict) or not values.keys() <= items.keys():
+        frappe.throw("报价明细和询价单不一致，请刷新页面。")
+    currency, precision = _currency_and_precision(rfq, supplier)
+    cleaned = {}
+    for key, value in values.items():
+        if value is None or value == "":
+            continue
+        if not isinstance(value, str) or len(value) > 14 + precision or not DECIMAL.fullmatch(value):
+            frappe.throw(f"明细 R{items[key].idx:03} 的单价格式不正确。")
+        price = Decimal(value)
+        if -price.as_tuple().exponent > precision:
+            frappe.throw(f"明细 R{items[key].idx:03} 的单价最多保留 {precision} 位小数。")
+        cleaned[key] = format(price, "f")
+    if cint(send):
+        if len(items) != len(cleaned) or not items:
+            frappe.throw("请填写所有食材的单价后再报送。")
+        quotation = create_supplier_quotation({
+            "name": rfq.name, "supplier": supplier, "currency": currency,
+            "terms": escape(notes).replace("\n", "<br>"),
+            "items": [{"name": row.name, "idx": row.idx, "qty": row.qty, "rate": cleaned[row.name]}
+                      for row in rfq.items],
+        })
+        if draft:
+            draft.delete(ignore_permissions=True)
+        return {"quote": quotation}
+    if not draft:
+        draft = frappe.get_doc({"doctype": DRAFT, "draft_key": _draft_key(name, supplier),
+                               "request_for_quotation": name, "supplier": supplier})
+    draft.update({"rates_json": json.dumps(cleaned), "notes": notes, "revision": version + 1})
+    draft.save(ignore_permissions=True)
+    return {"revision": draft.revision}
+
+
+def website_home(user):
+    return ROOT if any(_invitations(row.name) for row in _suppliers(user)) else None
+
+
+class SupplierPortalRedirect:
+    """Open meal RFQs from old invitation links in the meal supplier portal."""
+
+    def __init__(self, path, http_status_code=None):
+        self.path = path
+        self.location = None
+
+    def can_render(self):
+        request = getattr(frappe.local, "request", None)
+        if not request or request.method not in {"GET", "HEAD"}:
+            return False
+        path = request.path.rstrip("/")
+        if path != "/rfq" and not path.startswith("/rfq/"):
+            return False
+        name = path.removeprefix("/rfq/") if path != "/rfq" else None
+        if name and "/" in name:
+            return False
+        for supplier in _suppliers():
+            if name:
+                if not frappe.db.exists("Request for Quotation Supplier",
+                        {"parent": name, "supplier": supplier.name, "docstatus": 1}):
+                    continue
+                rfq = frappe.get_doc(RFQ, name)
+                if rfq.docstatus != 1 or not _is_meal_rfq(rfq):
+                    continue
+            elif not _invitations(supplier.name):
+                continue
+            self.location = _address(supplier.name, rfq=name)
+            return True
+        return False
+
+    def render(self):
+        return build_response(self.path, "", 302, {"Location": self.location, "Cache-Control": "private, no-store"})

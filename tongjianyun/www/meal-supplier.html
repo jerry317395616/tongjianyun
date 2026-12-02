@@ -1,0 +1,15 @@
+{% extends "templates/base.html" %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block banner %}{% endblock %}
+{% block style %}{{ super() }}
+<link rel="stylesheet" href="/assets/tongjianyun/css/meal_supplier_portal.css">
+{% endblock %}
+{% block content %}
+<div class="tjy-supplier-root" id="supplier-portal" data-model="{{ model_json | forceescape }}">
+  <noscript>请启用 JavaScript 后使用供应商门户。</noscript>
+</div>
+{% endblock %}
+{% block script %}{{ super() }}
+<script src="/assets/tongjianyun/js/meal_supplier_portal.js"></script>
+{% endblock %}

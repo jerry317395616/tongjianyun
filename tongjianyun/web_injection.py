@@ -106,24 +106,20 @@ def inject_crm_i18n(response, request) -> None:
 		return
 
 
-def supplier_login_home(response, request) -> None:
-	"""Give invited website suppliers their inquiry list when login falls back to Desk."""
-	if request.method != "POST" or request.path != "/api/method/login" or response.status_code != 200:
-		return
-	import frappe
-	from erpnext.controllers.website_list_for_contact import get_parents_for_user
+def supplier_login_home(response, request):
+    """Use the meal workbench when the generic launcher is a supplier's fallback."""
+    if (request.method != "POST" or request.path not in {"/api/method/login", "/api/v1/method/login"}
+            or response.status_code != 200):
+        return
 
-	data = response.get_json(silent=True)
-	if not isinstance(data, dict) or data.get("message") != "No App" or data.get("redirect_to"):
-		return
-	if (data.get("home_page") or "").strip("/") not in {"desk", "suite", "apps"}:
-		return
-	user = frappe.session.user
-	if "Supplier" not in frappe.get_roles(user) or frappe.get_cached_value("User", user, "user_type") != "Website User":
-		return
-	suppliers = get_parents_for_user("Supplier", user)
-	from tongjianyun.canteen_ops.purchasing import has_meal_inquiry
+    import frappe
+    from tongjianyun.meal_supplier_portal import website_home
 
-	if has_meal_inquiry(suppliers):
-		data["home_page"] = "/rfq"
-		response.set_data(frappe.as_json(data))
+    data = response.get_json(silent=True)
+    if not isinstance(data, dict) or data.get("message") != "No App" or data.get("redirect_to"):
+        return
+    if (data.get("home_page") or "").strip("/") not in {"desk", "suite", "apps", "rfq", ""}:
+        return
+    if home := website_home(frappe.session.user):
+        data["home_page"] = home
+        response.set_data(frappe.as_json(data))
