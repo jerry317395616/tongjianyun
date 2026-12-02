@@ -10,6 +10,7 @@
     "request_for_quotation",
     "supplier",
     "revision",
+    "valid_till",
     "rates_json",
     "notes"
   ],
@@ -48,6 +49,12 @@
       "label": "保存版本",
       "fieldtype": "Int",
       "default": "0",
+      "read_only": 1
+    },
+    {
+      "fieldname": "valid_till",
+      "label": "报价有效期至",
+      "fieldtype": "Date",
       "read_only": 1
     },
     {

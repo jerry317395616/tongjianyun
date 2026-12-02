@@ -221,3 +221,16 @@ button.stat { width: 100%; text-align: left; }
   .bottom-bar .button { min-height: 34px; padding: 6px 8px; font-size: 11px; }
   .bottom-bar .save-status { display: block; margin-left: 0; max-width: 215px; }
 }
+.validity-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 13px; padding: 12px 16px; }
+.validity-title, .validity-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.validity-title > svg { color: var(--green); }
+.validity-title label { margin: 0; font-size: 13px; font-weight: 750; }
+.validity-title p { color: var(--muted); font-size: 11px; }
+.validity-controls input { min-height: 39px; color: var(--ink); border: 1px solid #d5e4d8; border-radius: 8px; padding: 6px 9px; background: #fbfdfb; }
+.validity-date { font-weight: 690; color: var(--green); }
+.validity-status { margin: -5px 0 11px; font-size: 12px; color: #923c30; }
+@media (max-width: 720px) {
+  .validity-panel { padding: 10px 12px; }
+  .validity-controls { width: 100%; }
+  .validity-controls input { flex: 1 1 130px; min-width: 0; }
+}

@@ -142,6 +142,26 @@ function boardView() {
   </div>`;
 }
 
+function validityView() {
+  const editable = !quote.quote || quote.can_supply_validity;
+  const hint = quote.can_supply_validity
+    ? "补填有效期后，园方可继续核对这份已报送报价。"
+    : "价格有效至所选日期（含当日），提交报价时必填。";
+  return `<section class="panel validity-panel" aria-label="报价有效期">
+    <div class="validity-title">
+      ${icon("calendar")}
+      <div><label for="quote-validity">报价有效期至</label>
+        ${editable ? `<p>${hint}</p>` : ""}</div>
+    </div>
+    ${editable ? `<div class="validity-controls">
+      <input type="date" id="quote-validity" min="${safe(quote.min_valid_till)}"
+        value="${safe(quote.valid_till)}" aria-label="报价有效期至" required>
+      ${quote.can_supply_validity ? '<button type="button" class="button primary" id="submit-validity">提交有效期</button>' : ""}
+    </div>` : `<span class="validity-date">${safe(quote.valid_till || "待园方补录")}</span>`}
+  </section>
+  <p id="validity-status" class="validity-status" role="status" hidden></p>`;
+}
+
 function quoteView() {
   const dates = [...new Set(quote.rows.map(row => row.schedule).filter(Boolean))].sort();
   const sent = Boolean(quote.quote);
@@ -154,6 +174,7 @@ function quoteView() {
     </div>
     ${sent ? `<p class="quote-receipt"><strong>${quote.quote.docstatus ? "园方已确认报价" : "报价已报送，等待园方确认"}</strong>
       <a class="quiet" href="/supplier-quotations/${encodeURIComponent(quote.quote.name)}">${safe(quote.quote.name)} ${icon("arrow")}</a></p>` : ""}
+    ${validityView()}
     <div class="quote-grid">
       <section class="panel table-card">
         <header class="panel-head">
@@ -207,7 +228,7 @@ function quoteView() {
     <div class="bottom-inner">
       <div class="status">已填 <strong><span data-filled></span> / ${quote.rows.length}</strong> 行 <span id="save-status" class="save-status" role="status"></span></div>
       <div class="action"><button class="button" type="button" id="save-quote">保存草稿</button>
-        <button class="button primary" type="button" id="review-quote">核对并报送 ${icon("arrow")}</button></div>
+        <button class="button primary" type="button" id="review-quote">提交报价 ${icon("arrow")}</button></div>
     </div>
   </div>
   <dialog class="portal-dialog" id="quote-dialog" aria-labelledby="dialog-title"></dialog>`}`;
@@ -294,7 +315,40 @@ function runQuote() {
   $field("next-page").onclick = () => { page += 1; displayRows(); };
   displayRows();
   updateTotals();
-  if (readonly) return;
+  const validity = $field("quote-validity");
+  const validityStatus = $field("validity-status");
+
+  function showValidityStatus(message) {
+    validityStatus.textContent = message;
+    validityStatus.hidden = !message;
+  }
+
+  if (validity) validity.addEventListener("input", () => showValidityStatus(""));
+
+  function validityReady(required) {
+    if (!required && !validity.value) return true;
+    if (validity.reportValidity()) return true;
+    showValidityStatus(validity.value ? "请选择今天或之后的有效期。" : "请填写报价有效期。");
+    validity.focus();
+    return false;
+  }
+
+  if (readonly) {
+    const submitValidity = $field("submit-validity");
+    if (submitValidity) submitValidity.onclick = async () => {
+      if (!validityReady(true)) return;
+      submitValidity.disabled = true;
+      try {
+        await quoteRequest("supply_validity", {name: quote.name, supplier: model.supplier, valid_till: validity.value});
+        window.location.reload();
+      } catch (error) {
+        showValidityStatus(error.message);
+      } finally {
+        submitValidity.disabled = false;
+      }
+    };
+    return;
+  }
 
   const rowsById = new Map(quote.rows.map(row => [row.id, row]));
   const notes = $field("quote-notes");
@@ -314,6 +368,7 @@ function runQuote() {
   }
 
   notes.addEventListener("input", markChanged);
+  validity.addEventListener("input", markChanged);
   rates.addEventListener("input", event => {
     const input = event.target.closest(".price");
     if (!input) return;
@@ -423,8 +478,19 @@ function runQuote() {
     }
   }
 
+  async function quoteRequest(action, body) {
+    const response = await fetch("/api/method/tongjianyun.meal_supplier_portal." + action, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-Frappe-CSRF-Token": frappe.csrf_token},
+      body: JSON.stringify(body),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw Error(errorMessage(payload));
+    return payload.message;
+  }
+
   async function persist(send) {
-    if (busy) return;
+    if (busy || !validityReady(send)) return;
     const invalidCount = [...prices.values()].filter(value => value !== "" && !valid(value)).length;
     if (invalidCount) {
       status(`有 ${invalidCount} 行单价格式不正确，请核对标红的输入框。`, true);
@@ -433,22 +499,18 @@ function runQuote() {
     if (send && totals().remaining) return;
     busy = true;
     for (const button of [save, review]) button.disabled = true;
-    status(send ? "正在报送…" : "正在保存…");
+    status(send ? "正在提交报价…" : "正在保存…");
     try {
-      const response = await fetch("/api/method/tongjianyun.meal_supplier_portal.save_quote", {
-        method: "POST",
-        headers: {"Content-Type": "application/json", "X-Frappe-CSRF-Token": frappe.csrf_token},
-        body: JSON.stringify({name: quote.name, supplier: model.supplier, prices: Object.fromEntries(prices),
-          revision, notes: notes.value, send: send ? 1 : 0}),
+      const result = await quoteRequest("save_quote", {
+        name: quote.name, supplier: model.supplier, prices: Object.fromEntries(prices),
+        revision, notes: notes.value, send: send ? 1 : 0, valid_till: validity.value,
       });
-      const payload = await response.json();
-      if (!response.ok) throw Error(errorMessage(payload));
       changed = false;
-      if (payload.message.quote) {
+      if (result.quote) {
         window.location.reload();
         return;
       }
-      revision = payload.message.revision;
+      revision = result.revision;
       $field("quote-state").textContent = "报价草稿";
       status("草稿已保存");
     } catch (error) {
@@ -461,6 +523,7 @@ function runQuote() {
 
   save.onclick = () => { void persist(false); };
   review.onclick = () => {
+    if (!validityReady(true)) return;
     const state = totals();
     if (state.remaining) {
       openDialog("还有食材待报价", `<p>有 ${state.remaining} 行单价待填写或核对。</p>
@@ -476,10 +539,10 @@ function runQuote() {
       };
       return;
     }
-    openDialog("核对并报送报价", `<p>共 ${state.filled} 行。小计 ${safe(quote.currency)} ${amountFormatter.format(state.subtotal)}。</p>
-      <p>报送后由园方确认，本页将保留已报送的报价记录。</p>
+    openDialog("核对并提交报价", `<p>共 ${state.filled} 行。小计 ${safe(quote.currency)} ${amountFormatter.format(state.subtotal)}。</p>
+      <p>报价有效期至 ${safe(validity.value)}。提交后由园方确认。</p>
       <div class="dialog-actions"><button class="button" data-close type="button">返回核对</button>
-        <button class="button primary" id="send-quote" type="button">确认报送</button></div>`);
+        <button class="button primary" id="send-quote" type="button">确认提交</button></div>`);
     $field("send-quote").onclick = () => { dialog.close(); void persist(true); };
   };
 }

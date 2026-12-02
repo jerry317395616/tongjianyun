@@ -2,13 +2,14 @@
 
 import json
 import re
+from datetime import date
 from decimal import Decimal
 from hashlib import sha256
 from html import escape
 from urllib.parse import urlencode
 
 import frappe
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt, getdate, nowdate
 from frappe.website.utils import build_response
 from erpnext.accounts.party import get_party_account_currency
 from erpnext.buying.doctype.request_for_quotation.mapper import create_supplier_quotation, get_quotable_rfq
@@ -174,6 +175,36 @@ def _rfq(name, supplier, *, lock=False):
     return rfq
 
 
+def _minimum_validity(transaction_date=None):
+    site_date = getdate(nowdate())
+    return max(site_date, getdate(transaction_date)) if transaction_date else site_date
+
+
+def _checked_validity(value, *, required=False, transaction_date=None):
+    if not value:
+        if required:
+            frappe.throw("请填写报价有效期。")
+        return None
+    try:
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            raise ValueError
+        validity = date.fromisoformat(value)
+    except ValueError:
+        frappe.throw("报价有效期格式不正确，请重新选择日期。")
+    if validity < _minimum_validity(transaction_date):
+        frappe.throw("报价有效期不能早于今天或该报价单的报价日期。")
+    return validity
+
+
+def _can_supply_validity(quote, rfq_name):
+    return (
+        quote.docstatus == 0
+        and quote.owner == frappe.session.user
+        and not quote.valid_till
+        and {row.request_for_quotation for row in quote.items} == {rfq_name}
+    )
+
+
 def quote_details(name, supplier):
     rfq = _rfq(name, supplier)
     currency, precision = _currency_and_precision(rfq, supplier)
@@ -181,8 +212,14 @@ def quote_details(name, supplier):
     draft = _read_draft(name, supplier) if not existing else None
     rates = json.loads(draft.rates_json or "{}") if draft else {}
     notes = draft.notes if draft else ""
+    validity = draft.valid_till if draft else None
+    min_validity = _minimum_validity()
+    can_supply_validity = False
     if existing:
         doc = frappe.get_doc("Supplier Quotation", existing.name)
+        validity = doc.valid_till
+        min_validity = _minimum_validity(doc.transaction_date)
+        can_supply_validity = _can_supply_validity(doc, name)
         rates = {row.request_for_quotation_item: format(flt(row.rate), f".{precision}f") for row in doc.items
                  if row.request_for_quotation == name}
     rows = [{"id": row.name, "number": f"R{row.idx:03}", "code": row.item_code,
@@ -192,13 +229,15 @@ def quote_details(name, supplier):
     return {"name": rfq.name, "company": rfq.company, "date": str(rfq.transaction_date),
             "currency": currency, "precision": precision, "rows": rows, "notes": notes or "",
             "revision": cint(draft.revision) if draft else 0, "quote": existing,
+            "valid_till": str(validity or ""), "min_valid_till": str(min_validity),
+            "can_supply_validity": can_supply_validity,
             "state": "园方已确认" if existing and existing.docstatus else "已报送" if existing
                      else "报价草稿" if draft else "待报价",
             "overdue": sum(1 for row in rows if row["schedule"] and row["schedule"] < str(rfq.transaction_date))}
 
 
 @frappe.whitelist(methods=["POST"])
-def save_quote(name, supplier, prices, revision=0, notes="", send=0):
+def save_quote(name, supplier, prices, revision=0, notes="", send=0, valid_till=None):
     _records, supplier = _supplier_scope(supplier)
     rfq = _rfq(name, supplier, lock=True)
     existing = _quotations(supplier, [name], lock=True).get(name)
@@ -210,6 +249,7 @@ def save_quote(name, supplier, prices, revision=0, notes="", send=0):
         frappe.throw("这份草稿已在另一个页面更新。请刷新页面后再试。")
     if not isinstance(notes, str) or len(notes) > 1500:
         frappe.throw("报价备注请控制在 1500 字以内。")
+    validity = _checked_validity(valid_till, required=bool(cint(send)))
     values = frappe.parse_json(prices)
     items = {row.name: row for row in rfq.items}
     if not isinstance(values, dict) or not values.keys() <= items.keys():
@@ -234,15 +274,37 @@ def save_quote(name, supplier, prices, revision=0, notes="", send=0):
             "items": [{"name": row.name, "idx": row.idx, "qty": row.qty, "rate": cleaned[row.name]}
                       for row in rfq.items],
         })
+        document = frappe.get_doc("Supplier Quotation", quotation)
+        document.valid_till = validity
+        document.save(ignore_permissions=True)
         if draft:
             draft.delete(ignore_permissions=True)
         return {"quote": quotation}
     if not draft:
         draft = frappe.get_doc({"doctype": DRAFT, "draft_key": _draft_key(name, supplier),
                                "request_for_quotation": name, "supplier": supplier})
-    draft.update({"rates_json": json.dumps(cleaned), "notes": notes, "revision": version + 1})
+    draft.update({"rates_json": json.dumps(cleaned), "notes": notes, "revision": version + 1,
+                  "valid_till": validity})
     draft.save(ignore_permissions=True)
     return {"revision": draft.revision}
+
+
+@frappe.whitelist(methods=["POST"])
+def supply_validity(name, supplier, valid_till):
+    _records, supplier = _supplier_scope(supplier)
+    _rfq(name, supplier, lock=True)
+    existing = _quotations(supplier, [name], lock=True).get(name)
+    if not existing:
+        frappe.throw("请先提交报价。")
+    quote = frappe.get_doc("Supplier Quotation", existing.name, for_update=True)
+    value = _checked_validity(valid_till, required=True, transaction_date=quote.transaction_date)
+    if quote.valid_till and getdate(quote.valid_till) == value and quote.owner == frappe.session.user:
+        return {"valid_till": str(value)}
+    if not _can_supply_validity(quote, name):
+        frappe.throw("这张报价已由园方处理，报价有效期请联系园方确认。", frappe.PermissionError)
+    quote.valid_till = value
+    quote.save(ignore_permissions=True)
+    return {"valid_till": str(quote.valid_till)}
 
 
 def website_home(user):
