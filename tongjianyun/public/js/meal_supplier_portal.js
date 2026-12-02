@@ -66,7 +66,9 @@ function frame(content) {
           <div class="account-links">
             ${model.suppliers.length > 1 ? model.suppliers.map(row =>
               `<a href="${safe(portalUrl({supplier: row.name}))}">${safe(row.supplier_name || row.name)}</a>`).join("") : ""}
-            <a href="/me">我的账号</a><a href="/logout">退出登录</a>
+            <a href="/me">我的账号</a>
+            <button class="account-logout" type="button">退出登录</button>
+            <p class="account-error" role="alert" hidden></p>
           </div>
         </details>
       </header>
@@ -545,8 +547,45 @@ function runQuote() {
         <button class="button primary" id="send-quote" type="button">确认提交</button></div>`);
     $field("send-quote").onclick = () => { dialog.close(); void persist(true); };
   };
+  return {
+    hasUnsavedChanges: () => changed,
+    discardChanges: () => { changed = false; },
+  };
+}
+
+function bindLogout(quoteEditor) {
+  const button = root.querySelector(".account-logout");
+  const error = root.querySelector(".account-error");
+  button.onclick = async () => {
+    if (quoteEditor?.hasUnsavedChanges() && !window.confirm("当前报价还有未保存的修改。确定退出登录吗？")) return;
+
+    button.disabled = true;
+    button.textContent = "正在退出…";
+    error.hidden = true;
+    try {
+      const response = await fetch("/api/method/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {"X-Frappe-CSRF-Token": frappe.csrf_token},
+      });
+      if (!response.ok) throw new Error("Logout request failed");
+    } catch {
+      error.textContent = "退出登录失败，请重试。";
+      error.hidden = false;
+      button.textContent = "退出登录";
+      button.disabled = false;
+      return;
+    }
+
+    quoteEditor?.discardChanges();
+    window.location.replace("/login");
+  };
 }
 
 root.innerHTML = frame(quoteTab ? quoteView() : boardView());
-if (quoteTab) runQuote();
+bindLogout(quoteTab ? runQuote() : null);
+
+window.addEventListener("pageshow", event => {
+  if (event.persisted) window.location.reload();
+});
 })();
