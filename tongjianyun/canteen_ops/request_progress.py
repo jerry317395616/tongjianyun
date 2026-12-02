@@ -1,9 +1,9 @@
 """Business progress derived from the documents for a meal purchase request."""
 
-from collections import Counter, defaultdict
+from collections import defaultdict
 
 import frappe
-from frappe.utils import cint, flt, getdate
+from frappe.utils import flt, getdate
 
 from tongjianyun.canteen_ops import purchasing
 from tongjianyun.canteen_ops.common import DISPATCH, WEEK
@@ -12,7 +12,6 @@ from tongjianyun import meal_purchasing
 MR, RFQ, QUOTE, PO = purchasing.REQUEST, purchasing.RFQ, purchasing.QUOTE, purchasing.ORDER
 ROLES = {"Purchase Manager", "System Manager", "膳食业务经办员"}
 EPSILON = 1e-8
-PAGE_SIZE = 20
 
 
 def _parents(doctype, names, fields):
@@ -152,8 +151,6 @@ def _select(request, lines, week, dispatches, inquiries, quotes, quote_lines, or
         "name": request.name, "title": request.title, "company": request.company,
         "transaction_date": request.transaction_date, "schedule_date": request.schedule_date,
         "docstatus": request.docstatus, "stage": stage, "step": step, "group": group, "action": action,
-        "mine": bool(action and action not in {"order", "inquiry", "review_inquiry"}) or bool(
-            action in {"inquiry", "review_inquiry"} and caps["operator"]),
         "next_step": next_step, "role": role, "total_rows": requested, "pending_rows": len(remaining),
         "confirmed_quotes": len(confirmed), "received_quotes": len(waiting),
         "draft_orders": sum(row.docstatus == 0 for row in orders),
@@ -199,7 +196,7 @@ def _progress(requests):
     operator = bool(ROLES & roles)
     reviewer = bool({"Purchase Manager", "System Manager"} & roles)
     draft_orders = [row for row in order_docs.values() if row.docstatus == 0 and row.name in visible[PO]]
-    caps = {"operator": operator, "order": operator and frappe.has_permission(PO, "create"),
+    caps = {"order": operator and frappe.has_permission(PO, "create"),
             "dispatch": frappe.has_permission(DISPATCH, "create") and frappe.has_permission(WEEK, "read"),
             "inquiry": operator and frappe.has_permission(RFQ, "create"),
             "submit": capable(MR, (row.name for row in requests if row.docstatus == 0), "submit"),
@@ -247,25 +244,17 @@ def detail(name):
     return result[0] if result else None
 
 
-@frappe.whitelist(methods=["GET"])
-def listing(tab="all", search="", page=1, due_date=None):
-    filters = {"material_request_type": "Purchase"}
-    if due_date:
-        filters["schedule_date"] = getdate(due_date)
-    term = (search or "").strip()[:100]
-    terms = {key: ["like", f"%{term}%"] for key in ("name", "title", "company")} if term else None
-    requests = frappe.get_list(MR, filters=filters, or_filters=terms, fields=REQUEST_FIELDS,
-                               order_by="transaction_date desc, modified desc", limit_page_length=0)
-    states = _progress(requests)
-    counts = Counter(row["group"] for row in states)
-    counts.update({"mine": sum(row["mine"] for row in states), "all": len(states)})
-    if tab == "mine":
-        selected = [row for row in states if row["mine"]]
-    else:
-        selected = states if tab == "all" else [row for row in states if row["group"] == tab]
-    pages = max(1, (len(selected) + PAGE_SIZE - 1) // PAGE_SIZE)
-    page = max(1, min(pages, cint(page) or 1))
-    return {"rows": selected[(page - 1) * PAGE_SIZE:page * PAGE_SIZE], "counts": counts, "page": page, "pages": pages}
+@frappe.whitelist(methods=["POST"])
+def list_status(names):
+    names = frappe.parse_json(names)
+    if not isinstance(names, list) or len(names) > 80 or any(not isinstance(name, str) or len(name) > 140 for name in names):
+        frappe.throw("请刷新采购申请列表后重试。")
+    if not names:
+        return {}
+    requests = frappe.get_list(MR, filters={"name": ["in", names], "material_request_type": "Purchase"},
+                               fields=REQUEST_FIELDS, limit_page_length=0)
+    fields = ("stage", "group", "action", "role", "next_step", "total_rows", "pending_rows")
+    return {row["name"]: {field: row[field] for field in fields} for row in _progress(requests)}
 
 
 @frappe.whitelist(methods=["POST"])

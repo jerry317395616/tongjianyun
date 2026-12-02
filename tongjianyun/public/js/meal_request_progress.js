@@ -1,13 +1,11 @@
 (() => {
 	const ROOT = "/desk/膳食与食堂/";
 	const endpoint = "tongjianyun.canteen_ops.request_progress.";
-	const group = [["all", "全部"], ["mine", "需要我处理"], ["active", "进行中"], ["done", "已完成"], ["closed", "已结束"]];
 	const steps = ["申请审核", "下发采购", "食材询价", "报价确认", "采购下单"];
-	const lists = new WeakMap();
+	let listObserver;
 	const detailForms = new WeakMap();
 	const txt = value => frappe.utils.escape_html(String(value ?? ""));
 	const href = (type, name) => ROOT + type + "/" + encodeURIComponent(name);
-	const requestLink = name => href("material-request", name);
 	const quoteLink = name => "/desk/buying/supplier-quotation/" + encodeURIComponent(name);
 	const dispatchLink = name => href("tongjianyun-canteen-purchase-dispatch", name);
 	const api = (method, args, type = "GET") => frappe.xcall(endpoint + method, args, type);
@@ -20,7 +18,8 @@
 	}
 
 	async function style() {
-		await frappe.require("/assets/tongjianyun/css/meal_request_progress.css");
+		const path = "/assets/tongjianyun/css/meal_request_progress.css";
+		await frappe.assets.load_asset(path, path + "?v=20261202.native1");
 	}
 
 	function nameOf(row) {
@@ -72,8 +71,7 @@
 	async function execute(row, frm, event) {
 		switch (row.action) {
 			case "request":
-				if (frm) return frm.savesubmit(event.currentTarget);
-				return frappe.set_route(requestLink(row.name));
+				return frm.savesubmit(event.currentTarget);
 			case "prepare_dispatch": {
 				const source = await frappe.xcall("tongjianyun.canteen_ops.ui.dispatch_source", {request: row.name}, "GET");
 				if (!source) return frappe.msgprint("请由能读取来源食谱的采购审核员下发。");
@@ -98,12 +96,9 @@
 		}
 	}
 
-	const actionLabel = row => ({request: "打开申请审核", make_inquiry: "前往询价"})[row.action] || row.next_step;
-	function action(row, detail = false) {
-		if (!row.action) return `<span class="tjy-rp-role">${txt(row.next_step)}${row.role ? " · " + txt(row.role) : ""}</span>`;
-		return `<button type="button" class="tjy-rp-btn${detail || row.action === "make_order" ? " tjy-rp-btn-primary" : ""}" data-rp-act>
-			${txt(detail && row.action === "request" ? row.next_step : actionLabel(row))}
-		</button>`;
+	function action(row) {
+		if (!row.action) return "";
+		return `<button type="button" class="tjy-rp-btn tjy-rp-btn-primary" data-rp-act>${txt(row.next_step)}</button>`;
 	}
 
 	function bindAction(target, row, frm) {
@@ -116,118 +111,77 @@
 		};
 	}
 
-	function keepNumber(scope, key, value) {
-		const node = scope.querySelector("[data-rp-count='" + key + "']");
-		if (node) node.textContent = value;
+	function renderStatus(root, states) {
+		for (const row of root.querySelectorAll(".list-row")) {
+			const name = row.querySelector(".list-subject a[data-name]")?.dataset.name;
+			const state = states[name];
+			for (const column of row.querySelectorAll('[data-fieldname="status_field"], .level-right > .visible-xs')) {
+				if (column.querySelector(".tjy-rp-business-status") || !state) continue;
+				const summary = document.createElement("div");
+				summary.className = "tjy-rp-business-status";
+				summary.title = state.stage;
+				const next = [state.role, state.next_step].filter(Boolean).join(" · ");
+				const lineCount = state.group === "done" ? state.total_rows + " 行已下单"
+					: state.group === "closed" || !state.total_rows ? "" : state.pending_rows + " 行待下单";
+				summary.innerHTML = `${stage(state)}
+					<small class="tjy-rp-row-next" title="${txt(next)}">${txt(next)}</small>
+					${lineCount ? `<small class="tjy-rp-row-count">${lineCount}</small>` : ""}`;
+				column.append(summary);
+			}
+		}
 	}
 
-	function createList(native) {
-		const main = native.page.main[0];
-		const panel = document.createElement("section");
-		panel.className = "tjy-rp-list";
-		panel.innerHTML = `
-			<header class="tjy-rp-list-head">
-				<div><div class="tjy-rp-path">采购验收</div><h2>采购申请</h2>
-					<p>查看食材采购进度，直接办理当前交接。</p></div>
-				<dl class="tjy-rp-totals">
-					<div><dt>需要我处理</dt><dd data-rp-count="mine">—</dd></div>
-					<div><dt>进行中</dt><dd data-rp-count="active">—</dd></div>
-					<div><dt>已完成</dt><dd data-rp-count="done">—</dd></div>
-				</dl>
-			</header>
-			<div class="tjy-rp-tools">
-				<div class="tjy-rp-tabs" role="group" aria-label="按采购进度筛选">
-					${group.map(([value,label]) => `<button type="button" data-rp-tab="${value}" aria-pressed="${value === "all"}">${label}</button>`).join("")}
-				</div>
-				<button type="button" class="tjy-rp-btn tjy-rp-native-toggle">查看单据列表</button>
-			</div>
-			<div class="tjy-rp-business">
-				<div class="tjy-rp-search">
-					<label>查找申请 <input type="search" aria-label="查找采购申请" placeholder="名称、单号或园所"></label>
-					<label>需用日期 <input type="date" aria-label="按需用日期查"></label>
-				</div>
-				<div class="tjy-rp-grid-wrap">
-					<table class="tjy-rp-table"><thead><tr><th>采购申请</th><th>采购进度</th><th>下一步</th><th>园所</th><th>需用日期</th></tr></thead>
-						<tbody></tbody></table>
-				</div>
-				<footer class="tjy-rp-footer"><span role="status"></span><div>
-					<button class="tjy-rp-btn" type="button" data-rp-page="-1">上一页</button>
-					<button class="tjy-rp-btn" type="button" data-rp-page="1">下一页</button>
-				</div></footer>
-			</div>`;
-		const before = main.querySelector(":scope > .list-page-form") || native.$result?.[0];
-		if (before?.parentElement === main) before.before(panel);
-		else main.append(panel);
-		const state = {main, panel, page: 1, tab: "all", epoch: 0, native: false, timer: null};
-
-		panel.querySelector(".tjy-rp-native-toggle").onclick = event => {
-			state.native = !state.native;
-			main.classList.toggle("tjy-rp-list-active", !state.native);
-			panel.classList.toggle("tjy-rp-list-compact", state.native);
-			event.currentTarget.textContent = state.native ? "返回采购进度" : "查看单据列表";
-			if (!state.native) void refreshList(state);
-		};
-		for (const tab of panel.querySelectorAll("[data-rp-tab]")) tab.onclick = () => {
-			state.tab = tab.dataset.rpTab;
-			state.page = 1;
-			for (const item of panel.querySelectorAll("[data-rp-tab]")) item.setAttribute("aria-pressed", String(item === tab));
-			void refreshList(state);
-		};
-		for (const button of panel.querySelectorAll("[data-rp-page]")) button.onclick = () => {
-			state.page += Number(button.dataset.rpPage);
-			void refreshList(state);
-		};
-		for (const input of panel.querySelectorAll(".tjy-rp-search input")) input.oninput = () => {
-			clearTimeout(state.timer);
-			state.timer = setTimeout(() => {state.page = 1; void refreshList(state);}, 250);
-		};
-		main.classList.add("tjy-rp-list-active");
-		native.$result?.[0]?.classList.add("tjy-rp-native-results");
-		if (native.$paging_area?.[0]) native.$paging_area[0].classList.add("tjy-rp-native-results");
-		return state;
-	}
-
-	async function refreshList(state) {
-		const {panel} = state, seq = ++state.epoch;
-		const body = panel.querySelector("tbody");
-		const report = panel.querySelector('[role="status"]');
-		const args = {tab: state.tab, page: state.page,
-			search: panel.querySelector('input[type="search"]').value,
-			due_date: panel.querySelector('input[type="date"]').value || undefined};
-		const buttons = [...panel.querySelectorAll("[data-rp-page]")];
-		buttons.forEach(button => button.disabled = true);
-		report.textContent = "正在读取采购进度…";
-		try {
-			const data = await api("listing", args);
-			if (!mealRequest("List") || !panel.isConnected || seq !== state.epoch) return;
-			state.page = data.page;
-			for (const key of ["mine", "active", "done"]) keepNumber(panel, key, data.counts[key] || 0);
-			body.innerHTML = data.rows.map((row, index) => `<tr data-rp-index="${index}">
-				<td><a class="tjy-rp-title" href="${txt(requestLink(row.name))}">${txt(nameOf(row))}</a>
-					<small>${txt(row.name)} · 申请于 ${txt(fmtDate(row.transaction_date))}</small></td>
-				<td>${stage(row)}<small>${row.group === "done" ? row.total_rows + " 行已下单" :
-					row.group === "closed" ? row.total_rows + " 行申请" : row.pending_rows + " / " + row.total_rows + " 行待下单"}</small></td>
-				<td>${action(row)}${row.action && row.role ? `<small>${txt(row.role)}</small>` : ""}</td>
-				<td>${txt(row.company)}</td><td>${txt(fmtDate(row.schedule_date))}</td>
-			</tr>`).join("") || '<tr><td colspan="5" class="tjy-rp-empty">没有符合当前条件的采购申请。</td></tr>';
-			for (const tr of body.querySelectorAll("[data-rp-index]")) bindAction(tr, data.rows[tr.dataset.rpIndex]);
-			report.textContent = "第 " + data.page + " / " + data.pages + " 页";
-			buttons[0].disabled = data.page <= 1;
-			buttons[1].disabled = data.page >= data.pages;
-		} catch {
-			if (seq === state.epoch) report.textContent = "采购进度暂未加载，请刷新重试。";
+	function removeList() {
+		listObserver?.disconnect();
+		listObserver = null;
+		for (const root of document.querySelectorAll(".tjy-rp-native")) {
+			root.classList.remove("tjy-rp-native");
+			for (const node of root.querySelectorAll(".tjy-rp-business-status")) node.remove();
+			const caption = root.querySelector('.list-row-head [data-fieldname="status_field"] > span');
+			if (caption?.dataset.tjyOriginalStatus !== undefined) {
+				caption.textContent = caption.dataset.tjyOriginalStatus;
+				delete caption.dataset.tjyOriginalStatus;
+			}
 		}
 	}
 
 	async function list(native) {
 		await style();
-		if (!mealRequest("List") || !native.page.main?.[0]) return;
-		let state = lists.get(native);
-		if (!state?.panel.isConnected) {
-			state = createList(native);
-			lists.set(native, state);
+		const root = native.$result?.[0];
+		if (!root || !mealRequest("List")) return;
+		removeList();
+		root.classList.add("tjy-rp-native");
+		const names = (native.data || []).map(doc => doc.name);
+		if (!names.length) return;
+
+		const states = Object.create(null);
+		const observeRows = () => {
+			const caption = root.querySelector('.list-row-head [data-fieldname="status_field"] > span');
+			if (caption && caption.dataset.tjyOriginalStatus === undefined) {
+				caption.dataset.tjyOriginalStatus = caption.textContent;
+				caption.textContent = "采购进度";
+			}
+			renderStatus(root, states);
+		};
+		const observer = new MutationObserver(records => {
+			if (records.some(record => [...record.addedNodes].some(node =>
+				node.nodeType === Node.ELEMENT_NODE &&
+				(node.matches(".list-row-container") || node.querySelector(".list-row-container"))))) observeRows();
+		});
+		observer.observe(root, {childList: true, subtree: true});
+		listObserver = observer;
+		observeRows();
+
+		try {
+			for (let start = 0; start < names.length; start += 80) {
+				const page = await api("list_status", {names: names.slice(start, start + 80)}, "POST");
+				if (listObserver !== observer || !mealRequest("List")) return;
+				Object.assign(states, page);
+				observeRows();
+			}
+		} catch (error) {
+			console.error("Could not load meal purchase request progress", error);
 		}
-		if (!state.native) await refreshList(state);
 	}
 
 	function removeDetail(card) {
@@ -291,25 +245,15 @@
 					<h3>${txt(row.next_step)}</h3>
 					<p>${row.total_rows} 行申请 · ${row.pending_rows} 行待下单 · ${row.confirmed_quotes} 份报价已确认${row.received_quotes ? " · " + row.received_quotes + " 份报价待审核" : ""}</p>
 				</div>
-				${action(row, true)}
+				${action(row)}
 			</div>
 			${refs.length ? `<nav class="tjy-rp-links" aria-label="关联单据">${refs.map(([label,link]) => `<a href="${txt(link)}">${label}</a>`).join("")}</nav>` : ""}`;
 		bindAction(card, row, frm);
 	}
 
-	function clear(view) {
-		if (mealRequest(view)) return;
-		const cls = view === "List" ? "tjy-rp-list" : "tjy-rp-detail";
-		for (const panel of document.querySelectorAll("." + cls)) {
-			if (view === "Form") {
-				removeDetail(panel);
-			} else {
-				panel.parentElement?.classList.remove(cls + "-active");
-				panel.remove();
-			}
-		}
-	}
-
-	frappe.router.on("change", () => { clear("List"); clear("Form"); });
+	frappe.router.on("change", () => {
+		if (!mealRequest("List")) removeList();
+		if (!mealRequest("Form")) document.querySelectorAll(".tjy-rp-detail").forEach(removeDetail);
+	});
 	frappe.tjyRequestProgress = {list, form};
 })();
