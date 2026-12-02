@@ -294,7 +294,7 @@
 		async refresh(frm) {
 			if (frm.doctype_layout_name !== layoutName) return;
 			const doc = frm.doc;
-			await frappe.require("/assets/tongjianyun/css/meal_inquiry.css");
+			await frappe.require("/assets/tongjianyun/css/meal_inquiry_layout.css");
 			if (frm.doc !== doc || window.cur_frm !== frm) return;
 			clear(frm);
 			const view = frm.tjyInquiry = build(frm);

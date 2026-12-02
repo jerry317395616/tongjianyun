@@ -84,6 +84,12 @@
 .tjy-inquiry-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(234px, .42fr); gap: 14px; align-items: start; }
 .tjy-inquiry-work { display: grid; gap: 13px; min-width: 0; }
 .tjy-inquiry-card { min-width: 0; background: var(--rfq-card); border: 1px solid var(--rfq-border); border-radius: 15px; overflow: hidden; }
+/* Link menus are positioned by Frappe's grid and can extend beyond their card. */
+.tjy-inquiry-card:has(.awesomplete > [role="listbox"]:not([hidden]):not(:empty)) {
+	position: relative;
+	z-index: 2;
+	overflow: visible;
+}
 .tjy-inquiry-card-head { display: flex; gap: 8px; justify-content: space-between; align-items: flex-start; padding: 16px 17px 12px; }
 .tjy-inquiry-card h3 { font-size: 17px; line-height: 1.35; font-weight: 710; }
 .tjy-inquiry-card-head p { color: var(--rfq-muted); margin-top: 4px; font-size: 12px; line-height: 1.65; }
