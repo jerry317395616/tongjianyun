@@ -331,6 +331,8 @@ def _quote_basis(po, week, sources):
 			or _decimal(quoted.conversion_factor) != factor
 		):
 			frappe.throw(_("The quotation's item or unit conversion does not match the purchase order."))
+		if quoted.material_request_item and (quoted.material_request, quoted.material_request_item) != (mr.name, source.name):
+			frappe.throw(_("报价明细与这行采购申请的来源不一致。"))
 		if _decimal(quoted.rate) <= ZERO or _decimal(quoted.rate) != _decimal(row.rate):
 			frappe.throw(_("The purchase price differs from the approved supplier quotation."))
 		if (
@@ -552,7 +554,8 @@ def purchase_order_candidates(week_name):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_purchase_order_draft(week_name, supplier, material_request_items=None, material_request=None):
+def create_purchase_order_draft(week_name, supplier, material_request_items=None, material_request=None,
+								 past_due_arrival=None):
 	_operator()
 	week = _week(week_name)
 	if week.docstatus != 1 or not (material_request or week.get("material_request")):
@@ -613,11 +616,16 @@ def create_purchase_order_draft(week_name, supplier, material_request_items=None
 	# The native mapper may still use a transaction snapshot. Use the locked
 	# request's current fulfilment quantities at the native document boundary.
 	current_items = {row.name: row for row in mr.items}
+	arrival = _date(past_due_arrival) if past_due_arrival else None
+	if arrival and arrival < _today():
+		frappe.throw(_("预计到货日不能早于今天。"))
 	for row in po.items:
 		source = current_items[row.material_request_item]
 		remaining = _outstanding_stock_qty(source)
 		row.qty = float(remaining / _decimal(source.conversion_factor))
 		row.stock_qty = float(remaining)
+		if arrival and (not source.schedule_date or _date(source.schedule_date) < _today()):
+			row.schedule_date = arrival
 	with _managed():
 		po.custom_meal_week = week.name
 		po.custom_meal_quote_snapshot = None
@@ -641,14 +649,15 @@ def _validate_quoted_quantity(row, quoted, totals):
 def apply_supplier_quotation(po_name, quotation_name):
 	po, week, _sources = _draft_order(po_name)
 	quote = _quotation(quotation_name, po, align_draft_date=True)
-	by_key = defaultdict(list)
+	by_source, unlinked = defaultdict(list), defaultdict(list)
 	for row in quote.items:
-		by_key[(row.item_code, row.uom)].append(row)
+		if row.material_request_item:
+			by_source[(row.material_request, row.material_request_item)].append(row)
+		else:
+			unlinked[(row.item_code, row.uom)].append(row)
 	quoted_quantities = defaultdict(lambda: ZERO)
 	for row in po.items:
-		matching = by_key[(row.item_code, row.uom)]
-		if any(entry.get("material_request_item") for entry in matching):
-			matching = [entry for entry in matching if entry.material_request_item == row.material_request_item]
+		matching = by_source[(row.material_request, row.material_request_item)] or unlinked[(row.item_code, row.uom)]
 		if len(matching) != 1:
 			frappe.throw(
 				_("报价中找不到与 {0} 的 {1} 采购需求唯一对应的价格，请核对供货明细或拆分订单。").format(
@@ -659,6 +668,8 @@ def apply_supplier_quotation(po_name, quotation_name):
 		factor = _factor(frappe.get_cached_doc("Item", row.item_code), row.uom)
 		if (
 			_decimal(quoted.rate) <= ZERO
+			or quoted.item_code != row.item_code
+			or quoted.uom != row.uom
 			or _decimal(quoted.conversion_factor) != factor
 			or _decimal(row.conversion_factor) != factor
 		):

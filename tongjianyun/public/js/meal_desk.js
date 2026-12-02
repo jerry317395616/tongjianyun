@@ -105,6 +105,12 @@
 		return labels;
 	}
 
+	const requestProgress = async () => {
+		const path = "/assets/tongjianyun/js/meal_request_progress.js";
+		await frappe.assets.load_asset(path, path + "?v=20261202.3");
+		return frappe.tjyRequestProgress;
+	};
+
 	async function formatList(list) {
 		const label = titleFor(list.doctype);
 		if (!label || frappe.get_route()[0] !== "List" || frappe.get_route()[1] !== list.doctype) return;
@@ -112,6 +118,7 @@
 		list.page.set_title(label);
 		frappe.tjyMealOverview.list(list,label);
 		frappe.tjyMealFilters.render(list,label);
+		if (list.doctype === "Material Request") await (await requestProgress()).list(list);
 		const action = list.page.btn_primary?.find(".es-button__label").first();
 		if (list.doctype !== "Tongjianyun Canteen Delivery" && /^(添加|新建|Add |New )/.test(action?.text() || "")) action.text("新建"+label);
 
@@ -278,6 +285,7 @@
 		const labels = await namesFor([...links.map(c => [c.df.options,doc[c.df.fieldname]]), ...cells.map(c => [c.type,c.id])]);
 		if (frm.doc !== doc || frappe.get_route()[0] !== "Form" || window.cur_frm !== frm) return;
 		frappe.tjyMealOverview.form(frm,titleFor(frm.doctype),labels);
+		if (frm.doctype === "Material Request") await (await requestProgress()).form(frm);
 		for (const control of Object.values(frm.fields_dict)) {
 			if (control.disp_status!=="Read" || !["Attach","Attach Image"].includes(control.df.fieldtype)) continue;
 			const link=control.disp_area?.querySelector("a[href]");

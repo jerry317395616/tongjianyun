@@ -12,7 +12,7 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261128.2", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261202.settlement", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261202.inquiry",
+app_include_js = ["/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261128.2", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261202.settlement", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261202.request-progress3",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261202.archive"]
 app_include_css = ["/assets/tongjianyun/css/meal_desk.css?v=20261202.archive", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261127.2", "/assets/tongjianyun/css/canteen_delivery.css?v=20261202.arrival", "/assets/tongjianyun/css/canteen_reconciliation.css?v=20261202.payment", "/assets/tongjianyun/css/canteen_receiving.css?v=20261127.manifest1", "/assets/tongjianyun/css/kitchen_day.css?v=20261202.close"]
 app_home = "/desk/膳食与食堂"

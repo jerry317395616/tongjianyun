@@ -141,6 +141,7 @@
 	});
 	f.ui.form.on("Material Request", {
 		refresh(frm) {
+			if ((f.router.current_shell || f.app?.sidebar?.current_module) === "膳食与食堂") return;
 			if (frm.doc.docstatus !== 1 || frm.doc.material_request_type !== "Purchase" || !allowed(dispatch)) return;
 			api("ui.dispatch_source", {request: frm.doc.name}, "GET").then(source => {
 				if (!source || f.get_route().at(-1)!==frm.doc.name) return;
