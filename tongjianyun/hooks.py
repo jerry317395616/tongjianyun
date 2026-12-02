@@ -9,7 +9,7 @@ app_description = "幼儿园膳食、采购与食堂管理"
 app_email = "admin@example.com"
 app_license = "mit"
 required_apps = ["erpnext"]
-app_include_js = ["/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261128.2", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261202.settlement", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261202.settlement",
+app_include_js = ["/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261128.2", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261202.settlement", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261202.inquiry",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261202.archive"]
 app_include_css = ["/assets/tongjianyun/css/meal_desk.css?v=20261202.archive", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261127.2", "/assets/tongjianyun/css/canteen_delivery.css?v=20261202.arrival", "/assets/tongjianyun/css/canteen_reconciliation.css?v=20261202.payment", "/assets/tongjianyun/css/canteen_receiving.css?v=20261127.manifest1", "/assets/tongjianyun/css/kitchen_day.css?v=20261202.close"]
 app_home = "/desk/膳食与食堂"
@@ -28,6 +28,7 @@ after_migrate = [
     "tongjianyun.canteen_ops.setup.install_project_fields",
     "tongjianyun.canteen_ops.setup.install_public_notice_field",
     "tongjianyun.meal_order_quotation.install",
+    "tongjianyun.meal_inquiry_layout.install",
     "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow",
 ]
 after_install = [*after_migrate]
@@ -45,6 +46,7 @@ doctype_js = {
                                                            "Request for Quotation")},
     "Tongjianyun Canteen Delivery": ["public/js/canteen_forms.js", "public/js/delivery_lots.js"],
     "Tongjianyun Canteen Purchase Dispatch": ["public/js/canteen_forms.js", "public/js/canteen_dispatch.js"],
+    "Request for Quotation": ["public/js/canteen_forms.js", "public/js/meal_inquiry.js"],
     "Tongjianyun Meal Weekly Task": ["public/js/canteen_forms.js", "public/js/weekly_task_menu.js"],
     "Tongjianyun Meal Term Project": ["public/js/canteen_forms.js", "public/js/meal_term_project.js"],
 }

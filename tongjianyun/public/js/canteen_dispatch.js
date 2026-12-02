@@ -3,7 +3,7 @@
 	const request = "Material Request";
 	const rfq = "Request for Quotation";
 	const prefix = "tongjianyun.canteen_ops.ui.";
-	const open = (type, name) => frappe.set_route("Form", type, name);
+	const open = (type, name) => type === rfq ? frappe.set_route(frappe.tjyMealDesk.inquiryLink(name)) : frappe.set_route("Form", type, name);
 	const text = (parent, tag, css, value) =>
 		$("<" + tag + ">", {class: css}).text(value).appendTo(parent);
 	const button = (parent, css, label, click) =>

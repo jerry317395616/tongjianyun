@@ -131,7 +131,7 @@
 				const { message } = await frappe.call({ method:quoteApi+"prepare", args:{ order:doc.name }, freeze:true });
 				if (message) {
 					d.hide();
-					frappe.set_route("Form", "Request for Quotation", message);
+					frappe.set_route(frappe.tjyMealDesk.inquiryLink(message));
 				}
 			} finally { d.get_primary_btn().prop("disabled", false); }
 		});
@@ -143,7 +143,7 @@
 			<h4>供应商报价</h4>${quotes || `<p>${info.outdated ? "本单的供应商或采购明细与询价单有差异，请打开原询价单核对后重新邀请。" : info.submitted ? "等待供应商登录门户填写单价。" : "打开询价单，核对联系人并提交后即可邀请报价。"}</p>`}
 			${info.portal_url ? '<button type="button" class="mpo-btn mpo-copy">复制供应商报价链接</button>' : ""}</div>`;
 		const d = dialog("查看报价进度", [{fieldtype:"HTML", fieldname:"summary", options:html}], "打开询价单", () => {
-			d.hide(); frappe.set_route("Form", "Request for Quotation", info.name);
+			d.hide(); frappe.set_route(frappe.tjyMealDesk.inquiryLink(info.name));
 		});
 		d.$wrapper.find(".mpo-copy").on("click", () => frappe.utils.copy_to_clipboard(info.portal_url));
 		const submitted = info.quotes?.find(q => q.usable);

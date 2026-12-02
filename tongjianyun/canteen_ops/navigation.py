@@ -8,12 +8,14 @@ from frappe.desk.doctype.sidebar.sidebar import item_key
 
 from tongjianyun.canteen_ops import common
 from tongjianyun.ingredient_library import LAYOUT, LIBRARY, MARKER
+from tongjianyun.meal_inquiry_layout import RFQ_LAYOUT
 
 _OLD_INGREDIENT_URL = "/desk/item/view/list?" + urlencode({"layout": LAYOUT, MARKER: 1})
 INGREDIENT_URL = _OLD_INGREDIENT_URL.replace("/desk/", "/desk/膳食与食堂/", 1)
 
 ORDER_LAYOUT = "膳食采购订单"
 ORDER_OPTIONS = json.dumps({"layout": ORDER_LAYOUT}, ensure_ascii=False)
+RFQ_OPTIONS = json.dumps({"layout": RFQ_LAYOUT}, ensure_ascii=False)
 
 _OLD_GROUPS = (
     ("菜品与食谱", "book-open", (
@@ -79,6 +81,7 @@ GROUPS = (
         ("DocType", "Tongjianyun Meal Publication", "食谱公示", "book-open"),
     )),
     ("采购验收", "truck", (("DocType", "Material Request", "采购申请", "list-checks"),
+                       ("DocType", "Request for Quotation", "食材询价", "file-text"),
                        ("DocType", "Purchase Order", "采购订单", "shopping-cart"))
      + _links(2, 3) + _links(3, 0, 2, 3)),
     ("今日供餐", "calendar-days", _links(1, 1, 2) + _links(4, 3, 4) + (
@@ -144,6 +147,8 @@ def install_navigation(module, dish_route_options):
                 entry["route_options"] = dish_route_options
             elif target == "Purchase Order":
                 entry["route_options"] = ORDER_OPTIONS
+            elif target == "Request for Quotation":
+                entry["route_options"] = RFQ_OPTIONS
             row = links.get(_entry_key(entry))
             if row is None:
                 row = sidebar.append("sidebar_items", entry)

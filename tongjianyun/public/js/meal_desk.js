@@ -308,6 +308,10 @@
 			if (value && typeof value === "string" && (value !== id || doc.external_dish)) frm.page.set_title(value);
 		}
 	}
+	const inquiryLayout = "膳食食材询价";
+	function inquiryLink(name) {
+		return "/desk/膳食与食堂/request-for-quotation/" + encodeURIComponent(name) + "?layout=" + encodeURIComponent(inquiryLayout);
+	}
 	const purchaseOrderLayout = "膳食采购订单";
 	function purchaseOrderLink(name) {
 		return "/desk/膳食与食堂/purchase-order/" + (name ? encodeURIComponent(name) : "view/list") + "?layout=" + encodeURIComponent(purchaseOrderLayout);
@@ -333,7 +337,7 @@
         }
         return null;
     }
-    frappe.tjyMealDesk = {installLists, registerReport, purchaseOrderLayout, purchaseOrderLink, openServiceFlow, flowSource};
+    frappe.tjyMealDesk = {installLists, registerReport, purchaseOrderLayout, purchaseOrderLink, inquiryLink, openServiceFlow, flowSource};
 	frappe.router.on("change",syncScope);
 	const formTimers = new WeakMap();
 	const requiredTimers = new WeakMap();
