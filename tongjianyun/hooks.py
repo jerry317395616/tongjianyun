@@ -34,9 +34,13 @@ after_migrate = [
     "tongjianyun.meal_inquiry_layout.install",
     "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow",
     "tongjianyun.business_admin.install",
+    "tongjianyun.canteen_ops.warehouse_setup.install",
 ]
 after_install = [*after_migrate]
-setup_wizard_success = "tongjianyun.ingredient_library_setup.ensure_food_masters"
+setup_wizard_success = [
+    "tongjianyun.ingredient_library_setup.ensure_food_masters",
+    "tongjianyun.canteen_ops.warehouse_setup.install",
+]
 scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders"]}
 doctype_js = {
     "BOM": "public/js/standard_recipes.js",
@@ -66,7 +70,10 @@ extend_doctype_class = {
 }
 doc_events = {
     "Supplier Quotation": {"before_submit": "tongjianyun.canteen_ops.purchasing.validate_meal_quote_submission"},
-    "Company": {"on_update": "tongjianyun.dish_guide_catalog.on_company_created"},
+    "Company": {"on_update": [
+        "tongjianyun.dish_guide_catalog.on_company_created",
+        "tongjianyun.canteen_ops.warehouse_setup.on_company_created",
+    ]},
     "Item": {
         "before_insert": [
             "tongjianyun.dish_library.validate_new_dish",
