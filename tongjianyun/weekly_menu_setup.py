@@ -1,5 +1,6 @@
-"""Install native tabs for the weekly meal planning form."""
+"""Install the weekly meal calendar and its recommendation pages."""
 
+import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from tongjianyun.meal_portions import PENDING, SCOPE, SOURCE
@@ -17,15 +18,22 @@ def install_week_canteen():
 
 
 def install_recommendation_source():
-    import frappe
     meal_row = frappe.get_meta(WEEK).get_field("meals").options
     create_custom_fields({meal_row: [{"fieldname": "custom_tjy_recommendation", "label": "配餐推荐规则版本",
         "fieldtype": "Data", "read_only": 1, "no_copy": 1, "hidden": 1, "module": "Tongjianyun"}]})
 
 
+def install_recommendation_pages():
+    # These Desk routes need Page records in addition to the packaged scripts.
+    for page in ("meal-menu-rules", "dish-recipe-review"):
+        if not frappe.db.exists("Page", page):
+            frappe.reload_doc("tongjianyun", "page", frappe.scrub(page))
+
+
 def install():
     install_week_canteen()
     install_recommendation_source()
+    install_recommendation_pages()
     saved_only = "eval:!doc.__islocal"
     create_custom_fields({WEEK: [
         {"fieldname": BASIC_TAB, "fieldtype": "Tab Break", "label": "基本信息",
