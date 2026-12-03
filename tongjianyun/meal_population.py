@@ -26,6 +26,17 @@ STUDENT_BATCH_CUSTOM_FIELD = {
 }
 
 
+class PopulationProblem(frappe.ValidationError):
+	def __init__(self, code, message, academic_year=None):
+		super().__init__(message)
+		self.code = code
+		self.academic_year = academic_year
+
+
+def _blocked(code, message, academic_year=None):
+	frappe.throw(message, PopulationProblem(code, message, academic_year))
+
+
 def _fail(message, permission=False):
 	frappe.throw(message, frappe.PermissionError if permission else frappe.ValidationError)
 
@@ -68,11 +79,16 @@ def _company(company):
 	return companies
 
 
-def _period(company, meal_date, academic_year=None, academic_term=None):
+def education_periods():
 	years = _rows("Academic Year", ["name", "year_start_date", "year_end_date", "company"])
 	terms = _rows("Academic Term", ["name", "academic_year", "term_start_date", "term_end_date", "company"])
 	_unique(years, "学年")
 	_unique(terms, "学期")
+	return years, terms
+
+
+def _period(company, meal_date, academic_year=None, academic_term=None, *, periods=None):
+	years, terms = education_periods() if periods is None else periods
 
 	def includes(row, start, end):
 		return (
@@ -84,33 +100,33 @@ def _period(company, meal_date, academic_year=None, academic_term=None):
 	def company_matches(row):
 		return not row.get("company") or row["company"] == company
 
-	years = [
-		row
-		for row in years
-		if (not academic_year or row["name"] == academic_year)
-		and company_matches(row)
-		and includes(row, "year_start_date", "year_end_date")
-	]
-	if len(years) != 1:
-		_fail("供餐日期必须唯一对应一个有效学年，请核对日期、公司和学年。")
-	year = years[0]
-	terms = [
-		row
-		for row in terms
-		if (not academic_term or row["name"] == academic_term)
-		and row.get("academic_year") == year["name"]
-		and company_matches(row)
-		and includes(row, "term_start_date", "term_end_date")
-	]
-	if len(terms) != 1:
-		_fail("供餐日期必须唯一对应所选学年的一个有效学期，请核对教育学期。")
-	return year, terms[0]
+	def select(candidates, chosen, code, label, year=None):
+		matches = [row for row in candidates if not chosen or row["name"] == chosen]
+		where = "所选学年的" if year else ""
+		if not matches:
+			if chosen and candidates:
+				_blocked(f"selected_{code}", f"{meal_date} 所选{label}不覆盖本园供餐日期，请在周食谱中核对。", year)
+			_blocked(f"missing_{code}", f"{meal_date} 缺少覆盖本园供餐日期的{where}{label}。", year)
+		if len(matches) > 1:
+			_blocked(f"overlap_{code}", f"{meal_date} 同时对应 {len(matches)} 个{where}{label}，请核对日期范围。", year)
+		return matches[0]
+
+	year = select(
+		[row for row in years if company_matches(row) and includes(row, "year_start_date", "year_end_date")],
+		academic_year, "year", "学年",
+	)
+	term = select(
+		[row for row in terms if row.get("academic_year") == year["name"] and company_matches(row)
+		 and includes(row, "term_start_date", "term_end_date")],
+		academic_term, "term", "学期", year["name"],
+	)
+	return year, term
 
 
 def _students(lock=False, require_batch=True):
 	has_field = frappe.get_meta("Student").has_field(STUDENT_BATCH_FIELD)
 	if require_batch and not has_field:
-		_fail("教育学生尚未配置在读班级字段，请先完成归班迁移。")
+		_blocked("student_field", "教育学生尚未配置在读班级字段，请先完成归班迁移。")
 	fields = ["name", "enabled", "alumni", "docstatus", "joining_date", "date_of_leaving"]
 	if has_field:
 		fields.append(STUDENT_BATCH_FIELD)
@@ -153,7 +169,7 @@ def _active(student, meal_date):
 	return (not joining or joining <= meal_date) and (not leaving or leaving > meal_date)
 
 
-def _build_snapshot(company, meal_date, year, term, students, batches):
+def _roster(company, meal_date, students, batches):
 	student_map = _unique(students, "学生")
 	batch_map = _unique(batches, "班级")
 	classes = {}
@@ -163,24 +179,29 @@ def _build_snapshot(company, meal_date, year, term, students, batches):
 			continue
 		batch_name = student.get(STUDENT_BATCH_FIELD)
 		if not batch_name or batch_name not in batch_map:
-			_fail("有效在册学生存在缺班或无效班级链接，无法可靠区分公司，请先完善教育归班。")
+			_blocked("roster_links", "存在未归班或关联无效班级的在册学生，请由学籍经办核对归班。")
 		batch = batch_map[batch_name]
 		if not batch.get("company"):
-			_fail("在册学生关联班级尚未明确公司，无法可靠计算供餐人数。")
+			_blocked("roster_links", "在册学生所关联的班级缺少园所归属，请由学籍经办核对。")
 		if batch["company"] != company:
 			continue
 		if _flag(batch.get("disabled")):
-			_fail("有效在册学生仍关联已停用班级，请先核对归班。")
+			_blocked("class_dates", "本园在册学生仍关联已停用班级，请核对班级和学生归班。")
 		start = _date(batch["start_date"], "班级开始日期") if batch.get("start_date") else None
 		end = _date(batch["end_date"], "班级结束日期") if batch.get("end_date") else None
 		if start and end and end < start:
-			_fail("班级起止日期存在倒置，请先核对教育资料。")
+			_blocked("class_dates", "本园班级起止日期倒置，请核对班级日期。")
 		if (start and meal_date < start) or (end and meal_date > end):
-			_fail("有效在册学生关联班级在供餐日尚未开始或已经结束，请核对归班。")
+			_blocked("class_dates", "本园在册学生的班级日期未覆盖供餐日，请核对班级和学生归班。")
 		classes[batch_name] = classes.get(batch_name, 0) + 1
 		roster.append((student["name"], batch_name))
 	if not roster:
-		_fail("所选公司和日期没有有效在册学生，不能生成零人数食谱。")
+		_blocked("empty_roster", "本园在该供餐日没有有效在册学生，请核对入退园日期和班级。")
+	return classes, roster
+
+
+def _build_snapshot(company, meal_date, year, term, students, batches):
+	classes, roster = _roster(company, meal_date, students, batches)
 	fingerprint = json.dumps(
 		[company, meal_date.isoformat(), year["name"], term["name"], sorted(roster)],
 		ensure_ascii=False,

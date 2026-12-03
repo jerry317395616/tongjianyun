@@ -292,7 +292,8 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     monday_today = current_date - timedelta(days=current_date.weekday())
     queues = {"todos": [], "waiting": []}
     today_by_site = {}
-    for scope in (sites if queue_scope == "all" else [site]):
+    work_sites = sites if queue_scope == "all" else [site]
+    for scope in work_sites:
         if scope.name == site.name and today in days:
             current = days[today]
         else:
@@ -307,6 +308,15 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
                 if queue_scope == "all" and len(sites) > 1:
                     row["detail"] = " · ".join(filter(None, [scope.canteen_name, row["detail"]]))
                 entries.append(row)
+    if admin:
+        from tongjianyun.canteen_ops.home_education import work_for_school
+
+        by_company = defaultdict(list)
+        for scope in work_sites:
+            if scope.service_mode != "园外供餐":
+                by_company[scope.company].append(scope)
+        for school, school_sites in by_company.items():
+            queues["todos"].extend(work_for_school(school, school_sites, today))
     for bucket, entries in queues.items():
         result[bucket] = sorted(entries, key=lambda row: home_tasks.task_order(row,today))
     context_site = result["todos"][0]["canteen"] if result["todos"] else site.name

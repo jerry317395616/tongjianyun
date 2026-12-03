@@ -230,6 +230,10 @@ function choose(date,focus) {
 }
 async function act(a) {
   if(a.kind==="opening-new") return frappe.new_doc(a.doctype,a.defaults);
+  if(a.kind==="list") {
+    frappe.route_options={};
+    return frappe.set_route("List",a.doctype);
+  }
   if(a.kind==="opening-supplier") {
     await frappe.require("/assets/tongjianyun/js/opening_supplier.js");
     return frappe.tjyOpeningSupplier(a.company,()=>choose(model.date));

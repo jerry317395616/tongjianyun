@@ -5,9 +5,44 @@ from unittest.mock import patch
 import frappe
 
 from tongjianyun.canteen_ops import common, home, home_opening as opening
+from tongjianyun.canteen_ops import home_education as education
+from tongjianyun import meal_population as population
 
 
 class OpeningTests(TestCase):
+    def test_education_preflight_uses_only_online_planned_dates(self):
+        site = frappe._dict(name="食堂", company="甲园")
+        past = frappe._dict(name="old", week_start=date(2026, 11, 23), docstatus=0)
+        draft = frappe._dict(name="open", week_start=date(2026, 11, 30), docstatus=0, academic_year=None, academic_term=None)
+        with (patch.object(education.home_tasks, "scoped_weeks", return_value=[past, draft]),
+              patch.object(education.home_tasks, "visible", return_value=[]),
+              patch.object(frappe, "has_permission", return_value=True),
+              patch.object(frappe, "get_doc", return_value=draft) as get_doc,
+              patch.object(education.meal_planning, "online_start", return_value=date(2026, 12, 3)),
+              patch.object(education, "scheduled_dates", return_value={date(2026, 11, 30), date(2026, 12, 4)})):
+            self.assertEqual(list(education._targets(site, date(2026, 12, 3))),
+                             [(date(2026, 12, 4), None, None, "open")])
+            get_doc.assert_called_once_with(common.WEEK, "open")
+
+    def test_period_diagnosis_distinguishes_missing_overlap_and_stale_selection(self):
+        day = date(2026, 12, 3)
+        year = dict(name="本园学年", company="甲园", year_start_date="2026-09-01", year_end_date="2027-08-31")
+        global_year = dict(year, name="全站学年", company=None)
+        other_school_year = dict(year, name="其他园学年", company="乙园")
+        term = dict(name="本园学期", academic_year=year["name"], company="甲园",
+                    term_start_date="2026-09-01", term_end_date="2027-01-30")
+        for years, terms, selected, expected in (
+            ([other_school_year], [], None, "missing_year"),
+            ([year, global_year], [term], None, "overlap_year"),
+            ([year], [], None, "missing_term"),
+            ([year], [term], "已过期学年", "selected_year"),
+        ):
+            with self.subTest(expected=expected):
+                check = lambda: population._period("甲园", day, selected, periods=(years, terms))
+                self.assertEqual(education._problem(check).code, expected)
+        self.assertEqual(population._period("甲园", day, year["name"],
+                                           periods=([year, global_year, other_school_year], [term])), (year, term))
+
     def test_authorized_school_without_canteen_reaches_opening(self):
         self.enterContext(patch.object(home, "is_business_admin", return_value=True))
         self.enterContext(patch.object(home, "allowed_companies", return_value={"甲园"}))
