@@ -1,0 +1,159 @@
+"""School-scoped administration of Tongjianyun business documents."""
+import frappe
+
+ROLE = "童健云业务管理员"
+
+
+def is_business_admin(user=None):
+    user = user or frappe.session.user
+    return user not in ("Administrator", "Guest") and ROLE in frappe.get_roles(user)
+
+
+def allowed_companies(user=None):
+    """Only explicit site-wide Company assignments authorize business administration."""
+    user = user or frappe.session.user
+    return set(frappe.get_all("User Permission", filters={
+        "user": user, "allow": "Company", "apply_to_all_doctypes": 1,
+    }, pluck="for_value"))
+
+
+def can_manage(company=None, user=None):
+    if not is_business_admin(user):
+        return False
+    companies = allowed_companies(user)
+    return bool(companies) if company is None else company in companies
+
+
+# Supplier drafts, internal execution snapshots and historical archives are excluded.
+CANTEEN_FORMS = (
+    "Tongjianyun Canteen", "Tongjianyun Canteen Policy", "Tongjianyun Canteen Credential",
+    "Tongjianyun Canteen Training", "Tongjianyun Canteen Staffing Rule", "Tongjianyun Meal Term Project",
+    "Tongjianyun Meal Weekly Task", "Tongjianyun Weekly Meal Service", "Tongjianyun Canteen Purchase Dispatch",
+    "Tongjianyun Canteen Price Review", "Tongjianyun Canteen Delivery", "Tongjianyun Canteen Receiving",
+    "Tongjianyun Canteen Reconciliation", "Tongjianyun Canteen Finance Request", "Tongjianyun Food Sample",
+    "Tongjianyun Meal Companion", "Tongjianyun Meal Safety Check", "Tongjianyun Meal Family Opinion",
+    "Tongjianyun Canteen Finding", "Tongjianyun Meal Class Feedback", "Tongjianyun Meal Diet Arrangement",
+    "Tongjianyun Meal Diet Handover", "Tongjianyun Meal Delivery Handover", "Tongjianyun Meal Publication",
+    "Meal Planning Week", "Meal Plan Adjustment", "Meal Kitchen Day",
+)
+
+
+STOCK_MOVEMENT = "Tongjianyun Canteen Stock Lot Movement"
+MENU_RULE = "Tongjianyun Menu Recommendation Rule"
+NUTRITION = "Tongjianyun Food Nutrition Profile"
+ADJUSTMENT = "Meal Plan Adjustment"
+SCHOOL_DOCTYPES = (*CANTEEN_FORMS, STOCK_MOVEMENT, MENU_RULE, NUTRITION)
+SCHOOL_QUERIES = dict.fromkeys(SCHOOL_DOCTYPES, "tongjianyun.business_admin.school_query")
+SCHOOL_HAS_PERMISSION = dict.fromkeys(SCHOOL_DOCTYPES, "tongjianyun.business_admin.school_permission")
+
+
+def school_query(user=None, doctype=None):
+    if not is_business_admin(user):
+        return ""
+    companies = allowed_companies(user)
+    if not companies or doctype not in SCHOOL_QUERIES:
+        return "1=0"
+    table = f"`tab{doctype}`"
+    schools = ", ".join(frappe.db.escape(company) for company in sorted(companies))
+    if doctype == ADJUSTMENT:
+        return (f"{table}.meal_week IN (SELECT name FROM `tabMeal Planning Week` "
+                f"WHERE company IN ({schools}))")
+    if doctype == NUTRITION:
+        # These profiles belong to the shared standard ingredient catalogue.
+        return f"{table}.item_code IN (SELECT name FROM `tabItem` WHERE custom_tjy_standard_ingredient=1)"
+    return f"{table}.company IN ({schools})"
+
+
+def _within_scope(doctype, value, companies):
+    if not value:
+        return False
+    if doctype == ADJUSTMENT:
+        return frappe.db.get_value("Meal Planning Week", value, "company") in companies
+    if doctype == NUTRITION:
+        return bool(frappe.db.exists("Item", {"name": value, "custom_tjy_standard_ingredient": 1}))
+    return value in companies
+
+
+def school_permission(doc, user=None, **kwargs):
+    if not is_business_admin(user):
+        return True
+    companies = allowed_companies(user)
+    if not companies or doc.doctype not in SCHOOL_HAS_PERMISSION:
+        return False
+    field = {ADJUSTMENT: "meal_week", NUTRITION: "item_code"}.get(doc.doctype, "company")
+    proposed = doc.get(field)
+    if not _within_scope(doc.doctype, proposed, companies):
+        return False
+    if doc.is_new():
+        return True
+    stored = frappe.db.get_value(doc.doctype, doc.name, field)
+    # Check the stored ownership as well as editable form values.
+    return stored == proposed or _within_scope(doc.doctype, stored, companies)
+
+
+def _grant(doctype, rights):
+    from frappe.permissions import add_permission
+    from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
+
+    meta = frappe.get_meta(doctype)
+    needed = set(rights.split())
+    if not meta.is_submittable:
+        needed -= {"submit", "amend", "cancel"}
+    row = next((p for p in meta.permissions if p.role == ROLE and not p.permlevel and not p.if_owner), None)
+    if row and all(row.get(key) for key in needed):
+        return
+    if not row:
+        name = add_permission(doctype, ROLE, ptype="read" if "read" in needed else "select")
+    else:
+        name = frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": ROLE, "permlevel": 0, "if_owner": 0})
+    if not name:
+        frappe.throw(f"无法配置 {doctype} 的童健云业务管理权限。")
+    grant = frappe.get_doc("Custom DocPerm", name)
+    for key in needed:
+        grant.set(key, 1)
+    grant.save()
+    validate_permissions_for_doctype(doctype)
+    frappe.clear_cache(doctype=doctype)
+
+
+def _report_access():
+    from frappe.core.doctype.custom_role.custom_role import get_custom_allowed_roles
+    reports = frappe.get_all("Report", filters={"module": ["in", ["Tongjianyun", "膳食与食堂"]], "disabled": 0}, pluck="name")
+    for name in reports:
+        report = frappe.get_doc("Report", name)
+        existing = get_custom_allowed_roles("report", name) or [r.role for r in report.roles]
+        if not existing or ROLE in existing:
+            continue
+        previous = frappe.db.exists("Custom Role", {"report": name})
+        setting = frappe.get_doc("Custom Role", previous) if previous else frappe.new_doc("Custom Role")
+        setting.report = name
+        if not setting.roles:
+            for role in existing:
+                setting.append("roles", {"role": role})
+        setting.append("roles", {"role": ROLE})
+        setting.save()
+
+
+def install():
+    """Register an assignable role without changing any user's roles or site settings."""
+    from tongjianyun.business_admin_scope import NATIVE_GRANTS
+
+    frappe.only_for("System Manager")
+    if not frappe.db.exists("Role", ROLE):
+        frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 1}).insert()
+    grants = {doctype: "read write create submit report print" for doctype in CANTEEN_FORMS}
+    grants["Tongjianyun Weekly Meal Service"] += " amend"
+    grants.update({
+        "Tongjianyun Canteen Stock Lot Movement": "read report",
+        "Tongjianyun Menu Recommendation Rule": "read",
+        "Tongjianyun Food Nutrition Profile": "read write create submit report",
+        "UOM": "read", "Item Group": "read", "Price List": "read",
+        "Currency": "read", "Supplier Group": "read", "Fiscal Year": "read", "Mode of Payment": "read",
+        "Payment Terms Template": "read", "Party Type": "read", "Tax Category": "read",
+        "Academic Year": "read", "Academic Term": "read", "Student Batch Name": "select",
+    })
+    grants.update(NATIVE_GRANTS)
+    for doctype, rights in grants.items():
+        if frappe.db.exists("DocType", doctype):
+            _grant(doctype, rights)
+    _report_access()

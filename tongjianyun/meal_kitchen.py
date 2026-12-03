@@ -19,9 +19,13 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime, today
 
+from tongjianyun.business_admin import ROLE as BUSINESS_ADMIN
+from tongjianyun.business_admin import can_manage
+
 SLOTS = ("早餐", "早点", "午餐", "午点", "晚餐")
 ACTIONS = ("领用", "退料", "耗用", "损耗")
-MANAGER_ROLES = {"System Manager", "Stock Manager"}
+NATIVE_STOCK_MANAGERS = {"System Manager", "Stock Manager"}
+MANAGER_ROLES = NATIVE_STOCK_MANAGERS | {BUSINESS_ADMIN}
 ZERO = Decimal("0")
 EPSILON = Decimal("0.000000001")
 MAX_QTY = Decimal("999999999999.999999999")
@@ -106,12 +110,18 @@ def _login():
 		_fail("请先登录。", permission=True)
 
 
-def _role(manager=False):
+def _has_stock_role(company, manager=False):
+	roles = set(frappe.get_roles())
+	if BUSINESS_ADMIN in roles and company and can_manage(company):
+		return True
+	if roles.intersection(NATIVE_STOCK_MANAGERS):
+		return True
+	return not manager and bool(roles.intersection({"Stock User", "膳食业务经办员"}))
+
+
+def _role(company, manager=False):
 	_login()
-	allowed = MANAGER_ROLES.copy()
-	if not manager:
-		allowed.update({"Stock User", "膳食业务经办员"})
-	if not allowed.intersection(frappe.get_roles()):
+	if not _has_stock_role(company, manager):
 		_fail("需要库管审核权限。" if manager else "需要厨房库存业务权限。", permission=True)
 
 
@@ -196,8 +206,8 @@ def _warehouses(day, week):
 @frappe.whitelist(methods=["POST"])
 def configure_kitchen_warehouse(week_name, kitchen_warehouse):
 	"""Set a real kitchen warehouse before execution; never move any stock."""
-	_role(manager=True)
 	week = _week(week_name, lock=True)
+	_role(week.company, manager=True)
 	if not isinstance(kitchen_warehouse, str) or not kitchen_warehouse:
 		_fail("请选择有效的厨房实际仓库。")
 	_warehouses(
@@ -225,7 +235,11 @@ def _can_verify_kitchen_source(day, week, meal_date):
 	# underlying manufacturing document is never returned by the kitchen API.
 	if not day or day.meal_week != week.name or day.company != week.company or _date(day.meal_date) != meal_date:
 		return False
-	if week.docstatus != 1 or not {"Stock User", "Stock Manager", "膳食业务经办员"}.intersection(frappe.get_roles()):
+	roles = set(frappe.get_roles())
+	if week.docstatus != 1 or not (
+		roles.intersection({"Stock User", "Stock Manager", "膳食业务经办员"})
+		or (week.company and BUSINESS_ADMIN in roles and can_manage(week.company))
+	):
 		return False
 	if day.docstatus == 1:
 		# Replaying a signed close supplies the next day's opening stock. It only reads the day.
@@ -312,7 +326,7 @@ def _reviewing_day_submission(day):
 	# The day submitter may verify its frozen source internally without access to manufacturing forms.
 	if getattr(day, "_action", None) != "submit":
 		return False
-	_role(manager=True)
+	_role(day.company, manager=True)
 	day.check_permission("submit")
 	if day.owner == frappe.session.user:
 		_fail("厨房日结必须由其他授权审核人批准，经办人不能自行日结。", permission=True)
@@ -388,8 +402,8 @@ def validate_day(doc, method=None):
 
 @frappe.whitelist(methods=["POST"])
 def get_kitchen_day(week_name, meal_date, kitchen_warehouse=None):
-	_role()
 	week = _week(week_name, lock=True)
+	_role(week.company)
 	if not frappe.has_permission("Meal Kitchen Day", "create"):
 		_fail("没有建立厨房执行记录的权限。", permission=True)
 	meal_date = _date(meal_date)
@@ -448,8 +462,8 @@ def get_kitchen_day(week_name, meal_date, kitchen_warehouse=None):
 
 @frappe.whitelist(methods=["POST"])
 def refresh_kitchen_day_plan(day_name):
-	_role()
 	doc = _day(day_name, lock=True)
+	_role(doc.company)
 	return {"name": doc.name, "plan_refreshed": _refresh_day_plan(doc, _week(doc.meal_week, lock=True))}
 
 
@@ -910,8 +924,8 @@ def _invalidate_carry(day):
 @frappe.whitelist(methods=["POST"])
 def confirm_kitchen_carry(day_name, physical_counts, notes=None):
 	"""Record an operator's explicit physical count; never infer it from Bin."""
-	_role()
 	day = _day(day_name, lock=True)
+	_role(day.company)
 	day.check_permission("write")
 	if day.docstatus != 0 or _date(day.meal_date) > _date(today()):
 		_fail("只能清点当前或过去尚未日结的厨房余料。")
@@ -1107,7 +1121,7 @@ def _stock_review_token(day, entry):
 def _can_review_stock(entry):
 	return bool(
 		entry.owner != frappe.session.user
-		and MANAGER_ROLES.intersection(frappe.get_roles())
+		and _has_stock_role(entry.company, manager=True)
 		and entry.has_permission("submit")
 	)
 
@@ -1222,8 +1236,8 @@ def _stock_for_review(day, stock_entry, action, *, lock=True):
 @frappe.whitelist(methods=["POST"])
 def approve_kitchen_issue(day_name: str, stock_entry: str, review_token: str, issue_date: str | None = None):
 	"""Submit the reviewed native transfer under the current user's permissions."""
-	_role(manager=True)
 	day = _day(day_name, lock=True)
+	_role(day.company, manager=True)
 	entry = _stock_for_review(day, stock_entry, "领用")
 	if entry.docstatus == 1:
 		return {"stock_entry": entry.name, "already_submitted": True}
@@ -1245,8 +1259,8 @@ def approve_kitchen_issue(day_name: str, stock_entry: str, review_token: str, is
 
 @frappe.whitelist(methods=["POST"])
 def preview_kitchen_consumption_date(day_name: str, stock_entry: str, consumption_date: str):
-	_role(manager=True)
 	day = _day(day_name)
+	_role(day.company, manager=True)
 	entry = _stock_for_review(day, stock_entry, "耗用", lock=False)
 	if entry.docstatus != 0:
 		_fail("耗用单状态已更新，请刷新执行单。")
@@ -1256,8 +1270,8 @@ def preview_kitchen_consumption_date(day_name: str, stock_entry: str, consumptio
 @frappe.whitelist(methods=["POST"])
 def approve_kitchen_consumption(day_name: str, stock_entry: str, review_token: str, consumption_date: str | None = None):
 	"""Post the existing material issue after an independent review of its quantities and balances."""
-	_role(manager=True)
 	day = _day(day_name, lock=True)
+	_role(day.company, manager=True)
 	entry = _stock_for_review(day, stock_entry, "耗用")
 	if entry.docstatus == 1:
 		return {"stock_entry": entry.name, "already_submitted": True}
@@ -1326,8 +1340,8 @@ def _allocate_sources(facts, quantities):
 
 @frappe.whitelist(methods=["POST"])
 def create_kitchen_stock_entry(day_name, action, items, reason=None):
-	_role()
 	day = _day(day_name, lock=True)
+	_role(day.company)
 	week = _week(day.meal_week, lock=True)
 	day.check_permission("write")
 	if day.docstatus != 0 or week.get("kitchen_reconciled"):
@@ -1418,7 +1432,7 @@ def validate_stock_entry(doc, method=None):
 		return
 	if not doc.get("custom_meal_kitchen_day"):
 		_fail("厨房库存单据缺少完整的每日执行来源。")
-	_role(manager=doc.docstatus == 1)
+	_role(doc.company, manager=doc.docstatus == 1)
 	if not old and not _MANAGED.get():
 		_fail("请从厨房执行记录建立原生库存草稿。")
 	for field in ("custom_meal_week", "custom_meal_kitchen_day", "custom_meal_action"):
@@ -1516,8 +1530,8 @@ def before_cancel_stock_entry(doc, method=None):
 		_fail("取消厨房库存单据时不能清除或更换原业务来源。")
 	if old and _stock_business_signature(doc) != _stock_business_signature(old):
 		_fail("取消厨房库存单据时不能改写原数量、单位、金额或仓库。")
-	_role(manager=True)
 	day = _day(doc.custom_meal_kitchen_day, lock=True)
+	_role(day.company, manager=True)
 	if day.docstatus == 1 or _week(day.meal_week, lock=True).get("kitchen_reconciled"):
 		_fail("库存单据所属日结或周结仍有效，请先按正式更正流程处理。")
 	entries = _read_entries(day.name, lock=True)
@@ -1685,8 +1699,8 @@ def _native_close(plan):
 
 def close_meal_plan(plan):
 	"""Internal adjustment helper: close only a future, wholly unexecuted plan."""
-	_role(manager=True)
 	plan = frappe.get_doc("Production Plan", plan) if isinstance(plan, str) else plan
+	_role(plan.company, manager=True)
 	week = _week(plan.get("custom_meal_week"), lock=True)
 	plan = frappe.get_doc("Production Plan", plan.name, for_update=True)
 	if (
@@ -1790,7 +1804,7 @@ def _day_execution(day, lock=False):
 
 
 def before_submit_day(doc, method=None):
-	_role(manager=True)
+	_role(doc.company, manager=True)
 	if doc.owner == frappe.session.user:
 		_fail("厨房日结必须由其他授权审核人批准，经办人不能自行日结。", permission=True)
 	_week(doc.meal_week, lock=True)
@@ -1840,7 +1854,7 @@ def on_submit_day(doc, method=None):
 
 
 def before_cancel_day(doc, method=None):
-	_role(manager=True)
+	_role(doc.company, manager=True)
 	old = doc.get_doc_before_save()
 	if old:
 		for field in (*_DAY_PROTECTED, "kitchen_warehouse"):
@@ -1998,8 +2012,8 @@ def _procurement_proof(week, lock=True):
 
 @frappe.whitelist(methods=["POST"])
 def reconcile_kitchen_week(week_name):
-	_role(manager=True)
 	week = _week(week_name, lock=True)
+	_role(week.company, manager=True)
 	if week.get("kitchen_reconciled"):
 		return verify_week_kitchen_reconciled(week)
 	procurement = _procurement_proof(week)

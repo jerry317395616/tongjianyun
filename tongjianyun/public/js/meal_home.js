@@ -69,6 +69,7 @@ function account() {
 // The sidebar already applies module, role and user customizations. Use its links
 // so a home shortcut opens the same scoped list or page as the sidebar.
 const roleDestinations = [
+  [["童健云业务管理员"], ["Tongjianyun Meal Weekly Task", "Meal Planning Week", "Tongjianyun Canteen Receiving"]],
   [["膳食班级教师"], ["Tongjianyun Meal Class Feedback", "Tongjianyun Meal Diet Handover"]],
   [["膳食供应商"], ["Tongjianyun Canteen Delivery", "Tongjianyun Canteen Reconciliation"]],
   [["膳食园方负责人"], ["Tongjianyun Meal Safety Check", "Tongjianyun Meal Companion", "Tongjianyun Canteen Finding"]],

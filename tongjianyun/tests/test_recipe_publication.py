@@ -20,6 +20,20 @@ class TestRecipePublication(unittest.TestCase):
             api.get_doc.side_effect = [self.item, self.bom]
             return publication._publish_one("甲园", self.choice | changes, scoped)
 
+    def test_business_admin_with_native_roles_still_requires_explicit_schools(self):
+        with (patch.object(publication, "frappe") as api,
+              patch.object(publication, "is_business_admin", return_value=True),
+              patch.object(publication, "allowed_companies") as allowed):
+            api.get_roles.return_value = ["膳食管理员", "标准配方审核员"]
+            api.has_permission.return_value = True
+            allowed.return_value = set()
+            self.assertEqual(publication._access(), ([], set()))
+            api.get_list.assert_not_called()
+            allowed.return_value = {"甲园"}
+            api.get_list.return_value = ["甲园"]
+            self.assertEqual(publication._access(), (["甲园"], {"甲园"}))
+            self.assertEqual(api.get_list.call_args.kwargs["filters"]["name"], ["in", ["甲园"]])
+
     def test_scoped_permission_is_limited_to_stored_recipe_during_submit(self):
         self.bom.submit.side_effect = lambda: self.assertIs(_authorized_publication.get(), self.bom)
         self.assertEqual(self.publish()[0], "published")

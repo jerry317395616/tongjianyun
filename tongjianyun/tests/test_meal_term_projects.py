@@ -35,7 +35,8 @@ class TermProjectTests(unittest.TestCase):
             menu_spec.loader.exec_module(self.menus)
             with patch.dict(sys.modules, {timetable_spec.name: self.schedule, menu_spec.name: self.menus}):
                 spec.loader.exec_module(self.module)
-        self.term = SimpleNamespace(company="School", canteen="Kitchen", from_date="2026-11-25", to_date="2026-12-04")
+        self.term = Row(doctype="Tongjianyun Meal Term Project", company="School", canteen="Kitchen",
+                        from_date="2026-11-25", to_date="2026-12-04")
 
     @staticmethod
     def to_date(value):
@@ -67,6 +68,35 @@ class TermProjectTests(unittest.TestCase):
             self.module.PROJECT_RESPONSIBLE: "manager@example.invalid",
         })
         self.frappe.get_doc.return_value.insert.assert_called_once_with(ignore_permissions=True)
+
+    def test_link_generated_project_checks_only_the_current_term_and_project(self):
+        term = self.term
+        term.name, term.management_project = "TERM-1", None
+        term.get_doc_before_save = lambda: None
+        project = Row(name="PROJECT-1", company=term.company, status="Open", expected_start_date=term.from_date,
+                      expected_end_date=term.to_date)
+        self.module.submitted.return_value = term
+        self.frappe.has_permission = Mock(return_value=True)
+        self.frappe.db.get_value.return_value = None
+        self.module.company_doc.side_effect = PermissionError("not yet linked")
+
+        def save():
+            self.module.validate_project_link(term)
+            other_term = Row(**vars(term))
+            with self.assertRaises(PermissionError):
+                self.module.validate_project_link(other_term)
+            with patch.object(term, "management_project", "OTHER"), self.assertRaises(PermissionError):
+                self.module.validate_project_link(term)
+            with patch.object(self.module, "can_manage", return_value=False), self.assertRaises(PermissionError):
+                self.module.validate_project_link(term)
+
+        term.save = save
+        with patch.object(self.module, "_new_project", return_value=project), \
+                patch.object(self.module, "can_manage", return_value=True):
+            self.assertEqual(self.module.create_project(term.name), {"project": project.name})
+            with self.assertRaises(PermissionError):
+                self.module.validate_project_link(term)
+        self.frappe.db.get_value.assert_called_once()
 
     def test_submit_reuses_selected_project(self):
         self.term.management_project = "EXISTING-PROJECT"

@@ -8,6 +8,8 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, now_datetime
 
+from tongjianyun.business_admin import can_manage
+
 
 def _number(value):
 	try:
@@ -24,7 +26,7 @@ def confirm_requirement_weight_basis(week_name, basis="采购毛重"):
 	from tongjianyun.meal_planning import _digest, _json, _week
 
 	week = _week(week_name)
-	if not {"System Manager", "Purchase Manager"}.intersection(frappe.get_roles()):
+	if not {"System Manager", "Purchase Manager"}.intersection(frappe.get_roles()) and not can_manage(week.company):
 		frappe.throw(_("需要采购负责人确认原食谱计量口径。"), frappe.PermissionError)
 	if basis != "采购毛重":
 		frappe.throw(_("本阶段仅接受已确认的清洗去皮前采购毛重；不自动推断净料率。"))

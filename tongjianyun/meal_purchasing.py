@@ -15,8 +15,11 @@ from contextvars import ContextVar
 import frappe
 from frappe import _
 
+from tongjianyun.business_admin import ROLE as BUSINESS_ADMIN
+from tongjianyun.business_admin import can_manage
 from tongjianyun.meal_procurement import ZERO, _date, _decimal, _hash, _text, _today
 
+PURCHASE_REVIEWERS = {"System Manager", "Purchase Manager"}
 _MANAGED = ContextVar("meal_purchase_managed", default=False)
 _CONTROLLED = ("custom_meal_week", "custom_meal_quote_snapshot")
 _REQUEST_LINKS = ("custom_meal_superseded_by", "custom_meal_replaces")
@@ -48,21 +51,22 @@ def _now():
 	return str(now_datetime())
 
 
-def _manager():
-	if frappe.session.user == "Guest" or not {"System Manager", "Purchase Manager"}.intersection(
-		frappe.get_roles()
-	):
+def _can_review(company, user=None):
+	roles = frappe.get_roles(user) if user else frappe.get_roles()
+	if PURCHASE_REVIEWERS.intersection(roles):
+		return True
+	return bool(company and BUSINESS_ADMIN in roles and can_manage(company, user))
+
+
+def _manager(company):
+	if frappe.session.user == "Guest" or not _can_review(company):
 		frappe.throw(
-			_("Meal purchasing requires a Purchase Manager or System Manager."), frappe.PermissionError
+			_("请由有采购审核权限的人员办理。"), frappe.PermissionError
 		)
 
 
-def _operator():
-	if frappe.session.user == "Guest" or not {
-		"System Manager",
-		"Purchase Manager",
-		"膳食业务经办员",
-	}.intersection(frappe.get_roles()):
+def _operator(company):
+	if frappe.session.user == "Guest" or ("膳食业务经办员" not in frappe.get_roles() and not _can_review(company)):
 		frappe.throw(
 			_("Meal purchase draft actions require an authorized meal purchaser."), frappe.PermissionError
 		)
@@ -70,7 +74,7 @@ def _operator():
 
 def _narrow_operator_only():
 	roles = set(frappe.get_roles())
-	return "膳食业务经办员" in roles and not roles.intersection(
+	return bool({BUSINESS_ADMIN, "膳食业务经办员"} & roles) and not roles.intersection(
 		{"System Manager", "Purchase Manager", "Purchase User", "Stock Manager", "Stock User"}
 	)
 
@@ -471,7 +475,7 @@ def before_submit_purchase_order(doc, method=None):
 	if not week:
 		return
 	creator = _original_creator(doc, "Purchase Order", database=True)
-	_manager()
+	_manager(week.company)
 	basis = _quote_basis(doc, week, sources)
 	snapshot = _json(doc.get("custom_meal_quote_snapshot"))
 	if snapshot.get("confirmed") is not True or snapshot.get("basis_hash") != _hash(basis):
@@ -481,15 +485,13 @@ def before_submit_purchase_order(doc, method=None):
 	if not snapshot.get("confirmed_by") or snapshot["confirmed_by"] == creator:
 		frappe.throw(_("The quotation reviewer must be different from the purchase order creator."))
 	user = frappe.get_cached_doc("User", snapshot["confirmed_by"])
-	if not user.enabled or not {"System Manager", "Purchase Manager"}.intersection(
-		frappe.get_roles(snapshot["confirmed_by"])
-	):
+	if not user.enabled or not _can_review(week.company, snapshot["confirmed_by"]):
 		frappe.throw(_("The quotation reviewer is no longer an active authorized purchaser."))
 
 
 def _draft_order(po_name, review=False):
-	_manager() if review else _operator()
 	po = frappe.get_doc("Purchase Order", po_name)
+	_manager(po.company) if review else _operator(po.company)
 	po.check_permission("write")
 	if po.docstatus != 0:
 		frappe.throw(_("Only a saved draft purchase order can be reviewed."))
@@ -534,10 +536,10 @@ def _outstanding_stock_qty(row):
 @frappe.whitelist(methods=["GET"])
 def purchase_order_candidates(week_name):
 	"""Show the lines still available to place on a new draft purchase order."""
-	_operator()
 	if not frappe.has_permission("Purchase Order", "create"):
 		frappe.throw(_("You do not have permission to create purchase orders."), frappe.PermissionError)
 	week = _week(week_name)
+	_operator(week.company)
 	mr = _order_draft_source(week)
 	owned = _plan_names(week)
 	in_drafts = {row.material_request_item for row in _draft_order_rows(mr.name)}
@@ -556,8 +558,8 @@ def purchase_order_candidates(week_name):
 @frappe.whitelist(methods=["POST"])
 def create_purchase_order_draft(week_name, supplier, material_request_items=None, material_request=None,
 								 past_due_arrival=None):
-	_operator()
 	week = _week(week_name)
+	_operator(week.company)
 	if week.docstatus != 1 or not (material_request or week.get("material_request")):
 		frappe.throw(_("The meal week needs a submitted procurement request first."))
 	if not frappe.has_permission("Purchase Order", "create"):
@@ -945,7 +947,7 @@ def check_meal_request_submit_access(doc, method=None):
 		"name": ["in", list(plans)], "custom_meal_week": ["is", "set"],
 	}):
 		return
-	if not {"Purchase Manager", "System Manager"}.intersection(frappe.get_roles()):
+	if not _can_review(doc.company):
 		frappe.throw(_("膳食采购申请需由另一位有审核权限的采购主管提交。请将这张申请交给采购主管，从岗位首页打开「审核申请」。"),
 			frappe.PermissionError)
 	if not frappe.has_permission("Item", "read"):
@@ -960,7 +962,7 @@ def before_submit_material_request(doc, method=None):
 	if not week:
 		return
 	creator = _original_creator(doc, "Material Request", database=True)
-	_manager()
+	_manager(week.company)
 	if not creator or frappe.session.user == creator:
 		frappe.throw(
 			_(
@@ -973,10 +975,10 @@ def before_submit_material_request(doc, method=None):
 @frappe.whitelist(methods=["POST"])
 def reissue_material_request_draft(week_name):
 	"""Recreate another creator's untouched draft, preserving the entire audit trail."""
-	_operator()
 	if not frappe.has_permission("Material Request", "create"):
 		frappe.throw(_("You do not have permission to create material requests."), frappe.PermissionError)
 	week = _week(week_name)
+	_operator(week.company)
 	if week.docstatus != 1 or not week.get("material_request"):
 		frappe.throw(_("The submitted week has no material request draft to reissue."))
 	from tongjianyun.meal_stock_claims import lock_claim_scope

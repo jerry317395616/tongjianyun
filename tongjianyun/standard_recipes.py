@@ -5,6 +5,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from tongjianyun.business_admin import can_manage, is_business_admin
+
 MARKER = "custom_tjy_standard_recipe"
 CATEGORY = "custom_tjy_recipe_category"
 DISH = "custom_tjy_standard_dish"
@@ -92,6 +94,8 @@ def publish_recipe(doc, method=None):
     previously_standard = previous and previous.get(MARKER)
     if not doc.get(MARKER) and not previously_standard:
         return
+    if is_business_admin() and not can_manage(doc.company):
+        frappe.throw(_("该标准配方不在当前账号的园所范围内。"), frappe.PermissionError)
     if not (doc.get(MARKER) and previously_standard and previous.get(STATE) == PENDING):
         frappe.throw(_("标准菜品须先送审，再提交发布。"))
     if (frappe.session.user != "Administrator" and _authorized_publication.get() is not doc

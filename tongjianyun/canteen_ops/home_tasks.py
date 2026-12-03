@@ -4,6 +4,7 @@ import frappe
 from frappe.utils import flt, getdate, get_datetime
 
 from tongjianyun import meal_kitchen
+from tongjianyun.business_admin import ROLE, can_manage
 from tongjianyun.canteen_ops import common
 from tongjianyun.canteen_ops.meal_operations import (
     DELIVERY as HANDOVER,
@@ -28,6 +29,8 @@ def form(dt, name, label, **location):
 def role_labels(roles):
     if frappe.session.user == "Administrator":
         return ["系统管理员"]
+    if ROLE in roles:
+        return [ROLE]
     labels = [
         (("Purchase Manager",), "采购审核员"),
         (("Stock Manager",), "库存主管"),
@@ -180,7 +183,7 @@ def buying_tasks(q, site, weeks):
     names = [w.name for w in weeks if w.docstatus == 1]
     if not names:
         return
-    managers = bool(q.roles & {"System Manager", "Purchase Manager"})
+    managers = bool(q.roles & {"System Manager", "Purchase Manager"}) or can_manage(site.company)
     buyers = managers or "膳食业务经办员" in q.roles
     mr = "Material Request"
     po = "Purchase Order"

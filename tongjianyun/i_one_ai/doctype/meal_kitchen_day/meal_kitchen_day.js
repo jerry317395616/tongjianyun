@@ -432,7 +432,7 @@
 			const permitted =
 				editable &&
 				this.frm.perm?.[0]?.submit &&
-				["Stock Manager", "System Manager"].some((role) => (frappe.user_roles || frappe.boot.user?.roles || []).includes(role)) &&
+				["Stock Manager", "System Manager", "童健云业务管理员"].some((role) => (frappe.user_roles || frappe.boot.user?.roles || []).includes(role)) &&
 				d.owner !== frappe.session.user &&
 				(!l.carry_confirmation_current || l.carry_reviewer !== frappe.session.user) &&
 				!frappe.workflow.has_workflow(this.frm.doc);

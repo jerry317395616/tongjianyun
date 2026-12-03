@@ -140,6 +140,19 @@ class KitchenIssueReviewTests(unittest.TestCase):
             self.approve()
         self.entry.submit.assert_not_called()
 
+    def test_business_admin_requires_own_company_and_a_separate_issue_creator(self):
+        self.frappe.get_roles = lambda: [self.kitchen.BUSINESS_ADMIN]
+        self.entry.company = "School"
+        with patch.object(self.kitchen, "can_manage", side_effect=lambda company: company == "School"):
+            self.assertTrue(self.kitchen._can_review_stock(self.entry))
+            self.assertFalse(self.kitchen._has_stock_role(None, manager=True))
+            with patch.object(self.entry, "company", "Other"):
+                self.assertFalse(self.kitchen._can_review_stock(self.entry))
+            with patch.object(self.entry, "owner", self.frappe.session.user), self.assertRaises(PermissionError):
+                self.approve()
+            self.assertFalse(self.approve()["already_submitted"])
+        self.entry.submit.assert_called_once_with()
+
     def test_scope_stale_review_and_cancelled_draft(self):
         for key, other in [("custom_meal_action", "耗用"), ("custom_meal_kitchen_day", "OTHER"),
                            ("custom_meal_week", "OTHER"), ("modified", "version-2"), ("docstatus", 2)]:

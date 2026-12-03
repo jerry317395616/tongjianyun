@@ -7,6 +7,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import getdate, get_datetime, now_datetime, today
 
+from tongjianyun.business_admin import allowed_companies, is_business_admin
 from tongjianyun.canteen_ops.common import (
     CANTEEN, FINDING, WEEK, allowed_values, decimal, linked, lock_company, permission, require,
 )
@@ -35,7 +36,7 @@ def _scope(doctype, user=None):
     roles = set(frappe.get_roles(user))
     if "System Manager" in roles:
         return {}
-    companies = allowed_values("Company", user)
+    companies = allowed_companies(user) if is_business_admin(user) else allowed_values("Company", user)
     scope = {"company": companies}
     sites = allowed_values(CANTEEN, user)
     if sites:
@@ -388,7 +389,7 @@ def scope_links(doctype, txt, searchfield, start, page_len, filters=None):
     permission(bool(OPERATION_STAFF & set(frappe.get_roles())))
     require(doctype in ("Company", "Student Batch Name", "Student"), "请选择园所、班级或幼儿。")
     filters = frappe._dict(frappe.parse_json(filters) or {})
-    companies = allowed_values("Company")
+    companies = allowed_companies() if is_business_admin() else allowed_values("Company")
     if not companies:
         return []
     terms = {"name": ["like", f"%{txt or ''}%"]}

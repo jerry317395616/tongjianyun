@@ -5,6 +5,8 @@ from collections import defaultdict
 import frappe
 from frappe.utils import flt, getdate
 
+from tongjianyun.business_admin import ROLE as BUSINESS_ADMIN
+from tongjianyun.business_admin import allowed_companies
 from tongjianyun.canteen_ops import purchasing
 from tongjianyun.canteen_ops.common import DISPATCH, WEEK
 from tongjianyun import meal_purchasing
@@ -195,15 +197,17 @@ def _progress(requests):
     roles = set(frappe.get_roles())
     operator = bool(ROLES & roles)
     reviewer = bool({"Purchase Manager", "System Manager"} & roles)
+    companies = allowed_companies() if BUSINESS_ADMIN in roles else set()
     draft_orders = [row for row in order_docs.values() if row.docstatus == 0 and row.name in visible[PO]]
-    caps = {"order": operator and frappe.has_permission(PO, "create"),
+    caps = {"order": frappe.has_permission(PO, "create"),
             "dispatch": frappe.has_permission(DISPATCH, "create") and frappe.has_permission(WEEK, "read"),
-            "inquiry": operator and frappe.has_permission(RFQ, "create"),
+            "inquiry": frappe.has_permission(RFQ, "create"),
             "submit": capable(MR, (row.name for row in requests if row.docstatus == 0), "submit"),
             "review": capable(QUOTE, (row.name for row in quote_docs.values() if row.docstatus == 0 and row.name in visible[QUOTE]), "submit"),
-            "orders_edit": capable(PO, (row.name for row in draft_orders if operator), "write"),
-            "orders_review": capable(PO, (row.name for row in draft_orders if reviewer and row.owner != frappe.session.user), "write"),
-            "orders_submit": capable(PO, (row.name for row in draft_orders if reviewer), "submit"),
+            "orders_edit": capable(PO, (row.name for row in draft_orders if operator or row.company in companies), "write"),
+            "orders_review": capable(PO, (row.name for row in draft_orders
+                                          if (reviewer or row.company in companies) and row.owner != frappe.session.user), "write"),
+            "orders_submit": capable(PO, (row.name for row in draft_orders if reviewer or row.company in companies), "submit"),
             "rfqs_submit": capable(RFQ, (row.name for row in inquiry_docs.values() if row.docstatus == 0 and row.name in visible[RFQ]), "submit"),
             "dispatches_submit": capable(DISPATCH, (row.name for row in dispatches if row.docstatus == 0 and row.name in visible[DISPATCH]), "submit")}
     by_line, by_dispatch = _by(lines, "parent"), _by(dispatches, "material_request")
@@ -228,8 +232,10 @@ def _progress(requests):
         offer_lines = [row for row in by_quote[request.name] if not row.request_for_quotation or row.request_for_quotation in valid_links]
         quotes = related(offer_lines, quote_docs)
         orders = related(by_order[request.name], order_docs)
+        can_operate = operator or request.company in companies
+        request_caps = dict(caps, order=can_operate and caps["order"], inquiry=can_operate and caps["inquiry"])
         result.append(_select(request, detail, week, handoff, inquiries, quotes,
-                              _by(offer_lines, "parent"), orders, by_order[request.name], visible, caps, today))
+                              _by(offer_lines, "parent"), orders, by_order[request.name], visible, request_caps, today))
     return result
 
 
@@ -259,9 +265,9 @@ def list_status(names):
 
 @frappe.whitelist(methods=["POST"])
 def make_order(name, quotation, arrival_date=None):
-    meal_purchasing._operator()
     request = frappe.get_doc(MR, name)
     request.check_permission("read")
+    meal_purchasing._operator(request.company)
     if request.docstatus != 1 or request.status == "Stopped" or request.material_request_type != "Purchase":
         frappe.throw("采购申请已结束，请刷新后核对。")
     week, _ = meal_purchasing._request_scope(request)

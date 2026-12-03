@@ -1,0 +1,548 @@
+"""Limit native ERP permissions of the Tongjianyun business administrator to meal records."""
+
+from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import partial
+
+import frappe
+
+from tongjianyun.business_admin import allowed_companies, is_business_admin
+
+
+EDIT = "read write create"
+POST = "read write create submit cancel amend"
+NATIVE_GRANTS = {
+    "Item": EDIT,
+    "BOM": POST,
+    "Item Price": "read",
+    "Production Plan": POST,
+    "Material Request": POST,
+    "Request for Quotation": POST,
+    "Supplier Quotation": POST,
+    "Purchase Order": POST,
+    "Purchase Receipt": POST,
+    "Purchase Invoice": POST,
+    "Payment Entry": POST,
+    "Journal Entry": POST,
+    "Stock Entry": POST,
+    "Project": EDIT,
+    "Task": "read write",
+    "Company": "read",
+    "Warehouse": "read",
+    "Bin": "read",
+    "Stock Ledger Entry": "read",
+    "Supplier": EDIT,
+    "Account": "read",
+    "Cost Center": "read",
+}
+_SOURCE = ContextVar("tjy_business_admin_creating_from", default=None)
+_SOURCE_TYPES = {
+    "Project": "Tongjianyun Meal Term Project",
+    "Journal Entry": "Tongjianyun Canteen Finance Request",
+}
+
+
+@contextmanager
+def from_source(source, target_type):
+    """The authorized business generator has checked this source before constructing its native record."""
+    if _SOURCE_TYPES.get(target_type) != source.doctype:
+        raise ValueError("Unexpected business source")
+    token = _SOURCE.set((target_type, source.company))
+    try:
+        yield
+    finally:
+        _SOURCE.reset(token)
+
+
+def _literal(value):
+    if isinstance(value, (bool, int)):
+        return str(int(value))
+    return "NULL" if value is None else frappe.db.escape(str(value), percent=False)
+
+
+class Record:
+    """The same policy operates on a stored row or the proposed values of a form."""
+
+    def __init__(self, doctype, alias, doc=None):
+        self.doctype, self.alias, self.doc = doctype, alias, doc
+
+    def field(self, field):
+        return (
+            _literal(self.doc.get(field))
+            if self.doc is not None
+            else f"{self.alias}.`{field}`"
+        )
+
+    def every_row(self, field, child, columns, test, *, allow_empty=False):
+        alias = "line_" + child.lower().replace(" ", "_")
+        predicate = test(*(f"{alias}.`{col}`" for col in columns))
+        if self.doc is not None:
+            # Repeated ingredient/date lines often reference exactly the same upstream document.
+            values = {
+                tuple(row.get(col) for col in columns)
+                for row in self.doc.get(field) or []
+            }
+            if not values:
+                return "1=1" if allow_empty else "0=1"
+            proposed = " UNION ALL ".join(
+                "SELECT "
+                + ", ".join(
+                    f"{_literal(value)} AS `{col}`" for col, value in zip(columns, row)
+                )
+                for row in values
+            )
+            return f"NOT EXISTS (SELECT 1 FROM ({proposed}) {alias} WHERE COALESCE(({predicate}),0)=0)"
+        lines = "`tab" + child + "`"
+        base = (
+            f" FROM {lines} {alias} WHERE {alias}.parent={self.field('name')} "
+            f"AND {alias}.parenttype={_literal(self.doctype)} AND {alias}.parentfield={_literal(field)}"
+        )
+        valid = f"NOT EXISTS (SELECT 1{base} AND COALESCE(({predicate}),0)=0)"
+        return valid if allow_empty else f"(EXISTS (SELECT 1{base}) AND {valid})"
+
+
+def _exists(doctype, alias, predicate):
+    return f"EXISTS (SELECT 1 FROM `tab{doctype}` {alias} WHERE {predicate})"
+
+
+def _meal_item(code, dish_only=False):
+    marked = "food.custom_tjy_standard_dish=1"
+    if not dish_only:
+        marked += " OR food.custom_tjy_standard_ingredient=1"
+    return _exists("Item", "food", f"food.name={code} AND ({marked})")
+
+
+def _week(link, company):
+    return _exists(
+        "Meal Planning Week", "wk", f"wk.name={link} AND wk.company={company}"
+    )
+
+
+def _plan(link, company):
+    return _exists(
+        "Production Plan",
+        "plan",
+        f"plan.name={link} AND plan.company={company} "
+        f"AND {_business_proof('Production Plan', Record('Production Plan', 'plan'), 'plan.company')}",
+    )
+
+
+def _request_rows(row, company):
+    def valid(item, plan, detail):
+        return f"({_plan(plan, company)} AND {_matching_item('Material Request Plan Item', 'planline', plan, item, detail)})"
+
+    return row.every_row(
+        "items",
+        "Material Request Item",
+        ("item_code", "production_plan", "material_request_plan_item"),
+        valid,
+    )
+
+
+def _request(link, company):
+    rows = _request_rows(Record("Material Request", "mr"), "mr.company")
+    return _exists(
+        "Material Request",
+        "mr",
+        f"mr.name={link} AND mr.company={company} AND mr.material_request_type='Purchase' AND {rows}",
+    )
+
+
+def _matching_item(child, alias, parent, item, detail=None):
+    clause = f"{alias}.parent={parent} AND {alias}.item_code={item}"
+    if detail is not None:
+        clause += f" AND {alias}.name={detail}"
+    return _exists(child, alias, clause)
+
+
+def _order_rows(row, company):
+    def valid(item, req, detail):
+        return (
+            f"({_request(req, company)} AND "
+            f"{_matching_item('Material Request Item', 'origin', req, item, detail)})"
+        )
+
+    return row.every_row(
+        "items",
+        "Purchase Order Item",
+        ("item_code", "material_request", "material_request_item"),
+        valid,
+    )
+
+
+def _order(link, company, supplier=None):
+    party = f" AND po.supplier={supplier}" if supplier else ""
+    return _exists(
+        "Purchase Order",
+        "po",
+        f"po.name={link} AND po.company={company}{party} AND {_week('po.custom_meal_week', 'po.company')} "
+        f"AND {_order_rows(Record('Purchase Order', 'po'), 'po.company')}",
+    )
+
+
+def _rfq_rows(row, company):
+    direct = _order(row.field("custom_tjy_source_order"), company)
+
+    def valid(item, req):
+        # Mapped order inquiries can omit the request link. Verify that each item is on that order.
+        order_item = _exists(
+            "Purchase Order Item",
+            "oi",
+            f"oi.parent={row.field('custom_tjy_source_order')} "
+            f"AND oi.parenttype='Purchase Order' AND oi.item_code={item}",
+        )
+        request_item = _matching_item("Material Request Item", "ri", req, item)
+        return f"(({_request(req, company)} AND {request_item}) OR (({req} IS NULL OR {req}='') AND {direct} AND {order_item}))"
+
+    return row.every_row(
+        "items", "Request for Quotation Item", ("item_code", "material_request"), valid
+    )
+
+
+def _rfq(link, company, supplier):
+    invited = _exists(
+        "Request for Quotation Supplier",
+        "who",
+        "who.parent=rfq.name AND who.parenttype='Request for Quotation' "
+        f"AND who.supplier={supplier}",
+    )
+    return _exists(
+        "Request for Quotation",
+        "rfq",
+        f"rfq.name={link} AND rfq.company={company} AND {invited} "
+        f"AND {_rfq_rows(Record('Request for Quotation', 'rfq'), 'rfq.company')}",
+    )
+
+
+def _warehouse(name, company):
+    return _exists(
+        "Tongjianyun Canteen",
+        "can",
+        f"can.company={company} AND {name} IN "
+        "(can.raw_warehouse,can.kitchen_warehouse,can.quarantine_warehouse)",
+    )
+
+
+def _receiving(receipt, company, supplier):
+    return _exists(
+        "Tongjianyun Canteen Receiving",
+        "rec",
+        f"rec.purchase_receipt={receipt} AND rec.company={company} "
+        f"AND rec.supplier={supplier} AND rec.docstatus=1",
+    )
+
+
+def _invoice_rows(row, company, supplier):
+    def valid(item, receipt, detail, handover):
+        served = _exists(
+            "Tongjianyun Meal Delivery Handover",
+            "handover",
+            f"handover.name={handover} "
+            f"AND handover.company={company} AND handover.supplier={supplier} AND handover.docstatus=1",
+        )
+        receipt_item = _matching_item(
+            "Purchase Receipt Item", "pri", receipt, item, detail
+        )
+        return f"(({_receiving(receipt, company, supplier)} AND {receipt_item}) OR {served})"
+
+    return row.every_row(
+        "items",
+        "Purchase Invoice Item",
+        ("item_code", "purchase_receipt", "pr_detail", "custom_tjy_meal_handover"),
+        valid,
+    )
+
+
+def _invoice(link, company, supplier):
+    return _exists(
+        "Purchase Invoice",
+        "inv",
+        f"inv.name={link} AND inv.company={company} AND inv.supplier={supplier} "
+        f"AND {_invoice_rows(Record('Purchase Invoice', 'inv'), 'inv.company', 'inv.supplier')}",
+    )
+
+
+def _supplier(name, authorized):
+    by_credential = _exists(
+        "Tongjianyun Canteen Credential",
+        "cred",
+        f"cred.supplier={name} AND cred.company IN ({authorized})",
+    )
+    by_service = _exists(
+        "Tongjianyun Canteen",
+        "k",
+        f"k.service_supplier={name} AND k.company IN ({authorized})",
+    )
+    by_account = _exists(
+        "Party Account",
+        "party",
+        f"party.parenttype='Supplier' AND party.parent={name} AND party.company IN ({authorized})",
+    )
+    by_restriction = _exists(
+        "Company Restriction",
+        "org",
+        f"org.parenttype='Supplier' AND org.parentfield='allowed_companies' AND org.parent={name} AND org.company IN ({authorized})",
+    )
+    return f"({by_credential} OR {by_service} OR {by_account} OR {by_restriction})"
+
+
+def _supplier_write(row, authorized):
+    def company_ok(company):
+        return f"{company} IN ({authorized})"
+
+    explicit = row.every_row(
+        "allowed_companies", "Company Restriction", ("company",), company_ok
+    )
+    accounts = row.every_row(
+        "accounts", "Party Account", ("company",), company_ok, allow_empty=True
+    )
+    affiliations = row.every_row(
+        "companies",
+        "Allowed To Transact With",
+        ("company",),
+        company_ok,
+        allow_empty=True,
+    )
+    if (
+        row.doc is not None
+        and row.doc.is_new()
+        and not row.doc.get("allowed_companies")
+    ):
+        explicit = row.every_row("accounts", "Party Account", ("company",), company_ok)
+    name = row.field("name")
+    other_credential = _exists(
+        "Tongjianyun Canteen Credential",
+        "other",
+        f"other.supplier={name} AND other.company NOT IN ({authorized})",
+    )
+    other_canteen = _exists(
+        "Tongjianyun Canteen",
+        "other",
+        f"other.service_supplier={name} AND other.company NOT IN ({authorized})",
+    )
+    return (
+        f"({explicit} AND {accounts} AND {affiliations} AND NOT {other_credential} AND NOT {other_canteen} "
+        f"AND COALESCE({row.field('is_internal_supplier')},0)=0 AND COALESCE({row.field('represents_company')},'')='')"
+    )
+
+
+def restrict_new_supplier(doc, method=None):
+    if not doc.is_new() or not is_business_admin() or doc.get("allowed_companies"):
+        return
+    for company in sorted(
+        {row.company for row in doc.get("accounts") or [] if row.company}
+        & allowed_companies()
+    ):
+        doc.append("allowed_companies", {"company": company})
+
+
+def _local(rule, row, companies, *, writable=False):
+    f = row.field
+    authorized = ",".join(map(_literal, sorted(companies)))
+    company = f("company")
+    if rule == "Item":
+        return f"({f('custom_tjy_standard_dish')}=1 OR {f('custom_tjy_standard_ingredient')}=1)"
+    if rule == "Item Price":
+        return (
+            f"{_meal_item(f('item_code'))} AND {f('buying')}=1 AND COALESCE({f('customer')},'')='' "
+            f"AND (COALESCE({f('supplier')},'')='' OR {_supplier(f('supplier'), authorized)})"
+        )
+    if rule == "Company":
+        return f"{f('name')} IN ({authorized})"
+    if rule == "Supplier":
+        return (
+            _supplier_write(row, authorized)
+            if writable
+            else _supplier(f("name"), authorized)
+        )
+    predicate = _business_proof(rule, row, company)
+    return f"({company} IN ({authorized}) AND ({predicate}))"
+
+
+def _business_proof(dt, row, company):
+    f = row.field
+    if dt in ("Account", "Cost Center", "Warehouse"):
+        return "1=1"
+    if dt == "BOM":
+        standard = f"{f('custom_tjy_standard_recipe')}=1"
+        source = _exists(
+            "BOM",
+            "orig",
+            f"orig.name={f('custom_tjy_meal_recipe_source')} "
+            f"AND orig.company={company} AND orig.item={f('item')} AND orig.custom_tjy_standard_recipe=1",
+        )
+        ingredients = row.every_row("items", "BOM Item", ("item_code",), _meal_item)
+        return f"({_meal_item(f('item'), dish_only=True)} AND ({standard} OR {source}) AND {ingredients})"
+    if dt == "Production Plan":
+        dishes = row.every_row(
+            "po_items",
+            "Production Plan Item",
+            ("item_code",),
+            lambda item: _meal_item(item, dish_only=True),
+            allow_empty=True,
+        )
+        ingredients = row.every_row(
+            "mr_items",
+            "Material Request Plan Item",
+            ("item_code",),
+            _meal_item,
+            allow_empty=True,
+        )
+        return (
+            f"{f('custom_is_meal_plan')}=1 AND {f('custom_meal_batch')}={f('custom_meal_week')} "
+            f"AND {_week(f('custom_meal_week'), company)} AND {dishes} AND {ingredients}"
+        )
+    if dt == "Material Request":
+        return (
+            f"{f('material_request_type')}='Purchase' AND {_request_rows(row, company)}"
+        )
+    if dt == "Purchase Order":
+        return (
+            f"{_week(f('custom_meal_week'), company)} AND {_order_rows(row, company)}"
+        )
+    if dt == "Request for Quotation":
+        return _rfq_rows(row, company)
+    if dt == "Supplier Quotation":
+        return row.every_row(
+            "items",
+            "Supplier Quotation Item",
+            ("request_for_quotation", "item_code"),
+            lambda key, item: (
+                f"({_rfq(key, company, f('supplier'))} AND "
+                f"{_matching_item('Request for Quotation Item', 'quoted', key, item)})"
+            ),
+        )
+    if dt == "Purchase Receipt":
+        return row.every_row(
+            "items",
+            "Purchase Receipt Item",
+            ("purchase_order", "item_code", "purchase_order_item"),
+            lambda key, item, detail: (
+                f"({_order(key, company, f('supplier'))} AND "
+                f"{_matching_item('Purchase Order Item', 'ordered', key, item, detail)})"
+            ),
+        )
+    if dt == "Purchase Invoice":
+        return _invoice_rows(row, company, f("supplier"))
+    if dt == "Payment Entry":
+        refs = row.every_row(
+            "references",
+            "Payment Entry Reference",
+            ("reference_doctype", "reference_name"),
+            lambda kind, key: (
+                f"({kind}='Purchase Invoice' AND {_invoice(key, company, f('party'))})"
+            ),
+        )
+        return f"{f('payment_type')}='Pay' AND {f('party_type')}='Supplier' AND {refs}"
+    if dt in _SOURCE_TYPES:
+        link = "management_project" if dt == "Project" else "journal_entry"
+        if (
+            row.doc is not None
+            and row.doc.is_new()
+            and _SOURCE.get() == (dt, row.doc.get("company"))
+        ):
+            return "1=1"
+        return _exists(
+            _SOURCE_TYPES[dt],
+            "src",
+            f"src.{link}={f('name')} AND src.company={company}",
+        )
+    if dt == "Task":
+        return _exists(
+            "Tongjianyun Meal Weekly Task",
+            "task",
+            f"task.management_task={f('name')} AND task.company={company}",
+        )
+    if dt == "Stock Entry":
+        action = f("custom_meal_action")
+
+        def valid(item, source, target):
+            route = (
+                f"(({action}='领用' AND {source}=kday.source_warehouse AND {target}=kday.kitchen_warehouse) "
+                f"OR ({action}='退料' AND {source}=kday.kitchen_warehouse AND {target}=kday.source_warehouse) "
+                f"OR ({action} IN ('损耗','耗用') AND {source}=kday.kitchen_warehouse AND COALESCE({target},'')=''))"
+            )
+            return f"({_meal_item(item)} AND {route})"
+
+        ingredients = row.every_row(
+            "items",
+            "Stock Entry Detail",
+            ("item_code", "s_warehouse", "t_warehouse"),
+            valid,
+        )
+        return _exists(
+            "Meal Kitchen Day",
+            "kday",
+            f"kday.name={f('custom_meal_kitchen_day')} AND kday.company={company} "
+            f"AND kday.meal_week={f('custom_meal_week')} AND {ingredients}",
+        )
+    if dt == "Bin":
+        return f"{_meal_item(f('item_code'))} AND {_warehouse(f('warehouse'), company)}"
+    if dt == "Stock Ledger Entry":
+        rec = _exists(
+            "Tongjianyun Canteen Receiving",
+            "rec",
+            f"rec.purchase_receipt={f('voucher_no')} AND rec.company={company}",
+        )
+        stock = _exists(
+            "Stock Entry",
+            "entry",
+            f"entry.name={f('voucher_no')} AND entry.company={company} "
+            f"AND {_business_proof('Stock Entry', Record('Stock Entry', 'entry'), 'entry.company')}",
+        )
+        return (
+            f"{_meal_item(f('item_code'))} AND {_warehouse(f('warehouse'), company)} AND "
+            f"(({f('voucher_type')}='Purchase Receipt' AND {rec}) OR ({f('voucher_type')}='Stock Entry' AND {stock}))"
+        )
+    raise ValueError(f"No business source policy for {dt}")
+
+
+def _condition(rule, user=None, **kwargs):
+    if not is_business_admin(user):
+        return ""
+    companies = allowed_companies(user)
+    return _local(rule, Record(rule, f"`tab{rule}`"), companies) if companies else "1=0"
+
+
+def has_permission(doc, user=None, ptype=None, **kwargs):
+    if not is_business_admin(user):
+        return True
+    companies = allowed_companies(user)
+    if not companies:
+        return False
+    doctype = doc.doctype
+    writable = ptype in ("write", "create", "submit", "cancel", "amend", "delete")
+    if doctype == "Supplier" and writable:
+        old_users = (
+            set()
+            if doc.is_new()
+            else {
+                user[0]
+                for user in frappe.db.sql(
+                    f"SELECT user FROM `tabPortal User` WHERE parenttype='Supplier' AND parentfield='portal_users' AND parent={_literal(doc.name)}"
+                )
+            }
+        )
+        if old_users != {row.get("user") for row in doc.get("portal_users") or []}:
+            return False
+    alias = "stored"
+    if not doc.is_new():
+        # A caller cannot turn an unrelated existing ERP document into a meal record to gain access.
+        where = _local(doctype, Record(doctype, alias), companies, writable=writable)
+        if not frappe.db.sql(
+            f"SELECT 1 FROM `tab{doctype}` {alias} WHERE {alias}.name={_literal(doc.name)} AND {where}"
+        ):
+            return False
+    if ptype in ("read", "select", "print", "email", "report") and not doc.is_new():
+        return True
+    where = _local(doctype, Record(doctype, None, doc), companies, writable=writable)
+    return bool(frappe.db.sql(f"SELECT 1 WHERE {where}"))
+
+
+PERMISSION_QUERIES = {}
+HAS_PERMISSION = {}
+for _doctype in NATIVE_GRANTS:
+    _name = "query_" + _doctype.lower().replace(" ", "_")
+    globals()[_name] = partial(_condition, _doctype)
+    PERMISSION_QUERIES[_doctype] = f"tongjianyun.business_admin_scope.{_name}"
+    HAS_PERMISSION[_doctype] = "tongjianyun.business_admin_scope.has_permission"

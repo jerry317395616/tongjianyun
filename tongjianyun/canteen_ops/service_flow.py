@@ -4,6 +4,7 @@ from datetime import timedelta
 import frappe
 from frappe.utils import getdate, flt, escape_html
 
+from tongjianyun.business_admin import can_manage, is_business_admin
 from tongjianyun.canteen_ops import common as c, home_tasks, meal_operations as ops
 from tongjianyun.canteen_ops.finance import STATEMENT_ITEM
 from tongjianyun.canteen_ops.service_calendar import effective_dates, confirmed_suspension_dates, online_dates
@@ -63,7 +64,10 @@ weekly_permission_query = ops.permission_query(SERVICE)
 
 def site_for_user(name):
     c.permission(isinstance(name, str) and bool(name) and bool(home_tasks.visible(c.CANTEEN, {"name": name, "disabled": 0})))
-    return c.linked(c.CANTEEN, name)
+    site = c.linked(c.CANTEEN, name)
+    if is_business_admin():
+        c.permission(can_manage(site.company))
+    return site
 
 
 def weekly_links(site, monday):
@@ -297,6 +301,8 @@ def _candidate_weeks(doc):
 def sources(doctype, name):
     c.permission(isinstance(doctype, str) and doctype in LABELS and isinstance(name, str) and bool(name))
     doc = c.linked(doctype, name)
+    if is_business_admin():
+        c.permission(can_manage(doc.company))
     sites = home_tasks.visible(c.CANTEEN, {"disabled": 0, "company": doc.company}, ["name", "canteen_name", "company", "service_mode"])
     if doc.get("canteen"):
         sites = [s for s in sites if s.name == doc.canteen]

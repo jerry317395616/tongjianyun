@@ -8,6 +8,7 @@ from frappe.utils import getdate
 from tongjianyun import meal_kitchen
 from tongjianyun.meal_adjustments import get_effective_meals
 from tongjianyun import meal_ledger
+from tongjianyun.business_admin import allowed_companies, is_business_admin
 from tongjianyun.canteen_ops import common, home_tasks
 from tongjianyun.canteen_ops.meal_operations import PUBLIC, DELIVERY as HANDOVER
 from tongjianyun.canteen_ops.task_menus import WeekMenus
@@ -255,7 +256,10 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     selected = getdate(service_date or today)
     monday = selected - timedelta(days=selected.weekday())
     dates = [str(monday + timedelta(days=i)) for i in range(7)]
-    sites = _list(common.CANTEEN, {"disabled": 0}, ["name", "canteen_name", "company", "service_mode"],
+    site_filters = {"disabled": 0}
+    if is_business_admin():
+        site_filters["company"] = ["in", sorted(allowed_companies())]
+    sites = _list(common.CANTEEN, site_filters, ["name", "canteen_name", "company", "service_mode"],
                   "company asc, canteen_name asc, name asc")
     companies = list(dict.fromkeys(row.company for row in sites))
     default = frappe.defaults.get_user_default("Company")

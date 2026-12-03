@@ -12,6 +12,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, getdate, now_datetime
 
+from tongjianyun.business_admin import can_manage, is_business_admin
+
 SLOTS = ("早餐", "早点", "午餐", "午点", "晚餐")
 SLOT_FIELDS = dict(zip(SLOTS, (
 	"custom_meal_slot_breakfast", "custom_meal_slot_morning_snack", "custom_meal_slot_lunch",
@@ -56,6 +58,8 @@ def _week(name, ptype="read"):
 	_login()
 	doc = frappe.get_doc("Meal Planning Week", name)
 	doc.check_permission(ptype)
+	if is_business_admin() and not can_manage(doc.company):
+		frappe.throw(_("该周食谱不在当前账号的园所范围内。"), frappe.PermissionError)
 	return doc
 
 
@@ -677,7 +681,7 @@ def confirm_stock_review(name):
 		"System Manager",
 		"Purchase Manager",
 		"Stock Manager",
-	}.intersection(frappe.get_roles()):
+	}.intersection(frappe.get_roles()) and not can_manage(doc.company):
 		frappe.throw(_("需要库管或采购审核权限。"), frappe.PermissionError)
 	if doc.docstatus != 0 or not doc.meals:
 		frappe.throw(_("请在周计划提交前核对账面库存。"))

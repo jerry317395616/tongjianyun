@@ -9,6 +9,7 @@ from frappe.utils import cint, flt, getdate, today
 from tongjianyun import meal_planning as planning
 from tongjianyun import menu_recommendation_engine as engine
 from tongjianyun import weekly_menu_editor as editor
+from tongjianyun.business_admin import allowed_companies, is_business_admin
 from tongjianyun.canteen_ops.common import permission, require
 from tongjianyun.canteen_ops.service_calendar import scheduled_dates
 from tongjianyun.dish_library import _visible
@@ -24,8 +25,13 @@ ORIGIN = "custom_tjy_recommendation"
 @frappe.whitelist(methods=["GET"])
 def company_choices():
     permission(not ACCESS.isdisjoint(frappe.get_roles()))
-    assigned = {row.doc for row in get_user_permissions().get("Company", [])
-                if not row.applicable_for or row.applicable_for == RULE}
+    if is_business_admin():
+        assigned = allowed_companies()
+        if not assigned:
+            return []
+    else:
+        assigned = {row.doc for row in get_user_permissions().get("Company", [])
+                    if not row.applicable_for or row.applicable_for == RULE}
     if frappe.has_permission("Company", "read"):
         filters = {"name": ["in", sorted(assigned)]} if assigned else {}
         return frappe.get_list("Company", filters=filters, pluck="name", order_by="name", limit_page_length=0)

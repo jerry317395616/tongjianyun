@@ -6,6 +6,7 @@ import json
 import frappe
 from erpnext import get_default_company
 
+from tongjianyun.business_admin import allowed_companies, is_business_admin
 from tongjianyun.dish_library import _valid_production_item
 from tongjianyun.dish_review import _batch_results
 from tongjianyun.meal_planning import SLOT_FIELDS
@@ -26,15 +27,18 @@ def _dish_signature(item):
 
 def _access():
     roles = set(frappe.get_roles())
-    native = (frappe.session.user == "Administrator" or bool(roles & APPROVERS)) and (
+    local_admin = is_business_admin()
+    native = not local_admin and (frappe.session.user == "Administrator" or bool(roles & APPROVERS)) and (
         frappe.has_permission("BOM", "submit") and frappe.has_permission("Item", "read")
     )
     scoped = set()
-    if REVIEW_ROLE in roles:
+    if local_admin:
+        scoped = allowed_companies()
+    elif REVIEW_ROLE in roles:
         scoped = set(frappe.get_all("User Permission", filters={
             "user": frappe.session.user, "allow": "Company", "apply_to_all_doctypes": 1,
         }, pluck="for_value"))
-    if not native and REVIEW_ROLE not in roles:
+    if not native and not local_admin and REVIEW_ROLE not in roles:
         frappe.throw("当前账号没有标准配方审核权限。", frappe.PermissionError)
     if not native and not scoped:
         return [], set()

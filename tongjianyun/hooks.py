@@ -33,6 +33,7 @@ after_migrate = [
     "tongjianyun.meal_order_quotation.install",
     "tongjianyun.meal_inquiry_layout.install",
     "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow",
+    "tongjianyun.business_admin.install",
 ]
 after_install = [*after_migrate]
 setup_wizard_success = "tongjianyun.ingredient_library_setup.ensure_food_masters"
@@ -234,3 +235,14 @@ doc_events["File"] = _combine_hooks(doc_events.get("File", {}), {
 has_permission["Tongjianyun Weekly Meal Service"] = "tongjianyun.canteen_ops.meal_operations.permitted"
 
 doctype_js["Workflow"] = _combine_hooks(doctype_js, {"Workflow": "public/js/meal_workflow_form.js"})["Workflow"]
+
+from tongjianyun.business_admin import SCHOOL_HAS_PERMISSION as _SCHOOL_HAS_PERMISSION, SCHOOL_QUERIES as _SCHOOL_QUERIES
+from tongjianyun.business_admin_scope import HAS_PERMISSION as _NATIVE_HAS_PERMISSION, PERMISSION_QUERIES as _NATIVE_QUERIES
+
+permission_query_conditions = _combine_hooks(permission_query_conditions, _SCHOOL_QUERIES)
+permission_query_conditions = _combine_hooks(permission_query_conditions, _NATIVE_QUERIES)
+has_permission = _combine_hooks(has_permission, _SCHOOL_HAS_PERMISSION)
+has_permission = _combine_hooks(has_permission, _NATIVE_HAS_PERMISSION)
+doc_events["Supplier"] = _combine_hooks(doc_events.get("Supplier", {}), {
+    "before_validate": "tongjianyun.business_admin_scope.restrict_new_supplier",
+})

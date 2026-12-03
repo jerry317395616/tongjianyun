@@ -391,6 +391,8 @@ class Voucher(Handler):
 
 @frappe.whitelist(methods=["POST"])
 def make_journal_entry(name):
+    from tongjianyun.business_admin_scope import from_source
+
     source = submitted(linked(VOUCHER, name, "write", lock=True))
     if source.journal_entry and frappe.db.get_value(JOURNAL, source.journal_entry, "docstatus") in (0, 1):
         return linked(JOURNAL, source.journal_entry).name
@@ -403,7 +405,8 @@ def make_journal_entry(name):
         journal.append("accounts", {"account": account, "cost_center": policy.cost_center,
                                     "project": source.financial_project,
                                     "debit_in_account_currency": debit, "credit_in_account_currency": credit})
-    journal.insert()
+    with from_source(source, "Journal Entry"):
+        journal.insert()
     source.flags.assigning_journal = True
     source.journal_entry = journal.name
     source.save()

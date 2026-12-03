@@ -9,6 +9,8 @@ from json import loads
 import frappe
 from frappe.utils import escape_html, get_url_to_form, getdate
 
+from tongjianyun.business_admin import can_manage
+from tongjianyun.business_admin_scope import from_source
 from tongjianyun.canteen_ops.common import (
     DAY, TASK, TERM, WEEK, company_doc, linked, lock_company, permission, require, submitted,
 )
@@ -17,6 +19,7 @@ from tongjianyun.canteen_ops.task_menus import WeekMenus, confirm, source_weeks 
 from tongjianyun.canteen_ops.term_schedule import KINDS, term_weeks
 
 _SYNCING = ContextVar("tjy_syncing_meal_tasks", default=False)
+_ATTACHING_PROJECT = ContextVar("tjy_attaching_meal_project", default=None)
 _REQUEST = "Material Request"
 PROJECT_RESPONSIBLE = "custom_tjy_meal_responsible_user"
 
@@ -153,7 +156,13 @@ def validate_project_link(doc):
                 "已有每周任务归入原项目，请保留管理项目关联。")
     if not project_name:
         return
-    project = company_doc(doc, "Project", project_name)
+    generated = _ATTACHING_PROJECT.get()
+    if (generated and generated[0] is doc and generated[1].name == project_name
+            and generated[1].company == doc.company and can_manage(doc.company)):
+        # The business link becomes readable after this term save. Validate the project we just inserted.
+        project = generated[1]
+    else:
+        project = company_doc(doc, "Project", project_name)
     require(project.status != "Cancelled", "请选择有效的管理项目。")
     require(
         (not project.expected_start_date or getdate(project.expected_start_date) <= getdate(doc.from_date))
@@ -167,12 +176,14 @@ def validate_project_link(doc):
 
 def _new_project(term, *, from_term_submission=False):
     suffix = f" · {term.name}"
-    return frappe.get_doc({
+    project = frappe.get_doc({
         "doctype": "Project", "project_name": term.project_title[:140 - len(suffix)] + suffix, "company": term.company,
         "expected_start_date": term.from_date, "expected_end_date": term.to_date,
         "percent_complete_method": "Task Completion",
         PROJECT_RESPONSIBLE: term.responsible_user,
-    }).insert(ignore_permissions=from_term_submission)
+    })
+    with from_source(term, "Project"):
+        return project.insert(ignore_permissions=from_term_submission)
 
 
 def attach_management_project(term, method=None):
@@ -300,7 +311,11 @@ def create_project(term_project):
     permission(frappe.has_permission("Project", "create"), "当前账号没有创建 ERPNext 项目的权限。")
     project = _new_project(term)
     term.management_project = project.name
-    term.save()
+    context = _ATTACHING_PROJECT.set((term, project))
+    try:
+        term.save()
+    finally:
+        _ATTACHING_PROJECT.reset(context)
     return {"project": project.name}
 
 

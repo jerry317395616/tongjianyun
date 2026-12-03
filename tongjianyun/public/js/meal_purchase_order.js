@@ -2,8 +2,8 @@
 	const esc = value => frappe.utils.escape_html(String(value ?? ""));
 	const icon = name => frappe.utils.icon(name, "sm");
 	const hasRole = (...roles) => roles.some(role => frappe.user.has_role(role));
-	const buyer = () => hasRole("System Manager", "Purchase Manager", "膳食业务经办员");
-	const reviewer = () => hasRole("System Manager", "Purchase Manager");
+	const buyer = () => hasRole("童健云业务管理员", "System Manager", "Purchase Manager", "膳食业务经办员");
+	const reviewer = () => hasRole("童健云业务管理员", "System Manager", "Purchase Manager");
 	const deliveryType = "Tongjianyun Canteen Delivery";
 	const reviewType = "Tongjianyun Canteen Price Review";
 	const quoteApi = "tongjianyun.meal_order_quotation.";

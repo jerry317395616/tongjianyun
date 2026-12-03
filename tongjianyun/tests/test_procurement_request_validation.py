@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -8,6 +9,23 @@ from tongjianyun import meal_procurement as procurement
 
 
 class ProcurementRequestValidationTests(TestCase):
+	def test_business_admin_purchase_review_is_company_scoped_and_independent(self):
+		from tongjianyun import meal_purchasing as purchasing
+
+		week = frappe._dict(company="园所")
+		with patch.object(frappe, "get_roles", return_value=[purchasing.BUSINESS_ADMIN]), \
+			patch.object(purchasing, "can_manage", side_effect=lambda company, user: company == week.company), \
+			patch.object(frappe, "session", SimpleNamespace(user="reviewer")), \
+			patch.object(purchasing, "_request_scope", return_value=(week, {})), \
+			patch.object(purchasing, "_original_creator", return_value="reviewer"), \
+			patch.object(purchasing, "_", side_effect=str), patch.object(frappe, "throw", side_effect=ValueError) as reject:
+			self.assertTrue(purchasing._can_review(week.company, "reviewer"))
+			self.assertFalse(purchasing._can_review("另一园", "reviewer"))
+			self.assertFalse(purchasing._can_review(None))
+			with self.assertRaises(ValueError):
+				purchasing.before_submit_material_request(frappe._dict())
+			self.assertIn("different authorized purchaser", reject.call_args.args[0])
+
 	def test_reopening_purchase_uses_only_serving_plans_as_sources(self):
 		week = frappe._dict(company="园所", meals=[
 			frappe._dict(production_plan="breakfast", service_suspended=0),

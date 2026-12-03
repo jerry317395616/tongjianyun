@@ -37,7 +37,8 @@ class StandardRecipeTests(unittest.TestCase):
         utils = ModuleType("frappe.utils")
         utils.flt = lambda value: float(value or 0)
         utils.cint = lambda value: int(value or 0)
-        with patch.dict(sys.modules, {"frappe": self.frappe, "frappe.utils": utils}):
+        self.admin = SimpleNamespace(is_business_admin=Mock(return_value=False), can_manage=Mock(return_value=False))
+        with patch.dict(sys.modules, {"frappe": self.frappe, "frappe.utils": utils, "tongjianyun.business_admin": self.admin}):
             spec = importlib.util.spec_from_file_location("recipe_rules_test", Path(__file__).parents[1] / "standard_recipes.py")
             self.rules = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(self.rules)
@@ -116,6 +117,16 @@ class StandardRecipeTests(unittest.TestCase):
         doc.flags["tjy_recipe_review_transition"] = rules.DRAFT
         rules.save_draft(doc)
         self.assertEqual(doc[rules.STATE], rules.DRAFT)
+
+    def test_business_admin_cannot_publish_another_company_recipe(self):
+        self.admin.is_business_admin.return_value = True
+        doc = self.recipe()
+        doc.update(company="乙园", previous=self.recipe())
+        doc["previous"][self.rules.STATE] = self.rules.PENDING
+        with self.assertRaises(Rejected):
+            self.rules.publish_recipe(doc)
+        self.admin.can_manage.assert_called_once_with("乙园")
+        self.assertEqual(doc[self.rules.STATE], self.rules.DRAFT)
 
     def test_publication_requires_review_and_rejects_bypasses(self):
         rules = self.rules
