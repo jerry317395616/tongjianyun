@@ -342,6 +342,9 @@ def restrict_new_supplier(doc, method=None):
     if doc.is_new():
         chosen = {row.company for row in doc.get("allowed_companies") or []}
         chosen = chosen or {row.company for row in doc.get("accounts") or []}
+        opening_company = (getattr(doc, "flags", None) or {}).get("tjy_opening_company")
+        if not chosen and opening_company:
+            chosen = {opening_company}
         if not chosen and len(permitted) == 1:
             chosen = permitted
         if not chosen or not chosen.issubset(permitted):

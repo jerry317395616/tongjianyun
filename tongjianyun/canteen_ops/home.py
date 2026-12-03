@@ -9,7 +9,7 @@ from tongjianyun import meal_kitchen
 from tongjianyun.meal_adjustments import get_effective_meals
 from tongjianyun import meal_ledger
 from tongjianyun.business_admin import allowed_companies, is_business_admin
-from tongjianyun.canteen_ops import common, home_tasks
+from tongjianyun.canteen_ops import common, home_opening, home_tasks
 from tongjianyun.canteen_ops.meal_operations import PUBLIC, DELIVERY as HANDOVER
 from tongjianyun.canteen_ops.task_menus import WeekMenus
 
@@ -257,11 +257,15 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     monday = selected - timedelta(days=selected.weekday())
     dates = [str(monday + timedelta(days=i)) for i in range(7)]
     site_filters = {"disabled": 0}
-    if is_business_admin():
+    admin = is_business_admin()
+    if admin:
         site_filters["company"] = ["in", sorted(allowed_companies())]
-    sites = _list(common.CANTEEN, site_filters, ["name", "canteen_name", "company", "service_mode"],
+    sites = _list(common.CANTEEN, site_filters, ["name", "canteen_name", "company", "service_mode", "service_supplier"],
                   "company asc, canteen_name asc, name asc")
     companies = list(dict.fromkeys(row.company for row in sites))
+    opening_allowed = admin and not common.allowed_values(common.CANTEEN)
+    if opening_allowed:
+        companies = [r.name for r in _list("Company", {"name": site_filters["company"]}, ["name"])]
     default = frappe.defaults.get_user_default("Company")
     if company:
         common.permission(company in companies)
@@ -270,8 +274,10 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     site = next((s for s in sites if s.name == canteen), None)
     company = company or (site.company if site else default if default in companies else next(iter(companies), None))
     site = site or next((s for s in sites if s.company == company), None)
-    result = dict(sites=sites, queue_scope=queue_scope, today=today, date=str(selected), company=company, canteen=None,
+    result = dict(sites=sites, companies=companies, queue_scope=queue_scope, today=today, date=str(selected), company=company, canteen=None,
                   rows=[], todos=[], waiting=[], roles=home_tasks.role_labels(common.roles()), days=[], menu=None, note="当前账号暂无可查看的食堂。")
+    if opening_allowed and company and frappe.has_permission(common.CANTEEN, "create"):
+        result["opening"] = home_opening.checklist(company, site, today)
     if not site:
         return result
     common.linked(common.CANTEEN, site.name)

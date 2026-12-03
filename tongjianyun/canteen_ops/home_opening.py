@@ -1,0 +1,153 @@
+"""Opening checklist for the school selected on the meal workspace."""
+from datetime import timedelta
+
+import frappe
+from frappe.utils import getdate
+
+from tongjianyun import business_admin_scope
+from tongjianyun.business_admin import can_manage
+from tongjianyun.canteen_ops import common
+
+
+def _first(doctype, filters, fields=("name",), order="modified desc"):
+    if frappe.has_permission(doctype, "read"):
+        rows = frappe.get_list(doctype, filters=filters, fields=list(fields), order_by=order, limit_page_length=1)
+        return next(iter(rows), None)
+
+
+def _new(doctype, label, defaults):
+    if frappe.has_permission(doctype, "create"):
+        return dict(kind="opening-new", doctype=doctype, label=label, defaults=defaults)
+
+
+def _open(doctype, row, label):
+    return dict(kind="form", doctype=doctype, label=label, name=row.name)
+
+
+def _step(title, status, detail, action=None, done=False):
+    return dict(title=title, status=status, detail=detail, action=action, done=done)
+
+
+def _suppliers(company, *, search=None, start=0, page_length=0):
+    if not frappe.has_permission("Supplier", "read"):
+        return []
+    # Match the same four school affiliations as the Supplier permission hook, then apply Desk access.
+    predicate = business_admin_scope._supplier("s.name", business_admin_scope._literal(company))
+    candidates = frappe.db.sql(f"SELECT s.name FROM `tabSupplier` s WHERE s.disabled=0 AND {predicate}", pluck=True)
+    if not candidates:
+        return []
+    filters = {"name": ["in", candidates], "disabled": 0}
+    if search is None:
+        return frappe.get_list("Supplier", filters=filters, pluck="name", order_by="name asc", limit_page_length=0)
+    return frappe.get_list("Supplier", filters=filters, fields=["name", "supplier_name"], as_list=True,
+                           or_filters={field: ["like", f"%{search}%"] for field in ("name", "supplier_name")},
+                           order_by="supplier_name asc, name asc", limit_start=start, limit_page_length=page_length)
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def school_supplier_query(doctype, txt, searchfield, start, page_len, filters):
+    company = (frappe.parse_json(filters) or {}).get("company")
+    if not company:
+        return []
+    common.permission(doctype == "Supplier" and can_manage(company))
+    return _suppliers(company, search=txt or "", start=start, page_length=min(max(int(page_len), 1), 100))
+
+
+def _menu(site, scope, today):
+    external = site and site.service_mode == "园外供餐"
+    title = "安排供餐方菜单" if external else "编排周食谱"
+    if not site:
+        return _step(title, "待建食堂", "食堂建档后，按学期安排供餐周。")
+    term = _first(common.TERM, {**scope, "docstatus": ["<", 2], "to_date": [">=", today]},
+                  ("name", "docstatus"), "docstatus desc, from_date asc")
+    if not term:
+        return _step(title, "待建项目", "设置学期和供餐日期，再开始第一周的安排。",
+                     _new(common.TERM, "创建学期膳食项目", scope))
+    if not term.docstatus:
+        return _step(title, "项目草稿", "继续填写已有的学期项目，提交后进入供餐周。",
+                     _open(common.TERM, term, "继续填写项目"))
+    kind = "供餐方菜单公示" if external else "编排周食谱"
+    tasks = {**scope, "term_project": term.name, "docstatus": ["<", 2], "task_kind": kind}
+    day = getdate(today)
+    monday = day - timedelta(days=day.weekday())
+    task = _first(common.TASK, {**tasks, "week_start": [">=", monday]}, order="week_start asc")
+    action = _open(common.TASK, task, "打开供餐周任务") if task else _open(common.TERM, term, "查看学期项目")
+    return _step(title, "项目已建立", "从供餐周任务进入菜单公示。" if external else "从供餐周任务进入周食谱编排。",
+                 action, True)
+
+
+def _credential(site, suppliers, scope, today):
+    title = "供应商资质"
+    if not site or not suppliers:
+        return _step(title, "待补资料", "食堂和供应商建档后，登记随附证照。")
+    filters = {**scope, "subject_kind": "供应商", "supplier": ["in", suppliers]}
+    docs = frappe.get_list(common.CREDENTIAL, filters={**filters, "docstatus": ["<", 2]},
+                           fields=["name", "supplier", "from_date", "to_date", "docstatus"],
+                           order_by="modified desc", limit_page_length=0) if frappe.has_permission(common.CREDENTIAL, "read") else []
+    verified = {r.supplier for r in docs if r.docstatus and str(r.from_date) <= today <= str(r.to_date)}
+    missing = [s for s in suppliers if s not in verified]
+    if not missing:
+        return _step(title, "已核对", f"{len(verified)} 家供应商有已提交且在有效期内的资质。", done=True)
+    detail = f"{len(suppliers)} 家供应商中，{len(missing)} 家缺本食堂当前有效的资质。"
+    draft = next((r for r in docs if not r.docstatus and r.supplier in missing), None)
+    if draft:
+        return _step(title, "资质草稿", detail, _open(common.CREDENTIAL, draft, "查看资质草稿"))
+    return _step(title, "待补资质", detail,
+                 _new(common.CREDENTIAL, "补充资质", {**scope, "subject_kind": "供应商", "supplier": missing[0]}))
+
+
+def _policy(site, scope, today):
+    title = "采购与结算规则"
+    if not site:
+        return _step(title, "待建食堂", "食堂建档后，指定采购受理人和规则有效期。")
+    current = {**scope, "from_date": ["<=", today], "to_date": [">=", today]}
+    active = _first(common.POLICY, {**current, "docstatus": 1})
+    if active:
+        return _step(title, "已生效", "当前日期已有生效规则。", _open(common.POLICY, active, "查看规则"), True)
+    draft = _first(common.POLICY, {**scope, "docstatus": 0, "to_date": [">=", today]})
+    if draft:
+        return _step(title, "规则草稿", "已有规则草稿，可查看内容和提交进度。", _open(common.POLICY, draft, "查看规则草稿"))
+    future = _first(common.POLICY, {**scope, "docstatus": 1, "from_date": [">", today]},
+                    ("name", "from_date"), "from_date asc")
+    if future:
+        return _step(title, "待生效", f"已提交，将于 {future.from_date} 生效。", _open(common.POLICY, future, "查看规则"))
+    return _step(title, "待设置", "指定采购受理人、审核要求和规则有效期。",
+                 _new(common.POLICY, "设置规则", scope))
+
+
+def checklist(company, site, today):
+    scope = {"company": company}
+    if site:
+        scope["canteen"] = site.name
+    create = _new(common.CANTEEN, "建立食堂档案", {"company": company}) if not site else None
+    suppliers = _suppliers(company)
+    add = dict(kind="opening-supplier", company=company, label="添加供应商") if frappe.has_permission("Supplier", "create") else None
+    supplier = _step("供应商档案", "已建档" if suppliers else "待建档",
+                     f"本园已有 {len(suppliers)} 家可用供应商。" if suppliers else "登记供货单位，后续可用于询价和配送。",
+                     add, bool(suppliers))
+    relevant = [site.service_supplier] if site and site.service_mode == "园外供餐" and site.service_supplier in suppliers else suppliers
+    inactive = _first(common.CANTEEN, {**scope, "disabled": 1}) if not site else None
+    return dict(create=create, inactive=_open(common.CANTEEN, inactive, "查看停用食堂") if inactive else None,
+                menu=_menu(site, scope, today), supplier=supplier,
+                credential=_credential(site, relevant, scope, today), policy=_policy(site, scope, today))
+
+
+@frappe.whitelist(methods=["POST"])
+def create_supplier(company: str, supplier_name: str, supplier_type: str = "Company", supplier_group: str | None = None):
+    common.permission(bool(company) and can_manage(company) and frappe.has_permission("Supplier", "create"))
+    common.linked("Company", company)
+    name = (supplier_name or "").strip()
+    common.require(name, "请填写供应商名称。")
+    doc = frappe.new_doc("Supplier")
+    doc.supplier_name = name
+    common.require(supplier_type in (doc.meta.get_field("supplier_type").options or "").splitlines(), "请选择有效的供应商类型。")
+    doc.supplier_type = supplier_type
+    if supplier_group:
+        group = common.linked("Supplier Group", supplier_group)
+        common.require(not group.is_group, "请选择具体的供应商分组。")
+        doc.supplier_group = supplier_group
+    doc.append("allowed_companies", {"company": company})
+    doc.flags.tjy_opening_company = company
+    doc.insert()
+    return dict(name=doc.name, supplier_name=doc.supplier_name)

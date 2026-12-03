@@ -377,8 +377,42 @@
 	for (const doctype of [review, "Tongjianyun Canteen Credential", "Tongjianyun Canteen Training"]) {
 		f.ui.form.on(doctype, { setup: setSiteQuery, refresh: photoExisting });
 	}
+	function guideCanteen(frm) {
+		const contract = ["委托承包", "园外供餐"].includes(frm.doc.service_mode);
+		const warehouses = frm.doc.service_mode !== "园外供餐";
+		for (const key of ["service_supplier", "service_contract", "responsibilities"]) {
+			frm.toggle_display(key, contract || Boolean(frm.doc[key]));
+			frm.toggle_reqd(key, contract);
+		}
+		for (const key of ["raw_warehouse", "kitchen_warehouse"]) {
+			frm.toggle_display(key, warehouses || Boolean(frm.doc[key]));
+			frm.toggle_reqd(key, warehouses);
+		}
+		const wrapper = frm.fields_dict.service_supplier.$wrapper;
+		wrapper.find(".tjy-add-provider").remove();
+		if (!contract || !frm.doc.company || !role("童健云业务管理员") || !allowed("Supplier")
+			|| frm.fields_dict.service_supplier.get_status() !== "Write") return;
+		$('<button type="button" class="btn btn-xs btn-secondary tjy-add-provider">添加本园供应商</button>')
+			.appendTo(wrapper).on("click", async () => {
+				const company = frm.doc.company;
+				await f.require("/assets/tongjianyun/js/opening_supplier.js");
+				await f.tjyOpeningSupplier(company, async name => {
+					if (company === frm.doc.company) await frm.set_value("service_supplier", name);
+				});
+			});
+	}
 	f.ui.form.on(site, {
+		refresh(frm) {
+			guideCanteen(frm);
+			if (!frm.is_new() && role("童健云业务管理员"))
+				frm.add_custom_button("返回食堂工作台", () => f.set_route("膳食与食堂"));
+		},
+		service_mode: guideCanteen,
+		company: guideCanteen,
 		setup(frm) {
+			if (role("童健云业务管理员")) {
+				frm.set_query("service_supplier", () => ({query:prefix+"home_opening.school_supplier_query", filters:{company:frm.doc.company}}));
+			}
 			for (const field of ["raw_warehouse", "kitchen_warehouse", "quarantine_warehouse"]) {
 				frm.set_query(field, () => ({ filters: { company: frm.doc.company, is_group: 0, disabled: 0 } }));
 			}

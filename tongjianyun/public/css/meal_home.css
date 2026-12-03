@@ -189,5 +189,34 @@ button.mh-row-btn:hover {background:var(--tint)}.mh-row-btn .mh-icon {width:13px
 
 
 .mh-queue-scope {margin-left:auto;max-width:45%}
+.mh-opening-hero .mh-priority-copy {min-height:0;padding:19px clamp(18px,2vw,30px) 21px}
+.mh-opening-hero h2 {font-size:clamp(23px,2vw,31px);margin-top:5px}
+.mh-opening-hero .mh-eyebrow {color:var(--green);font-size:13px}
+.mh-opening-actions {display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.mh-opening {grid-column:1/-1}
+.mh-opening summary {cursor:pointer;color:var(--ink)}
+.mh-opening>summary {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 20px;font-weight:650}
+.mh-opening>summary span,.mh-opening>summary small,.mh-opening-line,.mh-opening-lane h3 {display:flex;align-items:center;gap:8px}
+.mh-opening>summary small {color:var(--muted);font-weight:400}
+.mh-opening>summary span>.mh-icon,.mh-opening-lane h3>.mh-icon {color:var(--green)}
+.mh-opening[open]>summary small>.mh-icon {transform:rotate(180deg)}
+.mh-opening-columns {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px;padding:0 18px}
+.mh-opening-columns:not(:empty) {padding-bottom:16px}
+.mh-opening-lane {min-width:0;border:1px solid var(--line);border-radius:10px}
+.mh-opening-lane h3 {font-size:14px;font-weight:650;background:var(--tint);margin:0;padding:10px 14px;border-radius:9px 9px 0 0}
+.mh-opening ul {list-style:none;margin:0;padding:0 14px}
+.mh-opening li {padding:11px 0;line-height:1.5}
+.mh-opening li+li {border-top:1px solid var(--line)}
+.mh-opening-line {justify-content:space-between}
+.mh-opening-line strong {font-size:14px;font-weight:600}
+.mh-opening-status {color:var(--muted);font-size:12px;white-space:nowrap}
+.mh-opening-status.mh-good {color:var(--green);padding:0 5px;border-radius:4px}
+.mh-opening li p {color:var(--muted);font-size:13px;margin:3px 0}
+.mh-finished {border-top:1px solid var(--line);padding:10px 20px}
+.mh-finished summary {font-size:13px;color:var(--muted)}
+@container meal-home (max-width:600px) {
+  .mh-opening-hero .mh-priority-copy {width:94%;padding:16px}
+  .mh-opening-columns {grid-template-columns:minmax(0,1fr);padding-inline:12px;gap:10px}
+}
 .mh-queue-scope select {min-height:32px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 5px;max-width:100%;font-size:12px}
 @container meal-home (max-width:510px) {.mh-queue-tabs {gap:8px;flex-wrap:wrap}.mh-queue-scope {margin:4px 0 4px auto}.mh-queue-tab {white-space:nowrap}}
