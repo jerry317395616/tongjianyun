@@ -108,17 +108,23 @@ function openingPanel(first) {
   const info=model.opening;
   if (!info) return "";
   const steps=[info.menu,info.supplier,info.credential,info.policy];
-  const done=steps.filter(s=>s.done).length;
+  const total=steps.length+1;
+  const finished=steps.filter(step=>step.done);
+  if (model.canteen) {
+    const site=model.sites.find(row=>row.name===model.canteen);
+    finished.unshift({title:"食堂档案",status:"已建档",detail:site?.canteen_name || model.company,done:true,
+      action:{kind:"form",doctype:"Tongjianyun Canteen",name:model.canteen,label:"查看食堂档案"}});
+  }
+  const done=finished.length;
   const active=Boolean(first || model.waiting?.length);
-  const compact=active || done===steps.length;
+  const compact=active || done===total;
   const lane=(title,symbol,entries)=>`<section class="mh-opening-lane"><h3>${icon(symbol)}${title}</h3>
     <ul>${openingRows(entries)}</ul></section>`;
   // Leave completed items accessible without obscuring the next action.
   const buying=[info.supplier,info.credential,info.policy];
   const current=buying.filter(step=>!step.done);
-  const finished=steps.filter(step=>step.done);
   return `<details class="mh-opening mh-panel" ${compact?"":"open"}><summary><span>${icon("checklist")}本园开办</span>
-    <small>${done} / ${steps.length} 项已完成 ${icon("down")}</small></summary><div class="mh-opening-columns">
+    <small>${done} / ${total} 项已完成 ${icon("down")}</small></summary><div class="mh-opening-columns">
     ${info.menu.done?"":lane("供餐安排","calendar",[info.menu])}
     ${current.length?lane("采购准备","kitchen",current):""}</div>
     ${finished.length?`<details class="mh-finished"><summary>已完成事项（${done}）</summary><ul>${openingRows(finished)}</ul></details>`:""}</details>`;

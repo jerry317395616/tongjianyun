@@ -215,6 +215,14 @@ button.mh-row-btn:hover {background:var(--tint)}.mh-row-btn .mh-icon {width:13px
 .mh-finished {border-top:1px solid var(--line);padding:10px 20px}
 .mh-finished summary {font-size:13px;color:var(--muted)}
 @container meal-home (max-width:600px) {
+  .mh-title-line {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
+  .mh-title-line h1 {grid-area:1/1;white-space:nowrap;font-size:26px}
+  .mh-identity {display:contents}
+  .mh-identity>.mh-refresh {grid-area:1/2;justify-self:end}
+  .mh-account {grid-area:2/1/3/-1;min-width:0}
+  .mh-account>span:last-child {min-width:0;max-width:100%;flex-direction:row;gap:6px;align-items:baseline}
+  .mh-account strong {font-size:12px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .mh-account small {flex:none;white-space:nowrap}
   .mh-opening-hero .mh-priority-copy {width:94%;padding:16px}
   .mh-opening-columns {grid-template-columns:minmax(0,1fr);padding-inline:12px;gap:10px}
 }
