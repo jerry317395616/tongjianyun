@@ -28551,3 +28551,61 @@ Tongjianyun Meal Publication,食谱公示
 Tongjianyun Meal Family Opinion,家长膳食意见
 Tongjianyun Meal Delivery Handover,到园成品交接
 Tongjianyun Meal Quality Indicators,膳食质量指标
+Course Abbreviation,课程简称
+Evaluation Type,考核方式
+Normal,常规考核,Course
+GPA,平均绩点（GPA）,Course
+CWA,加权平均成绩（CWA）,Course
+CCE,持续综合评价（CCE）,Course
+Fee Term,收费方案
+Course Credit,课程学分
+Subject Selection,选科方式
+Regular,常规选科,Course
+Credit Based,按学分选科,Course
+Subject Based,按科目选科,Course
+Area of Study,学习领域
+Area of Specialization,专业方向
+Minimum Unit Load,最低修读量
+Maximum Unit Load,最高修读量
+Registration Fee Amount,注册费金额
+Registration Fee Item,注册费项目
+Registration Fee?,收取注册费
+Check if registration fee is required,需要收取注册费时勾选。
+Course Change Fee Item,转课费项目
+Course Change Fee Amount,转课费金额
+Course Change Fee?,收取转课费
+Check if course change fee is required,需要收取转课费时勾选。
+Short Description,课程简介,Course
+Full Description,课程详细介绍,Course
+Subjects,科目
+Course Subject,课程科目
+Subject,科目,Course Subject
+Course Grade Template,课程评分模板
+Grade Templates,评分模板
+Grade Template,评分模板
+Use Course Grade Template,使用课程评分模板
+Type,授课类型,Course Subject
+Practical,实践,Course Subject
+Both,理论与实践,Course Subject
+Subject Type,科目性质
+Compulsory,必修,Course Subject
+Elective,选修,Course Subject
+Credit Hours,学时
+Credit,学分,Course Subject
+Attempted Units,修读单元数
+Registration Fee must be greater than zero,注册费必须大于 0。
+Registration Fee Item is required,请选择注册费项目。
+Row {0}: Grade Template is required when Use Course Grade Template is unchecked,第 {0} 行未勾选「使用课程评分模板」，请选择该科目的评分模板。
+Grade Template {0} belongs to a different Company,评分模板 {0} 属于其他公司。
+Row {0}: {1},第 {0} 行：{1}
+Row {0}: Grade Template {1} is duplicated,第 {0} 行的评分模板 {1} 已重复添加。
+"Row {0}: Grade Template {1} duplicates another template for Academic Year {2}, Academic Term {3}, and Weightage Type {4}",第 {0} 行的评分模板 {1} 与已有模板重复，学年 {2}、学期 {3} 和权重类型 {4} 均相同。
+Course is required,请选择课程。
+Subject is required,请选择科目。
+Academic Year is required,请选择学年。
+Subject {0} is not part of Course {1},科目 {0} 未纳入课程 {1}。
+Subject {0} on Course {1} does not have a Grade Template,课程 {1} 的科目 {0} 尚未设置评分模板。
+No Grade Template found on Course {0} for Subject {1} in {2},课程 {0} 的科目 {1} 在 {2} 没有适用的评分模板。
+"Multiple Grade Templates match Course {0}, Subject {1}, and Academic Year {2}. Keep one matching template on the Course or set a template on the Subject.",课程 {0} 的科目 {1} 在学年 {2} 匹配多个评分模板。请在课程中保留一个适用的模板，或为该科目单独指定模板。
+"Grade Template {0} belongs to Academic Year {1}, not {2}",评分模板 {0} 所属学年为 {1}，请选择适用于 {2} 的模板。
+"Grade Template {0} belongs to Academic Term {1}, not {2}",评分模板 {0} 所属学期为 {1}，请选择适用于 {2} 的模板。
