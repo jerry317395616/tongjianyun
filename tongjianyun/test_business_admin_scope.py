@@ -14,6 +14,9 @@ class Doc(dict):
     def is_new(self):
         return bool(self.get("new"))
 
+    def set(self, field, rows):
+        self[field] = [Doc(row) for row in rows]
+
 
 class NativeBusinessScopeTests(TestCase):
     def setUp(self):
@@ -133,7 +136,11 @@ class NativeBusinessScopeTests(TestCase):
         names = columns.split()
         declarations = ", ".join(
             f"`{key}` "
-            + ("integer" if key in {"docstatus", "custom_is_meal_plan", "is_internal_supplier"} else "text")
+            + (
+                "integer"
+                if key in {"docstatus", "custom_is_meal_plan", "is_internal_supplier"}
+                else "text"
+            )
             for key in names
         )
         self.db.execute(f"create table `tab{table}` ({declarations})")
@@ -298,9 +305,9 @@ class NativeBusinessScopeTests(TestCase):
     ):
         self.make(
             "Supplier",
-            "name is_internal_supplier represents_company",
-            ("OWN", 0, None),
-            ("SHARED", 0, None),
+            "name is_internal_supplier represents_company restrict_to_companies",
+            ("OWN", 0, None, 1),
+            ("SHARED", 0, None, 1),
         )
         self.make(
             "Party Account",
@@ -329,3 +336,38 @@ class NativeBusinessScopeTests(TestCase):
         self.assertFalse(scope.has_permission(existing, "business", ptype="write"))
         existing.update(name="SHARED", portal_users=[])
         self.assertFalse(scope.has_permission(existing, "business", ptype="write"))
+
+        # Frappe normalizes higher-permlevel fields before before_validate;
+        # ERPNext then erases the restriction rows unless the switch is on.
+        with (
+            patch.object(scope, "is_business_admin", return_value=True),
+            patch.object(scope, "allowed_companies", return_value={"A"}),
+        ):
+            form = Doc(doctype="Supplier", new=True, accounts=[], allowed_companies=[])
+            self.assertTrue(scope.has_permission(form, "business", ptype="create"))
+            scope.restrict_new_supplier(form)
+            self.assertEqual(form.restrict_to_companies, 1)
+            self.assertEqual([row.company for row in form.allowed_companies], ["A"])
+
+            saved = Doc(
+                restrict_to_companies=1,
+                allowed_companies=[Doc(name="row", company="A")],
+            )
+            form = Doc(
+                doctype="Supplier",
+                name="OWN",
+                restrict_to_companies=0,
+                allowed_companies=[],
+                get_doc_before_save=lambda: saved,
+            )
+            self.assertTrue(scope.has_permission(form, "business", ptype="write"))
+            scope.restrict_new_supplier(form)
+            self.assertEqual(form.restrict_to_companies, 1)
+            self.assertEqual(form.allowed_companies, saved.allowed_companies)
+
+            with patch.object(scope, "allowed_companies", return_value={"A", "B"}):
+                self.assertFalse(
+                    scope.has_permission(
+                        Doc(doctype="Supplier", new=True), "business", ptype="create"
+                    )
+                )

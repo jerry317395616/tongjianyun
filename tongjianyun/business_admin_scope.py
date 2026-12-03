@@ -286,7 +286,9 @@ def _supplier(name, authorized):
     return f"({by_credential} OR {by_service} OR {by_account} OR {by_restriction})"
 
 
-def _supplier_write(row, authorized):
+def _supplier_write(row, companies):
+    authorized = ",".join(map(_literal, sorted(companies)))
+
     def company_ok(company):
         return f"{company} IN ({authorized})"
 
@@ -303,12 +305,19 @@ def _supplier_write(row, authorized):
         company_ok,
         allow_empty=True,
     )
-    if (
-        row.doc is not None
-        and row.doc.is_new()
-        and not row.doc.get("allowed_companies")
-    ):
-        explicit = row.every_row("accounts", "Party Account", ("company",), company_ok)
+    if row.doc is None:
+        explicit = f"({explicit} AND {row.field('restrict_to_companies')}=1)"
+    elif not row.doc.get("allowed_companies"):
+        # Desk omits restricted-level fields. On edit has_permission already
+        # checked the persisted restriction; the server restores it on save.
+        if not row.doc.is_new():
+            explicit = "1=1"
+        elif row.doc.get("accounts"):
+            explicit = row.every_row(
+                "accounts", "Party Account", ("company",), company_ok
+            )
+        else:
+            explicit = "1=1" if len(companies) == 1 else "0=1"
     name = row.field("name")
     other_credential = _exists(
         "Tongjianyun Canteen Credential",
@@ -327,13 +336,34 @@ def _supplier_write(row, authorized):
 
 
 def restrict_new_supplier(doc, method=None):
-    if not doc.is_new() or not is_business_admin() or doc.get("allowed_companies"):
+    if not is_business_admin():
         return
-    for company in sorted(
-        {row.company for row in doc.get("accounts") or [] if row.company}
-        & allowed_companies()
-    ):
-        doc.append("allowed_companies", {"company": company})
+    permitted = allowed_companies()
+    if doc.is_new():
+        chosen = {row.company for row in doc.get("allowed_companies") or []}
+        chosen = chosen or {row.company for row in doc.get("accounts") or []}
+        if not chosen and len(permitted) == 1:
+            chosen = permitted
+        if not chosen or not chosen.issubset(permitted):
+            frappe.throw(
+                "请在供应商的会计科目中选择获授权的园所。", frappe.PermissionError
+            )
+        doc.set("allowed_companies", [{"company": value} for value in sorted(chosen)])
+    else:
+        previous = doc.get_doc_before_save() or frappe.get_doc("Supplier", doc.name)
+        saved = previous.get("allowed_companies") or []
+        if (
+            not previous.get("restrict_to_companies")
+            or not saved
+            or not {row.company for row in saved}.issubset(permitted)
+        ):
+            frappe.throw(
+                "此供应商不在本账号可维护的园所范围内。", frappe.PermissionError
+            )
+        doc.set("allowed_companies", saved)
+    # ERPNext clears allowed_companies in validate when this native switch is off.
+    # Set only these two controlled fields after Frappe restores higher-permlevel fields.
+    doc.restrict_to_companies = 1
 
 
 def _local(rule, row, companies, *, writable=False):
@@ -351,7 +381,7 @@ def _local(rule, row, companies, *, writable=False):
         return f"{f('name')} IN ({authorized})"
     if rule == "Supplier":
         return (
-            _supplier_write(row, authorized)
+            _supplier_write(row, companies)
             if writable
             else _supplier(f("name"), authorized)
         )
