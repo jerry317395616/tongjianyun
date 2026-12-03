@@ -7,6 +7,7 @@ from functools import partial
 import frappe
 
 from tongjianyun.business_admin import allowed_companies, is_business_admin
+from tongjianyun.education_fees import FEE_CATEGORY, FEE_COMPANY, fee_item_write_allowed
 
 
 EDIT = "read write create"
@@ -34,6 +35,8 @@ NATIVE_GRANTS = {
     "Supplier": EDIT,
     "Account": "read",
     "Cost Center": "read",
+    "Fee Term": "read write create submit",
+    "Fee Category": EDIT,
 }
 _SOURCE = ContextVar("tjy_business_admin_creating_from", default=None)
 _SOURCE_TYPES = {
@@ -374,7 +377,17 @@ def _local(rule, row, companies, *, writable=False):
     authorized = ",".join(map(_literal, sorted(companies)))
     company = f("company")
     if rule == "Item":
-        return f"({f('custom_tjy_standard_dish')}=1 OR {f('custom_tjy_standard_ingredient')}=1)"
+        meal = f"({f('custom_tjy_standard_dish')}=1 OR {f('custom_tjy_standard_ingredient')}=1)"
+        if writable or not (frappe.db.has_column("Item", FEE_CATEGORY) and frappe.db.has_column("Fee Category", FEE_COMPANY)):
+            return meal
+        fee = _exists(
+            "Fee Category", "fee",
+            f"fee.name={f(FEE_CATEGORY)} AND fee.item={f('name')} AND fee.`{FEE_COMPANY}` IN ({authorized})",
+        )
+        return f"({meal} OR {fee})"
+    if rule == "Fee Category":
+        scoped = f"{f(FEE_COMPANY)} IN ({authorized})"
+        return scoped if writable else f"({scoped} OR COALESCE({f(FEE_COMPANY)},'')='')"
     if rule == "Item Price":
         return (
             f"{_meal_item(f('item_code'))} AND {f('buying')}=1 AND COALESCE({f('customer')},'')='' "
@@ -394,7 +407,7 @@ def _local(rule, row, companies, *, writable=False):
 
 def _business_proof(dt, row, company):
     f = row.field
-    if dt in ("Account", "Cost Center", "Warehouse"):
+    if dt in ("Account", "Cost Center", "Warehouse", "Fee Term"):
         return "1=1"
     if dt == "BOM":
         standard = f"{f('custom_tjy_standard_recipe')}=1"
@@ -544,6 +557,8 @@ def has_permission(doc, user=None, ptype=None, **kwargs):
     if not companies:
         return False
     doctype = doc.doctype
+    if doctype == "Item" and fee_item_write_allowed(doc, ptype):
+        return True
     writable = ptype in ("write", "create", "submit", "cancel", "amend", "delete")
     if doctype == "Supplier" and writable:
         old_users = (

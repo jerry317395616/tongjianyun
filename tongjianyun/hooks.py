@@ -43,6 +43,8 @@ setup_wizard_success = [
 ]
 scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders"]}
 doctype_js = {
+    "Course": "public/js/education_fees.js",
+    "Fee Term": "public/js/education_fees.js",
     "BOM": "public/js/standard_recipes.js",
     "Payment Entry": "public/js/canteen_payment_entry.js",
     "Item": ["public/js/standard_dishes.js", "public/js/standard_ingredients.js"],
@@ -64,11 +66,14 @@ doctype_list_js = {"Purchase Order": "public/js/meal_purchase_order_list.js",
                    "Tongjianyun Canteen Receiving": "public/js/canteen_receiving_list.js",
                    "Tongjianyun Food Sample": "public/js/canteen_sample_list.js"}
 extend_doctype_class = {
+    "Fee Category": ["tongjianyun.education_fees.SchoolFeeCategory"],
     "Meal Planning Week": ["tongjianyun.canteen_ops.service_calendar.CalendarWeek"],
     "Production Plan": ["tongjianyun.weekly_menu_editor.MealMenuDraftPlan"],
     "BOM": ["tongjianyun.meal_portions.MealExecutionBOM"],
 }
 doc_events = {
+    "Course": {"validate": "tongjianyun.education_fees.validate_course_fee_term"},
+    "Fee Term": {"validate": "tongjianyun.education_fees.validate_fee_term"},
     "Supplier Quotation": {"before_submit": "tongjianyun.canteen_ops.purchasing.validate_meal_quote_submission"},
     "Company": {"on_update": [
         "tongjianyun.dish_guide_catalog.on_company_created",
@@ -76,6 +81,7 @@ doc_events = {
     ]},
     "Item": {
         "before_insert": [
+            "tongjianyun.education_fees.mark_fee_item",
             "tongjianyun.dish_library.validate_new_dish",
             "tongjianyun.ingredient_library.set_ingredient_code",
         ],
