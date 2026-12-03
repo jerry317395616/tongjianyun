@@ -145,7 +145,7 @@
 			if (d.docstatus === 1) stage = "已日结";
 			else if (d.docstatus === 2) stage = "已取消";
 			else if (this.ledger.waiting_for_service) stage = "待供餐日复核";
-			else if (this.ledger.weekly_blocker) stage = "日结待周总单办理";
+			else if (this.ledger.weekly_blocker && this.view === "close") stage = "日结待周总单办理";
 			else if (this.ledger.order_blocker) stage = "待核对执行顺序";
 			else if (this.ledger.can_close) stage = "待日结复核";
 			else if (this.ledger.carry_required && !this.ledger.carry_confirmation_current) stage = "待盘点";
