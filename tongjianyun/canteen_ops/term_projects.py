@@ -16,6 +16,7 @@ from tongjianyun.canteen_ops.common import (
 )
 
 from tongjianyun.canteen_ops.task_menus import WeekMenus, confirm, source_weeks as _source_weeks
+from tongjianyun.canteen_ops.term_assignments import assignee, may_transfer
 from tongjianyun.canteen_ops.term_schedule import KINDS, term_weeks
 
 _SYNCING = ContextVar("tjy_syncing_meal_tasks", default=False)
@@ -139,7 +140,10 @@ def progress(term_project):
         row["week"] = row["week"] if row["week"] in weeks else None
         row["request"] = row["request"] if row["request"] in requests else None
         row["kitchen_days"] = [day for day in row["kitchen_days"] if day in days]
-    return {"weeks": rows, "task_count": len(tasks), "project": project if project in _visible("Project", [project]) else None}
+    return {
+        "weeks": rows, "task_count": len(tasks), "project": project if project in _visible("Project", [project]) else None,
+        "may_transfer": term.docstatus == 1 and bool(term.separate_week_tasks) and may_transfer(term),
+    }
 
 
 def validate_project_link(doc):
@@ -212,7 +216,7 @@ def ensure_tasks(term, schedule, *, meal_week=None, automatic=False):
             if not name:
                 task = frappe.get_doc({"doctype": TASK, "company": term.company, "canteen": term.canteen,
                                        "term_project": term.name, "week_start": monday, "task_kind": kind,
-                                       "assigned_to": term.menu_reviewer if term.get("separate_week_tasks") and kind == "食谱审核" and not delivered else term.responsible_user, "due_date": due,
+                                       "assigned_to": assignee(term, kind), "due_date": due,
                                        "meal_week": menu.name if menu else None, "generated_by_term": int(automatic)})
                 task.flags.generating_term_tasks = True
                 task.insert(ignore_permissions=automatic)
@@ -297,7 +301,7 @@ def discard_unstarted_tasks(term):
         week = schedule.get(getdate(row.week_start))
         require(row.generated_by_term and not row.docstatus and row.name not in annotated
                 and row.creation == row.modified and not row.remarks and not row.menu_confirmed
-                and row.assigned_to == (term.menu_reviewer if row.task_kind == "食谱审核" and term.get("separate_week_tasks") and term.menu_reviewer else term.responsible_user) and week and week["due"].get(row.task_kind) == getdate(row.due_date),
+                and row.assigned_to == assignee(term, row.task_kind) and week and week["due"].get(row.task_kind) == getdate(row.due_date),
                 f"请先处理已办理或已调整的每周任务 {row.name}，再取消学期项目。")
     for row in rows:
         frappe.delete_doc(TASK, row.name, ignore_permissions=True)

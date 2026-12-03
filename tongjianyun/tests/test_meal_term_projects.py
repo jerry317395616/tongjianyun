@@ -15,11 +15,12 @@ class Row(SimpleNamespace):
 
 class TermProjectTests(unittest.TestCase):
     def setUp(self):
-        self.frappe = SimpleNamespace(db=Mock(), get_all=Mock(), whitelist=lambda **kwargs: lambda fn: fn)
+        self.frappe = SimpleNamespace(db=Mock(), get_all=Mock(), whitelist=lambda **kwargs: lambda fn: fn,
+                                      validate_and_sanitize_search_inputs=lambda fn: fn)
         utils = SimpleNamespace(escape_html=str, get_url_to_form=lambda *args: "/", getdate=self.to_date)
         common = SimpleNamespace(**{key: key for key in ("CANTEEN", "DAY", "TASK", "TERM", "WEEK")},
                                  dates=Mock(), company_doc=Mock(), linked=Mock(), lock_company=Mock(),
-                                 permission=Mock(), require=Mock(), submitted=Mock())
+                                 permission=Mock(), require=Mock(), submitted=Mock(), allowed_values=Mock(), roles=Mock())
         spec = importlib.util.spec_from_file_location("term_projects_test", Path(__file__).parents[1] / "canteen_ops/term_projects.py")
         self.module = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {
@@ -33,7 +34,12 @@ class TermProjectTests(unittest.TestCase):
                 Path(__file__).parents[1] / "canteen_ops/task_menus.py")
             self.menus = importlib.util.module_from_spec(menu_spec)
             menu_spec.loader.exec_module(self.menus)
-            with patch.dict(sys.modules, {timetable_spec.name: self.schedule, menu_spec.name: self.menus}):
+            assignment_spec = importlib.util.spec_from_file_location("tongjianyun.canteen_ops.term_assignments",
+                Path(__file__).parents[1] / "canteen_ops/term_assignments.py")
+            self.assignments = importlib.util.module_from_spec(assignment_spec)
+            assignment_spec.loader.exec_module(self.assignments)
+            with patch.dict(sys.modules, {timetable_spec.name: self.schedule, menu_spec.name: self.menus,
+                                           assignment_spec.name: self.assignments}):
                 spec.loader.exec_module(self.module)
         self.term = Row(doctype="Tongjianyun Meal Term Project", company="School", canteen="Kitchen",
                         from_date="2026-11-25", to_date="2026-12-04")
@@ -48,6 +54,24 @@ class TermProjectTests(unittest.TestCase):
         self.assertEqual(weeks[date(2026, 11, 23)]["days"], [date(2026, 11, 25), date(2026, 11, 26)])
         self.assertEqual(weeks[date(2026, 11, 30)]["due"]["准备采购"], date(2026, 11, 26))
         self.assertFalse(self.schedule.build_weeks("2026-11-28", "2026-12-01", {date(2026, 11, 30), date(2026, 12, 1)}))
+
+    def test_explicit_assignments_and_legacy_owner(self):
+        self.term.responsible_user = "admin"
+        self.term.menu_planner = "planner"
+        self.term.menu_reviewer = "reviewer"
+        self.term.separate_week_tasks = 1
+        self.assertEqual(self.assignments.assignee(self.term, "编排周食谱"), "planner")
+        self.assertEqual(self.assignments.assignee(self.term, "食谱审核"), "reviewer")
+        self.assertEqual(self.assignments.assignee(self.term, "准备采购"), "admin")
+
+    def test_transfer_preserves_pending_reviews_and_independent_reviewers(self):
+        current = {"编排周食谱": "planner", "食谱审核": "reviewer"}
+        menu = Row(review_pending=1, owner="owner")
+        self.assertTrue(self.assignments._frozen_menu_tasks(menu, current, {"编排周食谱": "next-planner"}))
+        menu.review_pending = 0
+        self.assertTrue(self.assignments._frozen_menu_tasks(menu, current, {"食谱审核": "owner"}))
+        self.assertTrue(self.assignments._frozen_menu_tasks(None, current, {"编排周食谱": "reviewer"}))
+        self.assertFalse(self.assignments._frozen_menu_tasks(menu, current, {"编排周食谱": "next-planner"}))
 
     def test_submit_links_one_native_project_with_term_details(self):
         self.term.name = "TERM-1"

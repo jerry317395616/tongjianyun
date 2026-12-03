@@ -10,8 +10,14 @@
  "track_changes": 1,
  "allow_rename": 0,
  "permissions": [
-  {"role": "食谱编排员", "read": 1},
-  {"role": "食谱审核员", "read": 1},
+  {
+   "role": "食谱编排员",
+   "read": 1
+  },
+  {
+   "role": "食谱审核员",
+   "read": 1
+  },
   {
    "role": "System Manager",
    "read": 1,
@@ -127,7 +133,6 @@
   "basics",
   "company",
   "responsible_user",
-  "menu_reviewer",
   "separate_week_tasks",
   "term_dates_column",
   "canteen",
@@ -138,6 +143,15 @@
   "from_date",
   "dates_column",
   "to_date",
+  "task_assignments",
+  "menu_planner",
+  "menu_reviewer",
+  "procurement_owner",
+  "assignment_right",
+  "kitchen_owner",
+  "week_close_owner",
+  "outside_menu_owner",
+  "outside_delivery_owner",
   "preview_section",
   "task_summary",
   "advanced_settings",
@@ -179,14 +193,8 @@
    "label": "项目负责人",
    "fieldtype": "Link",
    "reqd": 1,
-   "options": "User"
-  },
-  {
-   "fieldname": "menu_reviewer",
-   "fieldtype": "Link",
    "options": "User",
-   "label": "园内食谱审核人",
-   "description": "园内供餐由项目负责人编排，另选一名有食谱提交权限的用户审核。"
+   "description": "统筹学期供餐项目，在任务分工中指定各类任务的经办人。"
   },
   {
    "fieldname": "separate_week_tasks",
@@ -236,6 +244,71 @@
    "fieldtype": "Date",
    "reqd": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "task_assignments",
+   "fieldtype": "Section Break",
+   "label": "任务分工"
+  },
+  {
+   "fieldname": "menu_planner",
+   "label": "周食谱编排人",
+   "description": "食谱编排员 · 编排各餐并送审。",
+   "fieldtype": "Link",
+   "options": "User",
+   "depends_on": "eval:doc.canteen"
+  },
+  {
+   "fieldname": "menu_reviewer",
+   "label": "园内食谱审核人",
+   "description": "食谱审核员 · 审核并提交周食谱，须与编排人为两个账号。",
+   "fieldtype": "Link",
+   "options": "User",
+   "depends_on": "eval:doc.canteen"
+  },
+  {
+   "fieldname": "procurement_owner",
+   "label": "采购准备经办人",
+   "description": "采购经办 · 核对需求并准备采购申请。",
+   "fieldtype": "Link",
+   "options": "User",
+   "depends_on": "eval:doc.canteen"
+  },
+  {
+   "fieldname": "assignment_right",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "kitchen_owner",
+   "label": "厨房执行经办人",
+   "description": "厨房经办 · 跟进逐餐供餐和每日收尾。",
+   "fieldtype": "Link",
+   "options": "User",
+   "depends_on": "eval:doc.canteen"
+  },
+  {
+   "fieldname": "week_close_owner",
+   "label": "周核销负责人",
+   "description": "库存主管 · 核对一周的库存和耗用。",
+   "fieldtype": "Link",
+   "options": "User",
+   "depends_on": "eval:doc.canteen"
+  },
+  {
+   "fieldname": "outside_menu_owner",
+   "label": "供餐方菜单公示人",
+   "description": "园方或食堂经办 · 核对并公示供餐方菜单。",
+   "fieldtype": "Link",
+   "options": "User",
+   "depends_on": "eval:doc.canteen"
+  },
+  {
+   "fieldname": "outside_delivery_owner",
+   "label": "到园交接负责人",
+   "description": "园方或食堂经办 · 按餐核对到园成品。",
+   "fieldtype": "Link",
+   "options": "User",
+   "depends_on": "eval:doc.canteen"
   },
   {
    "fieldname": "preview_section",

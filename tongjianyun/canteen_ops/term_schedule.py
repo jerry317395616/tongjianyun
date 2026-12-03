@@ -73,7 +73,9 @@ def validate_week_owners(term):
 
 
 def freeze_calendar(term, method=None):
-    validate_week_owners(term)
+    from tongjianyun.canteen_ops.term_assignments import validate_project
+
+    validate_project(term)
     term.separate_week_tasks = 1
     holidays = holidays_for(term.company, term.service_holiday_list, term.from_date, term.to_date)
     term.service_holidays_snapshot = json.dumps(sorted(map(str, holidays)))

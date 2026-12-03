@@ -2,6 +2,12 @@
 	const doctype = "Tongjianyun Meal Term Project";
 	const weekType = "Meal Planning Week";
 	const dayType = "Meal Kitchen Day";
+	const indoor = {
+		"编排周食谱": "menu_planner", "食谱审核": "menu_reviewer", "准备采购": "procurement_owner",
+		"逐餐供餐与日结": "kitchen_owner", "周核销": "week_close_owner",
+	};
+	const outdoor = {"供餐方菜单公示": "outside_menu_owner", "到园成品交接": "outside_delivery_owner"};
+	const assignmentFields = {...indoor, ...outdoor};
 
 	async function call(method, frm, type = "GET") {
 		const response = await frappe.call({
@@ -17,7 +23,7 @@
 	}
 
 	const weeklyTask = "Tongjianyun Meal Weekly Task";
-	const proofs = {"编排周食谱":"项目负责人编排本周餐次、核对人数并送审。", "食谱审核":"由独立审核人提交周食谱。",
+	const proofs = {"编排周食谱":"编排人安排本周餐次、核对人数并送审。", "食谱审核":"由独立审核人提交周食谱。",
         "准备采购":"采购申请已审核，或本周无需采购。", "逐餐供餐与日结":"各供餐日均已日结。", "周核销":"厨房周核销已完成。",
         "供餐方菜单公示":"本周供餐方菜单已公示。", "到园成品交接":"按餐核对接收份数，拒收或缺餐须补办。"};
 	const pageSize = 6;
@@ -25,6 +31,79 @@
 	function button($parent, label, handler, style = "btn-default") {
 		return $("<button>", { type: "button", class: `btn btn-xs ${style} mr-2` })
 			.text(label).on("click", handler).appendTo($parent);
+	}
+
+	function userQuery(frm, kind) {
+		return {
+			query: "tongjianyun.canteen_ops.term_assignments.eligible_users",
+			filters: {company: frm.doc.company, kind, term_project: frm.is_new() ? null : frm.doc.name},
+		};
+	}
+
+	function assignedUser(doc, kind) {
+		return doc[assignmentFields[kind]] || (doc.docstatus === 1 ? doc.responsible_user : "");
+	}
+
+	function refreshAssignees(frm) {
+		frm.fields_dict.week_progress?.$wrapper.find("[data-tjy-assignee]").each(function () {
+			$(this).text(assignedUser(frm.doc, this.dataset.tjyAssignee) || "待选择责任人");
+		});
+	}
+
+	async function showAssignmentFields(frm) {
+		const {doc} = frm;
+		const canteen = doc.canteen;
+		if (!canteen) {
+			frm.toggle_display(Object.values(assignmentFields), false);
+			return;
+		}
+		const {message} = await frappe.db.get_value("Tongjianyun Canteen", canteen, "service_mode");
+		if (frm.doc !== doc || doc.canteen !== canteen || !message) return;
+		const fields = message.service_mode === "园外供餐" ? outdoor : indoor;
+		frm.toggle_display(Object.values(assignmentFields).filter(field => !Object.values(fields).includes(field)), false);
+		frm.toggle_display(Object.values(fields), true);
+	}
+
+	function transfer(frm, kinds) {
+		const doc = frm.doc;
+		const dialog = new frappe.ui.Dialog({
+			title: "批量转交每周任务",
+			fields: [
+				{fieldtype: "HTML", fieldname: "guide"},
+				...kinds.map(kind => ({
+					fieldtype: "Link", fieldname: assignmentFields[kind], options: "User", label: kind,
+					description: "当前安排：" + frappe.utils.escape_html(assignedUser(doc, kind)),
+					get_query: () => userQuery(frm, kind),
+				})),
+			],
+			primary_action_label: "确认转交",
+			async primary_action(values) {
+				const assignments = Object.fromEntries(kinds
+					.filter(kind => values[assignmentFields[kind]])
+					.map(kind => [kind, values[assignmentFields[kind]]]));
+				if (!Object.keys(assignments).length) return frappe.msgprint("至少为一类任务选择新责任人。");
+				dialog.disable_primary_action();
+				try {
+					const {message} = await frappe.call({
+						method: "tongjianyun.canteen_ops.term_assignments.transfer", type: "POST",
+						args: {term_project: doc.name, modified: doc.modified, assignments: JSON.stringify(assignments)},
+					});
+					dialog.hide();
+					const result = $("<ul>", {class: "pl-4 mb-0"});
+					for (const kind of Object.keys(assignments)) {
+						$("<li>").text(`${kind} · 转交 ${message.changed[kind]} 项，原责任人保留 ${message.preserved[kind]} 项`).appendTo(result);
+					}
+					frappe.msgprint({title: "任务分工已更新", message: result.prop("outerHTML"), indicator: "green"});
+					await frm.reload_doc();
+				} finally {
+					dialog.enable_primary_action();
+				}
+			},
+		});
+		dialog.fields_dict.guide.$wrapper.append($("<p>", {class: "text-muted"}).text(
+			"选择要调整的任务类型。系统更新后续分工，并转交可接手的任务。已办理和已送审的食谱环节保留原责任人。"
+		));
+		dialog.show();
 	}
 
 	function openDays(row) {
@@ -49,7 +128,12 @@
 		const $table = $("<table>", { class: "table table-sm", "aria-label": "每周膳食任务" })
 			.appendTo($("<div>", { class: "table-responsive" }).appendTo($panel));
 		const $head = $("<tr>").appendTo($("<thead>").appendTo($table));
-		["供餐周", ...pageRows[0].steps.map(s => s.kind)].forEach(label => $("<th>", { scope: "col", class: "text-nowrap" }).text(label).appendTo($head));
+		["供餐周", ...pageRows[0].steps.map(s => s.kind)].forEach(label => {
+			const $column = $("<th>", {scope: "col", class: "text-nowrap"}).text(label).appendTo($head);
+			if (draft && assignmentFields[label]) {
+				$("<div>", {class: "small text-muted font-weight-normal", "data-tjy-assignee": label}).appendTo($column);
+			}
+		});
 		const $body = $("<tbody>").appendTo($table);
 		const $detail = $("<div>", { class: "mt-3", role: "status" });
 		pageRows.forEach((row, i) => {
@@ -63,7 +147,7 @@
 				const $btn = button($cell, label, () => {
 					$detail.empty();
 					$("<strong>").text(title + " · " + step.kind).appendTo($detail);
-					$("<div>", { class: "my-1" }).text(`责任人　${step.assigned_to || (step.kind === "食谱审核" && frm.doc.menu_reviewer) || frm.doc.responsible_user || "待选择"}　　截止　${step.due}`).appendTo($detail);
+					$("<div>", { class: "my-1" }).text(`责任人　${step.assigned_to || assignedUser(frm.doc, step.kind) || "待选择"}　　截止　${step.due}`).appendTo($detail);
 					$("<p>", { class: "text-muted mb-2" }).text(proofs[step.kind]).appendTo($detail);
 					if (step.task) button($detail, "打开每周任务", openForm(weeklyTask, step.task));
 					if (row.week) button($detail, "打开周食谱", openForm(weekType, row.week));
@@ -80,6 +164,7 @@
 			button($pager, "下一页", () => drawWeeks(frm, $panel, weeks, draft, page + 1)).prop("disabled", first + pageRows.length >= weeks.length);
 		}
 		$detail.appendTo($panel);
+		refreshAssignees(frm);
 	}
 
 	async function refresh(frm) {
@@ -109,6 +194,11 @@
 			$bar.empty();
 			$("<span>", { class: "mr-3" }).text(`${data.weeks.length} 个供餐周 · ${draft ? "预计生成" : "每周任务"} ${count} 项`).appendTo($bar);
 			button($bar, "查看每周安排", () => frm.layout.select_tab("week_progress_section"), "btn-link");
+			if (data.may_transfer && frm.perm?.[0]?.write && frm.perm?.[0]?.submit && data.weeks.length) {
+				const kinds = data.weeks[0].steps.map(step => step.kind).filter(kind => assignmentFields[kind]);
+				frm.remove_custom_button("批量转交任务");
+				frm.add_custom_button("批量转交任务", () => transfer(frm, kinds));
+			}
 			drawWeeks(frm, $panel, data.weeks, draft);
 			if (data.project) frm.add_custom_button("打开管理项目", openForm("Project", data.project));
 		} catch {
@@ -126,10 +216,14 @@
 	}
 
 	frappe.ui.form.on(doctype, {
+		...Object.fromEntries(Object.values(assignmentFields).map(field => [field, refreshAssignees])),
 		setup(frm) {
 			frm.set_query("management_project", () => ({
 				filters: { company: frm.doc.company, status: ["!=", "Cancelled"] },
 			}));
+			for (const [kind, field] of Object.entries(assignmentFields)) {
+				frm.set_query(field, () => userQuery(frm, kind));
+			}
 		},
 		async management_project(frm) {
 			if (!frm.is_new() || !frm.doc.management_project) return;
@@ -144,7 +238,9 @@
 			if (!frm.doc.to_date && message.expected_end_date) defaults.to_date = message.expected_end_date;
 			await frm.set_value(defaults);
 		},
-		canteen: refresh,
+		canteen(frm) {
+			return Promise.all([showAssignmentFields(frm), refresh(frm)]);
+		},
 		company: refresh,
 		on_submit(frm) {
 			frm.layout.select_tab("week_progress_section");
@@ -153,6 +249,7 @@
 		to_date: refresh,
 		service_holiday_list: refresh,
 		refresh(frm) {
+			showAssignmentFields(frm);
 			const state = frm.doc.name + "/" + frm.doc.docstatus;
 			if (frm.doc.docstatus === 1 && frm.__term_view !== state && window.location.hash !== "#term_details") {
 				frm.layout.select_tab("week_progress_section");

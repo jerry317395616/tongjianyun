@@ -105,8 +105,10 @@ class WeeklyTask(Handler):
                 "管理项目任务由每周任务自动关联。")
         term = submitted(company_doc(doc, TERM, doc.term_project))
         if term.get("separate_week_tasks") and doc.task_kind in ("编排周食谱", "食谱审核"):
-            expected = term.responsible_user if doc.task_kind == "编排周食谱" else term.menu_reviewer
-            require(doc.assigned_to == expected, "食谱任务的责任人须与学期项目指定的编排人、审核人一致。")
+            from tongjianyun.canteen_ops.term_assignments import assignee
+
+            expected = previous.assigned_to if previous and previous.task_kind == doc.task_kind else assignee(term, doc.task_kind)
+            require(doc.assigned_to == expected, "请在学期膳食项目中调整食谱任务的责任人。")
         if not doc.flags.get("generating_term_tasks"):
             doc.generated_by_term = previous.generated_by_term if previous else 0
         monday = getdate(doc.week_start)
