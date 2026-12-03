@@ -1069,6 +1069,7 @@ def get_kitchen_ledger(day_name, include_menu=False):
 		"can_close": not blockers,
 		"pending_stock_step": pending_stock_step,
 		"day_close_workflow": workflow_hold,
+		"weekly_blocker": workflow_hold,
 		"order_blocker": order_hold,
 		"waiting_for_service": waiting_for_service,
 		"blockers": blockers,

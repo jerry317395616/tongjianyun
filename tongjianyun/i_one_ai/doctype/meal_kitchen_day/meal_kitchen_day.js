@@ -145,7 +145,7 @@
 			if (d.docstatus === 1) stage = "已日结";
 			else if (d.docstatus === 2) stage = "已取消";
 			else if (this.ledger.waiting_for_service) stage = "待供餐日复核";
-			else if (this.ledger.day_close_workflow) stage = "日结等待周流程";
+			else if (this.ledger.weekly_blocker) stage = "日结待周总单办理";
 			else if (this.ledger.order_blocker) stage = "待核对执行顺序";
 			else if (this.ledger.can_close) stage = "待日结复核";
 			else if (this.ledger.carry_required && !this.ledger.carry_confirmation_current) stage = "待盘点";
@@ -408,12 +408,24 @@
 				${canCount ? `<footer>${btn("count", "保存实盘记录", true)}</footer>` : editable ? `<p class="ky-help">${future ? "供餐日当天可登记实盘。" : "先处理未提交的库存单，再清点余料。"}</p>` : ""}`
 			}</aside>`;
 		}
+		weeklyGuidance(blocker) {
+			if (!blocker) return "";
+			let nextAction = "";
+			if (blocker.service_name) nextAction = btn("weekly-service", blocker.can_handle ? "去办理周总单" : "查看周总单", true);
+			else if (blocker.menu_name) nextAction = btn("weekly-menu", "查看周食谱");
+			return `<aside class="ky-weekly-guide" aria-label="周总单办理提示">
+				<div class="ky-weekly-copy"><strong>${esc(blocker.week_start)} 周总单 · ${esc(blocker.state)}</strong>
+				${blocker.evidence ? `<p><b>上次核对</b> · ${esc(blocker.evidence)}</p>` : ""}
+				<p>${esc(blocker.instruction)}</p></div>
+				<div class="ky-weekly-actions">${nextAction}${btn("refresh", "重新核对状态")}</div></aside>`;
+		}
 		review(editable) {
 			const l = this.ledger,
 				d = this.frm.doc,
 				closed = d.docstatus === 1;
 			const confirmed = (d.meals || []).filter((r) => r.actual_confirmed).length;
-			const blocks = d.docstatus ? [] : l.blockers || [];
+			const weeklyBlocker = d.docstatus === 0 && l.weekly_blocker;
+			const blocks = (d.docstatus ? [] : l.blockers || []).filter((note) => note !== weeklyBlocker?.message);
 			const stockStep = !d.docstatus && l.pending_stock_step;
 			const hasStockAction = stockStep && editable && frappe.model.can_create("Stock Entry");
 			const stockHelp = stockStep === "领用" ? "先核对当天的领用记录。厨房有已入账的可用食材后，再登记实际耗用。" : "请按当天实际用量登记耗用，保存后由另一位库存主管审核。";
@@ -424,22 +436,31 @@
 				d.owner !== frappe.session.user &&
 				(!l.carry_confirmation_current || l.carry_reviewer !== frappe.session.user) &&
 				!frappe.workflow.has_workflow(this.frm.doc);
-			return `<section class="ky-card ky-card-body"><h3>${closed ? "当日日结记录" : "日结复核"}</h3><div class="ky-checks">
+			return `<section class="ky-card ky-card-body"><h3>${closed ? "当日日结记录" : "日结复核"}</h3>${this.weeklyGuidance(weeklyBlocker)}<div class="ky-checks">
 				<div><b>实际供餐人数</b><span>${confirmed} / 5 餐已确认</span>${btn("view:meals", "查看餐次")}</div>
 				<div><b>库存单据</b><span>${l.has_drafts ? "有待处理草稿" : "已提交流水 " + l.stock_entries.filter((r) => r.docstatus === 1).length + " 笔"}</span>${btn("view:ledger", "查看流水")}</div>
 				<div><b>厨房余料</b><span>${l.carry_required ? (l.carry_confirmation_current ? "已实盘" : "待实盘") : "无正结存"}</span>${btn("view:ledger", "查看余料")}</div></div>
 				${l.waiting_for_service && blocks.length ? `<p class="ky-close-wait" role="status">${icon("calendar")} ${esc(blocks[0])}</p>` : blocks.length ? `<ul class="ky-blockers">${blocks.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
-				${l.day_close_workflow?.service ? btn("service-flow", "查看本周供餐") : ""}
 				${stockStep ? `<div class="ky-next-stock"><span>${esc(stockHelp)}</span>${hasStockAction ? btn("stock:" + stockStep, stockStep === "领用" ? "核对领用" : "登记耗用") : ""}</div>` : ""}
-				${closed ? `<p>审核人 ${esc(d.approved_by || "—")} · ${esc(d.approved_at || "")}</p><footer><small>全部应供日完成日结后，可在周食谱办理厨房周核销。</small>${btn("week", "查看周食谱")}</footer>` : editable ? `<footer><small>由另一位有权限的审核人员完成日结。</small>${permitted ? btn("submit", "复核并提交日结", true, !l.can_close) : ""}</footer>` : ""}</section>`;
+				${closed ? `<p>审核人 ${esc(d.approved_by || "—")} · ${esc(d.approved_at || "")}</p><footer><small>全部应供日完成日结后，可在周食谱办理厨房周核销。</small>${btn("week", "查看周食谱")}</footer>` : editable && !weeklyBlocker ? `<footer><small>由另一位有权限的审核人员完成日结。</small>${permitted ? btn("submit", "复核并提交日结", true, !l.can_close) : ""}</footer>` : ""}</section>`;
 		}
 		async activate(el) {
 			const [a, key] = el.dataset.act.split(":");
 			if (this.busy) return;
 			if (a === "refresh") return this.load();
 			if (a === "week") return frappe.set_route("Form", "Meal Planning Week", this.frm.doc.meal_week);
-			if (a === "service-flow" && this.ledger.day_close_workflow?.service)
-				return frappe.set_route("Form", "Tongjianyun Weekly Meal Service", this.ledger.day_close_workflow.service);
+			if (a === "weekly-service" && this.ledger?.weekly_blocker?.service_name) {
+				frappe.tjyKitchenOpen = {name: this.name, view: "close"};
+				const blocker = this.ledger.weekly_blocker;
+				if (blocker.menu_name && blocker.can_handle && ["待库存核对", "采购与备料中"].includes(blocker.state)) {
+					frappe.tjyWeeklyStockTarget = blocker.service_name;
+				}
+				return frappe.set_route("Form", "Tongjianyun Weekly Meal Service", this.ledger.weekly_blocker.service_name);
+			}
+			if (a === "weekly-menu" && this.ledger?.weekly_blocker?.menu_name) {
+				frappe.tjyKitchenOpen = {name: this.name, view: "close"};
+				return frappe.set_route("Form", "Meal Planning Week", this.ledger.weekly_blocker.menu_name);
+			}
 			if (a === "issue" || a === "consumption")
 				return this.openStockReview(el.dataset.act.slice(a.length + 1), a === "issue" ? "领用" : "耗用");
 			if (a === "view" || a === "meal" || a === "stock" || a === "carry") {
@@ -474,7 +495,7 @@
 				if (a === "confirm-meal") await this.confirmMeal(row);
 				else if (a === "draft") await this.createDraft();
 				else if (a === "count") await this.confirmCarry();
-				else if (a === "submit" && this.ledger.can_close) await this.frm.savesubmit();
+				else if (a === "submit" && this.ledger.can_close && !this.ledger.weekly_blocker) await this.frm.savesubmit();
 			} catch (e) {
 				if (!e?._server_messages && !e?.responseJSON?._server_messages)
 					frappe.msgprint(esc(e?.message || "操作未完成，请重新核对。"));
@@ -605,6 +626,12 @@
 			)
 				frappe.throw("请填写人数差异或停供原因。");
 			const ledger = await rpc("get_kitchen_ledger", { day_name: frm.doc.name });
+			if (ledger?.weekly_blocker) {
+				frm.fields_dict.ledger_html.tab?.set_active();
+				frm._kitchen.view = "close";
+				await frm._kitchen.load();
+				frappe.throw(esc(ledger.weekly_blocker.instruction));
+			}
 			if (!ledger?.can_close) frappe.throw(esc(ledger?.blockers?.join(" ") || "请先核对本日库存流水。"));
 		},
 	});

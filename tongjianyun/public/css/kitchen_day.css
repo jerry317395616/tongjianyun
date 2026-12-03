@@ -466,6 +466,32 @@
 .ky-checks .ky-btn {
 	margin-left: auto;
 }
+.ky-weekly-guide {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px 22px;
+	margin: 14px 0 6px;
+	padding: 14px 16px;
+	border: 1px solid var(--border-color, #e8dec4);
+	border-inline-start: 3px solid #bc9244;
+	border-radius: 8px;
+	background: var(--subtle-fg, #faf7ef);
+}
+.ky-weekly-copy {
+	flex: 1 1 280px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.ky-weekly-copy p {
+	margin-top: 4px;
+	line-height: 1.6;
+}
+.ky-weekly-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
 .ky-blockers {
 	padding: 12px 16px 12px 30px;
 	margin-top: 14px !important;

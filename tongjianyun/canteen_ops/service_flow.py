@@ -842,29 +842,65 @@ def _source_submit_states(doctype):
     return allowed | late
 
 
+def _week_for_stage(company, canteen, monday, *, lock=False):
+    return frappe.db.get_value(
+        SERVICE, active(company=company, canteen=canteen, week_start=monday),
+        ["name", "workflow_state", "evidence_note", "stock_route"], as_dict=True, for_update=lock,
+    )
+
+
+def _kitchen_stage_guidance(day, monday, parent):
+    state = parent.workflow_state if parent else "未建立"
+    if state in _source_submit_states(c.DAY):
+        return None
+    readable = bool(parent and frappe.has_permission(SERVICE, "read", doc=parent.name))
+    stock = state in ("待库存核对", "采购与备料中")
+    can_handle = bool(stock and readable and "膳食业务经办员" in c.roles()
+                      and frappe.has_permission(SERVICE, "write", doc=parent.name))
+    if stock:
+        instruction = "请在周总单点击「刷新办理依据」。" if can_handle else "请本园膳食业务经办员打开周总单，点击「刷新办理依据」。"
+        if readable and parent.stock_route == "待补料":
+            instruction += "若缺料日期已过，请与园方核对当日实际供餐、到货、验收和领用记录。"
+        if state == "待库存核对":
+            instruction += "全周已备齐时选「库存充足，开始供餐」，有缺口时选「按缺口采购备料」。"
+        else:
+            instruction += "首个供餐日备齐后选「确认备料，开始供餐」。"
+    elif state == "已归档":
+        instruction = "请园方负责人核对归档记录，确需更正时从周总单办理修订。"
+    elif state == "未建立":
+        instruction = "请本园膳食业务经办员从「每周膳食任务」办理本周供餐，建立周总单。"
+    elif state in ("周食谱编排中", "待食谱审核"):
+        instruction = "请本周指定的编排人和审核人从「每周膳食任务」办理周食谱，再由膳食业务经办员核对库存。"
+    else:
+        instruction = "请本园膳食业务经办员打开周总单，按当前阶段办理。"
+    service = parent.name if readable else None
+    return {
+        "message": f"{monday} 周总单 · {state}。{instruction}", "service": service,
+        "state": state, "week_start": str(monday), "instruction": instruction,
+        "evidence": (parent.evidence_note or "") if readable else "",
+        "service_name": service, "can_handle": can_handle,
+        "menu_name": day.meal_week if frappe.has_permission(c.WEEK, "read", doc=day.meal_week) else None,
+    }
+
+
 def kitchen_close_workflow(day):
-    """Explain the same week-stage gate as submission without locking or advancing it."""
-    if not frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}):
+    """Summarise the same gate as submission without locking or advancing workflow records."""
+    if day.docstatus or not frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}):
         return None
     week = frappe.get_doc(c.WEEK, day.meal_week)
     try:
         canteen, monday = _menu_scope(week)
     except frappe.ValidationError:
         frappe.clear_last_message()
-        return {"message": "请膳食经办员先在每周膳食任务中核对周食谱所属食堂。"}
-    parent = frappe.db.get_value(SERVICE, {"company": day.company, "canteen": canteen, "week_start": monday,
-                                          "docstatus": ("<", 2)}, ["name", "workflow_state"], as_dict=True)
-    if not parent:
-        return {"message": f"请膳食经办员先建立 {monday} 的本周供餐总单。"}
-    if parent.workflow_state in _source_submit_states(c.DAY):
-        return None
-    state = parent.workflow_state
-    next_step = ("请膳食经办员在周总单核对库存和备料，进入「供餐执行中」后由库存主管复核日结。"
-                 if state in ("待库存核对", "采购与备料中") else
-                 "请园方负责人先办理归档修订。" if state == "已归档" else
-                 "请膳食经办员先在周总单办理当前环节，再由库存主管复核日结。")
-    return {"message": f"本周供餐处于「{state}」。{next_step}",
-            "service": parent.name if frappe.has_permission(SERVICE, "read", doc=parent.name) else None}
+        canteen, monday = None, getdate(week.week_start)
+    if not canteen or week.company != day.company:
+        instruction = "请本园膳食业务经办员在每周膳食任务中确认本食堂的周食谱。"
+        return {
+            "message": instruction, "service": None, "state": "待确认食谱归属", "week_start": str(monday),
+            "service_name": None, "can_handle": False, "evidence": "", "menu_name": None,
+            "instruction": instruction,
+        }
+    return _kitchen_stage_guidance(day, monday, _week_for_stage(day.company, canteen, monday))
 
 
 def guard_source_submit(doc, method=None):
@@ -880,8 +916,13 @@ def guard_source_submit(doc, method=None):
         return
     c.lock_company(doc.company)
     for canteen, monday in sorted(routes):
-        parent = frappe.db.get_value(SERVICE, {"canteen": canteen, "company": doc.company, "week_start": monday,
-                                              "docstatus": ("<", 2)}, "workflow_state", for_update=True)
+        row = _week_for_stage(doc.company, canteen, monday, lock=True)
+        if doc.doctype == c.DAY:
+            blocker = _kitchen_stage_guidance(doc, monday, row)
+            if blocker:
+                frappe.throw(escape_html(blocker["message"]))
+            continue
+        parent = row.workflow_state if row else None
         c.require(parent, f"请先建立 {monday} 的本周供餐总单。")
         c.require(parent in _source_submit_states(doc.doctype),
                   f"{monday} 周总单当前为「{parent}」，请先办理对应流程阶段。已归档业务请先办理修订。")
