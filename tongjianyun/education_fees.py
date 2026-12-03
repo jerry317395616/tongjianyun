@@ -47,7 +47,7 @@ def fee_item_write_allowed(doc, ptype):
     if not source or ptype not in ("create", "write"):
         return False
     category, company = source
-    if (doc.item_code != category or doc.item_group != "Fee Component" or not cint(doc.is_service_item)
+    if (doc.item_code != category or doc.item_group != "Fee Component" or not cint(doc.is_sales_item)
             or cint(doc.is_stock_item) or any(row.company != company for row in doc.item_defaults)):
         return False
     if doc.is_new():
