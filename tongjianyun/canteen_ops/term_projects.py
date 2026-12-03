@@ -94,7 +94,7 @@ def _progress(term, schedule):
         if week and week.docstatus == 1 and not allowed and not request:
             from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates
             if confirmed_suspension_dates(frappe.get_doc(WEEK, week.name)):
-                steps[1].update(complete=True, status="整周停供，无采购需求")
+                steps[1].update(complete=True, status="线上执行期间停餐，无采购需求")
         if not week and matches[monday][1]:
             steps[0]["status"] = "待确认食谱"
         if term.get("separate_week_tasks"):

@@ -176,3 +176,114 @@
         }
     });
 })();
+
+(() => {
+    const method = "tongjianyun.canteen_ops.week_execution_scope.";
+    const call = async (action, args) => (await frappe.call({method: method + action, args})).message;
+
+    function chooseDate(frm, scope) {
+        const dialog = new frappe.ui.Dialog({
+            title: "确认线上执行起始日",
+            fields: [{fieldname: "start", fieldtype: "Date", label: "从哪天开始在线办理供餐",
+                default: scope.suggested_start, reqd: 1,
+                description: "这一天起按食谱办理采购、备料和日结。之前的计划供餐日可在周总单核实实际供餐情况。"}],
+            primary_action_label: "确认起始日",
+            async primary_action(values) {
+                if (values.start < scope.week_start || values.start > scope.latest_start) {
+                    frappe.msgprint("可选日期为 " + scope.week_start + " 至 " + scope.latest_start + "。");
+                    return;
+                }
+                await call("confirm_start", {name: frm.doc.name, start_date: values.start});
+                dialog.hide();
+                await frm.reload_doc();
+            }
+        });
+        dialog.show();
+    }
+
+    function verifyDay(frm, scope, row) {
+        const files = scope.files.map(f => ({label: f.file_name, value: f.name}));
+        const dialog = new frappe.ui.Dialog({
+            title: row.date + " · 核实历史供餐",
+            fields: [
+                {fieldname: "status", fieldtype: "Select", options: row.has_service_record ? "已供餐" : "\n已供餐\n未供餐",
+                    label: "当天实际情况", reqd: 1},
+                {fieldname: "reason", fieldtype: "Small Text", label: "核实说明", reqd: 1,
+                    description: "记录当天的供餐依据或实际停供原因。"},
+                {fieldname: "proof", fieldtype: "Select", options: [{label: "", value: ""}, ...files],
+                    label: "供餐凭证", depends_on: "eval:doc.status=='已供餐'",
+                    description: "选择本周总单已上传的供餐记录，也可在下方上传。"},
+                {fieldname: "upload", fieldtype: "Button", label: "上传供餐凭证", depends_on: "eval:doc.status=='已供餐'",
+                    click() {
+                        new frappe.ui.FileUploader({
+                            doctype: frm.doctype, docname: frm.doc.name, allow_multiple: false, make_attachments_public: false,
+                            on_success(file) {
+                                if (!files.some(option => option.value === file.name)) files.push({label: file.file_name, value: file.name});
+                                const field = dialog.get_field("proof");
+                                field.df.options = [{label: "", value: ""}, ...files];
+                                field.refresh();
+                                dialog.set_value("proof", file.name);
+                            }
+                        });
+                    }}
+            ],
+            primary_action_label: "保存核实记录",
+            async primary_action(values) {
+                if (values.status === "已供餐" && !values.proof) {
+                    frappe.msgprint("请选择或上传当天的供餐凭证。");
+                    return;
+                }
+                await call("confirm_history", {name: frm.doc.name, date: row.date, status: values.status,
+                    reason: values.reason, file: values.proof || null, version: scope.version});
+                dialog.hide();
+                await frm.reload_doc();
+            }
+        });
+        dialog.show();
+    }
+
+    async function render(frm) {
+        const id = frm.doc.name;
+        const layout = $(frm.layout.wrapper);
+        layout.parent().children(".tjy-week-execution").remove();
+        if (frm.is_new() || frm.doc.docstatus === 2 || !["自主经营", "委托承包"].includes(frm.doc.service_mode)) return;
+        const ticket = (frm._executionScopeTicket || 0) + 1;
+        frm._executionScopeTicket = ticket;
+        const scope = await call("get_scope", {name: id});
+        if (!scope || window.cur_frm !== frm || frm.doc.name !== id || frm._executionScopeTicket !== ticket) return;
+        if (!scope.confirmed && !scope.can_edit) return;
+        const stockPanel = layout.prev(".tjy-week-stock-summary");
+        const panel = $("<section>", {class: "tjy-week-execution border rounded p-3 mb-3", "aria-label": "线上执行范围"})
+            .insertBefore(stockPanel.length ? stockPanel : layout);
+        const header = $("<div>", {class: "d-flex align-items-center justify-content-between flex-wrap"}).appendTo(panel);
+        $("<strong>").text(scope.confirmed ? "线上执行自 " + scope.start_date : "确认本周从哪天开始在线供餐").appendTo(header);
+        if (!scope.confirmed) {
+            $("<button>", {type: "button", class: "btn btn-default btn-sm", text: "选择起始日"})
+                .on("click", () => chooseDate(frm, scope)).appendTo(header);
+            return;
+        }
+        if (!scope.days.length) return;
+        $("<p>", {class: "text-muted mt-2 mb-1", text: "起始日前的供餐记录在这里核实，周归档时一并检查。"}).appendTo(panel);
+        if (frm.doc.workflow_state === "待归档复核" && scope.days.some(row => row.status.includes("待"))) {
+            $("<p>", {class: "text-warning", text: "请园方负责人在操作中选择「退回补办归档依据」，由经办员补齐历史记录后重新送核。"}).appendTo(panel);
+        }
+        for (const row of scope.days) {
+            const line = $("<div>", {class: "d-flex align-items-center justify-content-between py-2 border-top"}).appendTo(panel);
+            const info = $("<div>").appendTo(line);
+            $("<strong>").text(row.date).appendTo(info);
+            $("<span>", {class: "ml-2"}).text(row.status).appendTo(info);
+            if (row.reason) $("<small>", {class: "d-block text-muted"}).text(row.reason).appendTo(info);
+            if (/^\/(private\/)?files\//.test(row.file_url || "")) {
+                $("<a>", {href: row.file_url, target: "_blank", rel: "noopener", text: "查看供餐凭证"}).appendTo(info);
+            }
+            if (scope.can_edit && !row.online) {
+                $("<button>", {type: "button", class: "btn btn-default btn-xs",
+                    text: row.status === "历史待补录" ? "核实这一天" : "更正记录"})
+                    .on("click", () => verifyDay(frm, scope, row)).appendTo(line);
+            }
+        }
+    }
+    $(document).on("form-refresh.tjyWeekExecution", (_event, frm) => {
+        if (frm.doctype === "Tongjianyun Weekly Meal Service") return render(frm);
+    });
+})();

@@ -227,6 +227,10 @@ for _source in (*_weekly_sources, "Tongjianyun Meal Family Opinion",
 doc_events["Purchase Order"] = _combine_hooks(doc_events.get("Purchase Order", {}), {
     "before_validate": "tongjianyun.canteen_ops.service_flow.bind_order_week"})
 permission_query_conditions["Tongjianyun Weekly Meal Service"] = "tongjianyun.canteen_ops.service_flow.weekly_permission_query"
+doc_events["File"] = _combine_hooks(doc_events.get("File", {}), {
+    "on_update": "tongjianyun.canteen_ops.week_execution_scope.flag_changed_file",
+    "after_delete": "tongjianyun.canteen_ops.week_execution_scope.flag_changed_file",
+})
 has_permission["Tongjianyun Weekly Meal Service"] = "tongjianyun.canteen_ops.meal_operations.permitted"
 
 doctype_js["Workflow"] = _combine_hooks(doctype_js, {"Workflow": "public/js/meal_workflow_form.js"})["Workflow"]

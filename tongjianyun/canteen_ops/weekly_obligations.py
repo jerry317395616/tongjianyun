@@ -271,7 +271,8 @@ def purchasing_checks(result, week, links, external):
 def assess(doc, site):
     from tongjianyun.canteen_ops.service_flow import weekly_links, RECEIPT
     from tongjianyun.canteen_ops.outside_meals import evidence
-    from tongjianyun.canteen_ops.service_calendar import effective_dates, confirmed_suspension_dates
+    from tongjianyun.canteen_ops.service_calendar import effective_dates, confirmed_suspension_dates, online_dates
+    from tongjianyun.canteen_ops.week_execution_scope import historical_pending, historical_proof
     from tongjianyun.meal_kitchen import verify_week_kitchen_reconciled
 
     monday = getdate(doc.week_start)
@@ -303,6 +304,7 @@ def assess(doc, site):
     accepted = [frappe.get_doc(ops.DELIVERY, r.name) for r in rows(ops.DELIVERY, links[ops.DELIVERY],
                            ["name", "docstatus", "result"]) if r.docstatus == 1 and r.result == "接收"]
     kitchen_issues, outside_issues = [], []
+    historical_dates = set()
     if external:
         from tongjianyun.canteen_ops.outside_meals import delivery_evidence
         pub, portions = delivery_evidence(site.company, site.name, monday)
@@ -317,7 +319,16 @@ def assess(doc, site):
     else:
         dates = effective_dates(week) if week and week.docstatus == 1 else set(schedule.get(monday, {}).get("days", []))
         closed = {getdate(d.meal_date) for d in days if d.docstatus == 1}
-        kitchen_issues += [f"{d} 待日结" for d in sorted(dates - closed)]
+        active_dates = online_dates(week, dates, service=doc)
+        kitchen_issues += [f"{d} 待日结" for d in sorted(active_dates - closed)]
+        if dates - active_dates:
+            historical_dates = dates - active_dates
+            pending = historical_pending(doc, dates, lock=False)
+            kitchen_issues += [f"{d} 历史供餐待核实，请在周总单核对当日记录" for d in sorted(pending)]
+            proof = historical_proof(doc)
+            result.facts.add(("历史供餐依据", json.dumps(proof, ensure_ascii=False, default=str, sort_keys=True)))
+            stopped = {getdate(row["date"]) for row in proof.get("history", []) if row["status"] == "未供餐"}
+            dates = dates - (stopped - pending)
         if week and week.docstatus == 1 and week.kitchen_reconciled and not kitchen_issues:
             try:
                 verify_week_kitchen_reconciled(week, lock=False)
@@ -328,7 +339,7 @@ def assess(doc, site):
             kitchen_issues.append("待厨房周核销")
     result.check("kitchen", kitchen_issues, not external, "园外按成品接收份数核验")
     result.check("outside", outside_issues, external, "园内按厨房日结核验")
-    rule_dates = dates or (confirmed_suspension_dates(week) if not external else set())
+    rule_dates = dates | historical_dates or (confirmed_suspension_dates(week) if not external else set())
     policies = {d: c.active_policy(site.name, d, required=False) for d in rule_dates}
     result.check("policy", [f"{d} 缺少生效规则" for d in sorted(rule_dates) if not policies[d]] or
                  ([] if rule_dates else ["供餐日待确定"]))

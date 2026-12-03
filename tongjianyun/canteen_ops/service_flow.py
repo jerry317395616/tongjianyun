@@ -6,7 +6,7 @@ from frappe.utils import getdate, flt, escape_html
 
 from tongjianyun.canteen_ops import common as c, home_tasks, meal_operations as ops
 from tongjianyun.canteen_ops.finance import STATEMENT_ITEM
-from tongjianyun.canteen_ops.service_calendar import effective_dates, confirmed_suspension_dates
+from tongjianyun.canteen_ops.service_calendar import effective_dates, confirmed_suspension_dates, online_dates
 from tongjianyun.canteen_ops.task_menus import WeekMenus
 from tongjianyun.canteen_ops.term_projects import _covered_by_stock
 
@@ -191,10 +191,10 @@ def weekly_stages(site, monday, rows):
         if rejected:
             shipping = f"{shipping or '验收记录'} · 有 {len(rejected)} 行拒收记录"
         add("分批配送与验收入库", "供应商 · 验收员 · 库存主管", "订单可分批送货。逐批核对实收，跟进缺货、拒收、退货及补送。", c.DELIVERY, c.RECEIVING, RECEIPT, status=shipping)
-        expected = effective_dates(menu) if menu and menu.docstatus == 1 else set()
+        expected = online_dates(menu, effective_dates(menu)) if menu and menu.docstatus == 1 else set()
         closed_days = {getdate(r.meal_date) for r in rows[c.DAY] if r.docstatus == 1}
         add("厨房执行与日结", "厨房经办 · 库存主管", "按日领料、登记各餐实际人数、耗用与余料，再独立复核日结。", c.DAY, STOCK,
-            status=f"已日结 {len(expected & closed_days)} / {len(expected)} 个应供日" if expected else None)
+            status=f"已日结 {len(expected & closed_days)} / {len(expected)} 个线上应供日" if expected else None)
     add("随餐登记", "保健员 · 陪餐人 · 班级教师", "按实际餐次办理留样、陪餐、特殊餐交接和班级反馈。", c.SAMPLE, c.COMPANION, ops.HANDOVER, ops.FEEDBACK)
     add("安全检查与整改", "安全员 · 责任人 · 复核人", "检查和家长意见中的问题跟随原整改记录，办理后可回看结果。", ops.SAFETY, ops.OPINION, c.FINDING)
     state = rows[SERVICE][0].workflow_state if rows[SERVICE] else None
@@ -485,7 +485,8 @@ def validate_service(doc, method=None):
         if match and match.docstatus == 1:
             week = _review_source(c.WEEK, match.name, director_review, lock=True)
             doc.menu_ready = 1
-            expected = effective_dates(week, lock=True)
+            planned = effective_dates(week, lock=True)
+            expected = online_dates(week, planned, service=doc, lock=True)
             days = c.locked_rows(c.DAY, {"meal_week": week.name, "company": site.company, "docstatus": ("<", 2)},
                                  ["name", "meal_date", "docstatus"])
             closed = {getdate(r.meal_date) for r in days if r.docstatus == 1}
@@ -498,17 +499,19 @@ def validate_service(doc, method=None):
                 doc.evidence_note = f"{day}（周{'一二三四五六日'[day.weekday()]}）尚未日结。"
                 doc.pending_kitchen_day = next((r.name for r in days if getdate(r.meal_date) == day), None)
             elif suspended:
-                doc.evidence_note = "整周停供依据已核实。" if doc.service_ready else "最后一个计划供餐日结束后可送核。"
+                doc.evidence_note = "线上执行期间的停餐依据已核实。" if doc.service_ready else "最后一个计划供餐日结束后可送核。"
+            elif planned and not expected:
+                doc.evidence_note = "线上执行期间没有应供餐日，请从本周总单核对历史供餐记录。"
             elif not expected:
                 doc.evidence_note = "本周未找到有效供餐日，请核对实际供餐安排。"
             elif not doc.service_ready:
                 doc.evidence_note = "请在最后一个应供餐日结束后送核。"
             else:
-                doc.evidence_note = "应供日均已日结，请办理厨房周核销。"
+                doc.evidence_note = "线上应供日均已日结，请办理厨房周核销。"
             if state in ("待库存核对", "采购与备料中") or previous in ("待库存核对", "采购与备料中"):
                 from tongjianyun.canteen_ops.weekly_service_stock import readiness
                 if suspended:
-                    doc.stock_route, stock_note = "全周已备齐", "已审核食谱全部停餐，无备料需求。"
+                    doc.stock_route, stock_note = "全周已备齐", "线上执行期间的食谱均已停餐，无备料需求。"
                 else:
                     doc.stock_route, stock_note = readiness(week, site, expected, days)
                 if state == "供餐执行中":
@@ -524,8 +527,8 @@ def validate_service(doc, method=None):
                     doc.evidence_note = f"请复查厨房周核销。{error}"
                 else:
                     doc.week_verified = 1
-                    doc.evidence_note = ("整周停供及厨房周核销依据已复核。" if suspended else
-                                         "应供日均已日结，厨房周核销依据已复核。")
+                    doc.evidence_note = ("线上停餐及厨房周核销依据已复核。" if suspended else
+                                         "线上应供日均已日结，厨房周核销依据已复核。")
     doc.archive_recheck = before.get("archive_recheck") if before else 0
     doc.archive_ready = 0
     doc.archive_requested_by = before.get("archive_requested_by") if before else None
@@ -617,9 +620,12 @@ def stock_shortages(name):
     week = c.linked(c.WEEK, match.name)
     days = frappe.get_all(c.DAY, filters={"company": site.company, "meal_week": week.name, "docstatus": ("<", 2)},
                           fields=["name", "meal_date", "docstatus"])
-    dates = effective_dates(week)
+    planned = effective_dates(week)
+    dates = online_dates(week, planned, service=doc)
     shortages = []
-    if not dates and confirmed_suspension_dates(week):
+    if planned and not dates:
+        status, note = "全周已备齐", "线上执行期间没有需备料的供餐日。"
+    elif not dates and confirmed_suspension_dates(week):
         status, note = "全周已备齐", "已审核食谱全部停餐，无备料需求。"
     else:
         status, note = readiness(week, site, dates, days, shortages=shortages, lock=False)
@@ -645,7 +651,8 @@ def pending_day(name):
     week = c.linked(c.WEEK, match.name)
     rows = c.locked_rows(c.DAY, {"company": site.company, "meal_week": week.name, "docstatus": ("<", 2)},
                          ["name", "meal_date", "docstatus"])
-    missing = effective_dates(week, lock=True) - {getdate(r.meal_date) for r in rows if r.docstatus == 1}
+    expected = online_dates(week, effective_dates(week, lock=True), service=doc, lock=True)
+    missing = expected - {getdate(r.meal_date) for r in rows if r.docstatus == 1}
     if missing:
         day = min(missing)
         draft = next((r.name for r in rows if getdate(r.meal_date) == day), None)
@@ -845,26 +852,65 @@ def _source_submit_states(doctype):
 def _week_for_stage(company, canteen, monday, *, lock=False):
     return frappe.db.get_value(
         SERVICE, active(company=company, canteen=canteen, week_start=monday),
-        ["name", "workflow_state", "evidence_note", "stock_route"], as_dict=True, for_update=lock,
+        ["name", "workflow_state", "service_mode", "week_start", "company", "canteen", "amended_from"],
+        as_dict=True, for_update=lock,
     )
 
 
-def _kitchen_stage_guidance(day, monday, parent):
-    state = parent.workflow_state if parent else "未建立"
-    if state in _source_submit_states(c.DAY):
+_STOCK_STAGES = {"待库存核对", "采购与备料中"}
+_IN_HOUSE = {"自主经营", "委托承包"}
+
+
+def _historical_day_notice(service, date, *, lock=False):
+    from tongjianyun.canteen_ops.week_execution_scope import execution_start
+
+    start = execution_start(service, lock=lock)
+    if getdate(date) < start:
+        return f"{date} 属于历史供餐日，本周从 {start} 开始线上执行。请在周总单核对当天的供餐记录。"
+
+
+def check_new_kitchen_date(week, date):
+    if not frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}):
+        return
+    canteen, monday = _menu_scope(week)
+    service = _week_for_stage(week.company, canteen, monday, lock=True)
+    if service and service.service_mode in _IN_HOUSE:
+        notice = _historical_day_notice(service, date, lock=True)
+        if notice:
+            frappe.throw(notice)
+
+
+def _indoor_daily_issue(doc, parent, *, lock=False):
+    """Check the service day itself. Its own controller verifies actuals, lots, dates and actors."""
+    from tongjianyun.meal_adjustments import _effective_meals_from_doc
+
+    date = getdate(doc.get("service_date") or doc.meal_date)
+    historical = _historical_day_notice(parent, date, lock=lock)
+    if historical:
+        return historical
+    if parent.workflow_state not in _STOCK_STAGES:
         return None
-    readable = bool(parent and frappe.has_permission(SERVICE, "read", doc=parent.name))
-    stock = state in ("待库存核对", "采购与备料中")
-    can_handle = bool(stock and readable and "膳食业务经办员" in c.roles()
-                      and frappe.has_permission(SERVICE, "write", doc=parent.name))
-    if stock:
-        instruction = "请在周总单点击「刷新办理依据」。" if can_handle else "请本园膳食业务经办员打开周总单，点击「刷新办理依据」。"
-        if readable and parent.stock_route == "待补料":
-            instruction += "若缺料日期已过，请与园方核对当日实际供餐、到货、验收和领用记录。"
-        if state == "待库存核对":
-            instruction += "全周已备齐时选「库存充足，开始供餐」，有缺口时选「按缺口采购备料」。"
-        else:
-            instruction += "首个供餐日备齐后选「确认备料，开始供餐」。"
+    monday = getdate(parent.week_start)
+    menu, _ = WeekMenus(parent.company, [monday], lock=lock).match(parent.canteen, monday)
+    if not menu or menu.docstatus != 1 or (doc.get("meal_week") and doc.meal_week != menu.name):
+        return "请先核对本食堂已审核的周食谱。"
+    week = frappe.get_doc(c.WEEK, menu.name, for_update=lock)
+    slot = doc.get("meal_type")
+    if not any(getdate(row.meal_date) == date and not row.service_suspended and (not slot or row.meal_type == slot)
+               for row in _effective_meals_from_doc(week, lock=lock)):
+        return f"请核对 {date} 对应餐次是否在生效周食谱中供餐。"
+    return None
+
+
+def _kitchen_stage_guidance(day, monday, parent, *, lock=False):
+    state = parent.workflow_state if parent else "未建立"
+    active = state in _source_submit_states(c.DAY)
+    if parent and parent.service_mode in _IN_HOUSE and (active or state in _STOCK_STAGES):
+        instruction = _indoor_daily_issue(day, parent, lock=lock)
+        if not instruction:
+            return None
+    elif active:
+        return None
     elif state == "已归档":
         instruction = "请园方负责人核对归档记录，确需更正时从周总单办理修订。"
     elif state == "未建立":
@@ -873,12 +919,11 @@ def _kitchen_stage_guidance(day, monday, parent):
         instruction = "请本周指定的编排人和审核人从「每周膳食任务」办理周食谱，再由膳食业务经办员核对库存。"
     else:
         instruction = "请本园膳食业务经办员打开周总单，按当前阶段办理。"
-    service = parent.name if readable else None
+    service = parent.name if parent and frappe.has_permission(SERVICE, "read", doc=parent.name) else None
     return {
         "message": f"{monday} 周总单 · {state}。{instruction}", "service": service,
         "state": state, "week_start": str(monday), "instruction": instruction,
-        "evidence": (parent.evidence_note or "") if readable else "",
-        "service_name": service, "can_handle": can_handle,
+        "evidence": "", "service_name": service, "can_handle": False,
         "menu_name": day.meal_week if frappe.has_permission(c.WEEK, "read", doc=day.meal_week) else None,
     }
 
@@ -918,12 +963,18 @@ def guard_source_submit(doc, method=None):
     for canteen, monday in sorted(routes):
         row = _week_for_stage(doc.company, canteen, monday, lock=True)
         if doc.doctype == c.DAY:
-            blocker = _kitchen_stage_guidance(doc, monday, row)
+            blocker = _kitchen_stage_guidance(doc, monday, row, lock=True)
             if blocker:
                 frappe.throw(escape_html(blocker["message"]))
             continue
         parent = row.workflow_state if row else None
         c.require(parent, f"请先建立 {monday} 的本周供餐总单。")
+        if (doc.doctype in (c.SAMPLE, c.COMPANION, ops.FEEDBACK, ops.HANDOVER)
+                and row.service_mode in _IN_HOUSE and parent in (_STOCK_STAGES | _source_submit_states(doc.doctype))):
+            issue = _indoor_daily_issue(doc, row, lock=True)
+            if issue:
+                frappe.throw(escape_html(issue))
+            continue
         c.require(parent in _source_submit_states(doc.doctype),
                   f"{monday} 周总单当前为「{parent}」，请先办理对应流程阶段。已归档业务请先办理修订。")
 

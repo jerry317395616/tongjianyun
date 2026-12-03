@@ -71,9 +71,13 @@ def get_effective_meals(week, lock=False):
 	chain must therefore use a locking current read on execution paths too.
 	Read-only reports keep their ordinary consistent snapshot without locks.
 	"""
+	return _effective_meals_from_doc(_week(week, lock=lock), lock=lock)
+
+
+def _effective_meals_from_doc(week, *, lock=False):
+	"""Resolve revisions for a loaded menu. Write callers lock the company and week first."""
 	from tongjianyun.meal_planning import _json
 
-	week = _week(week, lock=lock)
 	population = _json(week.population_snapshot)
 	procurement = _json(week.procurement_snapshot)
 	rows = {}

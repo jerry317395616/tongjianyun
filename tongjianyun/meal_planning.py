@@ -90,13 +90,22 @@ def _dates(doc):
 	return [start + timedelta(days=i) for i in range(5)]
 
 
+def online_start(week):
+	from tongjianyun.canteen_ops.week_execution_scope import execution_start_for_menu
+
+	return execution_start_for_menu(week)
+
+
 def _population(doc):
 	from tongjianyun.meal_population import get_population_snapshot
 
 	dates = _dates(doc)
+	start = online_start(doc)
+	previous = _json(doc.get("population_snapshot")).get("dates", {})
 	serving = set(doc.meal_service_dates()) if hasattr(doc, "meal_service_dates") else set(dates)
 	return {
-		str(day): (get_population_snapshot(doc.company, day, doc.academic_year, doc.academic_term)
+		str(day): previous.get(str(day), {"total": 0, "classes": [], "roster_hash": _digest([doc.company, str(day), "启用前"]),
+		                                  "basis": "线上启用前"}) if day < start else (get_population_snapshot(doc.company, day, doc.academic_year, doc.academic_term)
 		           if day in serving else {"total": 0, "classes": [], "roster_hash": _digest([doc.company, str(day), "停供"]),
 		                                   "basis": "学期供餐日历停供"})
 		for day in dates
@@ -225,6 +234,7 @@ def validate_week(doc):
 	actual = [(str(getdate(row.meal_date)), row.meal_type) for row in doc.meals]
 	if len(actual) != 25 or set(actual) != expected:
 		frappe.throw(_("一周必须包含五天、每天五个餐次，不能重复或遗漏。"))
+	execution_start = online_start(doc)
 	old_rows = {(str(getdate(r.meal_date)), r.meal_type): r for r in old.meals} if old else {}
 	counts_changed = False
 	for row in doc.meals:
@@ -250,7 +260,8 @@ def validate_week(doc):
 			or excluded != excluded.to_integral_value()
 			or excluded < 0
 			or (excluded >= cint(row.base_student_count)
-				    and not (row.get("service_suspended") and excluded == 0 and cint(row.base_student_count) == 0))
+				    and not ((row.get("service_suspended") or getdate(row.meal_date) < execution_start)
+				             and excluded == 0 and cint(row.base_student_count) == 0))
 		):
 			frappe.throw(_("停餐调整人数必须是非负整数，且小于在册人数。"))
 		if excluded and not str(row.adjustment_reason or "").strip():
@@ -443,9 +454,10 @@ def initialize_week(name):
 				source.check_permission("read")
 				count = cint(population[str(day)]["total"])
 				suspended = population[str(day)].get("basis") == "学期供餐日历停供"
-				if not count and not suspended:
+				offline = population[str(day)].get("basis") == "线上启用前"
+				if not count and not suspended and not offline:
 					frappe.throw(_("有效在册人数为0，不能生成供餐计划。"))
-				if suspended:
+				if suspended or offline:
 					source = frappe._dict(name=None, po_items=[])
 				plan = frappe.get_doc(_plan_values(doc, source, day, slot, count))
 				suffix = _digest([doc.name, str(day), slot])[:8].upper()
@@ -496,7 +508,8 @@ def refresh_population(name):
 			row.planned_headcount = (
 				0 if row.get("service_suspended") else cint(row.base_student_count) - cint(row.excluded_count)
 			)
-			if row.planned_headcount <= 0 and not row.get("service_suspended"):
+			if (row.planned_headcount <= 0 and not row.get("service_suspended")
+				and population[str(getdate(row.meal_date))].get("basis") != "线上启用前"):
 				frappe.throw(_("停餐调整人数已超过刷新后的在册人数。"))
 			plan = _bound_plan(doc, row)
 			if plan.docstatus:
@@ -603,6 +616,8 @@ def update_meal_dishes(week_name, meal_date, meal_type, boms):
 	_planner(doc)
 	if doc.docstatus or doc.material_request:
 		frappe.throw(_("请在草稿阶段调整菜品。"))
+	if getdate(meal_date) < online_start(doc):
+		frappe.throw(_("该日期在线上启用前，请到本周供餐总单核实历史供餐情况。"))
 	boms = json.loads(boms) if isinstance(boms, str) else boms
 	if not isinstance(boms, list) or not boms or len(boms) > 20 or len(set(boms)) != len(boms):
 		frappe.throw(_("请选择1到20个不重复的菜品配方。"))
@@ -613,7 +628,7 @@ def update_meal_dishes(week_name, meal_date, meal_type, boms):
 	if not row:
 		frappe.throw(_("未找到对应餐次。"))
 	plan = _bound_plan(doc, row)
-	target_warehouse = plan.po_items[0].warehouse
+	target_warehouse = plan.po_items[0].warehouse if plan.po_items else doc.kitchen_warehouse
 	items = []
 	for name in boms:
 		bom = frappe.get_doc("BOM", name)
@@ -694,15 +709,20 @@ def submit_week(doc):
 	if not doc.meals or not doc.stock_reviewed:
 		frappe.throw(_("请先完整编排25餐并核对采购需求与账面库存。"))
 	verify_purchase_weight_basis(doc)
+	execution_start = online_start(doc)
 	current = _population(doc)
 	snapshot = _json(doc.population_snapshot)
 	for day, population in current.items():
+		if getdate(day) < execution_start:
+			continue
 		if (
 			population["roster_hash"] != snapshot["dates"][day]["roster_hash"]
 			or population["total"] != snapshot["dates"][day]["total"]
 		):
 			frappe.throw(_("教育名册已变化，请先刷新人数并重新核对采购需求。"))
 	for row in doc.meals:
+		if getdate(row.meal_date) < execution_start:
+			continue
 		plan = _bound_plan(doc, row)
 		if row.get("service_suspended"):
 			if row.planned_headcount or plan.docstatus:
@@ -725,7 +745,7 @@ def submit_week(doc):
 	ensure_current_native_reservation_inputs(doc.company)
 	with _managed():
 		for row in doc.meals:
-			if row.get("service_suspended"):
+			if getdate(row.meal_date) < execution_start or row.get("service_suspended"):
 				continue
 			plan = _bound_plan(doc, row)
 			plan.set("mr_items", prepared["plans"].get(plan.name, []))

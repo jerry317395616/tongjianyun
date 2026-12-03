@@ -152,7 +152,7 @@ def calendar(week_name: str):
         ]
     return {
         "days": [str(day) for day in days], "slots": list(planning.SLOTS), "categories": list(CATEGORIES),
-        "initialized": bool(week.meals), "modified": str(week.modified),
+        "initialized": bool(week.meals), "modified": str(week.modified), "online_start": str(planning.online_start(week)),
         "meals": meals,
     }
 
@@ -203,7 +203,8 @@ def initialize(week_name: str, copy_previous: int = 0):
 def _initialize_week(week, serving, copy_previous=False):
     """Create the linked drafts in the caller's locked transaction."""
     population = planning._population(week)
-    if any(not cint(population[str(day)]["total"]) for day in serving):
+    start = planning.online_start(week)
+    if any(not cint(population[str(day)]["total"]) for day in serving if day >= start):
         frappe.throw("有供餐日的有效在园人数为 0，请先核对学期和教育名册。")
     sources = _copy_sources(week) if copy_previous else {}
     snapshot = {"dates": population, "recipe_hashes": {}}
@@ -213,7 +214,7 @@ def _initialize_week(week, serving, copy_previous=False):
             count = cint(population[str(day)]["total"])
             stopped = day not in serving
             for slot_index, slot in enumerate(planning.SLOTS, 1):
-                previous = None if stopped else sources.get((timedelta(days=index), slot))
+                previous = None if stopped or not count else sources.get((timedelta(days=index), slot))
                 source, omitted = _copy_menu(previous, week.company)
                 plan = frappe.get_doc(planning._plan_values(week, source, day, slot, count))
                 suffix = planning._digest([week.name, str(day), slot])[:8].upper()
@@ -377,6 +378,8 @@ def save_meal(week_name: str, meal_date: str, meal_type: str, modified: str, bom
             frappe.throw("本周计划已由其他操作更新，请刷新后继续。")
         day = _check_meal_slot(week, meal_date, meal_type)
         serving = scheduled_dates(week)
+        if day < planning.online_start(week):
+            frappe.throw("该餐在本周线上执行起始日之前，请在本周供餐总单核对历史情况。")
         if day not in serving and not stopped:
             frappe.throw("该日已按学期供餐日历停供。")
         if not week.meals:
@@ -448,6 +451,7 @@ def _dish_rows(week, plan, names):
 def validate_menu_for_submission(doc, method=None):
     if doc._action != "submit":
         return
+    start = planning.online_start(doc)
     for row in doc.meals:
-        if not row.service_suspended and not planning._bound_plan(doc, row).po_items:
+        if getdate(row.meal_date) >= start and not row.service_suspended and not planning._bound_plan(doc, row).po_items:
             frappe.throw(f"{row.meal_date} {row.meal_type}尚未编排，请选菜或确认整餐停供后再提交。")

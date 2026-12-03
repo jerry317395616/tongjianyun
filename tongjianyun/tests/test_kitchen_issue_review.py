@@ -243,3 +243,42 @@ class KitchenIssueReviewTests(unittest.TestCase):
         self.frappe.db.get_value.return_value = "2026-11-29"
         self.assertFalse(self.kitchen._is_advance_prep(self.day, self.entry, [issue]))
         self.assertEqual(self.kitchen._carry_available_from(self.entry, facts), date(2026, 11, 29))
+
+    def test_midweek_reconciliation_verifies_online_days_and_never_releases_on_read(self):
+        week = SimpleNamespace(name="W", week_start="2026-11-30", week_end="2026-12-04")
+        old = SimpleNamespace(name="MON", status="Submitted", custom_meal_date="2026-11-30",
+                              custom_meal_type="早餐", flags=SimpleNamespace(ignore_permissions=None))
+        dates = ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]
+        meals = [SimpleNamespace(production_plan=old.name if i == 0 else f"PP-{i}", meal_date=d,
+                                 meal_type="早餐", service_suspended=False) for i, d in enumerate(dates)]
+        days = {d: SimpleNamespace(name=d, meal_date=d, execution_snapshot="{}") for d in dates[2:]}
+        self.frappe.db = Mock()
+        self.frappe.db.sql.return_value = []
+        self.frappe.get_doc.side_effect = lambda dt, name, **kwargs: days[name]
+        self.frappe.get_all = Mock(side_effect=lambda *args, **kwargs: list(days))
+        self.kitchen._verified_day = Mock(side_effect=lambda day, lock: {"name": day.name})
+        self.kitchen._day_plans = Mock(return_value=[old])
+        self.kitchen._native_close = Mock()
+        self.kitchen.today = lambda: week.week_end
+        start = Mock(return_value=date(2026, 12, 2))
+        modules = {"tongjianyun.meal_adjustments": SimpleNamespace(get_effective_meals=lambda *a, **kw: meals),
+                   "tongjianyun.canteen_ops.week_execution_scope": SimpleNamespace(execution_start_for_menu=start)}
+        with patch.dict("sys.modules", modules):
+            with self.assertRaisesRegex(ValueError, "未关闭"):
+                self.kitchen._week_execution(week)
+            self.kitchen._native_close.assert_not_called()
+            # Explicit close uses locked source reads like the production entry point.
+            def locked_rows(query, *args, **kwargs):
+                return [SimpleNamespace(name=d) for d in days] if "FROM `tabMeal Kitchen Day` WHERE" in query else []
+            self.frappe.db.sql.side_effect = locked_rows
+            proof = self.kitchen._week_execution(week, lock=True, release_historical_plans=True)
+            self.assertEqual(proof["execution_start"], dates[2])
+            self.assertEqual([row["name"] for row in proof["days"]], dates[2:])
+            self.kitchen._native_close.assert_called_once_with(old)
+            self.assertIsNone(old.flags.ignore_permissions)
+            del days[dates[3]]
+            with self.assertRaisesRegex(ValueError, "厨房日结"):
+                self.kitchen._week_execution(week, lock=True, release_historical_plans=True)
+            start.return_value = date(2026, 11, 30)
+            with self.assertRaisesRegex(ValueError, "厨房日结"):
+                self.kitchen._week_execution(week)

@@ -61,6 +61,39 @@
 		return button;
 	}
 
+	async function offerOnlineStart(frm) {
+		const name = frm.doc.name;
+		const today = frappe.datetime.get_today();
+		if (frm.doc.week_start >= today || frappe.datetime.add_days(frm.doc.week_start, 6) < today) return;
+		const {message: scope} = await frappe.call({
+			method: "tongjianyun.canteen_ops.menu_workflow.menu_start_options", type: "GET", args: {week_name: name}
+		});
+		if (!scope || window.cur_frm !== frm || frm.doc.name !== name || frm.doc.docstatus || frm.is_dirty()) return;
+		const choose = () => {
+			const options = [];
+			for (let day = scope.week_start; day <= scope.latest_start; day = frappe.datetime.add_days(day, 1)) options.push(day);
+			const dialog = new frappe.ui.Dialog({
+				title: "本周从哪天开始线上执行？",
+				fields: [{fieldname: "start", fieldtype: "Select", label: "线上执行起始日", reqd: 1,
+					options: options.join("\n"), default: scope.suggested_start,
+					description: "食谱覆盖全周。起始日前的供餐情况在周总单核实，从所选日期开始办理采购、备料和日结。"}],
+				primary_action_label: "确认起始日",
+				async primary_action({start}) {
+					await frappe.call({method: "tongjianyun.canteen_ops.menu_workflow.confirm_menu_start",
+						args: {week_name: name, start_date: start}, freeze: true});
+					dialog.hide();
+					await frm.reload_doc();
+				}
+			});
+			dialog.show();
+		};
+		frm.add_custom_button("选择线上执行起始日", choose);
+		if (!frm.doc.meals?.length && frm.__askedOnlineStart !== name) {
+			frm.__askedOnlineStart = name;
+			choose();
+		}
+	}
+
     async function showHandoff(frm) {
         const {name, modified} = frm.doc;
         const {message:s} = await frappe.call({method:"tongjianyun.canteen_ops.menu_handoff.get_handoff", type:"GET", args:{name}});
@@ -345,6 +378,7 @@
 			frm.$intro_message?.addClass("tgy-basic-intro");
 			if (frm.is_new()) return;
 			if (!frm.doc.docstatus) showHandoff(frm);
+			if (!frm.doc.docstatus && editable(frm)) offerOnlineStart(frm);
 			if (editable(frm) && !(frm.doc.meals || []).length) {
 				actionButton(frm, "从上一周编排", "tongjianyun.meal_planning.initialize_week",
 					() => ({ name: frm.doc.name }), async () => { await frm.reload_doc(); });

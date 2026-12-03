@@ -1,0 +1,62 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Week Execution Scope",
+ "module": "Tongjianyun",
+ "engine": "InnoDB",
+ "autoname": "field:weekly_service",
+ "field_order": [
+  "weekly_service",
+  "start_date",
+  "confirmed_by",
+  "confirmed_at",
+  "history_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "weekly_service",
+   "label": "周总单",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "start_date",
+   "label": "线上执行起始日",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_by",
+   "label": "确认人",
+   "fieldtype": "Link",
+   "options": "User",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_at",
+   "label": "确认时间",
+   "fieldtype": "Datetime",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "history_json",
+   "label": "历史核实记录",
+   "fieldtype": "Long Text",
+   "reqd": 1,
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "track_changes": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

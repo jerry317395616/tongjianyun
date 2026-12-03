@@ -270,6 +270,8 @@ def _native_demands(week, *, for_update=False, scoped=False):
 		frappe.throw(_("The meal week end cannot precede its start."))
 	if not week.meals:
 		frappe.throw(_("The meal week has no meal plans."))
+	from tongjianyun.meal_planning import online_start
+	execution_start = online_start(week)
 	for meal in sorted(week.meals, key=lambda row: (_date(row.meal_date), row.idx)):
 		meal_date = _date(meal.meal_date)
 		if not start <= meal_date <= end:
@@ -278,6 +280,8 @@ def _native_demands(week, *, for_update=False, scoped=False):
 		if meal_key in seen_meals:
 			frappe.throw(_("A meal date and meal type cannot occur twice."))
 		seen_meals.add(meal_key)
+		if meal_date < execution_start:
+			continue
 		headcount = _decimal(meal.planned_headcount)
 		if meal.get("service_suspended") in (True, 1, "1"):
 			if headcount != ZERO or not str(meal.get("suspension_reason") or "").strip():
@@ -1160,6 +1164,18 @@ def create_material_request(week_name):
 		frozen = json.loads(week.get("procurement_snapshot") or "{}")
 	except (TypeError, ValueError):
 		frozen = {}
+	# A start date can be confirmed after approval. Compare the original signed
+	# quantities of the in-scope meals, keeping all prior request sources intact.
+	from tongjianyun.meal_planning import online_start
+	start = online_start(week)
+	if start > _date(week.week_start) and frozen.get("rows") and frozen.get("bom_sources") is not None:
+		keys = ("version", "company", "week_start", "week_end", "rows", "bom_sources")
+		if frozen.get("basis_hash") != _hash({key: frozen.get(key) for key in keys}):
+			frappe.throw(_("周食谱冻结原料依据校验失败，请先复核原始记录。"))
+		earlier = {meal.production_plan for meal in week.meals if _date(meal.meal_date) < start}
+		frozen = {**frozen, "rows": [r for r in frozen["rows"] if r["production_plan"] not in earlier],
+		          "bom_sources": [r for r in frozen["bom_sources"] if r["production_plan"] not in earlier]}
+		frozen["basis_hash"] = _hash({key: frozen.get(key) for key in keys})
 	if frozen.get("basis_hash") != snapshot["basis_hash"] and not _same_procurement_business_basis(
 		frozen, snapshot
 	):

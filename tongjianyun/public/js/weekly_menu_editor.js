@@ -149,7 +149,7 @@
 		const meals = new Map(data.meals.map((meal) => [`${meal.date}:${meal.slot}`, meal]));
 		return data.days.flatMap((day, dayIndex) => data.slots.map((slot) => {
 			const meal = meals.get(`${day}:${slot}`);
-			const state = meal?.stopped ? "stopped" : meal?.menu ? "scheduled" : "pending";
+			const state = day < data.online_start ? "history" : meal?.stopped ? "stopped" : meal?.menu ? "scheduled" : "pending";
 			return { day, dayIndex, slot, meal, state };
 		}));
 	}
@@ -170,10 +170,10 @@
 		const { days, slots, initialized } = data;
 		const canEdit = editable(frm);
 		const entries = weekEntries(data);
-		const total = entries.length;
+		const total = entries.filter(({state}) => state !== "history").length;
 		const stopped = entries.filter(({state}) => state === "stopped").length;
 		const scheduled = entries.filter(({state}) => state === "scheduled").length;
-		const pending = total - scheduled - stopped;
+		const pending = entries.filter(({state}) => state === "pending").length;
 		const today = frappe.datetime?.get_today?.();
 		const name = frm.doc.name;
 		const cells = [];
@@ -220,11 +220,11 @@
 			for (const [dayIndex, day] of days.entries()) {
 				const index = dayIndex * slots.length + slotIndex;
 				const { meal, state } = entries[index];
-				const label = meal?.stopped ? "整餐停供" : meal?.menu || "未编排";
+				const label = state === "history" ? (meal?.menu || "线上启用前") : meal?.stopped ? "整餐停供" : meal?.menu || "未编排";
 				const $cell = $("<td>").appendTo($row);
 				const cellClass = `tgy-meal-cell tgy-${state}`;
 				let $card;
-				if (canEdit) {
+				if (canEdit && state !== "history") {
 					$card = $("<button>", { type: "button", class: cellClass, "aria-label": `${day} ${slot} ${label}`,
 						"aria-haspopup": "dialog" }).on("click", () => openMeal(frm, data, index)).appendTo($cell);
 				} else {
@@ -243,6 +243,7 @@
 				} else {
 					const text = state === "pending" && canEdit ? "+ 添加菜品" : label;
 					$("<span>", { class: "tgy-meal-name" }).text(text).appendTo($card);
+					if (state === "history" && meal?.menu) $("<span>", { class: "tgy-meal-note" }).text("线上启用前").appendTo($card);
 					if (meal?.stopped && meal.reason) $("<span>", { class: "tgy-meal-note" }).text(meal.reason).appendTo($card);
 				}
 			}
@@ -306,7 +307,7 @@
 
 		function render(data) {
 			$body.empty();
-			const entries = weekEntries(data);
+			const entries = weekEntries(data).filter(({state}) => state !== "history");
 			const pending = entries.filter(({state}) => state === "pending").length;
 			const $progress = $("<div>", { class: "tgy-review-progress" }).appendTo($body);
 			$("<span>").text("已处理餐次（含停餐）").appendTo($progress);

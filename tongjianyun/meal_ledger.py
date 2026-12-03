@@ -173,8 +173,14 @@ def _week_proof(week):
     if len(actual) != len(days) or not actual <= dates:
         return None
     if actual != dates:
-        from tongjianyun.canteen_ops.service_calendar import effective_dates
-        if not {str(day) for day in effective_dates(week)} <= actual:
+        from tongjianyun.canteen_ops.service_calendar import effective_dates, online_dates
+        expected = effective_dates(week)
+        if proof.get("execution_start"):
+            from tongjianyun.canteen_ops.week_execution_scope import execution_start_for_menu
+            if str(execution_start_for_menu(week)) != proof["execution_start"]:
+                return None
+            expected = online_dates(week, expected)
+        if not {str(day) for day in expected} <= actual:
             return None
     return proof
 

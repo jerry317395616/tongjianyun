@@ -423,6 +423,9 @@ def get_kitchen_day(week_name, meal_date, kitchen_warehouse=None):
 		}
 	)
 	doc.check_permission("create")
+	from tongjianyun.canteen_ops.service_flow import check_new_kitchen_date
+
+	check_new_kitchen_date(week, meal_date)
 	meals, items = _effective_day(week, meal_date, lock=True, kitchen_day=doc)
 	if all(row.service_suspended for row in meals):
 		_fail("该日已全部停供，无需建立厨房日结。")
@@ -683,9 +686,13 @@ def _check_execution_order(day, advance_prep=False):
 
 
 def _assert_actual_kitchen_stock(day, facts):
+	# Only stock used or carried by this day can block its operations.
+	codes = sorted(facts["totals"])
+	if not codes:
+		return
 	rows = frappe.db.sql(
-		"SELECT item_code,actual_qty FROM `tabBin` WHERE warehouse=%s ORDER BY item_code FOR UPDATE",
-		(day.kitchen_warehouse,),
+		"SELECT item_code,actual_qty FROM `tabBin` WHERE warehouse=%s AND item_code IN %s ORDER BY item_code FOR UPDATE",
+		(day.kitchen_warehouse, tuple(codes)),
 		as_dict=True,
 	)
 	actual = {row.item_code: _decimal(row.actual_qty) for row in rows}
@@ -698,15 +705,20 @@ def _assert_actual_kitchen_stock(day, facts):
 		FROM `tabMeal Kitchen Day` d JOIN `tabStock Entry` s ON s.custom_meal_kitchen_day=d.name
 		JOIN `tabStock Entry Detail` i ON i.parent=s.name
 		WHERE d.company=%s AND d.kitchen_warehouse=%s AND d.docstatus=0 AND d.name<>%s
-		  AND s.docstatus=1 GROUP BY i.item_code FOR UPDATE""",
-		(day.company, day.kitchen_warehouse, day.name), as_dict=True,
+		  AND s.docstatus=1 AND i.item_code IN %s GROUP BY i.item_code FOR UPDATE""",
+		(day.company, day.kitchen_warehouse, day.name, tuple(codes)), as_dict=True,
 	)
 	for row in others:
 		expected[row.item_code] = expected.get(row.item_code, ZERO) + _decimal(row.qty)
-	if any(
-		not _same(actual.get(code, ZERO), expected.get(code, ZERO)) for code in set(actual) | set(expected)
-	):
-		_fail("厨房实际库存与可追溯领用余额不一致，请先核对真实库存更正。")
+	for code in codes:
+		on_hand, traced = actual.get(code, ZERO), expected.get(code, ZERO)
+		if not _same(on_hand, traced):
+			from html import escape
+			item = frappe.db.get_value("Item", code, ["item_name", "stock_uom"], as_dict=True) or {}
+			label = escape(item.get("item_name") or code)
+			unit = escape(item.get("stock_uom") or "")
+			_fail(f"{label} 的厨房账面库存为 {_text(on_hand)} {unit}，已登记的领用结余为 {_text(traced)} {unit}。"
+			      "请核对该食材的领用、耗用、退料或损耗记录后再日结。")
 
 
 def _assert_global_source_balance(day, candidate):
@@ -1566,7 +1578,7 @@ def _stock_business_signature(doc):
 	return {"headers": headers, "items": sorted(items, key=lambda row: row["name"])}
 
 
-def _day_plans(week, meal_date=None, lock=False):
+def _day_plans(week, meal_date=None, lock=False, *, historical_plans=()):
 	rows = (
 		frappe.db.sql(
 			"SELECT name,company,docstatus,status,custom_meal_date,custom_meal_type FROM `tabProduction Plan` "
@@ -1595,6 +1607,11 @@ def _day_plans(week, meal_date=None, lock=False):
 			continue
 		if row.docstatus == 0:
 			plan = frappe.get_doc("Production Plan", row.name, for_update=lock)
+			if (row.name, _date(row.custom_meal_date), row.custom_meal_type) in historical_plans:
+				_no_work_orders(plan, lock=lock)
+				if frappe.db.exists("Material Request Item", {"production_plan": plan.name, "docstatus": ("<", 2)}):
+					_fail("历史餐次草稿关联了采购申请，请先核对原单。")
+				continue
 			if _is_suspended_draft(week, plan, lock=lock):
 				continue
 			_fail("本周仍有未审核的餐次或替换生产计划。")
@@ -1888,11 +1905,21 @@ def _verified_day(day, lock=False):
 	return {"name": day.name, "meal_date": proof["meal_date"], "ledger_hash": proof["ledger_hash"]}
 
 
-def _week_execution(week, lock=False):
+def _week_execution(week, lock=False, *, release_historical_plans=False):
+	from tongjianyun.canteen_ops.week_execution_scope import execution_start_for_menu
 	from tongjianyun.meal_adjustments import get_effective_meals
 
-	expected = {_date(row.meal_date) for row in get_effective_meals(week, lock=lock) if not row.service_suspended}
-	if max(expected, default=_date(week.week_start)) > _date(today()):
+	start = execution_start_for_menu(week, lock=lock)
+	meals = get_effective_meals(week, lock=lock)
+	expected = {_date(row.meal_date) for row in meals if not row.service_suspended and _date(row.meal_date) >= start}
+	calendar = expected
+	if not calendar:
+		from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates
+
+		calendar = confirmed_suspension_dates(week, lock=lock)
+		if not calendar:
+			_fail("请先核对线上执行期间各餐次的停餐依据。")
+	if max(calendar) > _date(today()):
 		_fail("未来食谱周不能提前完成厨房周结。")
 	if frappe.db.sql(
 		"SELECT s.name FROM `tabStock Entry` s JOIN `tabMeal Kitchen Day` d "
@@ -1925,12 +1952,29 @@ def _week_execution(week, lock=False):
 		or any(not _date(week.week_start) <= day <= _date(week.week_end) for day in actual)):
 		_fail("本周每个实际供餐日必须有一条已审核的厨房日结。")
 	proofs = [_verified_day(day, lock=lock) for day in sorted(days, key=lambda day: _date(day.meal_date))]
-	plans = _day_plans(week, lock=lock)
-	if any(plan.status not in ("Closed", "Completed") for plan in plans):
-		_fail("本周仍有未关闭的原餐次或调整替换生产计划。")
+	# A confirmed mid-week start leaves earlier native menu plans without an online day to close them.
+	# Release only the exact effective historical plans, inside the manager's reconciliation transaction.
+	historical = {(row.production_plan, _date(row.meal_date), row.meal_type) for row in meals
+		if row.production_plan and _date(row.meal_date) < start}
+	plans = _day_plans(week, lock=lock, historical_plans=historical)
+	for plan in plans:
+		is_historical = (plan.name, _date(plan.custom_meal_date), plan.custom_meal_type) in historical
+		if plan.status in ("Closed", "Completed"):
+			if is_historical:
+				_no_work_orders(plan, lock=lock)
+			continue
+		if not release_historical_plans or not is_historical:
+			_fail("本周仍有未关闭的原餐次或调整替换生产计划。")
+		previous = plan.flags.ignore_permissions
+		try:
+			plan.flags.ignore_permissions = True
+			_native_close(plan)
+		finally:
+			plan.flags.ignore_permissions = previous
 	last_day = max(days, key=lambda day: _date(day.meal_date), default=None)
 	return {
 		"week_name": week.name,
+		**({"execution_start": str(start)} if start > _date(week.week_start) else {}),
 		"days": proofs,
 		"closed_plans": sorted(plan.name for plan in plans),
 		"carry_out_sources": _json(last_day.execution_snapshot).get("carry_out_sources", []) if last_day else [],
@@ -1952,8 +1996,9 @@ def reconcile_kitchen_week(week_name):
 	week = _week(week_name, lock=True)
 	if week.get("kitchen_reconciled"):
 		return verify_week_kitchen_reconciled(week)
-	proof = _week_execution(week, lock=True)
-	proof["procurement"] = _procurement_proof(week)
+	procurement = _procurement_proof(week)
+	proof = _week_execution(week, lock=True, release_historical_plans=True)
+	proof["procurement"] = procurement
 	proof["basis_hash"] = _hash(proof)
 	week.db_set(
 		{

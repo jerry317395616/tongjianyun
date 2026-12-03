@@ -1,4 +1,6 @@
 """Apply the weekly native transitions in the transaction that changes the source menu."""
+from datetime import timedelta
+
 import frappe
 from frappe.utils import getdate
 
@@ -68,6 +70,64 @@ def open_menu(task=None, service=None):
                            "week_start": monday, "raw_material_warehouse": site.raw_warehouse,
                            "kitchen_warehouse": site.kitchen_warehouse}).insert().name
 
+
+
+def _start_context(menu):
+    from tongjianyun.canteen_ops.week_execution_scope import service_for_menu
+    if not enabled():
+        return None, None
+    service = service_for_menu(menu)
+    if service:
+        if not frappe.has_permission(SERVICE, "read", doc=service.name):
+            return None, None
+        return service.name, None
+    if "膳食业务经办员" not in c.roles() or not frappe.has_permission(SERVICE, "create"):
+        return None, None
+    try:
+        canteen, monday = _menu_scope(menu)
+    except frappe.ValidationError:
+        frappe.clear_last_message()
+        return None, None
+    terms = frappe.get_list(c.TERM, filters={"company": menu.company, "canteen": canteen, "docstatus": 1,
+                            "from_date": ("<=", monday + timedelta(days=6)), "to_date": (">=", monday)},
+                            pluck="name", limit=2)
+    return None, (canteen, terms[0]) if len(terms) == 1 else None
+
+
+@frappe.whitelist(methods=["GET"])
+def menu_start_options(week_name):
+    from tongjianyun.canteen_ops.week_execution_scope import get_scope
+    menu = c.linked(c.WEEK, week_name)
+    monday = getdate(menu.week_start)
+    today = getdate()
+    if menu.docstatus or not monday < today <= monday + timedelta(days=6):
+        return None
+    service, term = _start_context(menu)
+    if service:
+        if frappe.db.get_value(SERVICE, service, "service_mode") == "园外供餐":
+            return None
+        scope = get_scope(service)
+        if scope["confirmed"] or not scope["can_edit"]:
+            return None
+        return {k: scope[k] for k in ("week_start", "suggested_start", "latest_start")}
+    if term:
+        if site_for_user(term[0]).service_mode == "园外供餐":
+            return None
+        latest = min(today, monday + timedelta(days=4))
+        return dict(week_start=str(monday), suggested_start=str(latest), latest_start=str(latest))
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_menu_start(week_name, start_date):
+    from tongjianyun.canteen_ops.week_execution_scope import confirm_start
+    menu = c.linked(c.WEEK, week_name, "write")
+    c.require(menu.docstatus == 0, "请从周总单确认已审核食谱的执行起始日。")
+    c.lock_company(menu.company)
+    service, term = _start_context(menu)
+    c.permission(service or term, "请有周总单办理权限的经办员确认起始日。")
+    if not service:
+        service = prepare_week(term[0], menu.week_start, term[1])
+    return confirm_start(service, start_date)
 
 def sync(week, action):
     if not enabled():

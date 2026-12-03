@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 
 import frappe
 from frappe import _
-from frappe.utils import now_datetime
+from frappe.utils import getdate, now_datetime
 
 
 def _number(value):
@@ -62,7 +62,7 @@ def confirm_requirement_weight_basis(week_name, basis="采购毛重"):
 def verify_purchase_weight_basis(week, material_requests=None):
 	"""Validate a controlled gross-weight acknowledgement and native demand sources."""
 	from tongjianyun.meal_adjustments import get_effective_meals
-	from tongjianyun.meal_planning import _digest, _json, _recipe_signature
+	from tongjianyun.meal_planning import _digest, _json, _recipe_signature, online_start
 	from tongjianyun.meal_procurement import stored_plan_quantity
 
 	if isinstance(week, str):
@@ -83,8 +83,14 @@ def verify_purchase_weight_basis(week, material_requests=None):
 	baseline = _json(week.population_snapshot).get("recipe_hashes", {})
 	if proof.get("baseline_recipe_hashes") != baseline:
 		frappe.throw(_("配方基线已变化，请重新核对采购计量口径。"))
+	requests = [frappe.get_doc("Material Request", req) if isinstance(req, str) else req
+	            for req in material_requests or ()]
+	requested_plans = {line.production_plan for request in requests for line in request.items}
+	start = online_start(week)
 	for meal in get_effective_meals(week):
 		if meal.get("service_suspended") or not meal.planned_headcount:
+			continue
+		if getdate(meal.meal_date) < start and meal.production_plan not in requested_plans:
 			continue
 		plan = frappe.get_doc("Production Plan", meal.production_plan)
 		if _recipe_signature(plan) != meal.get("recipe_hash"):
@@ -92,8 +98,7 @@ def verify_purchase_weight_basis(week, material_requests=None):
 	# Compare the source plan's frozen gross requirement, not purchase quantity:
 	# purchase quantity legitimately excludes existing stock and committed supply.
 	validated_plans = set()
-	for request in material_requests or []:
-		request = frappe.get_doc("Material Request", request) if isinstance(request, str) else request
+	for request in requests:
 		if request.company != week.company:
 			frappe.throw(_("采购申请所属园所与计量确认不一致。"))
 		for line in request.items:

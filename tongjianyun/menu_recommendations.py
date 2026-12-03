@@ -179,6 +179,9 @@ def _calendar(company, week):
 
 def _trial(company, age, config, week, overrides):
     days, serving, current, cautions, known_site = _calendar(company, week)
+    if week:
+        start = str(editor.planning.online_start(week))
+        days = [day for day in days if day >= start]
     catalog_access = all(frappe.has_permission(dt, "read") for dt in ("BOM", "Item"))
     pool = _pool(company, age) if catalog_access else []
     choices = frappe.parse_json(overrides) if overrides else {}

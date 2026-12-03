@@ -44,21 +44,32 @@ def effective_dates(week, lock=False):
 
 
 def confirmed_suspension_dates(week, lock=False):
+    from tongjianyun.canteen_ops.week_execution_scope import execution_start_for_menu
     from tongjianyun.meal_adjustments import get_effective_meals
     from tongjianyun.meal_planning import SLOTS
 
     if not week or week.docstatus != 1:
         return set()
-    dates = scheduled_dates(week)
-    meals = get_effective_meals(week, lock=lock)
+    start = execution_start_for_menu(week, lock=lock)
+    dates = {day for day in scheduled_dates(week) if day >= start}
+    meals = [row for row in get_effective_meals(week, lock=lock) if getdate(row.meal_date) >= start]
     if not dates or any(not row.service_suspended for row in meals):
         return set()
     stopped = {(getdate(row.meal_date), row.meal_type) for row in meals if (row.suspension_reason or "").strip()}
     return dates if all((day, slot) in stopped for day in dates for slot in SLOTS) else set()
 
 
+def online_dates(week, dates, *, service=None, lock=False):
+    from tongjianyun.canteen_ops.week_execution_scope import execution_start, execution_start_for_menu
+
+    start = execution_start(service, lock=lock) if service is not None else execution_start_for_menu(week, lock=lock)
+    return {date for date in dates if date >= start}
+
+
 def task_dates(week, planned):
-    return set(planned) & effective_dates(week) if week and week.docstatus == 1 else set(planned)
+    if not week or week.docstatus != 1:
+        return set(planned)
+    return online_dates(week, set(planned) & effective_dates(week))
 
 
 class CalendarWeek:

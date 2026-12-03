@@ -52,9 +52,14 @@ def lock_claim_scope(company):
 def _frozen_rows(week):
 	snapshot = _json(week.get("procurement_snapshot"))
 	if not snapshot.get("rows"):
-		if any(not row.get("service_suspended") for row in week.meals):
+		active = [row for row in week.meals if not row.get("service_suspended")]
+		if not active:
+			return [], 2
+		from tongjianyun.meal_planning import online_start
+
+		start = online_start(week)
+		if snapshot.get("rows") != [] or any(_date(row.meal_date) >= start for row in active):
 			_fail("已审核周缺少冻结原料依据，不能释放或重新分配库存。")
-		return [], 2
 	keys = ("version", "company", "week_start", "week_end", "rows", "bom_sources")
 	if snapshot.get("version") not in (1, 2) or snapshot.get("basis_hash") != _hash(
 		{key: snapshot.get(key) for key in keys}
