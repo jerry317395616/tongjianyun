@@ -227,6 +227,12 @@ def _can_verify_kitchen_source(day, week, meal_date):
 		return False
 	if week.docstatus != 1 or not {"Stock User", "Stock Manager", "膳食业务经办员"}.intersection(frappe.get_roles()):
 		return False
+	if day.docstatus == 1:
+		# Replaying a signed close supplies the next day's opening stock. It only reads the day.
+		return bool(day.name and day.execution_snapshot and day.approved_at and day.approved_by
+			and day.approved_by != day.owner and day.has_permission("read"))
+	if day.docstatus != 0:
+		return False
 	return day.has_permission("create" if not day.name or day.is_new() else "write")
 
 
