@@ -389,7 +389,7 @@ def list_smart_records(limit=20):
 	_require_login()
 	limit = max(1, min(int(limit or 20), 50))
 	roles = set(frappe.get_roles())
-	filters = {} if {"System Manager", "I-ONE Manager", "I-ONE AI Operator"}.intersection(roles) else {
+	filters = {} if "System Manager" in roles else {
 		"submitted_by": frappe.session.user
 	}
 	rows = frappe.get_all(

@@ -4,7 +4,7 @@ import frappe
 from frappe.utils import cint, now_datetime
 
 from tongjianyun.ai import call_openai_compatible
-from tongjianyun.permissions import _is_operator
+from tongjianyun.permissions import _is_manager
 
 MAX_QUESTION_CHARS = 12000
 MAX_REPLY_CHARS = 100000
@@ -28,7 +28,7 @@ def _clean_text(value, maximum, field_label):
 
 def _assert_owned(doc):
 	user = frappe.session.user
-	if _is_operator(user):
+	if _is_manager(user):
 		return
 	owner_user = getattr(doc, "user", None) or doc.owner
 	if owner_user != user and doc.owner != user:
@@ -294,7 +294,7 @@ def list_expert_conversations(limit=30):
 	_require_login()
 	limit = max(1, min(cint(limit or 30), 100))
 	filters = {}
-	if not _is_operator(frappe.session.user):
+	if not _is_manager(frappe.session.user):
 		filters["user"] = frappe.session.user
 	rows = frappe.get_all(
 		CONVERSATION_DOCTYPE,
@@ -347,7 +347,7 @@ def get_expert_service_access():
 	_require_login()
 	return {
 		"provider": "I-ONE 模型服务",
-		"canManage": bool(_is_operator(frappe.session.user)),
+		"canManage": bool(_is_manager(frappe.session.user)),
 		"loggedIn": True,
 		"requiresLogin": False,
 		"requiresMobileVerification": False,

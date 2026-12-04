@@ -5807,10 +5807,8 @@ I-ONE Achievement,I-ONE 成就
 I-ONE Agent Knowledge Base,I-ONE 代理知识库
 I-ONE Agent Role,I-ONE 代理角色
 I-ONE Agent Tool,I-ONE 代理工具
-I-ONE AI Operator,I-ONE AI 操作员
 I-ONE AI Task Step,I-ONE AI 任务步骤
 I-ONE Approval Request,I-ONE 审批请求
-I-ONE Auditor,I-ONE 审计员
 I-ONE Channel,I-ONE 渠道
 I-ONE Evaluation,I-ONE 评估
 I-ONE Evidence,I-ONE 证据
@@ -5819,7 +5817,6 @@ I-ONE Expert Conversation,I-ONE 专家对话
 I-ONE Expert Message,I-ONE 专家消息
 I-ONE Flow Execution Policy,I-ONE 流程执行策略
 I-ONE Growth Plan,I-ONE 增长计划
-I-ONE Manager,I-ONE 经理
 I-ONE Onboarding Answer,I-ONE 入职答案
 I-ONE Onboarding Flow,I-ONE 入职流程
 I-ONE Onboarding Option,I-ONE 入职选项
@@ -5830,7 +5827,6 @@ I-ONE Publish Job,I-ONE 发布作业
 I-ONE Record Action,I-ONE 记录操作
 I-ONE Settings,I-ONE 设置
 I-ONE Smart Record,I-ONE 智能记录
-I-ONE User,I-ONE 用户
 icon,图标
 Icon Image,图标图片
 Icon is not correctly configured please check the workspace sidebar to it,图标配置不正确，请检查工作区侧边栏
@@ -19917,7 +19913,6 @@ HR Manager,人力资源管理员
 HR User,人力资源用户
 I-ONE Agent Manager,I-ONE 智能体管理员
 I-ONE Agent User,I-ONE 智能体用户
-I-ONE AI Employee,I-ONE AI 员工
 Item Manager,物料管理员
 Manufacturing Manager,制造管理员
 Manufacturing User,制造用户

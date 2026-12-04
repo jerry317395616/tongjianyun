@@ -22,17 +22,11 @@ after_request = [
 	"tongjianyun.web_injection.inject_crm_i18n",
 ]
 
-before_install = "tongjianyun.setup.install.before_install"
-
 after_install = "tongjianyun.setup.install.after_install"
 
 after_migrate = "tongjianyun.setup.install.after_migrate"
 
 after_app_install = "tongjianyun.setup.install.after_app_install"
-
-fixtures = [
-	{"dt": "Role", "filters": [["role_name", "like", "I-ONE %"]]},
-]
 
 permission_query_conditions = {'I-ONE Smart Record': 'tongjianyun.permissions.owner_query', 'I-ONE AI Task': 'tongjianyun.permissions.owner_query', 'I-ONE AI Run Log': 'tongjianyun.permissions.owner_query', 'I-ONE Approval Request': 'tongjianyun.permissions.approval_query', 'I-ONE Growth Plan': 'tongjianyun.permissions.owner_user_query', 'I-ONE Evidence': 'tongjianyun.permissions.owner_query', 'I-ONE Experience': 'tongjianyun.permissions.experience_query', 'I-ONE Publish Job': 'tongjianyun.permissions.owner_query', 'I-ONE Evaluation': 'tongjianyun.permissions.owner_query', 'I-ONE Achievement': 'tongjianyun.permissions.achievement_query', 'I-ONE Expert Conversation': 'tongjianyun.permissions.owner_user_query', 'I-ONE Expert Message': 'tongjianyun.permissions.owner_query', 'I-ONE Onboarding Record': 'tongjianyun.permissions.user_query', 'Student': 'tongjianyun.education_teacher_privacy.query_condition', 'Student Group': 'tongjianyun.education_teacher_privacy.query_condition', 'Student Attendance': 'tongjianyun.education_teacher_privacy.query_condition', 'Student Leave Application': 'tongjianyun.education_teacher_privacy.query_condition'}
 

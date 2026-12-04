@@ -46,8 +46,6 @@
  "naming_rule": "Expression",
  "owner": "Administrator",
  "permissions": [
-  {"role": "I-ONE AI Operator", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1},
-  {"role": "I-ONE Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1, "export": 1},
   {"role": "Sales User", "read": 1, "write": 1, "create": 1},
   {"role": "Sales Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1, "export": 1},
   {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1, "export": 1}

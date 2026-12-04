@@ -19,7 +19,7 @@ def _require_login():
 _CODEX_PROJECT_ISSUER = "child.myyr.top"
 _CODEX_PROJECT_AUDIENCE = "codex-project.myyr.top"
 _CODEX_PROJECT_WS_URL = "wss://codex-project.myyr.top"
-_CODEX_PROJECT_ROLES = {"Administrator", "System Manager", "I-ONE Agent Manager", "I-ONE Manager"}
+_CODEX_PROJECT_ROLES = {"Administrator", "System Manager", "I-ONE Agent Manager"}
 
 
 def _base64url(value):
@@ -93,11 +93,7 @@ def _app_category(app_name):
 
 @frappe.whitelist()
 def has_app_permission():
-	return frappe.session.user != "Guest" and bool(
-		{"System Manager", "I-ONE User", "I-ONE Manager", "I-ONE AI Operator"}.intersection(
-			frappe.get_roles()
-		)
-	)
+	return frappe.session.user != "Guest" and "System Manager" in frappe.get_roles()
 
 
 @frappe.whitelist()
@@ -202,7 +198,7 @@ def _can_view_finance():
 		return False
 	roles = set(frappe.get_roles())
 	return frappe.has_permission("GL Entry", "read") or bool(
-		{"System Manager", "Accounts User", "Accounts Manager", "I-ONE Manager"}.intersection(roles)
+		{"System Manager", "Accounts User", "Accounts Manager"}.intersection(roles)
 	)
 
 

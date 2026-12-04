@@ -353,7 +353,7 @@ def decide_approval(approval_name, decision, note=None):
 	approval = frappe.get_doc("I-ONE Approval Request", approval_name)
 	if approval.status != "待审批":
 		frappe.throw("该审批已经处理")
-	if frappe.session.user not in {approval.approver, "Administrator"} and "I-ONE Manager" not in frappe.get_roles():
+	if frappe.session.user not in {approval.approver, "Administrator"}:
 		frappe.throw("您没有权限处理该审批", frappe.PermissionError)
 
 	if decision not in {"批准", "拒绝"}:

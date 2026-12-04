@@ -1,29 +1,5 @@
 import frappe
 
-ROLES = (
-	("I-ONE User", 1),
-	("I-ONE Manager", 1),
-	("I-ONE AI Operator", 1),
-	("I-ONE Auditor", 1),
-	("I-ONE AI Employee", 1),
-)
-
-
-def ensure_roles():
-	for role_name, desk_access in ROLES:
-		if frappe.db.exists("Role", role_name):
-			if frappe.db.get_value("Role", role_name, "desk_access") != desk_access:
-				frappe.db.set_value("Role", role_name, "desk_access", desk_access, update_modified=False)
-			continue
-		frappe.get_doc(
-			{
-				"doctype": "Role",
-				"role_name": role_name,
-				"desk_access": desk_access,
-				"is_custom": 0,
-			}
-		).insert(ignore_permissions=True)
-
 
 def ensure_default_agent():
 	if not frappe.db.exists("DocType", "I-ONE Agent"):
@@ -57,13 +33,8 @@ def ensure_default_onboarding_flow():
 	frappe.get_doc(get_default_onboarding_flow_data()).insert(ignore_permissions=True)
 
 
-def before_install():
-	ensure_roles()
-
-
 def after_install():
 	set_chinese_locale_defaults()
-	ensure_roles()
 	ensure_default_agent()
 	ensure_default_onboarding_flow()
 	ensure_flow_tools()
@@ -77,7 +48,6 @@ def after_install():
 
 
 def after_migrate():
-	ensure_roles()
 	migrate_agent_fields()
 	ensure_default_agent()
 	ensure_default_onboarding_flow()

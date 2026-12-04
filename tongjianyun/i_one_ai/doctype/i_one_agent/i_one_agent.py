@@ -6,7 +6,7 @@ from frappe.model.document import Document
 from frappe.utils import cint, now_datetime
 
 ACTIVE_STATUSES = {"试用", "在职"}
-PUBLISHER_ROLES = {"System Manager", "I-ONE Manager"}
+PUBLISHER_ROLES = {"System Manager"}
 PROTECTED_ROLES = {"Administrator", "System Manager"}
 
 
@@ -96,18 +96,13 @@ class IONEAgent(Document):
 		user.first_name = self.agent_name
 		user.enabled = int(self.status in ACTIVE_STATUSES)
 		user.user_type = "System User"
-		managed_roles = {"I-ONE AI Employee"}
-		managed_roles.update(row.role for row in self.roles if row.role)
-		user.set("roles", [{"role": role} for role in sorted(managed_roles)])
+		managed_roles = sorted({row.role for row in self.roles if row.role})
+		user.set("roles", [{"role": role} for role in managed_roles])
 		user.save(ignore_permissions=True)
-		frappe.db.delete(
-			"Has Role",
-			{
-				"parent": user.name,
-				"parenttype": "User",
-				"role": ["not in", sorted(managed_roles)],
-			},
-		)
+		filters = {"parent": user.name, "parenttype": "User"}
+		if managed_roles:
+			filters["role"] = ["not in", managed_roles]
+		frappe.db.delete("Has Role", filters)
 		frappe.db.set_value("User", user.name, "user_type", "System User", update_modified=False)
 		frappe.clear_cache(user=user.name)
 

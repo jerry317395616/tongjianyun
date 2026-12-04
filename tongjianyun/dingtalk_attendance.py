@@ -26,8 +26,6 @@ _TOKEN_URL = "https://api.dingtalk.com/v1.0/oauth2/accessToken"
 _DEFAULT_RECORD_URL = "https://api.dingtalk.com/v1.0/attendance/listRecord"
 _ALLOWED_ROLES = {
     "System Manager",
-    "I-ONE Manager",
-    "I-ONE AI Operator",
     "HR Manager",
 }
 

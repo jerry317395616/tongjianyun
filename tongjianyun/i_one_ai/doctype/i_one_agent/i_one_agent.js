@@ -14,7 +14,7 @@ frappe.ui.form.on("I-ONE Agent", {
 			return;
 		}
 
-		if (frappe.user.has_role(["System Manager", "I-ONE Manager"])) {
+		if (frappe.user.has_role("System Manager")) {
 			frm.add_custom_button(__("发布 AI 员工"), () => publish_employee(frm)).addClass("btn-primary");
 			if (frm.doc.flow_agent && ["试用", "在职"].includes(frm.doc.status)) {
 				frm.add_custom_button(__("试运行"), () => trial_employee(frm), __("运行"));

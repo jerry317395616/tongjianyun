@@ -26,10 +26,6 @@
  "naming_rule": "Random",
  "owner": "Administrator",
  "permissions": [
-  {"role": "I-ONE User", "read": 1},
-  {"role": "I-ONE AI Operator", "read": 1, "create": 1, "report": 1, "export": 1},
-  {"role": "I-ONE Auditor", "read": 1, "report": 1, "export": 1, "print": 1},
-  {"role": "I-ONE Manager", "read": 1, "create": 1, "delete": 1, "report": 1, "export": 1, "print": 1},
   {"role": "System Manager", "read": 1, "create": 1, "delete": 1, "report": 1, "export": 1, "print": 1}
  ],
  "sort_field": "creation",

@@ -240,8 +240,6 @@ override_whitelisted_methods = {**_core.override_whitelisted_methods, **_legacy_
 boot_session = _core.boot_session
 after_request = [*_core.after_request, "tongjianyun.web_injection.supplier_login_home"]
 after_app_install = _core.after_app_install
-fixtures = _core.fixtures
-before_install = [_core.before_install, before_install]
 after_install = [_core.after_install, *after_install]
 after_migrate = [_core.after_migrate, *after_migrate]
 

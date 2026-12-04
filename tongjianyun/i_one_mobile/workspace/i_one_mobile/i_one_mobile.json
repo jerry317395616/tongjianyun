@@ -24,8 +24,6 @@
  "public": 1,
  "quick_lists": [],
  "roles": [
-  {"role": "I-ONE User"},
-  {"role": "I-ONE Manager"},
   {"role": "System Manager"}
  ],
  "sequence_id": 2,

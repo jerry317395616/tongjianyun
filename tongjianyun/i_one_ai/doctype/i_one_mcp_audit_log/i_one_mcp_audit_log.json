@@ -31,8 +31,6 @@
  "naming_rule": "Expression",
  "owner": "Administrator",
  "permissions": [
-  {"role": "I-ONE Auditor", "read": 1, "report": 1, "export": 1, "print": 1},
-  {"role": "I-ONE Manager", "read": 1, "report": 1, "export": 1, "print": 1},
   {"role": "System Manager", "read": 1, "report": 1, "export": 1, "print": 1}
  ],
  "sort_field": "creation",

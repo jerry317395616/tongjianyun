@@ -26,7 +26,6 @@
  "name": "I-ONE Settings",
  "owner": "Administrator",
  "permissions": [
-  {"role": "I-ONE Manager", "read": 1, "write": 1},
   {"role": "System Manager", "read": 1, "write": 1}
  ],
  "sort_field": "modified",

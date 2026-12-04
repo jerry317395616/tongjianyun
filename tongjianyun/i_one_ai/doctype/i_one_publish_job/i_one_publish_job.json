@@ -18,9 +18,6 @@
  ],
  "index_web_pages_for_search": 0, "links": [], "module": "I ONE AI", "name": "I-ONE Publish Job", "naming_rule": "Expression", "owner": "Administrator",
  "permissions": [
-  {"role": "I-ONE User", "read": 1, "write": 1, "create": 1},
-  {"role": "I-ONE AI Operator", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1},
-  {"role": "I-ONE Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1, "export": 1},
   {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1, "export": 1}
  ],
  "sort_field": "modified", "sort_order": "DESC", "states": [], "title_field": "title", "track_changes": 1
