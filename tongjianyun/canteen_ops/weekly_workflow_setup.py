@@ -133,7 +133,7 @@ def sync_weekly_access():
     from frappe.permissions import add_permission
     for dt in ("Tongjianyun Canteen","Tongjianyun Meal Term Project"):
         if frappe.db.exists("Custom DocPerm", {"parent":dt}):
-            for role in ("食谱编排员","食谱审核员"):
+            for role in ("保健与食品安全员","园务负责人"):
                 if not frappe.db.exists("Custom DocPerm", {"parent":dt,"role":role,"permlevel":0}):
                     add_permission(dt, role, ptype="read")
             frappe.clear_cache(doctype=dt)
@@ -167,9 +167,9 @@ def _install(bundle):
             # Compare the managed v2 actions, roles and conditions before replacing its terminal milestone.
             target_v2 = [(r["state"], r["action"], r["next_state"], r["allowed"], r.get("condition") or "",
                           int(r["allow_self_approval"])) for r in definition["transitions"][:12]]
-            target_v2[0] = ("准备中", "开始园内供餐", "待食谱审核", "膳食业务经办员",
+            target_v2[0] = ("准备中", "开始园内供餐", "待食谱审核", "采购经办员",
                             'doc.service_mode in ("自主经营", "委托承包")', 1)
-            target_v2[2] = ("待食谱审核", "核对已审核食谱", "待库存核对", "膳食业务经办员", "doc.menu_ready == 1", 1)
+            target_v2[2] = ("待食谱审核", "核对已审核食谱", "待库存核对", "采购经办员", "doc.menu_ready == 1", 1)
             tail = target_v2[-1]
             target_v2[-1] = (tail[0], "确认本周供餐完成", "本周供餐完成", *tail[3:])
             actual = [(r.state, r.action, r.next_state, r.allowed, r.condition or "", int(r.allow_self_approval))

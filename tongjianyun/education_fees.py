@@ -6,7 +6,12 @@ from contextvars import ContextVar
 import frappe
 from frappe.utils import cint
 
-from tongjianyun.business_admin import allowed_companies, can_manage, is_business_admin
+from tongjianyun.business_admin import allowed_companies, is_business_admin
+from tongjianyun.business_roles import FINANCE
+
+
+def _fee_operator():
+    return is_business_admin() or FINANCE in frappe.get_roles()
 
 
 FEE_COMPANY = "custom_tjy_fee_company"
@@ -77,11 +82,11 @@ def _cost_center(name, company):
 
 class SchoolFeeCategory:
     def validate(self):
-        if not is_business_admin():
+        if not _fee_operator():
             return super().validate()
         company = self.get(FEE_COMPANY)
         previous = self.get_doc_before_save()
-        if not can_manage(company) or (previous and previous.get(FEE_COMPANY) != company):
+        if company not in allowed_companies() or (previous and previous.get(FEE_COMPANY) != company):
             frappe.throw("费用类别须归属本账号管理的园所。", frappe.PermissionError)
         if self.is_new() and frappe.db.exists("Item", self.name):
             frappe.throw("该名称已被物料使用，请为费用类别填写其他名称。")
@@ -98,13 +103,13 @@ class SchoolFeeCategory:
         return result
 
     def after_insert(self):
-        if is_business_admin():
+        if _fee_operator():
             with _fee_item_source(self):
                 return super().after_insert()
         return super().after_insert()
 
     def on_update(self):
-        if is_business_admin():
+        if _fee_operator():
             with _fee_item_source(self):
                 return super().on_update()
         return super().on_update()
@@ -116,7 +121,7 @@ def validate_fee_term_accounts(doc):
 
 
 def validate_fee_term(doc, method=None):
-    if not is_business_admin():
+    if not _fee_operator():
         return
     validate_fee_term_accounts(doc)
     for row in doc.fee_components:
@@ -130,7 +135,7 @@ def validate_fee_term(doc, method=None):
 
 
 def validate_course_fee_term(doc, method=None):
-    if not is_business_admin() or not doc.fee_term:
+    if not _fee_operator() or not doc.fee_term:
         return
     previous = doc.get_doc_before_save()
     if previous and (previous.company, previous.fee_term) == (doc.company, doc.fee_term):

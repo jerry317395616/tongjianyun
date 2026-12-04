@@ -24,7 +24,7 @@ class TestRecipePublication(unittest.TestCase):
         with (patch.object(publication, "frappe") as api,
               patch.object(publication, "is_business_admin", return_value=True),
               patch.object(publication, "allowed_companies") as allowed):
-            api.get_roles.return_value = ["膳食管理员", "标准配方审核员"]
+            api.get_roles.return_value = ["园务负责人"]
             api.has_permission.return_value = True
             allowed.return_value = set()
             self.assertEqual(publication._access(), ([], set()))

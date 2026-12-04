@@ -10,9 +10,6 @@ import frappe
 def install_meal_planning():
 	if frappe.session.user != "Administrator" and "System Manager" not in frappe.get_roles():
 		frappe.throw("需要系统管理员配置食谱业务。", frappe.PermissionError)
-	for role in ("食谱编排员", "食谱审核员", "膳食业务经办员"):
-		if not frappe.db.exists("Role", role):
-			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert()
 	for target in (
 		"meal_plan_meal",
 		"meal_kitchen_meal",
@@ -180,7 +177,6 @@ def install_meal_planning():
 	if missing:
 		create_custom_fields(missing, update=False)
 	frappe.reload_doc("tongjianyun", "report", "meal_ingredient_requirements", force=True)
-	_install_operator_permissions()
 	reservation_indexes = []
 	for doctype in ("Production Plan", "Work Order"):
 		if not frappe.db.sql(
@@ -231,71 +227,3 @@ def install_meal_planning():
 		"reservation_indexes_created": reservation_indexes,
 		"reports": ["Tongjianyun Weekly Menu", "Meal Ingredient Requirements"],
 	}
-
-
-def _install_operator_permissions():
-	"""Preserve native role rules and give operators their own unsubmitted drafts."""
-	from frappe.permissions import add_permission
-
-	role = "膳食业务经办员"
-	for doctype in ("Stock Entry", "Material Request", "Purchase Order", "Supplier Quotation"):
-		if not frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}):
-			add_permission(doctype, role)
-		rule = frappe.get_doc(
-			"Custom DocPerm",
-			frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}, "name"),
-		)
-		for ptype in ("read", "write", "create", "report", "print", "export"):
-			rule.set(ptype, 1)
-		for ptype in ("submit", "cancel", "amend", "delete", "share", "email"):
-			rule.set(ptype, 0)
-		rule.if_owner = 1
-		rule.save()
-		frappe.clear_cache(doctype=doctype)
-	# These are links and recipe masters needed to enter the authorized drafts.
-	for doctype in (
-		"Item",
-		"BOM",
-		"Warehouse",
-		"Company",
-		"Supplier",
-		"UOM",
-		"Price List",
-		"Currency",
-		"Academic Year",
-		"Academic Term",
-	):
-		if not frappe.db.exists("DocType", doctype):
-			continue
-		if not frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}):
-			add_permission(doctype, role)
-		frappe.clear_cache(doctype=doctype)
-	# Native Supplier Quotation / Purchase Order currency validation checks the
-	# supplier's payable Account permission. This is a link master, not a ledger
-	# transaction permission; native Company User Permissions remain applicable.
-	account_filters = {"parent": "Account", "role": role, "permlevel": 0}
-	if not frappe.db.exists("Custom DocPerm", account_filters):
-		add_permission("Account", role)
-	account_rule = frappe.get_doc(
-		"Custom DocPerm", frappe.db.get_value("Custom DocPerm", account_filters, "name")
-	)
-	for ptype in ("read", "select"):
-		account_rule.set(ptype, 1)
-	for ptype in (
-		"write",
-		"create",
-		"submit",
-		"cancel",
-		"amend",
-		"delete",
-		"report",
-		"print",
-		"export",
-		"import",
-		"share",
-		"email",
-	):
-		account_rule.set(ptype, 0)
-	account_rule.if_owner = 0
-	account_rule.save()
-	frappe.clear_cache(doctype="Account")

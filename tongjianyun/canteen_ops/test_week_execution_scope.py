@@ -74,7 +74,7 @@ class WeekExecutionScopeTests(TestCase):
 
         self.replacing(workflow, "enabled", return_value=True)
         self.replacing(scope, "service_for_menu", return_value=None)
-        self.replacing(workflow.c, "roles", return_value={"膳食业务经办员"})
+        self.replacing(workflow.c, "roles", return_value={"采购经办员"})
         self.replacing(frappe, "has_permission", return_value=True)
         self.replacing(workflow, "_menu_scope", return_value=("C", MON))
         terms = [("PREVIOUS", date(2026, 10, 1), date(2026, 11, 29)),
@@ -207,13 +207,13 @@ class WeekExecutionScopeTests(TestCase):
         self.assertTrue(saved["reviewed_by"] and saved["reviewed_at"])
 
     def test_history_can_be_resolved_after_kitchen_close_but_freezes_at_archive_review(self):
-        roles = self.replacing(scope.c, "roles", return_value={"膳食业务经办员"})
+        roles = self.replacing(scope.c, "roles", return_value={"采购经办员"})
         self.week.workflow_state = "待全部办结"
         self.assertTrue(scope._can_edit(self.week, history=True))
         self.assertFalse(scope._can_edit(self.week))
         roles.return_value = {"Stock Manager"}
         self.assertFalse(scope._can_edit(self.week, history=True))
-        roles.return_value = {"膳食业务经办员"}
+        roles.return_value = {"采购经办员"}
         for state in ("待归档复核", "已归档"):
             self.week.workflow_state = state
             self.assertFalse(scope._can_edit(self.week, history=True))

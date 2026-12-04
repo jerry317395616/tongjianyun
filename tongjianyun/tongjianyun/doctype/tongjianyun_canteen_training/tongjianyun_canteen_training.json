@@ -23,27 +23,13 @@
    "amend": 1
   },
   {
-   "role": "膳食业务经办员",
+   "role": "保健与食品安全员",
    "read": 1,
    "report": 1,
    "export": 1,
    "print": 1,
    "create": 1,
    "write": 1
-  },
-  {
-   "role": "膳食教育监管",
-   "read": 1,
-   "report": 1,
-   "export": 1,
-   "print": 1
-  },
-  {
-   "role": "膳食食品安全监管",
-   "read": 1,
-   "report": 1,
-   "export": 1,
-   "print": 1
   },
   {
    "role": "HR User",

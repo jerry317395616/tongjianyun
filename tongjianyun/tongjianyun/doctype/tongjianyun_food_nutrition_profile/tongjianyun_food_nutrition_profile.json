@@ -239,7 +239,7 @@
    "export": 1
   },
   {
-   "role": "膳食管理员",
+   "role": "园务负责人",
    "read": 1,
    "create": 1,
    "write": 1,
@@ -249,22 +249,13 @@
    "export": 1
   },
   {
-   "role": "食谱审核员",
-   "read": 1,
-   "create": 1,
-   "write": 1,
-   "submit": 1,
-   "import": 1,
-   "export": 1
-  },
-  {
-   "role": "食谱编排员",
+   "role": "保健与食品安全员",
    "read": 1,
    "create": 1,
    "write": 1
   },
   {
-   "role": "膳食业务经办员",
+   "role": "采购经办员",
    "read": 1
   },
   {

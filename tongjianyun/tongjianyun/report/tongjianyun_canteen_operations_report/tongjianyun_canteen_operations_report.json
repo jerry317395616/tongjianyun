@@ -15,13 +15,10 @@
    "role": "System Manager"
   },
   {
-   "role": "膳食业务经办员"
+   "role": "采购经办员"
   },
   {
    "role": "Stock Manager"
-  },
-  {
-   "role": "膳食教育监管"
   },
   {
    "role": "Accounts User"
@@ -30,7 +27,10 @@
    "role": "Accounts Manager"
   },
   {
-   "role": "膳食财政监管"
+   "role": "库存主管"
+  },
+  {
+   "role": "财务经办员"
   }
  ]
 }

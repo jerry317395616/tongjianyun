@@ -1,7 +1,11 @@
 """School-scoped administration of Tongjianyun business documents."""
 import frappe
 
-ROLE = "童健云业务管理员"
+from tongjianyun.business_roles import (
+    APP_ROLES, BUYER, DIRECTOR, FINANCE, HEALTH, KITCHEN, RECEIVER, STOCK, TEACHER, is_school_user,
+)
+
+ROLE = DIRECTOR
 
 
 def is_business_admin(user=None):
@@ -18,7 +22,7 @@ def allowed_companies(user=None):
 
 
 def can_manage(company=None, user=None):
-    if not is_business_admin(user):
+    if not is_school_user(user):
         return False
     companies = allowed_companies(user)
     return bool(companies) if company is None else company in companies
@@ -48,7 +52,7 @@ SCHOOL_HAS_PERMISSION = dict.fromkeys(SCHOOL_DOCTYPES, "tongjianyun.business_adm
 
 
 def school_query(user=None, doctype=None):
-    if not is_business_admin(user):
+    if not is_school_user(user):
         return ""
     companies = allowed_companies(user)
     if not companies or doctype not in SCHOOL_QUERIES:
@@ -75,7 +79,7 @@ def _within_scope(doctype, value, companies):
 
 
 def school_permission(doc, user=None, **kwargs):
-    if not is_business_admin(user):
+    if not is_school_user(user):
         return True
     companies = allowed_companies(user)
     if not companies or doc.doctype not in SCHOOL_HAS_PERMISSION:
@@ -91,7 +95,7 @@ def school_permission(doc, user=None, **kwargs):
     return stored == proposed or _within_scope(doc.doctype, stored, companies)
 
 
-def _grant(doctype, rights):
+def _grant(doctype, rights, *, role=ROLE):
     from frappe.permissions import add_permission
     from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
 
@@ -99,15 +103,15 @@ def _grant(doctype, rights):
     needed = set(rights.split())
     if not meta.is_submittable:
         needed -= {"submit", "amend", "cancel"}
-    row = next((p for p in meta.permissions if p.role == ROLE and not p.permlevel and not p.if_owner), None)
+    row = next((p for p in meta.permissions if p.role == role and not p.permlevel and not p.if_owner), None)
     if row and all(row.get(key) for key in needed):
         return
     if not row:
-        name = add_permission(doctype, ROLE, ptype="read" if "read" in needed else "select")
+        name = add_permission(doctype, role, ptype="read" if "read" in needed else "select")
     else:
-        name = frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": ROLE, "permlevel": 0, "if_owner": 0})
+        name = frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0})
     if not name:
-        frappe.throw(f"无法配置 {doctype} 的童健云业务管理权限。")
+        frappe.throw(f"无法配置 {doctype} 的童健云岗位权限。")
     grant = frappe.get_doc("Custom DocPerm", name)
     for key in needed:
         grant.set(key, 1)
@@ -122,7 +126,12 @@ def _report_access():
     for name in reports:
         report = frappe.get_doc("Report", name)
         existing = get_custom_allowed_roles("report", name) or [r.role for r in report.roles]
-        if not existing or ROLE in existing:
+        if not existing:
+            continue
+        declared = [row.role for row in report.roles if row.role in APP_ROLES]
+        missing = set(declared) | {ROLE}
+        missing.difference_update(existing)
+        if not missing:
             continue
         previous = frappe.db.exists("Custom Role", {"report": name})
         setting = frappe.get_doc("Custom Role", previous) if previous else frappe.new_doc("Custom Role")
@@ -130,7 +139,8 @@ def _report_access():
         if not setting.roles:
             for role in existing:
                 setting.append("roles", {"role": role})
-        setting.append("roles", {"role": ROLE})
+        for role in sorted(missing):
+            setting.append("roles", {"role": role})
         setting.save()
 
 
@@ -141,8 +151,6 @@ def install():
     from tongjianyun.education_grading import ensure_assignment_types
 
     frappe.only_for("System Manager")
-    if not frappe.db.exists("Role", ROLE):
-        frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 1}).insert()
     install_education_fee_fields()
     ensure_assignment_types()
     grants = {doctype: "read write create submit report print" for doctype in CANTEEN_FORMS}
@@ -157,7 +165,55 @@ def install():
         "Academic Year": "read", "Academic Term": "read", "Student Batch Name": "select", "Assignment Type": "read",
     })
     grants.update(NATIVE_GRANTS)
+    grants["Student"] = "read write create"
     for doctype, rights in grants.items():
         if frappe.db.exists("DocType", doctype):
             _grant(doctype, rights)
     _report_access()
+    _sync_standard_school_permissions()
+    _install_operating_permissions()
+
+
+def _sync_standard_school_permissions():
+    """Apply the packaged school roles on sites that already use Custom DocPerm."""
+    modules = frappe.get_all("Module Def", {"app_name": "tongjianyun"}, pluck="name")
+    doctypes = frappe.get_all("DocType", {"module": ["in", modules], "istable": 0}, pluck="name")
+    for name in doctypes:
+        if not frappe.db.exists("Custom DocPerm", {"parent": name}):
+            continue
+        for entry in frappe.get_all("DocPerm", {"parent": name, "role": ["in", APP_ROLES]}, fields=["*"]):
+            key = {field: entry[field] for field in ("parent", "role", "permlevel", "if_owner")}
+            if frappe.db.exists("Custom DocPerm", key):
+                continue
+            values = {key: value for key, value in entry.items()
+                      if key not in ("name", "doctype", "creation", "modified", "modified_by", "owner")}
+            frappe.get_doc({"doctype": "Custom DocPerm", **values}).insert()
+        frappe.clear_cache(doctype=name)
+
+
+def _install_operating_permissions():
+    from tongjianyun.business_admin_scope import EDIT, POST
+
+    links = ("Item", "BOM", "Warehouse", "Company", "UOM", "Currency", "Item Group", "Price List")
+    common = dict.fromkeys(links, "read")
+    roles = {
+        HEALTH: {"BOM": "read", "Item": "read", "Production Plan": "read"},
+        BUYER: {**dict.fromkeys(("Material Request", "Purchase Order", "Request for Quotation",
+                                  "Supplier Quotation"), EDIT), "Production Plan": "read",
+                "Supplier": EDIT, "Supplier Group": "read", "Account": "read",
+                "Cost Center": "read", "Payment Terms Template": "read"},
+        RECEIVER: {"Purchase Order": "read", "Purchase Receipt": "read", "Supplier": "read"},
+        STOCK: {"Stock Entry": POST, "Production Plan": POST, "Bin": "read", "Stock Ledger Entry": "read", "Purchase Receipt": POST,
+                "Purchase Order": "read", "Supplier": "read", "Account": "read", "Cost Center": "read"},
+        KITCHEN: {"Stock Entry": EDIT, "Production Plan": "read", "Bin": "read", "Stock Ledger Entry": "read"},
+        TEACHER: {"Student": "read", "Student Group": "read", "Student Attendance": f"{EDIT} submit"},
+        FINANCE: {"Supplier": "read", "Purchase Order": "read", "Purchase Receipt": "read",
+                  "Purchase Invoice": EDIT, "Payment Entry": "read", "Journal Entry": EDIT,
+                  "Account": "read", "Cost Center": "read", "Fee Term": EDIT, "Fee Category": EDIT,
+                  "Fiscal Year": "read", "Party Type": "read", "Mode of Payment": "read",
+                  "Payment Terms Template": "read", "Tax Category": "read"},
+    }
+    for role, grants in roles.items():
+        for doctype, rights in (common | grants).items():
+            if frappe.db.exists("DocType", doctype):
+                _grant(doctype, rights, role=role)

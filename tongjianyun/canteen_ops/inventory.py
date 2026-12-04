@@ -8,7 +8,7 @@ import frappe
 from frappe.utils import cint, getdate
 
 from tongjianyun.canteen_ops.common import (
-    CANTEEN, LOT_MOVEMENT, RECEIVING, SAFETY_ROLE, ZERO, Handler, active_policy, decimal, linked,
+    CANTEEN, LOT_MOVEMENT, RECEIVING, ZERO, Handler, active_policy, decimal, linked,
     lock_company, locked_rows, permission, require, roles,
 )
 
@@ -260,8 +260,7 @@ def inventory_rows(site, filters, today):
         mappings[site.quarantine_warehouse] = "隔离仓"
     if filters.get("warehouse"):
         mappings = {key: value for key, value in mappings.items() if key == filters["warehouse"]}
-    regulatory_view = SAFETY_ROLE in roles()
-    warehouse_names = [name for name in mappings if regulatory_view or frappe.get_doc("Warehouse", name).has_permission("read")]
+    warehouse_names = [name for name in mappings if frappe.get_doc("Warehouse", name).has_permission("read")]
     if not warehouse_names:
         return
     item_code = filters.get("item_code")

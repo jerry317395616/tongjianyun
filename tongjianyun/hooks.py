@@ -18,7 +18,7 @@ app_include_css = ["/assets/tongjianyun/css/meal_desk.css?v=20261202.archive", "
 app_home = "/desk/膳食与食堂"
 app_logo_url = "/assets/tongjianyun/images/tongjianyun-logo-20261029.svg"
 add_to_apps_screen = [{"name": app_name, "title": app_title, "route": app_home, "logo": app_logo_url}]
-before_install = "tongjianyun.canteen_ops.setup.ensure_roles"
+before_install = "tongjianyun.business_roles.ensure_roles"
 before_migrate = before_install
 _weekly_workflow_seed = "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow"
 _submit_fee_templates = "tongjianyun.setup.education_fee_templates.submit_configured"

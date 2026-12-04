@@ -5,6 +5,9 @@ from frappe.model.document import Document
 from frappe.permissions import get_user_permissions
 from frappe.utils import cint, getdate
 
+from tongjianyun.business_roles import DIRECTOR, HEALTH, KITCHEN, SCHOOL_ROLES, TEACHER
+from tongjianyun.business_roles import SUPPLIER as SUPPLIER_ROLE
+
 CANTEEN = "Tongjianyun Canteen"
 POLICY = "Tongjianyun Canteen Policy"
 CREDENTIAL = "Tongjianyun Canteen Credential"
@@ -23,16 +26,7 @@ FINDING = "Tongjianyun Canteen Finding"
 LOT_MOVEMENT = "Tongjianyun Canteen Stock Lot Movement"
 MANAGED = (CANTEEN, POLICY, CREDENTIAL, TRAINING, TERM, TASK, DISPATCH, PRICE, DELIVERY, RECEIVING,
            SAMPLE, COMPANION, STATEMENT, VOUCHER, FINDING, LOT_MOVEMENT)
-SUPPLIER_ROLE = "膳食供应商"
-EDU_ROLE, SAFETY_ROLE, FINANCE_ROLE = "膳食教育监管", "膳食食品安全监管", "膳食财政监管"
-OPERATION_STAFF = {"膳食保健员", "膳食园方负责人", "膳食安全员", "膳食班级教师"}
-REGULATORS = frozenset((EDU_ROLE, SAFETY_ROLE, FINANCE_ROLE))
-ROLES = (SUPPLIER_ROLE, *sorted(REGULATORS))
-REGULATOR_CATEGORIES = {
-    EDU_ROLE: {"供餐", "食品安全", "人员与证照"},
-    SAFETY_ROLE: {"库存", "采购与验收", "食品安全", "人员与证照"},
-    FINANCE_ROLE: {"财务", "采购与验收"},
-}
+OPERATION_STAFF = {DIRECTOR, HEALTH, KITCHEN, TEACHER}
 DAY = "Meal Kitchen Day"
 WEEK = "Meal Planning Week"
 ZERO = Decimal("0")
@@ -120,10 +114,6 @@ def _in(column, values):
     return f"{column} in ({', '.join(frappe.db.escape(value) for value in sorted(values))})" if values else "1=0"
 
 
-def regulator_categories(assigned):
-    return set().union(*(REGULATOR_CATEGORIES[role] for role in REGULATORS & assigned))
-
-
 def scoped_query(doctype):
     def condition(user=None):
         assigned = roles(user)
@@ -138,15 +128,13 @@ def scoped_query(doctype):
             if doctype != CANTEEN:
                 clauses.append(_in(f"{table}.supplier", allowed_values("Supplier", user)))
             return " and ".join(clauses)
-        if companies or (REGULATORS & assigned) or (doctype in (CANTEEN, FINDING, SAMPLE, COMPANION) and OPERATION_STAFF & assigned):
+        if companies or assigned.intersection(SCHOOL_ROLES):
             clauses = [_in(f"{table}.company", companies)]
             if OPERATION_STAFF & assigned and doctype in (CANTEEN, FINDING, SAMPLE, COMPANION):
                 sites = allowed_values(CANTEEN, user)
                 if sites:
                     key = "name" if doctype == CANTEEN else "canteen"
                     clauses.append(_in(f"{table}.{key}", sites))
-            if doctype == FINDING and REGULATORS & assigned:
-                clauses.append(_in(f"{table}.category", regulator_categories(assigned)))
             return " and ".join(clauses)
         return ""
     return condition
@@ -162,14 +150,12 @@ def scoped_permission(doc, user=None, permission_type=None, **kwargs):
             return False
         if doc.doctype != CANTEEN and doc.supplier not in allowed_values("Supplier", user):
             return False
-    elif (companies or REGULATORS & assigned or (doc.doctype in (CANTEEN, FINDING, SAMPLE, COMPANION) and OPERATION_STAFF & assigned)) and doc.company not in companies:
+    elif (companies or assigned.intersection(SCHOOL_ROLES)) and doc.company not in companies:
         return False
     if OPERATION_STAFF & assigned and doc.doctype in (CANTEEN, FINDING, SAMPLE, COMPANION):
         sites = allowed_values(CANTEEN, user)
         if sites and (doc.name if doc.doctype == CANTEEN else doc.canteen) not in sites:
             return False
-    if doc.doctype == FINDING and REGULATORS & assigned and doc.category not in regulator_categories(assigned):
-        return False
     # Frappe's DocType roles and native document access still decide the operation.
     return True
 

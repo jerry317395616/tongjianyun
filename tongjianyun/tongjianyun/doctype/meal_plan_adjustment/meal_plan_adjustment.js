@@ -1,6 +1,6 @@
 (() => {
 	const esc = (value) => frappe.utils.escape_html(String(value ?? ""));
-	const canPurchase = () => ["System Manager", "Purchase Manager", "膳食业务经办员"].some((role) => frappe.user.has_role(role));
+	const canPurchase = () => ["System Manager", "Purchase Manager", "采购经办员"].some((role) => frappe.user.has_role(role));
 
 	async function draftAdjustmentOrder(frm, button) {
 		if (frm.__meal_adjustment_order_busy) return;

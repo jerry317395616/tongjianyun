@@ -1,10 +1,10 @@
 (() => {
 	const escape = (value) => frappe.utils.escape_html(String(value ?? ""));
 	const hasRole = (...roles) => roles.some((role) => frappe.user.has_role(role));
-	const canReviewStock = () => hasRole("System Manager", "Purchase Manager", "Stock Manager", "童健云业务管理员");
-	const canCreateRequest = () => hasRole("System Manager", "Purchase Manager", "膳食业务经办员");
-	const canDraftPurchase = () => hasRole("System Manager", "Purchase Manager", "膳食业务经办员");
-	const canUseKitchen = () => hasRole("System Manager", "Stock Manager", "Stock User", "膳食业务经办员");
+	const canReviewStock = () => hasRole("System Manager", "Purchase Manager", "Stock Manager", "库存主管", "园务负责人");
+	const canCreateRequest = () => hasRole("System Manager", "Purchase Manager", "采购经办员");
+	const canDraftPurchase = () => hasRole("System Manager", "Purchase Manager", "采购经办员");
+	const canUseKitchen = () => hasRole("System Manager", "Stock Manager", "库存主管", "Stock User", "厨房经办员", "库存主管");
 	const editable = (frm) => frm.doc.docstatus === 0 && !!frm.perm?.[0]?.write;
 	const reportName = "Tongjianyun Weekly Menu";
 	const previewMethod = "tongjianyun.meal_procurement.get_procurement_preview";
@@ -392,10 +392,10 @@
 				frappe.set_route("query-report", reportName, { week_name: frm.doc.name });
 			});
 			if (frm.doc.docstatus === 2) return;
-			if (frm.doc.docstatus === 1 && hasRole("System Manager", "Stock Manager", "童健云业务管理员")) {
+			if (frm.doc.docstatus === 1 && hasRole("System Manager", "Stock Manager", "库存主管", "园务负责人")) {
 				const button = frm.add_custom_button(__("配置厨房仓库"), () => configureKitchen(frm, button), __("厨房执行"));
 			}
-			if ((frm.doc.meals || []).length === 25 && frm.doc.requirement_weight_basis !== "采购毛重" && hasRole("System Manager", "Purchase Manager", "童健云业务管理员")) {
+			if ((frm.doc.meals || []).length === 25 && frm.doc.requirement_weight_basis !== "采购毛重" && hasRole("System Manager", "Purchase Manager", "园务负责人")) {
 				const button = frm.add_custom_button(__("确认采购毛重口径"), () => {
 					frappe.confirm(__("仅当原食谱带量已确认是清洗、去皮前的采购毛重时确认。确认后按原表用量计算，不另加损耗系数。"), () => runAction(frm, button,
 						"tongjianyun.meal_weights.confirm_requirement_weight_basis", { week_name: frm.doc.name, basis: "采购毛重" }, async () => { await frm.reload_doc(); }));
@@ -422,13 +422,13 @@
 					const dayButton = frm.add_custom_button(__("打开每日执行"), () => openKitchenDay(frm, dayButton), __("厨房执行"));
 					frm.add_custom_button(__("查看本周执行记录"), () => frappe.set_route("List", "Meal Kitchen Day", { meal_week: frm.doc.name }), __("厨房执行"));
 				}
-				if (hasRole("System Manager", "Stock Manager", "童健云业务管理员") && !frm.doc.kitchen_reconciled) {
+				if (hasRole("System Manager", "Stock Manager", "库存主管", "园务负责人") && !frm.doc.kitchen_reconciled) {
 					const button = frm.add_custom_button(__("审核厨房周核销"), () => {
 						frappe.confirm(__("请核对五日实际供餐、领退耗损流水、厨房余料清点及采购未结单据。核销保留真实留存及其来源，不自动退料或清空库存。"), () => runAction(frm, button,
 							"tongjianyun.meal_kitchen.reconcile_kitchen_week", { week_name: frm.doc.name }, async () => { await frm.reload_doc(); }));
 					}, __("厨房执行"));
 				}
-				if (hasRole("System Manager", "食谱编排员", "膳食业务经办员")) {
+				if (hasRole("System Manager", "保健与食品安全员", "采购经办员")) {
 					const button = frm.add_custom_button(__("申请单餐变更"), () => requestAdjustment(frm, button));
 				}
 				if (frm.doc.material_request && canDraftPurchase()) {
@@ -447,7 +447,7 @@
 					const label = frm.doc.material_request ? "查看采购申请" : "生成采购申请草稿";
 					const button = frm.add_custom_button(__(label), () => requestAction(frm, button));
 				}
-				if (hasRole("System Manager", "食谱编排员")) {
+				if (hasRole("System Manager", "保健与食品安全员")) {
 					const button = frm.add_custom_button(__("复制到下一周"), () => {
 						if (frm.__meal_action_running) return;
 						frappe.prompt([

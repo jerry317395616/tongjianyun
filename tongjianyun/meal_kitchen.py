@@ -20,12 +20,12 @@ from frappe import _
 from frappe.utils import now_datetime, today
 
 from tongjianyun.business_admin import ROLE as BUSINESS_ADMIN
-from tongjianyun.business_admin import can_manage
+from tongjianyun.business_admin import allowed_companies, can_manage
 
 SLOTS = ("早餐", "早点", "午餐", "午点", "晚餐")
 ACTIONS = ("领用", "退料", "耗用", "损耗")
 NATIVE_STOCK_MANAGERS = {"System Manager", "Stock Manager"}
-MANAGER_ROLES = NATIVE_STOCK_MANAGERS | {BUSINESS_ADMIN}
+MANAGER_ROLES = NATIVE_STOCK_MANAGERS | {BUSINESS_ADMIN, "库存主管"}
 ZERO = Decimal("0")
 EPSILON = Decimal("0.000000001")
 MAX_QTY = Decimal("999999999999.999999999")
@@ -112,11 +112,12 @@ def _login():
 
 def _has_stock_role(company, manager=False):
 	roles = set(frappe.get_roles())
-	if BUSINESS_ADMIN in roles and company and can_manage(company):
+	if company and ((BUSINESS_ADMIN in roles and can_manage(company))
+		or ("库存主管" in roles and company in allowed_companies())):
 		return True
 	if roles.intersection(NATIVE_STOCK_MANAGERS):
 		return True
-	return not manager and bool(roles.intersection({"Stock User", "膳食业务经办员"}))
+	return not manager and bool(roles.intersection({"Stock User", "厨房经办员"}))
 
 
 def _role(company, manager=False):
@@ -237,7 +238,7 @@ def _can_verify_kitchen_source(day, week, meal_date):
 		return False
 	roles = set(frappe.get_roles())
 	if week.docstatus != 1 or not (
-		roles.intersection({"Stock User", "Stock Manager", "膳食业务经办员"})
+		roles.intersection({"Stock User", "Stock Manager", "厨房经办员", "库存主管"})
 		or (week.company and BUSINESS_ADMIN in roles and can_manage(week.company))
 	):
 		return False

@@ -21,13 +21,16 @@
    "role": "Accounts Manager"
   },
   {
-   "role": "膳食财政监管"
-  },
-  {
    "role": "Purchase User"
   },
   {
    "role": "Purchase Manager"
+  },
+  {
+   "role": "财务经办员"
+  },
+  {
+   "role": "采购经办员"
   }
  ]
 }

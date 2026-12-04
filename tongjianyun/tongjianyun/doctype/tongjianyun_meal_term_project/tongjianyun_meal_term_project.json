@@ -11,17 +11,12 @@
  "allow_rename": 0,
  "permissions": [
   {
-   "role": "食谱编排员",
+   "role": "保健与食品安全员",
    "read": 1
   },
   {
-   "role": "食谱审核员",
-   "read": 1
-  },
-  {
-   "role": "System Manager",
+   "role": "园务负责人",
    "read": 1,
-   "delete": 1,
    "report": 1,
    "export": 1,
    "print": 1,
@@ -32,8 +27,9 @@
    "amend": 1
   },
   {
-   "role": "膳食业务经办员",
+   "role": "System Manager",
    "read": 1,
+   "delete": 1,
    "report": 1,
    "export": 1,
    "print": 1,
@@ -105,25 +101,24 @@
    "print": 1
   },
   {
-   "role": "膳食教育监管",
-   "read": 1,
-   "report": 1,
-   "export": 1,
-   "print": 1
+   "role": "采购经办员",
+   "read": 1
   },
   {
-   "role": "膳食食品安全监管",
-   "read": 1,
-   "report": 1,
-   "export": 1,
-   "print": 1
+   "role": "现场验收员",
+   "read": 1
   },
   {
-   "role": "膳食财政监管",
-   "read": 1,
-   "report": 1,
-   "export": 1,
-   "print": 1
+   "role": "库存主管",
+   "read": 1
+  },
+  {
+   "role": "厨房经办员",
+   "read": 1
+  },
+  {
+   "role": "财务经办员",
+   "read": 1
   }
  ],
  "is_submittable": 1,
@@ -253,7 +248,7 @@
   {
    "fieldname": "menu_planner",
    "label": "周食谱编排人",
-   "description": "食谱编排员 · 编排各餐并送审。",
+   "description": "保健与食品安全员 · 编排各餐并送审。",
    "fieldtype": "Link",
    "options": "User",
    "depends_on": "eval:doc.canteen"
@@ -261,7 +256,7 @@
   {
    "fieldname": "menu_reviewer",
    "label": "园内食谱审核人",
-   "description": "食谱审核员 · 审核并提交周食谱，须与编排人为两个账号。",
+   "description": "园务负责人 · 审核并提交周食谱，须与编排人为两个账号。",
    "fieldtype": "Link",
    "options": "User",
    "depends_on": "eval:doc.canteen"

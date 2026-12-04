@@ -7,10 +7,24 @@
  "ref_doctype": "Meal Kitchen Day",
  "report_type": "Script Report",
  "roles": [
-  {"role": "System Manager"},
-  {"role": "Stock Manager"},
-  {"role": "Stock User"},
-  {"role": "膳食业务经办员"}
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "Stock User"
+  },
+  {
+   "role": "采购经办员"
+  },
+  {
+   "role": "厨房经办员"
+  },
+  {
+   "role": "库存主管"
+  }
  ],
  "prepared_report": 0,
  "disable_prepared_report_automation": 1,

@@ -65,7 +65,7 @@ class KitchenIssueReviewTests(unittest.TestCase):
         day.company = "Other"
         self.assertFalse(verify(day, week, service_date))
         day.company = "School"
-        self.frappe.get_roles = lambda: ["膳食班级教师"]
+        self.frappe.get_roles = lambda: ["班级教师"]
         self.assertFalse(verify(day, week, service_date))
 
     def test_day_close_delegates_only_effective_meal_plans_and_restores_permissions(self):

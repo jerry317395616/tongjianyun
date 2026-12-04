@@ -27,7 +27,7 @@ class WeeklyNativeFlowTests(unittest.TestCase):
         for row in workflow["transitions"]:
             if row["state"] in ("待周核验", "待归档复核"):
                 self.assertFalse(row["allow_self_approval"])
-                self.assertEqual(row["allowed"], "膳食园方负责人")
+                self.assertEqual(row["allowed"], "园务负责人")
 
         self.assertEqual({r["next_state"] for r in workflow["transitions"] if r["state"] == "已归档"}, {"已撤销归档"})
         for step in ("供餐已核验", "待全部办结", "待归档复核"):
@@ -41,12 +41,12 @@ class WeeklyNativeFlowTests(unittest.TestCase):
         workflow = json.loads(spec.read_text(encoding="utf-8"))["workflow"]
         edges = {r["action"]: r for r in workflow["transitions"]}
         for action, before, after, role in [
-            ("开始园内供餐","准备中","周食谱编排中","膳食业务经办员"),
-            ("送交食谱审核","周食谱编排中","待食谱审核","食谱编排员"),
-            ("退回食谱编排","待食谱审核","周食谱编排中","食谱审核员"),
-            ("撤回送审修改","待食谱审核","周食谱编排中","食谱编排员"),
-            ("食谱审核通过","待食谱审核","待库存核对","食谱审核员"),
-            ("开始园外供餐","准备中","待供餐方食谱公示","膳食业务经办员"),
+            ("开始园内供餐","准备中","周食谱编排中","采购经办员"),
+            ("送交食谱审核","周食谱编排中","待食谱审核","保健与食品安全员"),
+            ("退回食谱编排","待食谱审核","周食谱编排中","园务负责人"),
+            ("撤回送审修改","待食谱审核","周食谱编排中","保健与食品安全员"),
+            ("食谱审核通过","待食谱审核","待库存核对","园务负责人"),
+            ("开始园外供餐","准备中","待供餐方食谱公示","采购经办员"),
         ]:
             edge = edges[action]
             self.assertEqual((edge["state"], edge["next_state"], edge["allowed"]), (before, after, role))
@@ -58,7 +58,7 @@ class WeeklyNativeFlowTests(unittest.TestCase):
         edges = [r for r in transitions if r["action"] == "复核修订周的供餐记录"]
         self.assertEqual({r["state"] for r in edges}, {"准备中", "周食谱编排中"})
         for edge in edges:
-            self.assertEqual(edge["allowed"], "膳食业务经办员")
+            self.assertEqual(edge["allowed"], "采购经办员")
             self.assertEqual(edge["next_state"], "供餐执行中")
             self.assertIn("doc.amended_from", edge["condition"])
             self.assertIn("doc.menu_ready == 1", edge["condition"])
@@ -67,10 +67,10 @@ class WeeklyNativeFlowTests(unittest.TestCase):
     def test_workflow_roles_separate_creation_and_final_submission(self):
         spec = Path(__file__).resolve().parents[1] / "canteen_ops/weekly_meal_workflow.json"
         grants = {p["role"]: p for p in json.loads(spec.read_text(encoding="utf-8"))["target_doctype"]["permissions"]}
-        self.assertTrue(grants["膳食业务经办员"]["create"])
-        self.assertFalse(grants["膳食业务经办员"].get("submit"))
-        self.assertTrue(grants["膳食园方负责人"]["submit"])
-        self.assertFalse(grants["膳食园方负责人"].get("create"))
+        self.assertTrue(grants["采购经办员"]["create"])
+        self.assertFalse(grants["采购经办员"].get("submit"))
+        self.assertTrue(grants["园务负责人"]["submit"])
+        self.assertFalse(grants["园务负责人"].get("create"))
 
     def test_external_meal_is_counted_once_across_dishes_and_delivery_batches(self):
         from datetime import date

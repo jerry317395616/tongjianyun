@@ -120,7 +120,7 @@ def _may_read_meal_sources(week):
 	if week.docstatus != 1 or not week.get("stock_reviewed"):
 		return False
 	roles = frappe.get_roles()
-	if "膳食业务经办员" not in roles and not (week.company and BUSINESS_ADMIN in roles and can_manage(week.company)):
+	if "采购经办员" not in roles and not (week.company and BUSINESS_ADMIN in roles and can_manage(week.company)):
 		return False
 	if frappe.has_permission("Production Plan", "read"):
 		return False
@@ -156,7 +156,7 @@ def share_stock_review_sources(week_name: str, reviewer: str):
 	if week.docstatus != 0 or not week.meals:
 		frappe.throw(_("请先编排本周餐次，在食谱提交前共享核对资料。"))
 	if (not reviewer or not frappe.db.get_value("User", reviewer, "enabled")
-		or not ({"Stock Manager", "Purchase Manager"}.intersection(frappe.get_roles(reviewer)) or can_manage(week.company, reviewer))
+		or not ({"Stock Manager", "Purchase Manager", "库存主管"}.intersection(frappe.get_roles(reviewer)) or can_manage(week.company, reviewer))
 		or not week.has_permission("read", user=reviewer) or not has_user_permission(week, reviewer)):
 		frappe.throw(_("请选择有权查看本周食谱的在岗库存主管或采购负责人。"), frappe.PermissionError)
 	plans = []
@@ -195,7 +195,7 @@ def _check_create_permission(week, plans):
 	week.check_permission("read")
 	roles = set(frappe.get_roles())
 	scoped_admin = week.company and BUSINESS_ADMIN in roles and can_manage(week.company)
-	if not {"System Manager", "Purchase Manager", "膳食业务经办员"}.intersection(roles) and not scoped_admin:
+	if not {"System Manager", "Purchase Manager", "采购经办员"}.intersection(roles) and not scoped_admin:
 		frappe.throw(
 			_("请由有采购申请创建权限的膳食经办或管理人员办理。"),
 			frappe.PermissionError,
@@ -205,7 +205,7 @@ def _check_create_permission(week, plans):
 			_("You do not have permission to create purchase material requests."), frappe.PermissionError
 		)
 	if plans:
-		permission = "read" if scoped_admin or "膳食业务经办员" in roles else "write"
+		permission = "read" if scoped_admin or "采购经办员" in roles else "write"
 		scoped = _may_read_meal_sources(week)
 		meals = {meal.production_plan: meal for meal in week.meals}
 		for plan in plans:

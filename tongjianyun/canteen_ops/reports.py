@@ -5,14 +5,22 @@ import frappe
 from frappe.utils import cint, getdate, now_datetime
 
 from tongjianyun import ingredient_analysis, meal_ledger
+from tongjianyun.business_roles import BUYER, DIRECTOR, FINANCE, HEALTH, KITCHEN, RECEIVER, SCHOOL_ROLES, STOCK
 from tongjianyun.canteen_ops import inventory, purchasing, safety
 from tongjianyun.canteen_ops.common import (
-    CANTEEN, COMPANION, CREDENTIAL, DAY, DELIVERY, FINDING, FINANCE_ROLE, POLICY, PRICE,
-    RECEIVING, SAMPLE, STATEMENT, VOUCHER, WEEK, ZERO, EDU_ROLE, SAFETY_ROLE, REGULATORS,
-    active_policy, decimal, linked, permission, records, regulator_categories, require, roles,
+    CANTEEN, COMPANION, CREDENTIAL, DAY, DELIVERY, FINDING, POLICY, PRICE,
+    RECEIVING, SAMPLE, STATEMENT, VOUCHER, WEEK, ZERO,
+    active_policy, decimal, linked, permission, records, require, roles,
 )
 
-SYSTEM = "System Manager"
+AUDIT_CATEGORIES = {
+    HEALTH: {"供餐", "食品安全", "人员与证照"},
+    BUYER: {"采购与验收"},
+    RECEIVER: {"采购与验收"},
+    STOCK: {"供餐", "库存", "采购与验收"},
+    KITCHEN: {"供餐", "食品安全"},
+    FINANCE: {"财务", "采购与验收"},
+}
 STOCK_COUNT = "Stock Reconciliation"
 
 
@@ -81,9 +89,10 @@ class Context:
         return dict(company=site.company, canteen=site.name)
 
     def can_audit(self, kind):
-        if SYSTEM in self.assigned_roles or not (self.assigned_roles & REGULATORS):
+        assigned = self.assigned_roles.intersection(SCHOOL_ROLES)
+        if not assigned or DIRECTOR in assigned or "System Manager" in self.assigned_roles:
             return True
-        return kind in regulator_categories(self.assigned_roles)
+        return any(kind in AUDIT_CATEGORIES.get(role, ()) for role in assigned)
 
 
 def quotation_comparison(ctx):
@@ -217,15 +226,9 @@ def credential_expiry(ctx):
 def kitchen_days(ctx, site):
     filters = {"company": site.company, "source_warehouse": site.raw_warehouse,
                "kitchen_warehouse": site.kitchen_warehouse, "meal_date": date_filter(ctx), "docstatus": ("<", 2)}
-    narrow_regulatory_view = bool(ctx.assigned_roles & {EDU_ROLE, SAFETY_ROLE})
-    native = frappe.get_all(DAY, filters=filters, fields=["name"]) if narrow_regulatory_view else accessible(DAY, filters)
-    for row in native:
-        if narrow_regulatory_view:
-            day = frappe.get_doc(DAY, row.name)
-            week = frappe.get_doc(WEEK, day.meal_week)
-        else:
-            day = linked(DAY, row.name)
-            week = linked(WEEK, day.meal_week) if readable(WEEK, day.meal_week) else None
+    for row in accessible(DAY, filters):
+        day = linked(DAY, row.name)
+        week = linked(WEEK, day.meal_week) if readable(WEEK, day.meal_week) else None
         if week and week.company == site.company and week.docstatus == 1:
             proof = meal_ledger._day_proof(day, meal_ledger._week_proof(week)) if day.docstatus == 1 else None
             yield day, week, proof
@@ -328,10 +331,6 @@ def supplier_accounts(ctx):
 def financial_centers(site, ctx):
     rows = accessible(POLICY, {**ctx.scope(site), "docstatus": 1, "from_date": ("<=", ctx.end),
                               "to_date": (">=", ctx.start)}, ["name", "cost_center", "from_date", "to_date"])
-    if not rows and FINANCE_ROLE in ctx.assigned_roles:
-        rows = frappe.get_all(POLICY, filters={**ctx.scope(site), "docstatus": 1, "from_date": ("<=", ctx.end),
-                                              "to_date": (">=", ctx.start)},
-                              fields=["name", "cost_center", "from_date", "to_date"])
     return {row.cost_center for row in rows if row.cost_center}
 
 
@@ -344,8 +343,8 @@ def accounting_rows(ctx, site):
     fields = ["posting_date", "account", "project", "cost_center", "voucher_type", "voucher_no", "debit", "credit"]
     if frappe.has_permission("GL Entry", "read"):
         entries = records("GL Entry", criteria, fields)
-    elif FINANCE_ROLE in ctx.assigned_roles:
-        # Reporting access for an explicitly scoped regulator is limited to approved canteen cost centres.
+    elif FINANCE in ctx.assigned_roles:
+        # Reporting access for the school finance role is limited to approved canteen cost centres.
         entries = frappe.get_all("GL Entry", filters=criteria, fields=fields)
     else:
         return []

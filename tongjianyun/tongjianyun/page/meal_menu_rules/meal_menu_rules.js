@@ -135,7 +135,7 @@ frappe.pages["meal-menu-rules"].on_page_load = function (wrapper) {
         <section class="rec-panel">${head("shield", "必须满足")}<ul><li>本园已发布的适龄单份配方</li><li>菜品和配方均已启用</li><li>筛查已识别的禁用食材和做法</li><li>有特殊膳食安排的供餐日单独提示</li></ul><small>食材来源和现场做法由园方复核。</small></section></aside></div>`;
     }
     function previewView() {
-        if (!trial) return '<section class="rec-panel"><h3>本年龄组还没有启用规则</h3><p>请由膳食管理员或膳食保健员确认规则后启用。</p></section>';
+        if (!trial) return '<section class="rec-panel"><h3>本年龄组还没有启用规则</h3><p>请由园务负责人或保健与食品安全员确认规则后启用。</p></section>';
         const cell = trial.cells.find((c) => c.key === key);
         const ready = trial.cells.filter((c) => c.status === "可填入").length;
         const gaps = trial.cells.filter((c) => c.status === "待补充").length;

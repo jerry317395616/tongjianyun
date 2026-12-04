@@ -73,7 +73,7 @@
 			$("<button>", {type:"button",class:primary ? "tmp-main" : "",text:label}).on("click",fn).appendTo(actions);
 		}
 		if (pub) {
-            if (manual && frm.perm[0]?.write && frappe.user_roles.includes("膳食园方负责人") && frappe.session.user !== d.owner) {
+            if (manual && frm.perm[0]?.write && frappe.user_roles.includes("园务负责人") && frappe.session.user !== d.owner) {
                 button("核定配送份数", () => adjustPortions(frm));
             }
 			const url = new URL("/meal_family",location.origin);

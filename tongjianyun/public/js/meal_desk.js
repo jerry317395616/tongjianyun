@@ -179,7 +179,7 @@
 				onload?.call(this,list);
 				if (type === "Tongjianyun Canteen Delivery") {
 					const canArrange = () => list.can_create && !frappe.boot.read_only && frappe.model.can_read("Purchase Order")
-						&& (!frappe.user_roles.includes("膳食供应商") || frappe.user_roles.includes("System Manager"));
+						&& (!frappe.user_roles.includes("供应商门户") || frappe.user_roles.includes("System Manager"));
 					settings.primary_action = () => {
 						if (canArrange()) return frappe.set_route(purchaseOrderLink());
 						frappe.msgprint("请在园方已建立的配送批次中接单。");

@@ -139,21 +139,14 @@
    "delete": 1
   },
   {
-   "role": "膳食园方负责人",
+   "role": "园务负责人",
    "read": 1,
    "write": 1,
    "create": 1,
    "submit": 1
   },
   {
-   "role": "膳食安全员",
-   "read": 1,
-   "write": 1,
-   "create": 1,
-   "submit": 1
-  },
-  {
-   "role": "膳食保健员",
+   "role": "保健与食品安全员",
    "read": 1,
    "write": 1,
    "create": 1,

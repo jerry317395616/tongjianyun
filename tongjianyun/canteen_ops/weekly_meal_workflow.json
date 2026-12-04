@@ -350,29 +350,40 @@
         "report": 0
       },
       {
-        "role": "膳食业务经办员",
+        "role": "采购经办员",
         "read": 1,
         "create": 1,
         "write": 1,
         "amend": 1
       },
       {
-        "role": "膳食园方负责人",
+        "role": "园务负责人",
         "read": 1,
         "write": 1,
         "submit": 1,
         "cancel": 1
       },
       {
-        "role": "食谱编排员",
+        "role": "保健与食品安全员",
         "read": 1,
         "write": 1,
         "create": 1
       },
       {
-        "role": "食谱审核员",
-        "read": 1,
-        "write": 1
+        "role": "库存主管",
+        "read": 1
+      },
+      {
+        "role": "现场验收员",
+        "read": 1
+      },
+      {
+        "role": "厨房经办员",
+        "read": 1
+      },
+      {
+        "role": "财务经办员",
+        "read": 1
       }
     ]
   },
@@ -389,7 +400,7 @@
       {
         "state": "准备中",
         "doc_status": "0",
-        "allow_edit": "膳食业务经办员",
+        "allow_edit": "采购经办员",
         "send_email": 0,
         "message": "核对本周食堂、供餐方式、学期和负责人。",
         "workflow_builder_id": "1"
@@ -397,7 +408,7 @@
       {
         "state": "周食谱编排中",
         "doc_status": "0",
-        "allow_edit": "食谱编排员",
+        "allow_edit": "保健与食品安全员",
         "send_email": 0,
         "message": "编排人打开本周食谱，核对餐次、人数和采购需求后送审。",
         "workflow_builder_id": "14"
@@ -405,7 +416,7 @@
       {
         "state": "待食谱审核",
         "doc_status": "0",
-        "allow_edit": "食谱审核员",
+        "allow_edit": "园务负责人",
         "send_email": 0,
         "message": "在周食谱中完成审核。",
         "workflow_builder_id": "2"
@@ -413,7 +424,7 @@
       {
         "state": "待库存核对",
         "doc_status": "0",
-        "allow_edit": "膳食业务经办员",
+        "allow_edit": "采购经办员",
         "send_email": 0,
         "message": "按有效餐次核对原料仓已到货且可用的合格库存。",
         "workflow_builder_id": "3"
@@ -421,7 +432,7 @@
       {
         "state": "采购与备料中",
         "doc_status": "0",
-        "allow_edit": "膳食业务经办员",
+        "allow_edit": "采购经办员",
         "send_email": 0,
         "message": "缺口按原采购申请、订单、配送与验收办理；首个供餐日备齐即可开始供餐。",
         "workflow_builder_id": "4"
@@ -429,7 +440,7 @@
       {
         "state": "供餐执行中",
         "doc_status": "0",
-        "allow_edit": "膳食业务经办员",
+        "allow_edit": "采购经办员",
         "send_email": 0,
         "message": "按供餐日逐餐登记、办理库存单、复核日结。",
         "workflow_builder_id": "5"
@@ -437,7 +448,7 @@
       {
         "state": "待供餐方食谱公示",
         "doc_status": "0",
-        "allow_edit": "膳食业务经办员",
+        "allow_edit": "采购经办员",
         "send_email": 0,
         "message": "登记并提交本周供餐方菜单公示。",
         "workflow_builder_id": "6"
@@ -445,7 +456,7 @@
       {
         "state": "成品交接中",
         "doc_status": "0",
-        "allow_edit": "膳食业务经办员",
+        "allow_edit": "采购经办员",
         "send_email": 0,
         "message": "逐餐接收，拒收后跟进补送并重新登记。",
         "workflow_builder_id": "7"
@@ -453,7 +464,7 @@
       {
         "state": "待周核验",
         "doc_status": "0",
-        "allow_edit": "膳食园方负责人",
+        "allow_edit": "园务负责人",
         "send_email": 0,
         "message": "独立复核各日或各餐凭据。园内还需核对厨房周核销。",
         "workflow_builder_id": "8",
@@ -464,7 +475,7 @@
       {
         "state": "供餐已核验",
         "doc_status": "0",
-        "allow_edit": "膳食业务经办员",
+        "allow_edit": "采购经办员",
         "send_email": 0,
         "message": "供餐已核验。继续办理本周随餐、安全与结算事项。",
         "workflow_builder_id": "9"
@@ -472,7 +483,7 @@
       {
         "state": "待全部办结",
         "doc_status": "0",
-        "allow_edit": "膳食业务经办员",
+        "allow_edit": "采购经办员",
         "send_email": 0,
         "message": "按清单补齐适用业务。跨月对账可在账期结束后办理。",
         "workflow_builder_id": "10"
@@ -480,7 +491,7 @@
       {
         "state": "待归档复核",
         "doc_status": "0",
-        "allow_edit": "膳食园方负责人",
+        "allow_edit": "园务负责人",
         "send_email": 0,
         "message": "独立复核全部适用事项及原单后归档。",
         "workflow_builder_id": "11"
@@ -488,7 +499,7 @@
       {
         "state": "已归档",
         "doc_status": "1",
-        "allow_edit": "膳食园方负责人",
+        "allow_edit": "园务负责人",
         "send_email": 0,
         "message": "已保存本次核验依据。原单变更后可核对差异并更正。",
         "workflow_builder_id": "12"
@@ -496,7 +507,7 @@
       {
         "state": "已撤销归档",
         "doc_status": "2",
-        "allow_edit": "膳食园方负责人",
+        "allow_edit": "园务负责人",
         "send_email": 0,
         "message": "保留原记录。通过修订建立替代总单并重新审核。",
         "workflow_builder_id": "13"
@@ -507,7 +518,7 @@
         "state": "准备中",
         "action": "开始园内供餐",
         "next_state": "周食谱编排中",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "not (doc.amended_from and doc.menu_ready == 1) and (doc.service_mode in (\"自主经营\", \"委托承包\") and frappe.db.get_value(\"Tongjianyun Meal Term Project\", doc.term_project, \"separate_week_tasks\"))",
         "workflow_builder_id": "action-1"
@@ -516,7 +527,7 @@
         "state": "准备中",
         "action": "开始园外供餐",
         "next_state": "待供餐方食谱公示",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "doc.service_mode == \"园外供餐\"",
         "workflow_builder_id": "action-2"
@@ -525,7 +536,7 @@
         "state": "待食谱审核",
         "action": "食谱审核通过",
         "next_state": "待库存核对",
-        "allowed": "食谱审核员",
+        "allowed": "园务负责人",
         "allow_self_approval": 1,
         "condition": "frappe.db.get_value(\"Meal Planning Week\", {\"company\":doc.company,\"week_start\":doc.week_start,\"docstatus\":1}, \"name\")",
         "workflow_builder_id": "action-3"
@@ -534,7 +545,7 @@
         "state": "待库存核对",
         "action": "库存充足，开始供餐",
         "next_state": "供餐执行中",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "doc.menu_ready == 1 and doc.stock_route == \"全周已备齐\"",
         "workflow_builder_id": "action-4"
@@ -543,7 +554,7 @@
         "state": "待库存核对",
         "action": "按缺口采购备料",
         "next_state": "采购与备料中",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "doc.menu_ready == 1 and doc.stock_route in (\"首日已备齐\", \"待补料\")",
         "workflow_builder_id": "action-5"
@@ -552,7 +563,7 @@
         "state": "采购与备料中",
         "action": "确认备料，开始供餐",
         "next_state": "供餐执行中",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "doc.menu_ready == 1 and doc.stock_route in (\"全周已备齐\", \"首日已备齐\")",
         "workflow_builder_id": "action-6"
@@ -561,7 +572,7 @@
         "state": "待供餐方食谱公示",
         "action": "按已公示菜单交接",
         "next_state": "成品交接中",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "doc.menu_ready == 1",
         "workflow_builder_id": "action-7"
@@ -570,7 +581,7 @@
         "state": "供餐执行中",
         "action": "送交园内周核验",
         "next_state": "待周核验",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "doc.service_mode in (\"自主经营\", \"委托承包\") and doc.menu_ready == 1 and doc.service_ready == 1",
         "workflow_builder_id": "action-8"
@@ -579,7 +590,7 @@
         "state": "成品交接中",
         "action": "送交园外周核验",
         "next_state": "待周核验",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "doc.service_mode == \"园外供餐\" and doc.menu_ready == 1 and doc.service_ready == 1",
         "workflow_builder_id": "action-9"
@@ -588,7 +599,7 @@
         "state": "待周核验",
         "action": "退回补办日结",
         "next_state": "供餐执行中",
-        "allowed": "膳食园方负责人",
+        "allowed": "园务负责人",
         "allow_self_approval": 0,
         "condition": "doc.service_mode in (\"自主经营\", \"委托承包\") and doc.review_requested_by and doc.review_requested_by != frappe.session.user and doc.owner != frappe.session.user and doc.return_reason and doc.return_reason.strip()",
         "workflow_builder_id": "action-10"
@@ -597,7 +608,7 @@
         "state": "待周核验",
         "action": "退回补办交接",
         "next_state": "成品交接中",
-        "allowed": "膳食园方负责人",
+        "allowed": "园务负责人",
         "allow_self_approval": 0,
         "condition": "doc.service_mode == \"园外供餐\" and doc.review_requested_by and doc.review_requested_by != frappe.session.user and doc.owner != frappe.session.user and doc.return_reason and doc.return_reason.strip()",
         "workflow_builder_id": "action-11"
@@ -606,7 +617,7 @@
         "state": "待周核验",
         "action": "核验本周供餐",
         "next_state": "供餐已核验",
-        "allowed": "膳食园方负责人",
+        "allowed": "园务负责人",
         "allow_self_approval": 0,
         "condition": "doc.menu_ready == 1 and doc.service_ready == 1 and doc.week_verified == 1 and doc.review_requested_by and doc.review_requested_by != frappe.session.user and doc.owner != frappe.session.user",
         "workflow_builder_id": "action-12"
@@ -615,7 +626,7 @@
         "state": "供餐已核验",
         "next_state": "待全部办结",
         "action": "办理剩余业务",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "",
         "workflow_builder_id": "action-13"
@@ -624,7 +635,7 @@
         "state": "待全部办结",
         "next_state": "待归档复核",
         "action": "送交归档复核",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "doc.archive_ready == 1",
         "workflow_builder_id": "action-14"
@@ -633,7 +644,7 @@
         "state": "待归档复核",
         "next_state": "待全部办结",
         "action": "退回补办归档依据",
-        "allowed": "膳食园方负责人",
+        "allowed": "园务负责人",
         "allow_self_approval": 0,
         "condition": "doc.archive_requested_by and doc.archive_requested_by != frappe.session.user and doc.owner != frappe.session.user and doc.return_reason and doc.return_reason.strip()",
         "workflow_builder_id": "action-15"
@@ -642,7 +653,7 @@
         "state": "待归档复核",
         "next_state": "已归档",
         "action": "核实全部业务并归档",
-        "allowed": "膳食园方负责人",
+        "allowed": "园务负责人",
         "allow_self_approval": 0,
         "condition": "doc.archive_requested_by and doc.archive_requested_by != frappe.session.user and doc.owner != frappe.session.user and doc.archive_ready == 1",
         "workflow_builder_id": "action-16"
@@ -651,7 +662,7 @@
         "state": "已归档",
         "next_state": "已撤销归档",
         "action": "撤销归档并修订",
-        "allowed": "膳食园方负责人",
+        "allowed": "园务负责人",
         "allow_self_approval": 0,
         "condition": "",
         "workflow_builder_id": "action-17"
@@ -660,7 +671,7 @@
         "state": "周食谱编排中",
         "action": "送交食谱审核",
         "next_state": "待食谱审核",
-        "allowed": "食谱编排员",
+        "allowed": "保健与食品安全员",
         "allow_self_approval": 1,
         "condition": "frappe.db.get_value(\"Meal Planning Week\", {\"company\":doc.company,\"week_start\":doc.week_start,\"docstatus\":0}, \"review_pending\") == 1",
         "workflow_builder_id": "action-18"
@@ -669,7 +680,7 @@
         "state": "待食谱审核",
         "action": "退回食谱编排",
         "next_state": "周食谱编排中",
-        "allowed": "食谱审核员",
+        "allowed": "园务负责人",
         "allow_self_approval": 1,
         "condition": "frappe.db.get_value(\"Meal Planning Week\", {\"company\":doc.company,\"week_start\":doc.week_start,\"docstatus\":0}, \"review_pending\") == 0 and frappe.db.get_value(\"Tongjianyun Meal Term Project\", doc.term_project, \"separate_week_tasks\")",
         "workflow_builder_id": "action-19"
@@ -678,7 +689,7 @@
         "state": "待食谱审核",
         "action": "撤回送审修改",
         "next_state": "周食谱编排中",
-        "allowed": "食谱编排员",
+        "allowed": "保健与食品安全员",
         "allow_self_approval": 1,
         "condition": "frappe.db.get_value(\"Meal Planning Week\", {\"company\":doc.company,\"week_start\":doc.week_start,\"docstatus\":0}, \"review_pending\") == 0 and frappe.db.get_value(\"Tongjianyun Meal Term Project\", doc.term_project, \"separate_week_tasks\")",
         "workflow_builder_id": "action-20"
@@ -687,7 +698,7 @@
         "state": "准备中",
         "action": "开始编排周食谱",
         "next_state": "周食谱编排中",
-        "allowed": "食谱编排员",
+        "allowed": "保健与食品安全员",
         "allow_self_approval": 1,
         "condition": "not (doc.amended_from and doc.menu_ready == 1) and (doc.service_mode in (\"自主经营\", \"委托承包\") and frappe.db.get_value(\"Tongjianyun Meal Term Project\", doc.term_project, \"separate_week_tasks\") and frappe.db.get_value(\"Tongjianyun Meal Weekly Task\", {\"term_project\":doc.term_project,\"week_start\":doc.week_start,\"task_kind\":\"编排周食谱\",\"docstatus\":[\"<\",2]}, \"assigned_to\") == frappe.session.user)",
         "workflow_builder_id": "action-21"
@@ -696,7 +707,7 @@
         "state": "准备中",
         "action": "办理原有食谱审核",
         "next_state": "待食谱审核",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "not (doc.amended_from and doc.menu_ready == 1) and (doc.service_mode in (\"自主经营\", \"委托承包\") and not frappe.db.get_value(\"Tongjianyun Meal Term Project\", doc.term_project, \"separate_week_tasks\"))",
         "workflow_builder_id": "action-22"
@@ -705,7 +716,7 @@
         "state": "准备中",
         "next_state": "供餐执行中",
         "action": "复核修订周的供餐记录",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "doc.amended_from and doc.menu_ready == 1 and doc.service_mode in (\"自主经营\", \"委托承包\")",
         "workflow_builder_id": "action-23"
@@ -714,7 +725,7 @@
         "state": "周食谱编排中",
         "next_state": "供餐执行中",
         "action": "复核修订周的供餐记录",
-        "allowed": "膳食业务经办员",
+        "allowed": "采购经办员",
         "allow_self_approval": 1,
         "condition": "doc.amended_from and doc.menu_ready == 1 and doc.service_mode in (\"自主经营\", \"委托承包\")",
         "workflow_builder_id": "action-24"

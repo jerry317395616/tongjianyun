@@ -2,7 +2,7 @@
 	const doctype = "Tongjianyun Canteen Reconciliation";
 	const esc = value => frappe.utils.escape_html(String(value ?? ""));
 	const method = name => "tongjianyun.canteen_ops.finance." + name;
-	const supplier = () => frappe.user.has_role("膳食供应商") && !frappe.user.has_role("System Manager");
+	const supplier = () => frappe.user.has_role("供应商门户") && !frappe.user.has_role("System Manager");
 	const qty = value => Number(value || 0).toLocaleString("zh-CN", { maximumFractionDigits: 9 });
 	const money = (value, currency) => format_currency(value || 0, currency);
 	const call = (name, args) => frappe.call({method:method(name), args, freeze:true});

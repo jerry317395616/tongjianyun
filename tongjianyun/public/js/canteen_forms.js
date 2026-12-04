@@ -47,7 +47,7 @@
 	};
 
 	function setSiteQuery(frm) {
-		if ([sample,companion,finding].includes(frm.doctype) && !role("System Manager") && role("膳食园方负责人","膳食保健员","膳食安全员")) {
+		if ([sample,companion,finding].includes(frm.doctype) && !role("System Manager") && role("园务负责人","保健与食品安全员")) {
 			frm.set_query("company",()=>({query:prefix+"meal_operations.scope_links",filters:{}}));
 		}
 		frm.set_query("canteen", () => ({ filters: { company: frm.doc.company, disabled: 0 } }));
@@ -306,7 +306,7 @@
 		},
 		refresh(frm) {
 			if (frm.doc.docstatus === 2) return;
-			if (role("膳食供应商") && !role("System Manager")) {
+			if (role("供应商门户") && !role("System Manager")) {
 				frm.disable_save();
 				frm.fields.forEach((field) => {
 					if (field.df.fieldname && f.meta.has_field(statement, field.df.fieldname)) {
@@ -364,7 +364,7 @@
 			if (frm.doc.progress === "待整改" && (frm.doc.assigned_to === f.session.user || role("System Manager"))) {
 				frm.add_custom_button("提交整改", () => change(frm, "safety.advance_finding", { action: "提交整改" }));
 			}
-			if (frm.doc.progress === "待复核" && role("System Manager", "膳食教育监管", "膳食食品安全监管", "膳食财政监管")) {
+			if (frm.doc.progress === "待复核" && role("System Manager", "园务负责人")) {
 				for (const action of ["通过", "退回"]) {
 					frm.add_custom_button(action, () => dialog("复核整改",
 						[option("note", "复核意见", "Small Text")], ({ note }) =>
@@ -390,7 +390,7 @@
 		}
 		const wrapper = frm.fields_dict.service_supplier.$wrapper;
 		wrapper.find(".tjy-add-provider").remove();
-		if (!contract || !frm.doc.company || !role("童健云业务管理员") || !allowed("Supplier")
+		if (!contract || !frm.doc.company || !role("园务负责人") || !allowed("Supplier")
 			|| frm.fields_dict.service_supplier.get_status() !== "Write") return;
 		$('<button type="button" class="btn btn-xs btn-secondary tjy-add-provider">添加本园供应商</button>')
 			.appendTo(wrapper).on("click", async () => {
@@ -404,13 +404,13 @@
 	f.ui.form.on(site, {
 		refresh(frm) {
 			guideCanteen(frm);
-			if (!frm.is_new() && role("童健云业务管理员"))
+			if (!frm.is_new() && role("园务负责人"))
 				frm.add_custom_button("返回食堂工作台", () => f.set_route("膳食与食堂"));
 		},
 		service_mode: guideCanteen,
 		company: guideCanteen,
 		setup(frm) {
-			if (role("童健云业务管理员")) {
+			if (role("园务负责人")) {
 				frm.set_query("service_supplier", () => ({query:prefix+"home_opening.school_supplier_query", filters:{company:frm.doc.company}}));
 			}
 			for (const field of ["raw_warehouse", "kitchen_warehouse", "quarantine_warehouse"]) {

@@ -41,7 +41,7 @@ def _scope(doctype, user=None):
     sites = allowed_values(CANTEEN, user)
     if sites:
         scope["canteen"] = sites
-    if doctype in PRIVATE and "膳食班级教师" in roles and not roles.intersection({"膳食保健员", "膳食园方负责人"}):
+    if doctype in PRIVATE and "班级教师" in roles and not roles.intersection({"保健与食品安全员", "园务负责人"}):
         scope["student_group"] = allowed_values("Student Batch Name", user)
     return scope
 
@@ -105,7 +105,7 @@ class SafetyCheck(Operation):
         self.signed_by = self.finding = None
         if self.docstatus == 1:
             if self.period == "月调度":
-                permission(bool({"System Manager", "膳食园方负责人"} & set(frappe.get_roles())))
+                permission(bool({"System Manager", "园务负责人"} & set(frappe.get_roles())))
             require(set(CHECKS[self.period]) <= {r.control for r in self.checks} and
                     all(r.result and (r.result == "正常" or r.observation) for r in self.checks),
                     "请完成风险清单，说明异常或不适用的原因。")
@@ -257,7 +257,7 @@ class Publication(Operation):
         if not changed:
             return
         lock_company(self.company)
-        permission(not self.meal_week and permitted(self) and "膳食园方负责人" in frappe.get_roles()
+        permission(not self.meal_week and permitted(self) and "园务负责人" in frappe.get_roles()
                    and frappe.session.user != self.owner, "份数变更须由公示创建人以外的园方负责人核定。")
         for r in changed:
             previous = before[r.name].planned_portions
@@ -352,7 +352,7 @@ def dish_notes(week_name, bom_name, service_date):
     day = getdate(service_date)
     canteen = week.get("custom_tjy_canteen")
     require(recipe.company == week.company and getdate(week.week_start) <= day <= getdate(week.week_end), "食谱日期或配方园所不匹配。")
-    if not canteen or not set(frappe.get_roles()).intersection({"System Manager","膳食保健员","膳食业务经办员","食谱编排员"}):
+    if not canteen or not set(frappe.get_roles()).intersection({"System Manager","保健与食品安全员","采购经办员","保健与食品安全员"}):
         return {"allergens":recipe.get(ALLERGENS), "conflicts":None,"feedback":[]}
     dish = frappe.db.get_value("Item", recipe.item, "item_name") or recipe.item
     labels = " ".join([recipe.get(ALLERGENS) or "", *[r.item_name or r.item_code for r in recipe.items]])
@@ -406,7 +406,7 @@ def scope_links(doctype, txt, searchfield, start, page_len, filters=None):
                     return []
                 conditions.append(["name", "in", sorted(scope["student_group"])])
         else:
-            if "膳食保健员" not in frappe.get_roles() or not filters.student_group:
+            if "保健与食品安全员" not in frappe.get_roles() or not filters.student_group:
                 return []
             if frappe.db.get_value("Student Batch Name", filters.student_group, "company") != filters.company:
                 return []

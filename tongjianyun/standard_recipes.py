@@ -21,8 +21,8 @@ STATE = "custom_tjy_recipe_state"
 NET_QTY = "custom_tjy_recipe_net_qty"
 
 DRAFT, PENDING, PUBLISHED = "草稿", "待审核", "已发布"
-APPROVERS = {"Manufacturing Manager", "System Manager", "膳食管理员"}
-REVIEW_ROLE = "标准配方审核员"
+APPROVERS = {"Manufacturing Manager", "System Manager", "园务负责人"}
+REVIEW_ROLE = "园务负责人"
 _authorized_publication = ContextVar("tjy_authorized_recipe_publication", default=None)
 
 
@@ -100,7 +100,7 @@ def publish_recipe(doc, method=None):
         frappe.throw(_("标准菜品须先送审，再提交发布。"))
     if (frappe.session.user != "Administrator" and _authorized_publication.get() is not doc
             and APPROVERS.isdisjoint(frappe.get_roles())):
-        frappe.throw(_("标准菜品须由有 BOM 提交权限的膳食管理员、制造经理或系统管理员发布。"),
+        frappe.throw(_("标准菜品须由有 BOM 提交权限的园务负责人、制造经理或系统管理员发布。"),
                      frappe.PermissionError)
     if not doc.is_active:
         frappe.throw(_("请先启用此配方再发布。"))

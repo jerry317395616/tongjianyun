@@ -13,7 +13,7 @@
 		frappe.ui.form.on(type,{setup(frm) {
 			frm.set_query("canteen",()=>({filters:{company:frm.doc.company,disabled:0}}));
 			if(frm.fields_dict.student_group) frm.set_query("student_group",()=>({filters:{company:frm.doc.company,disabled:0}}));
-			if (!frappe.user_roles.includes("System Manager") && ["膳食园方负责人","膳食保健员","膳食安全员","膳食班级教师"].some(r=>frappe.user_roles.includes(r))) {
+			if (!frappe.user_roles.includes("System Manager") && ["园务负责人","保健与食品安全员","班级教师"].some(r=>frappe.user_roles.includes(r))) {
 				const query=()=>({query:prefix+"scope_links",filters:{company:frm.doc.company,student_group:frm.doc.student_group}});
 				frm.set_query("company",query);
 				if(frm.fields_dict.student_group) frm.set_query("student_group",query);

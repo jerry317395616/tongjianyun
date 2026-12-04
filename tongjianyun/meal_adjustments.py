@@ -240,7 +240,7 @@ def validate_adjustment(doc, lock=False):
 
 
 def before_submit_adjustment(doc):
-	if not {"System Manager", "食谱审核员"}.intersection(frappe.get_roles()):
+	if not {"System Manager", "园务负责人"}.intersection(frappe.get_roles()):
 		_fail("需要食谱审核权限。", permission=True)
 	from tongjianyun.meal_stock_claims import lock_claim_scope
 

@@ -170,8 +170,8 @@ def seed():
     ensure_food_masters()
     site = _site(COMPANY, "QHT")
     _site(OTHER_COMPANY, "QHL")
-    _user(PLANNER, "演示食谱编排员", "System Manager", "Manufacturing User")
-    _user(READER, "演示食堂安全员", "膳食安全员")
+    _user(PLANNER, "演示保健与食品安全员", "System Manager", "Manufacturing User")
+    _user(READER, "演示食堂安全员", "保健与食品安全员")
     for doctype, name in (("Company", site.company), (CANTEEN, site.name)):
         _insert("User Permission", user=READER, allow=doctype, for_value=name, apply_to_all_doctypes=1)
 

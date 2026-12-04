@@ -2,17 +2,6 @@ from pathlib import Path
 
 import frappe
 
-from tongjianyun.canteen_ops.common import ROLES
-from tongjianyun.standard_recipes import REVIEW_ROLE
-
-
-def ensure_roles():
-    frappe.only_for("System Manager")
-    for name in (*ROLES, "膳食班级教师", "膳食保健员", "膳食安全员", "膳食园方负责人", REVIEW_ROLE):
-        if not frappe.db.exists("Role", name):
-            frappe.get_doc({"doctype": "Role", "role_name": name, "desk_access": 1}).insert()
-
-
 def install_project_fields():
     from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 

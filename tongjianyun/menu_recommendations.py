@@ -17,8 +17,8 @@ from tongjianyun.meal_portions import SOURCE
 from tongjianyun.standard_recipes import AGE, CATEGORY, DISH, MARKER, METHOD, NET_QTY, PUBLISHED, STATE
 
 RULE = "Tongjianyun Menu Recommendation Rule"
-MANAGE = {"System Manager", "膳食管理员", "膳食保健员"}
-ACCESS = MANAGE | {"食谱编排员", "食谱审核员"}
+MANAGE = {"System Manager", "园务负责人", "保健与食品安全员"}
+ACCESS = MANAGE | {"保健与食品安全员", "园务负责人"}
 ORIGIN = "custom_tjy_recommendation"
 
 
@@ -150,7 +150,7 @@ def _chosen_config(doc, config):
         candidate = _config(config)
         if _manage() or (doc.active_config and candidate == frappe.parse_json(doc.active_config)):
             return candidate
-        permission(False, "请由膳食管理员先启用这组规则。")
+        permission(False, "请由园务负责人先启用这组规则。")
     require(doc.active_config, "本年龄组还没有启用配餐规则。")
     return frappe.parse_json(doc.active_config)
 
@@ -204,7 +204,7 @@ def _trial(company, age, config, week, overrides):
                 candidates=len(pool), catalog_access=bool(catalog_access),
                 modified=str(week.modified) if week else "", known_site=known_site,
                 can_fill=bool(week and week.has_permission("write") and not week.get("review_pending")
-                              and set(frappe.get_roles()).intersection({"System Manager", "食谱编排员", "食谱审核员"})))
+                              and set(frappe.get_roles()).intersection({"System Manager", "保健与食品安全员", "园务负责人"})))
 
 
 @frappe.whitelist(methods=["POST"])

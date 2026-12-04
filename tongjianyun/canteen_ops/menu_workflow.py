@@ -36,7 +36,7 @@ def _start(term, monday):
     doc = c.linked(SERVICE, parent, lock=True)
     c.require(doc.term_project == term.name, "请核对本周供餐总单的学期。")
     if doc.workflow_state == "准备中":
-        action = "开始园内供餐" if "膳食业务经办员" in c.roles() else "开始编排周食谱"
+        action = "开始园内供餐" if "采购经办员" in c.roles() else "开始编排周食谱"
         _apply(parent, action)
     return parent
 
@@ -81,7 +81,7 @@ def _start_context(menu):
         if not frappe.has_permission(SERVICE, "read", doc=service.name):
             return None, None
         return service.name, None
-    if "膳食业务经办员" not in c.roles() or not frappe.has_permission(SERVICE, "create"):
+    if "采购经办员" not in c.roles() or not frappe.has_permission(SERVICE, "create"):
         return None, None
     try:
         canteen, monday = _menu_scope(menu)

@@ -15,6 +15,7 @@ from erpnext.accounts.party import get_party_account_currency
 from erpnext.buying.doctype.request_for_quotation.mapper import create_supplier_quotation, get_quotable_rfq
 from erpnext.controllers.website_list_for_contact import get_parents_for_user
 
+from tongjianyun.business_roles import SUPPLIER
 from tongjianyun.meal_order_quotation import ORDER_FIELD
 
 ROOT = "/meal-supplier"
@@ -26,7 +27,7 @@ DECIMAL = re.compile(r"[0-9]{1,12}(?:\.[0-9]+)?\Z")
 
 def _suppliers(user=None):
     user = user or frappe.session.user
-    if user == "Guest" or "Supplier" not in frappe.get_roles(user):
+    if user == "Guest" or not {SUPPLIER, "Supplier"}.intersection(frappe.get_roles(user)):
         return []
     if frappe.get_cached_value("User", user, "user_type") != "Website User":
         return []

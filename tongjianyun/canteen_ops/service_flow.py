@@ -169,7 +169,7 @@ def weekly_stages(site, monday, rows):
         add("编排周食谱", "编排责任人", "确定餐次、菜品和人数，核对采购需求后送审。", c.WEEK,
             status="已完成编排" if menu and menu.docstatus == 1 else "已送审" if menu and menu.review_pending else
                    "退回待修改" if menu and menu.review_return_note else "继续编排" if menu else "待创建食谱")
-        add("审核食谱与公示", "食谱审核员", "核对送审菜单，审核通过后办理公示。", c.WEEK, ops.PUBLIC)
+        add("审核食谱与公示", "园务负责人", "核对送审菜单，审核通过后办理公示。", c.WEEK, ops.PUBLIC)
     else:
         add("登记并公示供餐方菜单", "供餐经办", "核对供餐方菜单，按公示餐次办理交接。", ops.PUBLIC)
     if external:
@@ -446,7 +446,7 @@ def validate_service(doc, method=None):
         c.require(not source or doc.amended_from == source, "本周已有撤销的归档，请从原单点击「建立或打开修订稿」。")
     doc.service_mode = site.service_mode
     doc.review_requested_by = before.review_requested_by if before else None
-    director_review = previous in ("待周核验", "待归档复核") and "膳食园方负责人" in c.roles()
+    director_review = previous in ("待周核验", "待归档复核") and "园务负责人" in c.roles()
     term = _review_source(c.TERM, doc.term_project, director_review)
     c.require(term.company == site.company and term.canteen == site.name and term.docstatus == 1
               and getdate(term.from_date) <= monday + timedelta(days=6) and getdate(term.to_date) >= monday,
@@ -554,7 +554,7 @@ def validate_service(doc, method=None):
         transition = next((r for r in workflow.transitions if r.state == previous and r.next_state == state
                            and r.allowed in c.roles()), None)
         c.permission(bool(transition), "请由本环节授权人员执行有效的流程动作。")
-        if state == "周食谱编排中" and previous == "准备中" and "膳食业务经办员" not in c.roles():
+        if state == "周食谱编排中" and previous == "准备中" and "采购经办员" not in c.roles():
             c.permission(frappe.db.exists(c.TASK, {"term_project":term.name, "week_start":monday, "task_kind":"编排周食谱",
                          "assigned_to":frappe.session.user, "docstatus":["<",2]}), "请由本周编排责任人开始。")
         if previous == "待周核验":
@@ -670,7 +670,7 @@ def signoff_tasks(queue, site):
         return
     rows = home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name, "docstatus": 0},
                               ["name", "owner", "week_start", "workflow_state", "stock_route", "review_requested_by", "archive_requested_by", "return_reason", "amended_from", "menu_ready"])
-    if "膳食业务经办员" in queue.roles and frappe.has_permission(SERVICE, "amend") and frappe.has_permission(SERVICE, "create"):
+    if "采购经办员" in queue.roles and frappe.has_permission(SERVICE, "amend") and frappe.has_permission(SERVICE, "create"):
         cancelled = home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name,
                 "docstatus": 2, "workflow_state": "已撤销归档"}, ["name", "week_start"])
         if cancelled:
@@ -682,7 +682,7 @@ def signoff_tasks(queue, site):
                 if old.week_start not in active and old.name not in replaced and frappe.has_permission(SERVICE, "amend", doc=old.name):
                     queue.add(("amend", old.name), "修订已撤销的周总单", home_tasks.form(SERVICE, old.name, "打开原单修订"),
                               date=old.week_start, detail=f"{old.week_start} 起 · 从原单建立修订稿，保留归档记录。", priority=17)
-    if "膳食园方负责人" in queue.roles:
+    if "园务负责人" in queue.roles:
         for archived in home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name,
                 "docstatus": 1, "workflow_state": "已归档", "archive_recheck": 1}, ["name", "week_start"]):
             queue.add((SERVICE, archived.name), "复查归档后业务变更",
@@ -703,7 +703,7 @@ def signoff_tasks(queue, site):
                 queue.add(("week-publication", row.name), "办理本周食谱公示", publication,
                           date=monday, detail=f"{monday} 起 · 核对后发布给家长", priority=18)
         review = row.workflow_state in ("待周核验", "待归档复核")
-        responsible = "膳食园方负责人" if review else "膳食业务经办员"
+        responsible = "园务负责人" if review else "采购经办员"
         mine = responsible in queue.roles and frappe.has_permission(SERVICE, "write", doc=row.name)
         if review:
             requester = row.archive_requested_by if row.workflow_state == "待归档复核" else row.review_requested_by
@@ -744,7 +744,7 @@ def validate_archive_cancel(doc, method=None):
     before = doc.get_doc_before_save()
     c.permission(frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1})
                  and before and before.workflow_state == "已归档" and doc.workflow_state == "已撤销归档"
-                 and "膳食园方负责人" in c.roles() and frappe.session.user != doc.owner,
+                 and "园务负责人" in c.roles() and frappe.session.user != doc.owner,
                  "请由独立园方负责人使用原生撤销归档动作。")
     site = site_for_user(doc.canteen)
     c.require(site.company == doc.company, "请核对归档总单所属园所。")
@@ -920,11 +920,11 @@ def _kitchen_stage_guidance(day, monday, parent, *, lock=False):
     elif state == "已归档":
         instruction = "请园方负责人核对归档记录，确需更正时从周总单办理修订。"
     elif state == "未建立":
-        instruction = "请本园膳食业务经办员从「每周膳食任务」办理本周供餐，建立周总单。"
+        instruction = "请本园采购经办员从「每周膳食任务」办理本周供餐，建立周总单。"
     elif state in ("周食谱编排中", "待食谱审核"):
-        instruction = "请本周指定的编排人和审核人从「每周膳食任务」办理周食谱，再由膳食业务经办员核对库存。"
+        instruction = "请本周指定的编排人和审核人从「每周膳食任务」办理周食谱，再由采购经办员核对库存。"
     else:
-        instruction = "请本园膳食业务经办员打开周总单，按当前阶段办理。"
+        instruction = "请本园采购经办员打开周总单，按当前阶段办理。"
     service = parent.name if parent and frappe.has_permission(SERVICE, "read", doc=parent.name) else None
     return {
         "message": f"{monday} 周总单 · {state}。{instruction}", "service": service,
@@ -945,7 +945,7 @@ def kitchen_close_workflow(day):
         frappe.clear_last_message()
         canteen, monday = None, getdate(week.week_start)
     if not canteen or week.company != day.company:
-        instruction = "请本园膳食业务经办员在每周膳食任务中确认本食堂的周食谱。"
+        instruction = "请本园采购经办员在每周膳食任务中确认本食堂的周食谱。"
         return {
             "message": instruction, "service": None, "state": "待确认食谱归属", "week_start": str(monday),
             "service_name": None, "can_handle": False, "evidence": "", "menu_name": None,

@@ -4,7 +4,7 @@ import frappe
 from frappe.utils import flt, getdate, get_datetime
 
 from tongjianyun import meal_kitchen
-from tongjianyun.business_admin import ROLE, can_manage
+from tongjianyun.business_admin import can_manage
 from tongjianyun.canteen_ops import common
 from tongjianyun.canteen_ops.meal_operations import (
     DELIVERY as HANDOVER,
@@ -29,35 +29,23 @@ def form(dt, name, label, **location):
 def role_labels(roles):
     if frappe.session.user == "Administrator":
         return ["系统管理员"]
-    if ROLE in roles:
-        return [ROLE]
-    labels = [
-        (("Purchase Manager",), "采购审核员"),
-        (("Stock Manager",), "库存主管"),
-        (("食谱审核员",), "食谱审核员"),
-        (("Stock User", "膳食业务经办员"), "厨房经办"),
-        (("Accounts Manager",), "财务审核"),
-        (("食谱编排员",), "食谱编排员"),
-        (("膳食班级教师",), "班级教师"),
-        (("膳食保健员",), "保健员"),
-        (("膳食安全员",), "安全员"),
-        (("膳食园方负责人",), "园方负责人"),
-        (("膳食供应商",), "供应商"),
-        (common.REGULATORS, "监管人员"),
-        (("膳食管理员",), "膳食管理员"),
-        (("标准配方审核员",), "标准配方审核员"),
-        (("周食谱审核资料查阅",), "周食谱审核资料查阅"),
-        (("Purchase User",), "采购经办"),
-        (("Accounts User",), "财务经办"),
-        (("Manufacturing User",), "生产经办"),
-        (("System Manager",), "系统管理员"),
-    ]
-    return [
-        label
-        for keys, label in labels
-        if roles.intersection(keys)
-        and not (label == "厨房经办" and "Stock Manager" in roles and "膳食业务经办员" not in roles)
-    ]
+    from tongjianyun.business_roles import APP_ROLES
+
+    configured = [role for role in APP_ROLES if role in roles]
+    if configured:
+        return configured
+    legacy_labels = (
+        ("Purchase Manager", "采购审批"),
+        ("Purchase User", "采购经办"),
+        ("Stock Manager", "库存主管"),
+        ("Stock User", "厨房经办"),
+        ("Accounts Manager", "财务审核"),
+        ("Accounts User", "财务经办"),
+        ("Manufacturing User", "生产经办"),
+        ("System Manager", "系统管理员"),
+    )
+    return [label for role, label in legacy_labels if role in roles]
+
 
 
 def scoped_weeks(site):
@@ -184,7 +172,7 @@ def buying_tasks(q, site, weeks):
     if not names:
         return
     managers = bool(q.roles & {"System Manager", "Purchase Manager"}) or can_manage(site.company)
-    buyers = managers or "膳食业务经办员" in q.roles
+    buyers = managers or "采购经办员" in q.roles
     mr = "Material Request"
     po = "Purchase Order"
     if frappe.has_permission(mr, "read"):
@@ -521,7 +509,7 @@ def receipt_tasks(q, site):
 
 
 def can_start_prep(q):
-    return (bool(q.roles & {"Stock User", "膳食业务经办员"}) and not q.roles.intersection(meal_kitchen.MANAGER_ROLES)
+    return (bool(q.roles & {"Stock User", "厨房经办员"}) and not q.roles.intersection(meal_kitchen.MANAGER_ROLES)
             and frappe.has_permission("Stock Entry", "create"))
 
 
@@ -531,7 +519,7 @@ def kitchen_tasks(q, site, weeks):
     names = [w.name for w in weeks if w.docstatus == 1]
     if not names:
         return
-    kitchen_role = bool(q.roles.intersection({"Stock User", "膳食业务经办员", *meal_kitchen.MANAGER_ROLES}))
+    kitchen_role = bool(q.roles.intersection({"Stock User", "厨房经办员", *meal_kitchen.MANAGER_ROLES}))
     can_sample = frappe.has_permission(common.SAMPLE, "create")
     if not kitchen_role and not can_sample:
         return
@@ -579,7 +567,7 @@ def kitchen_tasks(q, site, weeks):
         # Keep supervisors available for independent review.
         can_record = writable and (
             day.owner == q.user or (
-                q.roles.intersection({"Stock User", "膳食业务经办员"})
+                q.roles.intersection({"Stock User", "厨房经办员"})
                 and not q.roles.intersection(meal_kitchen.MANAGER_ROLES)
             )
         )

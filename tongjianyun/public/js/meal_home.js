@@ -71,18 +71,19 @@ function account() {
 // The sidebar already applies module, role and user customizations. Use its links
 // so a home shortcut opens the same scoped list or page as the sidebar.
 const roleDestinations = [
-  [["童健云业务管理员"], ["Tongjianyun Meal Weekly Task", "Meal Planning Week", "Tongjianyun Canteen Receiving"]],
-  [["膳食班级教师"], ["Tongjianyun Meal Class Feedback", "Tongjianyun Meal Diet Handover"]],
-  [["膳食供应商"], ["Tongjianyun Canteen Delivery", "Tongjianyun Canteen Reconciliation"]],
-  [["膳食园方负责人"], ["Tongjianyun Meal Safety Check", "Tongjianyun Meal Companion", "Tongjianyun Canteen Finding"]],
-  [["膳食安全员"], ["Tongjianyun Meal Safety Check", "Tongjianyun Canteen Finding", "Tongjianyun Food Sample"]],
-  [["膳食保健员"], ["Tongjianyun Meal Diet Arrangement", "Tongjianyun Meal Diet Handover"]],
-  [["食谱审核员", "食谱编排员"], ["Meal Planning Week", "Tongjianyun Meal Weekly Task"]],
-  [["标准配方审核员"], ["dish-recipe-review"]],
-  [["膳食管理员"], ["meal-menu-rules", "dish-recipe-review"]],
-  [["Purchase User", "Purchase Manager"], ["Material Request", "Purchase Order"]],
-  [["Accounts User", "Accounts Manager"], ["Tongjianyun Canteen Reconciliation", "Tongjianyun Canteen Finance Request"]],
-  [["膳食教育监管", "膳食食品安全监管", "膳食财政监管"], ["Tongjianyun Canteen Finding", "Tongjianyun Canteen Data Quality"]],
+  [["园务负责人"], ["Tongjianyun Meal Weekly Task", "Meal Planning Week", "Tongjianyun Canteen Receiving"]],
+  [["班级教师"], ["Tongjianyun Meal Class Feedback", "Tongjianyun Meal Diet Handover"]],
+  [["供应商门户"], ["Tongjianyun Canteen Delivery", "Tongjianyun Canteen Reconciliation"]],
+  [["园务负责人"], ["Tongjianyun Meal Safety Check", "Tongjianyun Meal Companion", "Tongjianyun Canteen Finding"]],
+  [["保健与食品安全员"], ["Tongjianyun Meal Safety Check", "Tongjianyun Canteen Finding", "Tongjianyun Food Sample"]],
+  [["保健与食品安全员"], ["Tongjianyun Meal Diet Arrangement", "Tongjianyun Meal Diet Handover"]],
+  [["园务负责人", "保健与食品安全员"], ["Meal Planning Week", "Tongjianyun Meal Weekly Task"]],
+  [["园务负责人"], ["dish-recipe-review"]],
+  [["园务负责人"], ["meal-menu-rules", "dish-recipe-review"]],
+  [["采购经办员", "Purchase User", "Purchase Manager"], ["Material Request", "Purchase Order"]],
+  [["财务经办员", "Accounts User", "Accounts Manager"], ["Tongjianyun Canteen Reconciliation", "Tongjianyun Canteen Finance Request"]],
+  [["库存主管", "厨房经办员"], ["Meal Kitchen Day", "Tongjianyun Canteen Receiving"]],
+  [["现场验收员"], ["Tongjianyun Canteen Receiving", "Tongjianyun Canteen Delivery"]],
 ];
 function businessLinks() {
   const shell = "膳食与食堂";

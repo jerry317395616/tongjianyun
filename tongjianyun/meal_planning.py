@@ -67,7 +67,7 @@ def _planner(doc):
 	doc.check_permission("write")
 	roles = set(frappe.get_roles())
 	if frappe.session.user != "Administrator" and not roles.intersection(
-		{"System Manager", "食谱编排员", "食谱审核员"}
+		{"System Manager", "保健与食品安全员", "园务负责人"}
 	):
 		frappe.throw(_("需要食谱编排权限。"), frappe.PermissionError)
 
@@ -697,6 +697,7 @@ def confirm_stock_review(name):
 		"System Manager",
 		"Purchase Manager",
 		"Stock Manager",
+		"库存主管",
 	}.intersection(frappe.get_roles()) and not can_manage(doc.company):
 		frappe.throw(_("需要库管或采购审核权限。"), frappe.PermissionError)
 	if doc.docstatus != 0 or not doc.meals:

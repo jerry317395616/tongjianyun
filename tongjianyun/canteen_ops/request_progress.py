@@ -12,7 +12,7 @@ from tongjianyun.canteen_ops.common import DISPATCH, WEEK
 from tongjianyun import meal_purchasing
 
 MR, RFQ, QUOTE, PO = purchasing.REQUEST, purchasing.RFQ, purchasing.QUOTE, purchasing.ORDER
-ROLES = {"Purchase Manager", "System Manager", "膳食业务经办员"}
+ROLES = {"Purchase Manager", "System Manager", "采购经办员"}
 EPSILON = 1e-8
 
 

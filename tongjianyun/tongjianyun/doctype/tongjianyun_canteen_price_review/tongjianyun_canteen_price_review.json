@@ -23,25 +23,13 @@
    "amend": 1
   },
   {
-   "role": "膳食业务经办员",
+   "role": "采购经办员",
    "read": 1,
    "report": 1,
    "export": 1,
-   "print": 1
-  },
-  {
-   "role": "膳食教育监管",
-   "read": 1,
-   "report": 1,
-   "export": 1,
-   "print": 1
-  },
-  {
-   "role": "膳食财政监管",
-   "read": 1,
-   "report": 1,
-   "export": 1,
-   "print": 1
+   "print": 1,
+   "write": 1,
+   "create": 1
   },
   {
    "role": "Purchase User",

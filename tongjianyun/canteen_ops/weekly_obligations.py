@@ -20,7 +20,7 @@ RULES = (
     ("roster", "园方负责人", "适用岗位的排班和实际到岗覆盖", "食堂岗位配置|人员配置分析"),
     ("training", "园方负责人", "逐项核对培训计划及合格结果", "从业人员培训记录"),
     ("tasks", "任务负责人", "本学期本周适用任务已办结", "每周膳食任务"),
-    ("menu", "食谱审核员", "本周已审核有效菜单及其配方食材", "自定义周食谱|标准菜品库|标准食材库|周食谱报表"),
+    ("menu", "园务负责人", "本周已审核有效菜单及其配方食材", "自定义周食谱|标准菜品库|标准食材库|周食谱报表"),
     ("public", "食谱公示负责人", "本周有效菜单已公示", "食谱公示"),
     ("procure", "采购审核员", "食谱需求及其关联采购申请和订单", "采购申请|采购订单"),
     ("receive", "库存主管", "订单行实收、拒收差异和补送", "供应商配送批次|食材扫码验收|食材采购报表"),
@@ -485,7 +485,7 @@ def acknowledge_recheck(name):
     doc = c.linked(SERVICE, name, lock=True)
     site = site_for_user(doc.canteen)
     c.permission(doc.company == site.company and doc.docstatus == 1 and doc.workflow_state == "已归档"
-                 and "膳食园方负责人" in c.roles() and doc.owner != frappe.session.user)
+                 and "园务负责人" in c.roles() and doc.owner != frappe.session.user)
     c.lock_company(doc.company)
     result = assess(doc, site)
     c.require(result.complete and doc.archive_proof == result.digest(), "当前依据与原归档有差异，请办理修订。")

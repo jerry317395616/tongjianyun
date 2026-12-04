@@ -6,7 +6,8 @@ from functools import partial
 
 import frappe
 
-from tongjianyun.business_admin import allowed_companies, is_business_admin
+from tongjianyun.business_admin import allowed_companies
+from tongjianyun.business_roles import is_school_user
 from tongjianyun.education_fees import FEE_CATEGORY, FEE_COMPANY, fee_item_write_allowed
 
 
@@ -38,6 +39,10 @@ NATIVE_GRANTS = {
     "Fee Term": "read write create submit",
     "Fee Category": EDIT,
     "Grade Template": EDIT,
+    "Course": EDIT,
+    "Student Batch Name": EDIT,
+    "Academic Year": EDIT,
+    "Academic Term": EDIT,
 }
 _SOURCE = ContextVar("tjy_business_admin_creating_from", default=None)
 _SOURCE_TYPES = {
@@ -340,7 +345,7 @@ def _supplier_write(row, companies):
 
 
 def restrict_new_supplier(doc, method=None):
-    if not is_business_admin():
+    if not is_school_user():
         return
     permitted = allowed_companies()
     if doc.is_new():
@@ -402,13 +407,16 @@ def _local(rule, row, companies, *, writable=False):
             if writable
             else _supplier(f("name"), authorized)
         )
+    if rule in ("Academic Year", "Academic Term") and not frappe.get_meta(rule).has_field("company"):
+        return "1=0"
     predicate = _business_proof(rule, row, company)
     return f"({company} IN ({authorized}) AND ({predicate}))"
 
 
 def _business_proof(dt, row, company):
     f = row.field
-    if dt in ("Account", "Cost Center", "Warehouse", "Fee Term", "Grade Template"):
+    if dt in ("Account", "Cost Center", "Warehouse", "Fee Term", "Grade Template", "Course", "Student Batch Name",
+              "Academic Year", "Academic Term"):
         return "1=1"
     if dt == "BOM":
         standard = f"{f('custom_tjy_standard_recipe')}=1"
@@ -545,14 +553,14 @@ def _business_proof(dt, row, company):
 
 
 def _condition(rule, user=None, **kwargs):
-    if not is_business_admin(user):
+    if not is_school_user(user):
         return ""
     companies = allowed_companies(user)
     return _local(rule, Record(rule, f"`tab{rule}`"), companies) if companies else "1=0"
 
 
 def has_permission(doc, user=None, ptype=None, **kwargs):
-    if not is_business_admin(user):
+    if not is_school_user(user):
         return True
     companies = allowed_companies(user)
     if not companies:

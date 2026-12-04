@@ -18,13 +18,13 @@ OUTSIDE_DELIVERY = "到园成品交接"
 
 # Role and permissions on the document where the assignee actually works.
 RULES = {
-    PLAN: ("menu_planner", {"食谱编排员"}, WEEK, "write"),
-    REVIEW: ("menu_reviewer", {"食谱审核员"}, WEEK, "submit"),
-    PROCURE: ("procurement_owner", {"膳食业务经办员", "Purchase User"}, "Material Request", "create"),
-    KITCHEN: ("kitchen_owner", {"膳食业务经办员", "Stock User"}, DAY, "write"),
-    CLOSE: ("week_close_owner", {"Stock Manager", "System Manager"}, WEEK, "read"),
-    OUTSIDE_MENU: ("outside_menu_owner", {"膳食业务经办员", "膳食园方负责人"}, "Tongjianyun Meal Publication", "write"),
-    OUTSIDE_DELIVERY: ("outside_delivery_owner", {"膳食业务经办员", "膳食园方负责人"}, "Tongjianyun Meal Delivery Handover", "write"),
+    PLAN: ("menu_planner", {"保健与食品安全员"}, WEEK, "write"),
+    REVIEW: ("menu_reviewer", {"园务负责人"}, WEEK, "submit"),
+    PROCURE: ("procurement_owner", {"采购经办员", "Purchase User"}, "Material Request", "create"),
+    KITCHEN: ("kitchen_owner", {"厨房经办员", "Stock User"}, DAY, "write"),
+    CLOSE: ("week_close_owner", {"库存主管", "Stock Manager", "System Manager"}, WEEK, "read"),
+    OUTSIDE_MENU: ("outside_menu_owner", {"采购经办员", "园务负责人"}, "Tongjianyun Meal Publication", "write"),
+    OUTSIDE_DELIVERY: ("outside_delivery_owner", {"采购经办员", "园务负责人"}, "Tongjianyun Meal Delivery Handover", "write"),
 }
 
 

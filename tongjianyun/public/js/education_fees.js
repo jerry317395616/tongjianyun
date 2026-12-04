@@ -1,5 +1,5 @@
 ;(() => {
-    const role = "童健云业务管理员";
+    const role = "园务负责人";
     const companyField = "custom_tjy_fee_company";
     const managesFees = () => (frappe.user_roles || []).includes(role);
 
