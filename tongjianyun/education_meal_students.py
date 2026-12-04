@@ -1,7 +1,6 @@
 """Maintain school meal rosters through the native Student form."""
 
 import frappe
-from frappe.client import get_single_value as native_get_single_value
 from frappe.utils import cint
 
 from tongjianyun.business_admin import can_manage, is_business_admin
@@ -60,11 +59,3 @@ class MealRosterStudent:
         if cint(self.get(ROSTER_ONLY)):
             return [field for field in missing if field[0] != "email_address"]
         return missing
-
-
-@frappe.whitelist()
-def get_single_value(doctype: str, field: str):
-    # The native Student form only needs this switch to display its email field.
-    if doctype == "Education Settings" and field == "user_creation_skip" and can_manage():
-        return frappe.db.get_single_value(doctype, field)
-    return native_get_single_value(doctype, field)

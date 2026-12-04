@@ -211,7 +211,6 @@ doc_events = {
 }
 scheduler_events = _combine_hooks(_core.scheduler_events, scheduler_events)
 override_whitelisted_methods = {**_core.override_whitelisted_methods, **_legacy_methods}
-override_whitelisted_methods["frappe.client.get_single_value"] = "tongjianyun.education_meal_students.get_single_value"
 boot_session = _core.boot_session
 after_request = [*_core.after_request, "tongjianyun.web_injection.supplier_login_home"]
 after_app_install = _core.after_app_install
