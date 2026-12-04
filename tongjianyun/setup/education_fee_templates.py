@@ -1,8 +1,9 @@
-"""Set up the Lintong kindergarten's Education fee templates."""
+"""Set up the Lintong kindergarten's academic periods, classes, and fee templates."""
 
 import frappe
 from frappe.utils import cstr, getdate, strip_html
 
+from tongjianyun import education_meal_classes
 from tongjianyun.education_fees import FEE_CATEGORY, FEE_COMPANY, validate_fee_term_accounts
 from tongjianyun.setup import education_school_calendar as calendar
 
@@ -44,11 +45,7 @@ def on_company_created(doc, method=None):
 
 
 def _configure(*, submit):
-    if not (
-        all(frappe.db.exists("DocType", dt) for dt in ("Academic Year", "Academic Term", "Fee Term", "Fee Category"))
-        and frappe.db.has_column("Fee Category", FEE_COMPANY)
-        and frappe.db.exists("Item Group", "Fee Component")
-    ):
+    if not all(frappe.db.exists("DocType", dt) for dt in ("Academic Year", "Academic Term")):
         return
 
     company = frappe.db.get_value(
@@ -59,14 +56,16 @@ def _configure(*, submit):
         return
 
     result = {
-        "academic_year": None, "academic_terms": [], "created": [], "submitted": [], "retired": [], "pending": {},
+        "academic_year": None, "academic_terms": [], "classes": [], "class_pending": {},
+        "created": [], "submitted": [], "retired": [], "pending": {},
     }
     settings = frappe.conf.get(calendar.CONFIG_KEY)
     if settings is None and submit:
         settings = calendar.default_settings(SCHOOL)
     if not settings:
-        for label, _term_type, _description in TEMPLATES.values():
-            _get_category(label, SCHOOL)
+        if _fee_templates_available():
+            for label, _term_type, _description in TEMPLATES.values():
+                _get_category(label, SCHOOL)
         result["pending"]["园所资料"] = ["请提供本园确认的学年学期校历和收费日期。"]
         return result
 
@@ -81,8 +80,12 @@ def _configure(*, submit):
     if error:
         result["pending"]["园所校历"] = [error]
         return result
+    _install_default_classes(periods["year"], result)
     if not periods["terms"]:
         result["pending"]["园所校历"] = ["请补充本学年的学期起止日期。"]
+        return result
+
+    if not _fee_templates_available():
         return result
 
     source = settings.get("fee_source")
@@ -110,6 +113,29 @@ def _configure(*, submit):
     if submit and not result["pending"]:
         result["retired"] = _retire_initial_plans()
     return result
+
+
+def _install_default_classes(year, result):
+    doctype = education_meal_classes.DOCTYPE
+    if not frappe.db.exists("DocType", doctype) or not frappe.get_meta(doctype).has_field(education_meal_classes.MEAL_ONLY):
+        result["class_pending"]["班级资料"] = ["请先同步童健云的供餐班级字段。"]
+        return
+    for batch_name in education_meal_classes.DEFAULT_LINTONG_CLASSES:
+        def ensure_class():
+            name = education_meal_classes.ensure_install_class(SCHOOL, batch_name, year.start, year.end)
+            result["classes"].append(name)
+
+        error = _try_change(ensure_class)
+        if error:
+            result["class_pending"][batch_name] = [error]
+
+
+def _fee_templates_available():
+    return (
+        all(frappe.db.exists("DocType", dt) for dt in ("Fee Term", "Fee Category"))
+        and frappe.db.has_column("Fee Category", FEE_COMPANY)
+        and frappe.db.exists("Item Group", "Fee Component")
+    )
 
 
 def _retire_initial_plans():
