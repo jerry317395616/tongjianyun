@@ -110,11 +110,15 @@ class SchoolFeeCategory:
         return super().on_update()
 
 
+def validate_fee_term_accounts(doc):
+    _account(doc.receivable_account, doc.company, "应收科目", account_type="Receivable")
+    _cost_center(doc.cost_center, doc.company)
+
+
 def validate_fee_term(doc, method=None):
     if not is_business_admin():
         return
-    _account(doc.receivable_account, doc.company, "应收科目", account_type="Receivable")
-    _cost_center(doc.cost_center, doc.company)
+    validate_fee_term_accounts(doc)
     for row in doc.fee_components:
         if not row.fees_category:
             continue

@@ -21,6 +21,7 @@ add_to_apps_screen = [{"name": app_name, "title": app_title, "route": app_home, 
 before_install = "tongjianyun.canteen_ops.setup.ensure_roles"
 before_migrate = before_install
 _weekly_workflow_seed = "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow"
+_submit_fee_templates = "tongjianyun.setup.education_fee_templates.submit_configured"
 after_migrate = [
     before_install,
     "tongjianyun.reports_setup.install",
@@ -45,11 +46,12 @@ after_migrate = [
 after_install = [
     "tongjianyun.canteen_ops.weekly_workflow_setup.install_weekly_workflow" if step == _weekly_workflow_seed else step
     for step in after_migrate
-]
+] + [_submit_fee_templates]
 setup_wizard_success = [
     "tongjianyun.ingredient_library_setup.ensure_food_masters",
     "tongjianyun.canteen_ops.warehouse_setup.install",
     "tongjianyun.setup.education_fee_templates.install",
+    _submit_fee_templates,
 ]
 scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders"]}
 doctype_js = {
@@ -90,6 +92,7 @@ doc_events = {
     "Student Applicant": {"validate": "tongjianyun.education_meal_classes.validate_applicant_batch"},
     "Fee Term": {
         "before_insert": "tongjianyun.setup.education_fee_templates.clear_template_billing_type",
+        "onload": "tongjianyun.setup.education_fee_templates.show_configuration_issues",
         "validate": "tongjianyun.education_fees.validate_fee_term",
     },
     "Supplier Quotation": {"before_submit": "tongjianyun.canteen_ops.purchasing.validate_meal_quote_submission"},

@@ -16,6 +16,12 @@
 
     frappe.ui.form.on("Fee Term", {
         term_type(frm) {
+            const issues = frm.doc.__onload?.tjy_fee_configuration_issues;
+            if (frm.doc.docstatus === 0 && issues?.length) {
+                const details = issues.map((issue) => frappe.utils.escape_html(issue)).join("；");
+                frm.set_intro(`请补齐或核对收费配置后提交：${details}`, "orange");
+                return;
+            }
             if (frm.doc.term_type === "Session Based Fees") {
                 frm.set_intro(__("Billing will be generated based on attendance"));
             } else if (frm.doc.term_type === "Faculty Session Based Fees") {
