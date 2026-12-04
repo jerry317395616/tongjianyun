@@ -1,12 +1,66 @@
 """Read and install the school calendar supplied for the Lintong kindergarten."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import frappe
 from frappe.utils import add_months, get_first_day, get_last_day, getdate
 
+from tongjianyun.canteen_ops.term_schedule import build_weeks, holidays_for
+
 
 CONFIG_KEY = "tongjianyun_lintong_education"
+
+# State Council notices for 2026 and 2027. School-specific closures come from the assigned Holiday List.
+# https://www.gov.cn/zhengce/zhengceku/202511/content_7047091.htm
+# https://www.gov.cn/zhengce/content/202611/content_7085101.htm
+PUBLISHED_CLOSURES = {
+    2026: (
+        ("01-01", "01-03"), ("02-15", "02-23"), ("04-04", "04-06"), ("05-01", "05-05"),
+        ("06-19", "06-21"), ("09-25", "09-27"), ("10-01", "10-07"),
+    ),
+    2027: (
+        ("01-01", "01-03"), ("02-05", "02-13"), ("04-03", "04-05"), ("05-01", "05-05"),
+        ("06-09", "06-09"), ("09-15", "09-15"), ("10-01", "10-07"),
+    ),
+}
+
+
+def default_settings(school, installed_on=None):
+    installed_on = getdate(installed_on)
+    start_year = installed_on.year - (installed_on <= date(installed_on.year, 7, 1))
+    following_year = start_year + 1
+    start, end = date(start_year, 9, 1), date(following_year, 7, 1)
+    closures = {getdate(day) for day in holidays_for(school, None, start, end)}
+    for year in (start_year, following_year):
+        for first, last in PUBLISHED_CLOSURES.get(year, ()):
+            first, last = date.fromisoformat(f"{year}-{first}"), date.fromisoformat(f"{year}-{last}")
+            closures.update(first + timedelta(days=offset) for offset in range((last - first).days + 1))
+
+    return {
+        "calendar_source": "童健云安装规则（本园学年 9 月 1 日至次年 7 月 1 日）",
+        "fee_source": "童健云安装规则（保教费按完整自然月，伙食费按预计供餐天数）",
+        "year": {"name": f"{start_year}–{following_year} 学年", "start_date": str(start), "end_date": str(end)},
+        "terms": [
+            _default_term("秋季学期", start, date(following_year, 1, 31), 5, closures),
+            _default_term("春季学期", date(following_year, 3, 1), end, 4, closures),
+        ],
+    }
+
+
+def _default_term(name, start, end, tuition_months, closures):
+    meals = {}
+    for week in build_weeks(start, end, closures).values():
+        for day in week["days"]:
+            month = day.strftime("%Y-%m")
+            schedule = meals.setdefault(month, {"due_date": f"{month}-01", "serving_days": 0})
+            schedule["serving_days"] += 1
+    return {
+        "name": name,
+        "start_date": str(start),
+        "end_date": str(end),
+        "tuition": {"first_date": str(start), "months": tuition_months},
+        "meals": meals,
+    }
 
 
 def read_calendar(settings):

@@ -7,10 +7,10 @@
         setup(frm) {
             if (!managesFees()) return;
             frm.set_query("fee_term", () => ({
-                filters: {company: frm.doc.company || "", docstatus: 1},
+                filters: {company: frm.doc.company || "", docstatus: 1, active: 1},
             }));
             frm.fields_dict.fee_term.df.get_route_options_for_new_doc = () => ({company: frm.doc.company});
-            frm.set_df_property("fee_term", "description", "选择本园已提交的方案。首次设置可从下拉菜单新建，提交后回到课程选用。");
+            frm.set_df_property("fee_term", "description", "选择本园已提交且启用的方案。首次设置可从下拉菜单新建，提交后回到课程选用。");
         },
     });
 

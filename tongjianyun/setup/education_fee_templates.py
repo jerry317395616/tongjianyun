@@ -8,6 +8,7 @@ from tongjianyun.setup import education_school_calendar as calendar
 
 
 SCHOOL = "临潼区幼儿园"
+INITIAL_PLAN_DEFAULT = "tongjianyun_lintong_fee_templates_installed"
 TUITION = f"{SCHOOL} · 小中班保教费"
 MEALS = f"{SCHOOL} · 幼儿伙食费"
 TEMPLATES = {
@@ -57,8 +58,12 @@ def _configure(*, submit):
     if not company:
         return
 
-    result = {"academic_year": None, "academic_terms": [], "created": [], "submitted": [], "pending": {}}
+    result = {
+        "academic_year": None, "academic_terms": [], "created": [], "submitted": [], "retired": [], "pending": {},
+    }
     settings = frappe.conf.get(calendar.CONFIG_KEY)
+    if settings is None and submit:
+        settings = calendar.default_settings(SCHOOL)
     if not settings:
         for label, _term_type, _description in TEMPLATES.values():
             _get_category(label, SCHOOL)
@@ -102,7 +107,27 @@ def _configure(*, submit):
             doc = plan["doc"]
             if doc.docstatus == 0:
                 _finish_plan(doc, submit, result)
+    if submit and not result["pending"]:
+        result["retired"] = _retire_initial_plans()
     return result
+
+
+def _retire_initial_plans():
+    if not frappe.db.exists("DefaultValue", {"parent": "__default", "defkey": INITIAL_PLAN_DEFAULT}):
+        return []
+    retired = []
+    for name in (TUITION, MEALS):
+        filters = {"name": name, "company": SCHOOL, "docstatus": 1, "active": 1}
+        if not frappe.db.get_value("Fee Term", filters, "name", for_update=True):
+            continue
+        term = frappe.get_doc("Fee Term", name)
+        # Keep plans already associated with enrollment or billing.
+        if any(frappe.db.exists(dt, {"fee_term": name})
+               for dt in ("Course", "Student Applicant", "Course Enrollment", "Fee Plan")):
+            continue
+        term.db_set("active", 0)
+        retired.append(name)
+    return retired
 
 
 def _fee_schedules(year_name, period, pending):
@@ -191,10 +216,12 @@ def _template_family(doc):
 def show_configuration_issues(doc, method=None):
     family = _template_family(doc)
     if family in TEMPLATES:
-        guidance = (
-            "此方案按原安装日期初始化。实际收费请核对本园学期和收费公示。"
-            if doc.name == family else TEMPLATES[family][2]
-        )
+        guidance = TEMPLATES[family][2]
+        if doc.name == family:
+            guidance = (
+                "此方案按原安装日期初始化。实际收费请核对本园学期和收费公示。"
+                if doc.active else "原安装方案已停用。请选择对应学期或月份的现行收费方案。"
+            )
         doc.set_onload("tjy_fee_template_guidance", guidance)
         if doc.docstatus == 0:
             doc.set_onload("tjy_fee_configuration_issues", _configuration_issues(doc))

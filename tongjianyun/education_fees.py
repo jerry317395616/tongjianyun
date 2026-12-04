@@ -135,8 +135,10 @@ def validate_course_fee_term(doc, method=None):
     previous = doc.get_doc_before_save()
     if previous and (previous.company, previous.fee_term) == (doc.company, doc.fee_term):
         return
-    if not frappe.db.exists("Fee Term", {"name": doc.fee_term, "company": doc.company, "docstatus": 1}):
-        frappe.throw("请选择本园已提交的收费方案。")
+    if not frappe.db.exists(
+        "Fee Term", {"name": doc.fee_term, "company": doc.company, "docstatus": 1, "active": 1},
+    ):
+        frappe.throw("请选择本园已提交且启用的收费方案。")
 
 
 @frappe.whitelist()
