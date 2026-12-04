@@ -16,7 +16,7 @@ YEAR, TERM, CLASS, STUDENT = "Academic Year", "Academic Term", "Student Batch Na
 
 
 def _targets(site, today):
-    """Include open drafts and planned meals in the current and next serving week."""
+    """Include current and future serving dates for the workbench queue."""
     monday = today - timedelta(days=today.weekday())
     upcoming = monday + timedelta(days=11)
     with_menu = set()
@@ -27,7 +27,7 @@ def _targets(site, today):
         with_menu.add(start)
         if row.docstatus == 0:
             week = frappe.get_doc(common.WEEK, row.name)
-            active = meal_planning.online_start(week)
+            active = max(today, meal_planning.online_start(week))
             for day in sorted(scheduled_dates(week)):
                 if day >= active:
                     yield day, week.academic_year, week.academic_term, week.name
@@ -92,7 +92,7 @@ def _work_item(company, code, year, week):
     if code == "class_dates":
         return "核对供餐班级", "请核对班级启用状态、起止日期及学生归班。", _action(CLASS, "查看班级")
     if code == "empty_roster":
-        return "维护有效在册学生", "请在教育管理登记入园学生、所属班级及入退园日期。", _action(STUDENT, "查看学生名册")
+        return "维护有效在册学生", "所列供餐日没有有效在册学生，请核对在读班级及实际入退园日期。", _action(STUDENT, "查看学生名册")
     return "核对学生归班资料", "请由学籍经办核对未归班、班级园所归属或入退园日期。", _action(STUDENT, "查看学生名册")
 
 

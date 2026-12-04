@@ -10,7 +10,7 @@ from tongjianyun import meal_population as population
 
 
 class OpeningTests(TestCase):
-    def test_education_preflight_uses_only_online_planned_dates(self):
+    def test_education_preflight_checks_today_and_future_online_dates(self):
         site = frappe._dict(name="食堂", company="甲园")
         past = frappe._dict(name="old", week_start=date(2026, 11, 23), docstatus=0)
         draft = frappe._dict(name="open", week_start=date(2026, 11, 30), docstatus=0, academic_year=None, academic_term=None)
@@ -19,10 +19,13 @@ class OpeningTests(TestCase):
               patch.object(frappe, "has_permission", return_value=True),
               patch.object(frappe, "get_doc", return_value=draft) as get_doc,
               patch.object(education.meal_planning, "online_start", return_value=date(2026, 12, 3)),
-              patch.object(education, "scheduled_dates", return_value={date(2026, 11, 30), date(2026, 12, 4)})):
-            self.assertEqual(list(education._targets(site, date(2026, 12, 3))),
-                             [(date(2026, 12, 4), None, None, "open")])
-            get_doc.assert_called_once_with(common.WEEK, "open")
+              patch.object(education, "scheduled_dates", return_value={date(2026, 12, 2), date(2026, 12, 3), date(2026, 12, 4)})):
+            for today, expected in ((date(2026, 12, 2), [3, 4]), (date(2026, 12, 4), [4])):
+                with self.subTest(today=today):
+                    self.assertEqual(list(education._targets(site, today)),
+                                     [(date(2026, 12, day), None, None, "open") for day in expected])
+                    get_doc.assert_called_once_with(common.WEEK, "open")
+                    get_doc.reset_mock()
 
     def test_period_diagnosis_distinguishes_missing_overlap_and_stale_selection(self):
         day = date(2026, 12, 3)
