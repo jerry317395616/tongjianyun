@@ -35,6 +35,7 @@ after_migrate = [
     "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow",
     "tongjianyun.business_admin.install",
     "tongjianyun.education_meal_classes.install_fields",
+    "tongjianyun.education_meal_students.install_fields",
     "tongjianyun.canteen_ops.home_setup.install",
     "tongjianyun.canteen_ops.warehouse_setup.install",
 ]
@@ -47,6 +48,7 @@ scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_rem
 doctype_js = {
     "Course": ["public/js/education_fees.js", "public/js/education_grading.js"],
     "Student Batch Name": "public/js/education_meal_classes.js",
+    "Student": "public/js/education_meal_students.js",
     "Fee Term": "public/js/education_fees.js",
     "BOM": "public/js/standard_recipes.js",
     "Payment Entry": "public/js/canteen_payment_entry.js",
@@ -71,6 +73,7 @@ doctype_list_js = {"Purchase Order": "public/js/meal_purchase_order_list.js",
 extend_doctype_class = {
     "Fee Category": ["tongjianyun.education_fees.SchoolFeeCategory"],
     "Student Batch Name": ["tongjianyun.education_meal_classes.MealRosterClass"],
+    "Student": ["tongjianyun.education_meal_students.MealRosterStudent"],
     "Meal Planning Week": ["tongjianyun.canteen_ops.service_calendar.CalendarWeek"],
     "Production Plan": ["tongjianyun.weekly_menu_editor.MealMenuDraftPlan"],
     "BOM": ["tongjianyun.meal_portions.MealExecutionBOM"],
@@ -208,6 +211,7 @@ doc_events = {
 }
 scheduler_events = _combine_hooks(_core.scheduler_events, scheduler_events)
 override_whitelisted_methods = {**_core.override_whitelisted_methods, **_legacy_methods}
+override_whitelisted_methods["frappe.client.get_single_value"] = "tongjianyun.education_meal_students.get_single_value"
 boot_session = _core.boot_session
 after_request = [*_core.after_request, "tongjianyun.web_injection.supplier_login_home"]
 after_app_install = _core.after_app_install
