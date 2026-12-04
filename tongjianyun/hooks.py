@@ -34,6 +34,8 @@ after_migrate = [
     "tongjianyun.meal_inquiry_layout.install",
     "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow",
     "tongjianyun.business_admin.install",
+    "tongjianyun.education_meal_classes.install_fields",
+    "tongjianyun.canteen_ops.home_setup.install",
     "tongjianyun.canteen_ops.warehouse_setup.install",
 ]
 after_install = [*after_migrate]
@@ -44,6 +46,7 @@ setup_wizard_success = [
 scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders"]}
 doctype_js = {
     "Course": ["public/js/education_fees.js", "public/js/education_grading.js"],
+    "Student Batch Name": "public/js/education_meal_classes.js",
     "Fee Term": "public/js/education_fees.js",
     "BOM": "public/js/standard_recipes.js",
     "Payment Entry": "public/js/canteen_payment_entry.js",
@@ -67,12 +70,14 @@ doctype_list_js = {"Purchase Order": "public/js/meal_purchase_order_list.js",
                    "Tongjianyun Food Sample": "public/js/canteen_sample_list.js"}
 extend_doctype_class = {
     "Fee Category": ["tongjianyun.education_fees.SchoolFeeCategory"],
+    "Student Batch Name": ["tongjianyun.education_meal_classes.MealRosterClass"],
     "Meal Planning Week": ["tongjianyun.canteen_ops.service_calendar.CalendarWeek"],
     "Production Plan": ["tongjianyun.weekly_menu_editor.MealMenuDraftPlan"],
     "BOM": ["tongjianyun.meal_portions.MealExecutionBOM"],
 }
 doc_events = {
     "Course": {"validate": "tongjianyun.education_fees.validate_course_fee_term"},
+    "Student Applicant": {"validate": "tongjianyun.education_meal_classes.validate_applicant_batch"},
     "Fee Term": {"validate": "tongjianyun.education_fees.validate_fee_term"},
     "Supplier Quotation": {"before_submit": "tongjianyun.canteen_ops.purchasing.validate_meal_quote_submission"},
     "Company": {"on_update": [
