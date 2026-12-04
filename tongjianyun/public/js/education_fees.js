@@ -15,6 +15,13 @@
     });
 
     frappe.ui.form.on("Fee Term", {
+        term_type(frm) {
+            if (frm.doc.term_type === "Session Based Fees") {
+                frm.set_intro(__("Billing will be generated based on attendance"));
+            } else if (frm.doc.term_type === "Faculty Session Based Fees") {
+                frm.set_intro(__("Billing will be generated based on attendance and faculty assigned to the session"));
+            }
+        },
         setup(frm) {
             if (!managesFees()) return;
             frm.set_query("fees_category", "fee_components", () => ({

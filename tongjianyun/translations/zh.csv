@@ -28609,3 +28609,40 @@ No Grade Template found on Course {0} for Subject {1} in {2},课程 {0} 的科�
 "Multiple Grade Templates match Course {0}, Subject {1}, and Academic Year {2}. Keep one matching template on the Course or set a template on the Subject.",课程 {0} 的科目 {1} 在学年 {2} 匹配多个评分模板。请在课程中保留一个适用的模板，或为该科目单独指定模板。
 "Grade Template {0} belongs to Academic Year {1}, not {2}",评分模板 {0} 所属学年为 {1}，请选择适用于 {2} 的模板。
 "Grade Template {0} belongs to Academic Term {1}, not {2}",评分模板 {0} 所属学期为 {1}，请选择适用于 {2} 的模板。
+Fee Term Name,收费方案名称
+Term Type,计费方式,Fee Term
+Fixed Fees of Days,固定收费（按到期天数）
+Fixed Fees of Dates,固定收费（按到期日期）
+Duration Based Fees,按周期收费
+Session Based Fees,按课次收费
+Faculty Session Based Fees,按课次和授课教师收费
+Active,启用,Fee Term
+Fee components,收费构成,Fee Term
+Fee Components,收费项目,Fee Term
+Value,收费占比,Fee Component
+Fee Term Schedule,付款计划明细
+Due Days,到期天数,Fee Term Schedule
+Due Date,到期日,Fee Term Schedule
+Percent of Total,付款比例,Fee Term Schedule
+Reminder Days,提醒天数,Fee Term Schedule
+Reminder Direction,提醒时点,Fee Term Schedule
+Before,到期前,Fee Term Schedule
+After,到期后,Fee Term Schedule
+Duration Settings,计费周期设置,Fee Term
+Bill Every,计费间隔,Fee Term
+Fees Start Date,收费开始日期,Fee Term
+Invoice Cycles,开票周期数,Fee Term
+Billing will be generated based on attendance,系统按出勤记录生成账单。
+Billing will be generated based on attendance and faculty assigned to the session,系统按课次出勤记录及该课次的授课教师生成账单。
+At least one Fee Component is required.,请至少添加一个收费项目。
+Row {0}: Fee Category {1} is duplicated. Each Fee Category can only be added once.,第 {0} 行的收费类别 {1} 已重复添加。每个收费类别只能添加一次。
+The percentage must be distributed across all the Fee Components.,请将收费占比分配给各个收费项目。
+"Total value of all Fee Components must be 100%, currently {0}%.",所有收费项目的占比合计须为 100%，当前为 {0}%。
+Payment Terms are required for term type {0}.,固定收费须填写付款条件。
+Row {0}: Due Days is mandatory for term type {1}.,第 {0} 行：按到期天数固定收费时，请填写到期天数。
+Row {0}: Due Date is mandatory for term type {1}.,第 {0} 行：按到期日期固定收费时，请填写到期日。
+Row {0}: Due Date cannot be before Posting Date.,第 {0} 行的到期日不能早于过账日期。
+"Total Percent of Total of all Payment Terms must be 100%, currently {0}%.",所有付款条件的比例合计须为 100%，当前为 {0}%。
+Bill Every is required for Duration Based Fees.,按周期收费时，请选择计费间隔。
+Invoice Cycles must be greater than zero for Duration Based Fees.,按周期收费时，开票周期数必须大于 0。
+Fees Start Date is required for Duration Based Fees.,按周期收费时，请填写收费开始日期。
