@@ -16,10 +16,15 @@
 
     frappe.ui.form.on("Fee Term", {
         term_type(frm) {
-            const issues = frm.doc.__onload?.tjy_fee_configuration_issues;
+            const setup = frm.doc.__onload;
+            const issues = setup?.tjy_fee_configuration_issues;
             if (frm.doc.docstatus === 0 && issues?.length) {
                 const details = issues.map((issue) => frappe.utils.escape_html(issue)).join("；");
                 frm.set_intro(`请补齐或核对收费配置后提交：${details}`, "orange");
+                return;
+            }
+            if (setup?.tjy_fee_template_guidance) {
+                frm.set_intro(frappe.utils.escape_html(setup.tjy_fee_template_guidance), "blue");
                 return;
             }
             if (frm.doc.term_type === "Session Based Fees") {

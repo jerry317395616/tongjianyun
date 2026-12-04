@@ -1,18 +1,28 @@
 """Set up the Lintong kindergarten's Education fee templates."""
 
 import frappe
-from frappe.utils import strip_html
+from frappe.utils import add_months, get_first_day, strip_html, today
 
 from tongjianyun.education_fees import FEE_CATEGORY, FEE_COMPANY, validate_fee_term_accounts
 
 
 SCHOOL = "临潼区幼儿园"
 INSTALLED = "tongjianyun_lintong_fee_templates_installed"
-TEMPLATES = (
-    ("小中班保教费", "保教费", "小班和中班执行同一标准时共用。收费金额及周期以本园本学期公示为准。公办园大班保教费按政策登记减免。"),
-    ("幼儿伙食费", "伙食费", "适用于实际参加供餐的幼儿，含餐点，单独核算。按本园公示收费，按未就餐实际天数退费。"),
-)
-TEMPLATE_NAMES = tuple(f"{SCHOOL} · {title}" for title, _, _ in TEMPLATES)
+TUITION = f"{SCHOOL} · 小中班保教费"
+MEALS = f"{SCHOOL} · 幼儿伙食费"
+TEMPLATES = {
+    TUITION: (
+        "保教费", "Duration Based Fees",
+        "小班、中班保教费按月等额收取。首期默认从安装后的第一个完整自然月开始，先设置一个月。"
+        "金额以本园公示为准。公办园大班保教费按政策登记减免。",
+    ),
+    MEALS: (
+        "伙食费", "Fixed Fees of Dates",
+        "伙食费按月单独核算。每个月使用一条付款条件，占当月金额的 100%。"
+        "按本园公示的每日标准乘以当月供餐天数核定，并按实际未就餐天数退费。",
+    ),
+}
+TEMPLATE_NAMES = tuple(TEMPLATES)
 REQUIRED_BY_TYPE = {
     "Fixed Fees of Days": ("payment_terms",),
     "Fixed Fees of Dates": ("payment_terms",),
@@ -33,13 +43,23 @@ def install(_args=None):
         "Company", {"name": SCHOOL, "is_group": 0}, ["name", "default_receivable_account"],
         as_dict=True, for_update=True,
     )
-    if not company or frappe.db.exists("DefaultValue", {"parent": "__default", "defkey": INSTALLED}):
+    if not company:
         return
 
+    seeded = frappe.db.exists("DefaultValue", {"parent": "__default", "defkey": INSTALLED})
+    first_period = get_first_day(add_months(today(), 1))
     complete = True
-    for title, label, description in TEMPLATES:
-        name = f"{company.name} · {title}"
+    for name, (label, term_type, description) in TEMPLATES.items():
         if frappe.db.exists("Fee Term", name):
+            term = frappe.get_doc("Fee Term", name, for_update=True)
+            if term.company == company.name and term.docstatus == 0 and not term.term_type:
+                _apply_schedule(term, term_type, first_period)
+                term.flags.ignore_mandatory = True
+                error = _try_change(lambda: term.save(ignore_permissions=True))
+                if error:
+                    frappe.logger("tongjianyun", allow_site=True).warning("%s：%s", name, error)
+            continue
+        if seeded:
             continue
         category = _get_category(label, company.name)
         if not category:
@@ -49,23 +69,37 @@ def install(_args=None):
             "doctype": "Fee Term",
             "fee_term_name": name,
             "company": company.name,
-            "active": 0,
             "receivable_account": company.default_receivable_account,
-            "description": (
-                f"{description}\n启用前请确认适用学期、收费方式、付款条件和应收科目。"
-            ),
+            "description": description,
             "fee_components": [{"fees_category": category.name, "item": category.item, "value": 100}],
         })
-        term.flags.tjy_fee_install_template = True
+        _apply_schedule(term, term_type, first_period)
         term.insert(ignore_permissions=True, ignore_mandatory=True)
 
-    if complete:
+    if complete and not seeded:
         frappe.db.set_default(INSTALLED, "1")
 
 
 def on_company_created(doc, method=None):
     if doc.flags.in_insert and doc.name == SCHOOL and not frappe.flags.in_setup_wizard:
         install()
+        submit_configured()
+
+
+def _apply_schedule(term, term_type, first_period):
+    term.term_type = term_type
+    term.active = 1
+    if term_type == "Duration Based Fees":
+        term.bill_every = term.bill_every or "Month"
+        term.fees_start_date = term.fees_start_date or first_period
+        term.invoice_cycles = term.invoice_cycles or 1
+    elif not term.payment_terms:
+        term.append("payment_terms", {
+            "due_date": first_period,
+            "percent_of_total": 100,
+            "reminder_days": 0,
+            "reminder_direction": "Before",
+        })
 
 
 def submit_configured(_args=None):
@@ -85,23 +119,29 @@ def submit_configured(_args=None):
             result["pending"][name] = issues
             continue
 
-        # A validation failure in one template must not leave a partial submission or stop the other.
-        savepoint = "tjy_fee_template_submit"
-        frappe.db.savepoint(savepoint)
         term.flags.ignore_permissions = True
-        error = _validation_error(term.submit)
+        error = _try_change(term.submit)
         if error:
-            frappe.db.rollback(save_point=savepoint)
             result["pending"][name] = [error]
         else:
             result["submitted"].append(name)
-        frappe.db.release_savepoint(savepoint)
     return result
 
 
 def show_configuration_issues(doc, method=None):
-    if doc.docstatus == 0 and doc.company == SCHOOL and doc.name in TEMPLATE_NAMES:
-        doc.set_onload("tjy_fee_configuration_issues", _configuration_issues(doc))
+    if doc.company == SCHOOL and doc.name in TEMPLATES:
+        doc.set_onload("tjy_fee_template_guidance", TEMPLATES[doc.name][2])
+        if doc.docstatus == 0:
+            doc.set_onload("tjy_fee_configuration_issues", _configuration_issues(doc))
+
+
+def validate_template_policy(doc, method=None):
+    if doc.company != SCHOOL or doc.name not in TEMPLATES:
+        return
+    if doc.name == TUITION and (doc.term_type != "Duration Based Fees" or doc.bill_every != "Month"):
+        frappe.throw("本园小中班保教费须选择按周期收费，计费间隔为月。")
+    if doc.name == MEALS and (doc.term_type != "Fixed Fees of Dates" or len(doc.payment_terms) != 1):
+        frappe.throw("本园伙食费须选择固定收费（按到期日期），并为当月设置一条付款条件。")
 
 
 def _configuration_issues(doc):
@@ -124,6 +164,7 @@ def _configuration_issues(doc):
 
 def _validate_configuration(doc):
     doc.validate()
+    validate_template_policy(doc)
     validate_fee_term_accounts(doc)
     for row in doc.fee_components:
         category = frappe.db.get_value("Fee Category", row.fees_category, ["item", FEE_COMPANY], as_dict=True)
@@ -142,10 +183,14 @@ def _validation_error(validate):
         return strip_html(str(error)).strip() or "请核对收费方案配置。"
 
 
-def clear_template_billing_type(doc, method=None):
-    if doc.flags.tjy_fee_install_template:
-        # Frappe defaults a Select to its first option before before_insert.
-        doc.term_type = None
+def _try_change(change):
+    savepoint = "tjy_fee_template_change"
+    frappe.db.savepoint(savepoint)
+    error = _validation_error(change)
+    if error:
+        frappe.db.rollback(save_point=savepoint)
+    frappe.db.release_savepoint(savepoint)
+    return error
 
 
 def _get_category(label, company):

@@ -91,7 +91,7 @@ doc_events = {
     "Course": {"validate": "tongjianyun.education_fees.validate_course_fee_term"},
     "Student Applicant": {"validate": "tongjianyun.education_meal_classes.validate_applicant_batch"},
     "Fee Term": {
-        "before_insert": "tongjianyun.setup.education_fee_templates.clear_template_billing_type",
+        "before_submit": "tongjianyun.setup.education_fee_templates.validate_template_policy",
         "onload": "tongjianyun.setup.education_fee_templates.show_configuration_issues",
         "validate": "tongjianyun.education_fees.validate_fee_term",
     },
