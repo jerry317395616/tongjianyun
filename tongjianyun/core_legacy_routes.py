@@ -50,8 +50,6 @@ LEGACY_METHODS = {
     'ione_core.flow_policy.get_current_execution_policy': 'tongjianyun.flow_policy.get_current_execution_policy',
     'ione_core.flow_policy.start_run': 'tongjianyun.flow_policy.start_run',
     'ione_core.harness_auth.launch': 'tongjianyun.harness_auth.launch',
-    'ione_core.i_one_ai.doctype.i_one_agent.i_one_agent.publish_ai_employee': 'tongjianyun.i_one_ai.doctype.i_one_agent.i_one_agent.publish_ai_employee',
-    'ione_core.i_one_ai.doctype.i_one_agent.i_one_agent.queue_trial_task': 'tongjianyun.i_one_ai.doctype.i_one_agent.i_one_agent.queue_trial_task',
     'ione_core.meal_adjustments.create_adjustment': 'tongjianyun.meal_adjustments.create_adjustment',
     'ione_core.meal_kitchen.configure_kitchen_warehouse': 'tongjianyun.meal_kitchen.configure_kitchen_warehouse',
     'ione_core.meal_kitchen.confirm_kitchen_carry': 'tongjianyun.meal_kitchen.confirm_kitchen_carry',

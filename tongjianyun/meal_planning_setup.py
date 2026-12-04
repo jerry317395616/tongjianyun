@@ -22,7 +22,7 @@ def install_meal_planning():
 		"meal_kitchen_day",
 		"meal_plan_adjustment",
 	):
-		frappe.reload_doc("i_one_ai", "doctype", target, force=True)
+		frappe.reload_doc("tongjianyun", "doctype", target, force=True)
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 	from tongjianyun.meal_population import STUDENT_BATCH_CUSTOM_FIELD
@@ -179,7 +179,7 @@ def install_meal_planning():
 			missing.setdefault(dt, []).append(item)
 	if missing:
 		create_custom_fields(missing, update=False)
-	frappe.reload_doc("i_one_ai", "report", "meal_ingredient_requirements", force=True)
+	frappe.reload_doc("tongjianyun", "report", "meal_ingredient_requirements", force=True)
 	_install_operator_permissions()
 	reservation_indexes = []
 	for doctype in ("Production Plan", "Work Order"):

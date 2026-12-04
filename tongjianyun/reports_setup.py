@@ -11,7 +11,7 @@ LEGACY_WEEKLY_MENU = "Meal Weekly Plan"
 
 REPORTS = (
     WEEKLY_MENU, "Weekly Recipe Nutrition Analysis", "Tongjianyun Meal Ledger",
-    "Tongjianyun Ingredient Analysis", "Tongjianyun Canteen Staffing Analysis",
+    "Tongjianyun Ingredient Analysis", "Tongjianyun Canteen Staffing Analysis", "Meal Ingredient Requirements",
 ) + report_names()
 
 
@@ -20,8 +20,9 @@ def adopt_legacy_weekly_menu():
     source = frappe.db.get_value(
         "Report", LEGACY_WEEKLY_MENU, ["module", "is_standard", "report_type", "ref_doctype", "disabled"], as_dict=True,
     )
-    if not source or source.disabled or (source.module, source.is_standard, source.report_type, source.ref_doctype) != (
-        "I ONE AI", "Yes", "Script Report", "Meal Planning Week",
+    if (
+        not source or source.disabled or source.module not in {"I ONE AI", "Tongjianyun"}
+        or (source.is_standard, source.report_type, source.ref_doctype) != ("Yes", "Script Report", "Meal Planning Week")
     ):
         return
     # A Frappe alias uses the reference report's roles. Preserve any narrower site-specific access.
@@ -51,6 +52,8 @@ def install():
         frappe.throw("周食谱编排 DocType 尚未同步。")
     from frappe.modules.import_file import import_file_by_path
 
+    from tongjianyun.setup.education_workspace import DASHBOARD_CHART_SPECS, NUMBER_CARD_SPECS
+
     root = Path(__file__).parent / "tongjianyun"
     # These are declared application metadata files. Use the framework importer,
     # including its standard Sidebar provenance handling, rather than raw SQL.
@@ -77,8 +80,9 @@ def install():
         # Old Page metadata is executable navigation, not recipe/attendance data.
         for row in frappe.get_all("Page", filters={"module": "Tongjianyun"}, pluck="name"):
             frappe.delete_doc("Page", row, ignore_permissions=True, force=True)
-        for doctype in ("Dashboard Chart", "Number Card"):
-            for name in frappe.get_all(doctype, filters={"module": "Tongjianyun"}, pluck="name"):
+        for doctype, specs in (("Dashboard Chart", DASHBOARD_CHART_SPECS), ("Number Card", NUMBER_CARD_SPECS)):
+            filters = {"module": "Tongjianyun", "name": ["not in", [spec["name"] for spec in specs]]}
+            for name in frappe.get_all(doctype, filters=filters, pluck="name"):
                 frappe.delete_doc(doctype, name, ignore_permissions=True, force=True)
         # App-specific sidebar customizations must not resurrect retired routes.
         if frappe.db.exists("DocType", "Custom Sidebar"):
