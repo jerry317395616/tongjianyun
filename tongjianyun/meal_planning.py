@@ -100,11 +100,11 @@ def online_start(week):
 	return execution_start_for_menu(week)
 
 
-def _population(doc):
+def _population(doc, *, start=None):
 	from tongjianyun.meal_population import get_population_snapshot
 
 	dates = _dates(doc)
-	start = online_start(doc)
+	start = start or online_start(doc)
 	previous = _json(doc.get("population_snapshot")).get("dates", {})
 	serving = set(doc.meal_service_dates()) if hasattr(doc, "meal_service_dates") else set(dates)
 	return {
@@ -114,6 +114,22 @@ def _population(doc):
 		                                   "basis": "学期供餐日历停供"})
 		for day in dates
 	}
+
+
+def draft_start(week, serving=None):
+	from tongjianyun.canteen_ops.week_execution_scope import standalone_draft_start
+
+	return standalone_draft_start(week, serving) or online_start(week)
+
+
+def _initial_population_snapshot(week, serving=None):
+	from tongjianyun.canteen_ops.week_execution_scope import STANDALONE_START, standalone_draft_start
+
+	start = standalone_draft_start(week, serving)
+	snapshot = {"dates": _population(week, start=start), "recipe_hashes": {}}
+	if start:
+		snapshot[STANDALONE_START] = str(start)
+	return snapshot
 
 
 def _validate_warehouse(doc):
@@ -442,13 +458,13 @@ def initialize_week(name):
 		doc.reload()
 		if doc.meals:
 			return {"name": doc.name, "already_initialized": True}
-		population = _population(doc)
+		snapshot = _initial_population_snapshot(doc)
+		population = snapshot["dates"]
 		sources = _source_plans(doc)
 		source_start = min(getdate(day) for day, _slot, _name in sources)
 		source_keys = {(getdate(day) - source_start, slot) for day, slot, _name in sources}
 		if source_keys != {(timedelta(days=i), slot) for i in range(5) for slot in SLOTS}:
 			frappe.throw(_("来源餐次日期不完整。"))
-		snapshot = {"dates": population, "recipe_hashes": {}}
 		with _managed():
 			for source_day, slot, source_name in sorted(
 				sources, key=lambda x: (getdate(x[0]), SLOTS.index(x[1]))

@@ -60,9 +60,14 @@ def confirmed_suspension_dates(week, lock=False):
 
 
 def online_dates(week, dates, *, service=None, lock=False):
-    from tongjianyun.canteen_ops.week_execution_scope import execution_start, execution_start_for_menu
+    from tongjianyun.canteen_ops import week_execution_scope as scope
 
-    start = execution_start(service, lock=lock) if service is not None else execution_start_for_menu(week, lock=lock)
+    if week is None:
+        start = scope.execution_start(service, lock=lock)
+    elif service is None:
+        start = scope.execution_start_for_menu(week, lock=lock)
+    else:
+        start = scope.execution_start_for_menu(week, lock=lock, service=service)
     return {date for date in dates if date >= start}
 
 

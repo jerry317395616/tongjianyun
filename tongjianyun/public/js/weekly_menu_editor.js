@@ -220,7 +220,7 @@
 			for (const [dayIndex, day] of days.entries()) {
 				const index = dayIndex * slots.length + slotIndex;
 				const { meal, state } = entries[index];
-				const label = state === "history" ? (meal?.menu || "线上启用前") : meal?.stopped ? "整餐停供" : meal?.menu || "未编排";
+				const label = meal?.stopped ? "整餐停供" : state === "history" ? (meal?.menu || "历史待核实") : meal?.menu || "未编排";
 				const $cell = $("<td>").appendTo($row);
 				const cellClass = `tgy-meal-cell tgy-${state}`;
 				let $card;

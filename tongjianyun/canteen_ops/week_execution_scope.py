@@ -10,6 +10,7 @@ from tongjianyun.canteen_ops.task_menus import WeekMenus
 
 SERVICE = "Tongjianyun Weekly Meal Service"
 SCOPE = "Tongjianyun Week Execution Scope"
+STANDALONE_START = "standalone_start"
 MUTABLE_STAGES = {"准备中", "周食谱编排中", "待食谱审核", "待库存核对", "采购与备料中", "供餐执行中"}
 HISTORY_STAGES = MUTABLE_STAGES | {"待周核验", "供餐已核验", "待全部办结"}
 
@@ -50,9 +51,44 @@ def execution_start(service, *, lock=False):
     return getdate(entry.start_date if entry else service.week_start)
 
 
-def execution_start_for_menu(week, *, lock=False):
-    service = service_for_menu(week, lock=lock)
-    return execution_start(service, lock=lock) if service else getdate(week.week_start)
+def _standalone_start(week):
+    snapshot = frappe.parse_json(week.get("population_snapshot") or "{}")
+    return getdate(snapshot[STANDALONE_START]) if snapshot.get(STANDALONE_START) else None
+
+
+def execution_start_for_menu(week, *, lock=False, service=None):
+    service = service if service is not None else service_for_menu(week, lock=lock)
+    entry = _stored(service, lock=lock) if service else None
+    return getdate(entry.start_date) if entry else (_standalone_start(week) or getdate(week.week_start))
+
+
+def standalone_draft_start(week, serving=None):
+    """Propose today's start only for an untouched draft outside the weekly workflow."""
+    if week.docstatus or any(week.get(field) for field in (
+            "meals", "material_request", "population_snapshot", "amended_from", "review_pending")):
+        return None
+    today = getdate()
+    monday = getdate(week.week_start)
+    canteen = week.get("custom_tjy_canteen")
+    if not canteen or not monday < today <= monday + timedelta(days=4):
+        return None
+    if serving is None:
+        from tongjianyun.canteen_ops.service_calendar import scheduled_dates
+
+        serving = scheduled_dates(week)
+    if not serving or not min(serving) < today <= max(serving):
+        return None
+    from tongjianyun.canteen_ops.menu_workflow import enabled
+
+    if enabled() or service_for_menu(week):
+        return None
+    if frappe.db.get_value(c.CANTEEN, canteen, "service_mode") not in ("自主经营", "委托承包"):
+        return None
+    if frappe.db.exists("Production Plan", {"custom_meal_week": week.name, "docstatus": ("<", 2)}):
+        return None
+    site_week = frappe._dict(company=week.company, canteen=canteen, week_start=monday)
+    recorded, _, _ = _online_days(site_week, week)
+    return None if any(day < today for day in recorded) else today
 
 
 def historical_proof(service):
@@ -115,10 +151,11 @@ def _proof_files(service, entry=None):
                           order_by="creation desc")
 
 
-def historical_pending(service, expected_dates, *, lock=False):
+def historical_pending(service, expected_dates, *, lock=False, week=None):
     entry = _stored(service, lock=lock)
     if not entry:
-        return set()
+        start = _standalone_start(week) if week else None
+        return {getdate(d) for d in expected_dates if start and getdate(d) < start}
     dates = {getdate(d) for d in expected_dates if getdate(d) < getdate(entry.start_date)}
     if not dates:
         return set()
@@ -163,6 +200,11 @@ def _latest(service, dates, online_dates):
     return min(max(first, getdate()), max(dates, default=first), min(online_dates, default=first + timedelta(days=6)))
 
 
+def _earliest_start(service, menu):
+    snapshot = frappe.db.get_value(c.WEEK, menu.name, "population_snapshot") if menu else None
+    return _standalone_start({"population_snapshot": snapshot}) or getdate(service.week_start)
+
+
 @frappe.whitelist()
 def get_scope(name):
     service = c.linked(SERVICE, name)
@@ -172,8 +214,9 @@ def get_scope(name):
     dates = _dates(service, menu)
     online, closed, kitchen = _online_days(service, menu)
     latest = _latest(service, dates, online)
-    start = getdate(entry.start_date if entry else service.week_start)
-    past = sorted(d for d in dates if d < start)
+    earliest = _earliest_start(service, menu) if not entry else getdate(service.week_start)
+    start = getdate(entry.start_date) if entry else earliest
+    past = sorted(d for d in dates if d < start) if entry else []
     history = json.loads(entry.history_json or "{}") if entry else {}
     files = [f for f in _proof_files(service, entry) if f.content_hash and frappe.has_permission("File", "read", doc=f.name)]
     urls = {f.name: f.file_url for f in files}
@@ -187,7 +230,7 @@ def get_scope(name):
         results.append({"date": str(day), "status": status, "reason": record.get("reason"),
                         "online": day in kitchen, "has_service_record": day in online, "file_url": urls.get(record.get("file"))})
     return {"confirmed": bool(entry), "start_date": str(start), "week_start": str(service.week_start),
-            "latest_start": str(latest), "suggested_start": str(latest),
+            "earliest_start": str(earliest), "latest_start": str(latest), "suggested_start": str(latest),
             "can_edit": bool(_can_edit(service, history=bool(entry)) and (entry or not menu or not menu.kitchen_reconciled)),
             "days": results, "files": [{"name": f.name, "file_name": f.file_name} for f in files if f.attached_to_name == name],
             "version": str(entry.modified) if entry else None}
@@ -222,8 +265,9 @@ def confirm_start(name, start_date):
     dates = _dates(service, menu)
     online, _, _ = _online_days(service, menu, lock=True)
     latest = _latest(service, dates, online)
-    c.require(getdate(service.week_start) <= start <= latest,
-              f"线上执行起始日须在本周周一至 {latest} 之间，已登记现场业务的日期须纳入线上执行。")
+    earliest = _earliest_start(service, menu)
+    c.require(earliest <= start <= latest,
+              f"线上执行起始日须在 {earliest} 至 {latest} 之间，已登记现场业务的日期须纳入线上执行。")
     _write(service, start, {}, None)
     return get_scope(name)
 

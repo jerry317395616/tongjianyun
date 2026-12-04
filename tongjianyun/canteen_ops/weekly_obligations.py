@@ -323,7 +323,7 @@ def assess(doc, site):
         kitchen_issues += [f"{d} 待日结" for d in sorted(active_dates - closed)]
         if dates - active_dates:
             historical_dates = dates - active_dates
-            pending = historical_pending(doc, dates, lock=False)
+            pending = historical_pending(doc, dates, lock=False, week=week)
             kitchen_issues += [f"{d} 历史供餐待核实，请在周总单核对当日记录" for d in sorted(pending)]
             proof = historical_proof(doc)
             result.facts.add(("历史供餐依据", json.dumps(proof, ensure_ascii=False, default=str, sort_keys=True)))

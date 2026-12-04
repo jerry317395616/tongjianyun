@@ -39,6 +39,36 @@ class WeekExecutionScopeTests(TestCase):
         self.assertEqual(scope._latest(self.week, {MON, WED, date(2026, 12, 4)}, {WED}), WED)
         self.assertFalse(scope.historical_pending(self.week, {MON, TUE, WED}))
 
+    def test_standalone_empty_week_can_start_today_until_there_is_earlier_work(self):
+        from tongjianyun.canteen_ops import menu_workflow
+
+        menu = frappe._dict(name="MENU", company="K", custom_tjy_canteen="C", week_start=MON, docstatus=0)
+        self.replacing(scope, "getdate", side_effect=lambda value=None: value or WED)
+        self.replacing(menu_workflow, "enabled", return_value=False)
+        self.replacing(scope, "service_for_menu", return_value=None)
+        self.replacing(frappe.db, "get_value", return_value="自主经营")
+        available_plan = self.replacing(frappe.db, "exists", return_value=None)
+        previous = self.replacing(scope, "_online_days", return_value=(set(), set(), set()))
+        self.assertEqual(scope.standalone_draft_start(menu, {TUE, WED}), WED)
+        previous.return_value = ({TUE}, set(), set())
+        self.assertIsNone(scope.standalone_draft_start(menu, {TUE, WED}))
+        previous.return_value = (set(), set(), set())
+        available_plan.return_value = "P1"
+        self.assertIsNone(scope.standalone_draft_start(menu, {TUE, WED}))
+
+    def test_saved_standalone_start_keeps_earlier_dates_for_historical_verification(self):
+        from tongjianyun.canteen_ops.service_calendar import online_dates
+
+        menu = frappe._dict(week_start=MON, population_snapshot=json.dumps({scope.STANDALONE_START: str(WED)}))
+        self.replacing(scope, "service_for_menu", return_value=None)
+        record = self.replacing(scope, "_stored", return_value=None)
+        dates = {TUE, WED}
+        self.assertEqual(scope.execution_start_for_menu(menu), WED)
+        self.assertEqual(online_dates(menu, dates, service=self.week), {WED})
+        self.assertEqual(scope.historical_pending(self.week, dates, week=menu), {TUE})
+        record.return_value = frappe._dict(start_date=TUE)
+        self.assertEqual(online_dates(menu, dates, service=self.week), dates)
+
     def test_new_menu_can_use_a_term_starting_midweek_without_selecting_an_ambiguous_term(self):
         from tongjianyun.canteen_ops import menu_workflow as workflow
 

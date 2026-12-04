@@ -164,6 +164,7 @@ frappe.pages["meal-menu-rules"].on_page_load = function (wrapper) {
             (data.manage && !active() ? button("仅启用规则","activate") : "") + button(active() ? "填入空白餐次" : "启用并填入周历", "apply",true,!canFill)}</div></div>
         <nav>${[["settings","规则设置"],["preview","试排预览"],["calendar","供餐周历"]].map(([k,n]) => `<button class="${tab === k ? "on" : ""}" data-action="${k}" ${k === "calendar" && !week ? "disabled" : ""}>${n}</button>`).join("")}</nav>
         ${trial && !trial.catalog_access ? '<div class="rec-note">当前账号没有读取菜品或配方的权限。请联系园方管理员核对角色。</div>' : trial && !trial.candidates ? '<div class="rec-note">本园该年龄组可推荐配方为 0。请在标准菜品库核对适用年龄、餐次，并送审发布配方。</div>' : ""}
+        ${!settings && trial?.historical_days?.length ? `<div class="rec-note">${trial.historical_days.map(d => esc(d.slice(5))).join("、")} 为历史供餐日，请按当天实际情况核实。本次可填入其余供餐日。</div>` : ""}
         ${settings ? settingsView() : previewView()}`);
     }
     async function changeConfig(action, value, category) {

@@ -189,8 +189,9 @@
                 description: "这一天起按食谱办理采购、备料和日结。之前的计划供餐日可在周总单核实实际供餐情况。"}],
             primary_action_label: "确认起始日",
             async primary_action(values) {
-                if (values.start < scope.week_start || values.start > scope.latest_start) {
-                    frappe.msgprint("可选日期为 " + scope.week_start + " 至 " + scope.latest_start + "。");
+                const earliest = scope.earliest_start || scope.week_start;
+                if (values.start < earliest || values.start > scope.latest_start) {
+                    frappe.msgprint("可选日期为 " + earliest + " 至 " + scope.latest_start + "。");
                     return;
                 }
                 await call("confirm_start", {name: frm.doc.name, start_date: values.start});

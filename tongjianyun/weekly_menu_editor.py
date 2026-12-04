@@ -152,7 +152,7 @@ def calendar(week_name: str):
         ]
     return {
         "days": [str(day) for day in days], "slots": list(planning.SLOTS), "categories": list(CATEGORIES),
-        "initialized": bool(week.meals), "modified": str(week.modified), "online_start": str(planning.online_start(week)),
+        "initialized": bool(week.meals), "modified": str(week.modified), "online_start": str(planning.draft_start(week)),
         "meals": meals,
     }
 
@@ -202,12 +202,13 @@ def initialize(week_name: str, copy_previous: int = 0):
 
 def _initialize_week(week, serving, copy_previous=False):
     """Create the linked drafts in the caller's locked transaction."""
-    population = planning._population(week)
+    snapshot = planning._initial_population_snapshot(week, serving)
+    week.population_snapshot = frappe.as_json(snapshot)
+    population = snapshot["dates"]
     start = planning.online_start(week)
     if any(not cint(population[str(day)]["total"]) for day in serving if day >= start):
         frappe.throw("有供餐日的有效在园人数为 0，请先核对学期和教育名册。")
     sources = _copy_sources(week) if copy_previous else {}
-    snapshot = {"dates": population, "recipe_hashes": {}}
     skipped = 0
     with planning._managed():
         for index, day in enumerate(planning._dates(week)):
@@ -378,7 +379,7 @@ def save_meal(week_name: str, meal_date: str, meal_type: str, modified: str, bom
             frappe.throw("本周计划已由其他操作更新，请刷新后继续。")
         day = _check_meal_slot(week, meal_date, meal_type)
         serving = scheduled_dates(week)
-        if day < planning.online_start(week):
+        if day < planning.draft_start(week, serving):
             frappe.throw("该餐在本周线上执行起始日之前，请在本周供餐总单核对历史情况。")
         if day not in serving and not stopped:
             frappe.throw("该日已按学期供餐日历停供。")

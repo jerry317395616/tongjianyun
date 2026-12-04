@@ -185,18 +185,23 @@ def _calendar(company, week):
 
 def _trial(company, age, config, week, overrides):
     days, serving, current, cautions, known_site = _calendar(company, week)
+    historical = set()
     if week:
-        start = str(editor.planning.online_start(week))
-        days = [day for day in days if day >= start]
+        start = str(planning.draft_start(week, {getdate(day) for day in serving}))
+        historical = {day for day in serving if day < start}
     catalog_access = all(frappe.has_permission(dt, "read") for dt in ("BOM", "Item"))
     pool = _pool(company, age) if catalog_access else []
     choices = frappe.parse_json(overrides) if overrides else {}
     require(isinstance(choices, dict) and len(choices) <= 300 and all(isinstance(v, str) for v in choices.values()), "换菜格式有误。")
     try:
-        cells = engine.arrange(config, days, serving, current, pool, choices)
+        cells = engine.arrange(config, days, serving - historical, current, pool, choices)
     except ValueError as err:
         frappe.throw(str(err))
-    return dict(days=days, cells=cells, special_days=cautions, candidates=len(pool), catalog_access=bool(catalog_access),
+    for cell in cells:
+        if cell["day"] in historical:
+            cell.update(status="历史待核实", menu=current.get(cell["key"], {}).get("menu"))
+    return dict(days=days, cells=cells, special_days=cautions, historical_days=sorted(historical),
+                candidates=len(pool), catalog_access=bool(catalog_access),
                 modified=str(week.modified) if week else "", known_site=known_site,
                 can_fill=bool(week and week.has_permission("write") and not week.get("review_pending")
                               and set(frappe.get_roles()).intersection({"System Manager", "食谱编排员", "食谱审核员"})))
