@@ -37,6 +37,7 @@ after_migrate = [
     "tongjianyun.business_admin.install",
     "tongjianyun.education_meal_classes.install_fields",
     "tongjianyun.education_meal_students.install_fields",
+    "tongjianyun.setup.education_sidebar.install",
     "tongjianyun.canteen_ops.home_setup.install",
     "tongjianyun.canteen_ops.warehouse_setup.install",
 ]
