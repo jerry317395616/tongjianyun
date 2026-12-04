@@ -181,7 +181,7 @@ def _sync_standard_school_permissions():
     for name in doctypes:
         if not frappe.db.exists("Custom DocPerm", {"parent": name}):
             continue
-        for entry in frappe.get_all("DocPerm", {"parent": name, "role": ["in", APP_ROLES]}, fields=["*"]):
+        for entry in frappe.get_all("DocPerm", filters={"parent": name, "role": ["in", APP_ROLES]}, fields=["*"]):
             key = {field: entry[field] for field in ("parent", "role", "permlevel", "if_owner")}
             if frappe.db.exists("Custom DocPerm", key):
                 continue
