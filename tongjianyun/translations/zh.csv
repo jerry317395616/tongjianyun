@@ -28646,3 +28646,25 @@ Row {0}: Due Date cannot be before Posting Date.,第 {0} 行的到期日不能�
 Bill Every is required for Duration Based Fees.,按周期收费时，请选择计费间隔。
 Invoice Cycles must be greater than zero for Duration Based Fees.,按周期收费时，开票周期数必须大于 0。
 Fees Start Date is required for Duration Based Fees.,按周期收费时，请填写收费开始日期。
+Weightage Type,权重方式,Grade Template
+Assignment Type Weightage,按考核项目分配权重
+Attendance Weightage,按出勤状态分配权重
+Assignment Type Weights,考核项目权重
+Attendance Weights,出勤权重
+Grade Template Assignment Weight,考核项目权重明细
+Grade Template Attendance Weight,出勤权重明细
+Assignment Type,考核项目类型
+Subjective,主观评定,Assignment Type
+Attendance,出勤,Assignment Type
+Exam,考试,Assignment Type
+Attendance Type,出勤状态
+Present,正常出勤,Grade Template Attendance Weight
+Late,迟到,Grade Template Attendance Weight
+Absent,缺勤,Grade Template Attendance Weight
+Absent Excused,获准缺勤,Grade Template Attendance Weight
+Company must be the same as that of Academic Year {0},园所须与学年 {0} 的归属一致。
+Company must be the same as that of Academic Term {0},园所须与学期 {0} 的归属一致。
+At least one row is required in {0},请在「{0}」中至少添加一行。
+Row {0}: {1} {2} is duplicated in {3},第 {0} 行：「{3}」内的{1} {2} 已重复添加。
+"Total Weightage of all {0} must be 100%, currently {1}%.",「{0}」的权重合计须为 100%，当前为 {1}%。
+Choose a grading template for this school. Use the dropdown to create one if needed.,选择本园评分模板。首次设置时，可从下拉菜单新建。

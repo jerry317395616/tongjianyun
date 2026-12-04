@@ -43,7 +43,7 @@ setup_wizard_success = [
 ]
 scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders"]}
 doctype_js = {
-    "Course": "public/js/education_fees.js",
+    "Course": ["public/js/education_fees.js", "public/js/education_grading.js"],
     "Fee Term": "public/js/education_fees.js",
     "BOM": "public/js/standard_recipes.js",
     "Payment Entry": "public/js/canteen_payment_entry.js",

@@ -138,11 +138,13 @@ def install():
     """Register an assignable role without changing any user's roles or site settings."""
     from tongjianyun.business_admin_scope import NATIVE_GRANTS
     from tongjianyun.education_fees import install_fields as install_education_fee_fields
+    from tongjianyun.education_grading import ensure_assignment_types
 
     frappe.only_for("System Manager")
     if not frappe.db.exists("Role", ROLE):
         frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 1}).insert()
     install_education_fee_fields()
+    ensure_assignment_types()
     grants = {doctype: "read write create submit report print" for doctype in CANTEEN_FORMS}
     grants["Tongjianyun Weekly Meal Service"] += " amend"
     grants.update({
@@ -152,7 +154,7 @@ def install():
         "UOM": "read", "Item Group": "read", "Price List": "read",
         "Currency": "read", "Supplier Group": "read", "Fiscal Year": "read", "Mode of Payment": "read",
         "Payment Terms Template": "read", "Party Type": "read", "Tax Category": "read",
-        "Academic Year": "read", "Academic Term": "read", "Student Batch Name": "select",
+        "Academic Year": "read", "Academic Term": "read", "Student Batch Name": "select", "Assignment Type": "read",
     })
     grants.update(NATIVE_GRANTS)
     for doctype, rights in grants.items():

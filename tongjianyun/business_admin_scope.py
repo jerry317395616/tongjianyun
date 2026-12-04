@@ -37,6 +37,7 @@ NATIVE_GRANTS = {
     "Cost Center": "read",
     "Fee Term": "read write create submit",
     "Fee Category": EDIT,
+    "Grade Template": EDIT,
 }
 _SOURCE = ContextVar("tjy_business_admin_creating_from", default=None)
 _SOURCE_TYPES = {
@@ -407,7 +408,7 @@ def _local(rule, row, companies, *, writable=False):
 
 def _business_proof(dt, row, company):
     f = row.field
-    if dt in ("Account", "Cost Center", "Warehouse", "Fee Term"):
+    if dt in ("Account", "Cost Center", "Warehouse", "Fee Term", "Grade Template"):
         return "1=1"
     if dt == "BOM":
         standard = f"{f('custom_tjy_standard_recipe')}=1"
