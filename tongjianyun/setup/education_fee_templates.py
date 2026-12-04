@@ -1,19 +1,19 @@
 """Set up the Lintong kindergarten's Education fee templates."""
 
 import frappe
-from frappe.utils import add_months, get_first_day, strip_html, today
+from frappe.utils import cstr, getdate, strip_html
 
 from tongjianyun.education_fees import FEE_CATEGORY, FEE_COMPANY, validate_fee_term_accounts
+from tongjianyun.setup import education_school_calendar as calendar
 
 
 SCHOOL = "临潼区幼儿园"
-INSTALLED = "tongjianyun_lintong_fee_templates_installed"
 TUITION = f"{SCHOOL} · 小中班保教费"
 MEALS = f"{SCHOOL} · 幼儿伙食费"
 TEMPLATES = {
     TUITION: (
         "保教费", "Duration Based Fees",
-        "小班、中班保教费按月等额收取。首期默认从安装后的第一个完整自然月开始，先设置一个月。"
+        "小班、中班保教费按已确认的学期收费月份等额收取。"
         "金额以本园公示为准。公办园大班保教费按政策登记减免。",
     ),
     MEALS: (
@@ -22,7 +22,6 @@ TEMPLATES = {
         "按本园公示的每日标准乘以当月供餐天数核定，并按实际未就餐天数退费。",
     ),
 }
-TEMPLATE_NAMES = tuple(TEMPLATES)
 REQUIRED_BY_TYPE = {
     "Fixed Fees of Days": ("payment_terms",),
     "Fixed Fees of Dates": ("payment_terms",),
@@ -31,9 +30,21 @@ REQUIRED_BY_TYPE = {
 
 
 def install(_args=None):
+    return _configure(submit=False)
+
+
+def submit_configured(_args=None):
+    return _configure(submit=True)
+
+
+def on_company_created(doc, method=None):
+    if doc.flags.in_insert and doc.name == SCHOOL and not frappe.flags.in_setup_wizard:
+        submit_configured()
+
+
+def _configure(*, submit):
     if not (
-        frappe.db.exists("DocType", "Fee Term")
-        and frappe.db.exists("DocType", "Fee Category")
+        all(frappe.db.exists("DocType", dt) for dt in ("Academic Year", "Academic Term", "Fee Term", "Fee Category"))
         and frappe.db.has_column("Fee Category", FEE_COMPANY)
         and frappe.db.exists("Item Group", "Fee Component")
     ):
@@ -46,101 +57,154 @@ def install(_args=None):
     if not company:
         return
 
-    seeded = frappe.db.exists("DefaultValue", {"parent": "__default", "defkey": INSTALLED})
-    first_period = get_first_day(add_months(today(), 1))
-    complete = True
-    for name, (label, term_type, description) in TEMPLATES.items():
-        if frappe.db.exists("Fee Term", name):
-            term = frappe.get_doc("Fee Term", name, for_update=True)
-            if term.company == company.name and term.docstatus == 0 and not term.term_type:
-                _apply_schedule(term, term_type, first_period)
-                term.flags.ignore_mandatory = True
-                error = _try_change(lambda: term.save(ignore_permissions=True))
-                if error:
-                    frappe.logger("tongjianyun", allow_site=True).warning("%s：%s", name, error)
-            continue
-        if seeded:
-            continue
-        category = _get_category(label, company.name)
-        if not category:
-            complete = False
-            continue
-        term = frappe.get_doc({
-            "doctype": "Fee Term",
-            "fee_term_name": name,
-            "company": company.name,
-            "receivable_account": company.default_receivable_account,
-            "description": description,
-            "fee_components": [{"fees_category": category.name, "item": category.item, "value": 100}],
-        })
-        _apply_schedule(term, term_type, first_period)
-        term.insert(ignore_permissions=True, ignore_mandatory=True)
+    result = {"academic_year": None, "academic_terms": [], "created": [], "submitted": [], "pending": {}}
+    settings = frappe.conf.get(calendar.CONFIG_KEY)
+    if not settings:
+        for label, _term_type, _description in TEMPLATES.values():
+            _get_category(label, SCHOOL)
+        result["pending"]["园所资料"] = ["请提供本园确认的学年学期校历和收费日期。"]
+        return result
 
-    if complete and not seeded:
-        frappe.db.set_default(INSTALLED, "1")
+    periods = {}
 
+    def prepare_calendar():
+        year, terms = calendar.read_calendar(settings)
+        result["academic_year"], result["academic_terms"] = calendar.ensure_periods(SCHOOL, year, terms)
+        periods.update(year=year, terms=terms)
 
-def on_company_created(doc, method=None):
-    if doc.flags.in_insert and doc.name == SCHOOL and not frappe.flags.in_setup_wizard:
-        install()
-        submit_configured()
+    error = _try_change(prepare_calendar)
+    if error:
+        result["pending"]["园所校历"] = [error]
+        return result
+    if not periods["terms"]:
+        result["pending"]["园所校历"] = ["请补充本学年的学期起止日期。"]
+        return result
 
+    source = settings.get("fee_source")
+    if not isinstance(source, str) or not source.strip():
+        result["pending"]["收费公示"] = ["请补充本园收费公示来源及收费日期。"]
+        return result
 
-def _apply_schedule(term, term_type, first_period):
-    term.term_type = term_type
-    term.active = 1
-    if term_type == "Duration Based Fees":
-        term.bill_every = term.bill_every or "Month"
-        term.fees_start_date = term.fees_start_date or first_period
-        term.invoice_cycles = term.invoice_cycles or 1
-    elif not term.payment_terms:
-        term.append("payment_terms", {
-            "due_date": first_period,
-            "percent_of_total": 100,
-            "reminder_days": 0,
-            "reminder_direction": "Before",
-        })
+    for period in periods["terms"]:
+        for name, family, schedule, detail in _fee_schedules(periods["year"].name, period, result["pending"]):
+            plan = {}
 
+            def prepare_plan():
+                term, created = _ensure_plan(company, name, family, schedule, detail, source)
+                plan["doc"] = term
+                if created:
+                    result["created"].append(name)
 
-def submit_configured(_args=None):
-    """Submit configured school templates as part of installation."""
-    if not frappe.db.exists("DocType", "Fee Term"):
-        return
-
-    result = {"submitted": [], "pending": {}}
-    for name in TEMPLATE_NAMES:
-        if not frappe.db.get_value(
-            "Fee Term", {"name": name, "company": SCHOOL, "docstatus": 0}, "name", for_update=True,
-        ):
-            continue
-        term = frappe.get_doc("Fee Term", name, for_update=True)
-        issues = _configuration_issues(term)
-        if issues:
-            result["pending"][name] = issues
-            continue
-
-        term.flags.ignore_permissions = True
-        error = _try_change(term.submit)
-        if error:
-            result["pending"][name] = [error]
-        else:
-            result["submitted"].append(name)
+            error = _try_change(prepare_plan)
+            if error:
+                result["pending"][name] = [error]
+                continue
+            doc = plan["doc"]
+            if doc.docstatus == 0:
+                _finish_plan(doc, submit, result)
     return result
 
 
+def _fee_schedules(year_name, period, pending):
+    tuition_name = f"{SCHOOL} · {year_name} · {period.name} · 小中班保教费"
+    tuition = []
+    error = _validation_error(lambda: tuition.extend(calendar.tuition_schedule(period)))
+    if error:
+        pending[tuition_name] = [error]
+    else:
+        first_date, months = tuition
+        yield tuition_name, TUITION, {
+            "bill_every": "Month", "fees_start_date": first_date, "invoice_cycles": months,
+        }, f"{period.name}保教费首期 {first_date}，共 {months} 个月。"
+
+    meals = []
+    error = _validation_error(lambda: meals.extend(calendar.meal_schedules(period)))
+    if error:
+        pending[f"{period.name}伙食费"] = [error]
+    for month, due_date, days in meals:
+        yield f"{SCHOOL} · {month} · 幼儿伙食费", MEALS, {
+            "payment_terms": [{
+                "due_date": due_date, "percent_of_total": 100, "reminder_days": 0, "reminder_direction": "Before",
+            }],
+        }, f"{month}计划供餐 {days} 天，按园方公示的日标准核定，实际未就餐天数据实退费。"
+
+
+def _ensure_plan(company, name, family, schedule, detail, source):
+    label, term_type, guidance = TEMPLATES[family]
+    category = _get_category(label, company.name)
+    if not category:
+        frappe.throw(f"请先核对本园{label}的收费类别。")
+    if frappe.db.exists("Fee Term", name):
+        term = frappe.get_doc("Fee Term", name, for_update=True)
+        components = [(row.fees_category, row.item, row.value) for row in term.fee_components]
+        if (
+            term.company != company.name or term.docstatus == 2 or term.term_type != term_type
+            or components != [(category.name, category.item, 100)] or not _matches_schedule(term, schedule)
+        ):
+            frappe.throw("同名收费方案与本园公示的配置有差异，请核对现有方案。")
+        return term, False
+
+    due_date = schedule["payment_terms"][0]["due_date"] if family == MEALS else schedule["fees_start_date"]
+    term = frappe.get_doc({
+        "doctype": "Fee Term",
+        "fee_term_name": name,
+        "term_type": term_type,
+        "company": company.name,
+        "active": 1,
+        "posting_date": min(getdate(), due_date),
+        "receivable_account": company.default_receivable_account,
+        "description": f"{detail}\n{guidance}\n收费依据  {source.strip()}",
+        "fee_components": [{"fees_category": category.name, "item": category.item, "value": 100}],
+        **schedule,
+    }).insert(ignore_permissions=True, ignore_mandatory=True)
+    term.flags.ignore_mandatory = False
+    return term, True
+
+
+def _matches_schedule(term, schedule):
+    if "payment_terms" in schedule:
+        return len(term.payment_terms) == 1 and (
+            cstr(term.payment_terms[0].due_date) == cstr(schedule["payment_terms"][0]["due_date"])
+            and term.payment_terms[0].percent_of_total == 100
+        )
+    return all(cstr(term.get(field)) == cstr(value) for field, value in schedule.items())
+
+
+def _finish_plan(doc, submit, result):
+    issues = _configuration_issues(doc)
+    if not issues and submit:
+        doc.flags.ignore_permissions = True
+        error = _try_change(doc.submit)
+        if error:
+            issues = [error]
+        else:
+            result["submitted"].append(doc.name)
+    if issues:
+        result["pending"][doc.name] = issues
+
+
+def _template_family(doc):
+    if doc.company == SCHOOL and doc.name and doc.name.startswith(f"{SCHOOL} · "):
+        return f"{SCHOOL} · {doc.name.rsplit(' · ', 1)[-1]}"
+
+
 def show_configuration_issues(doc, method=None):
-    if doc.company == SCHOOL and doc.name in TEMPLATES:
-        doc.set_onload("tjy_fee_template_guidance", TEMPLATES[doc.name][2])
+    family = _template_family(doc)
+    if family in TEMPLATES:
+        guidance = (
+            "此方案按原安装日期初始化。实际收费请核对本园学期和收费公示。"
+            if doc.name == family else TEMPLATES[family][2]
+        )
+        doc.set_onload("tjy_fee_template_guidance", guidance)
         if doc.docstatus == 0:
             doc.set_onload("tjy_fee_configuration_issues", _configuration_issues(doc))
 
 
 def validate_template_policy(doc, method=None):
-    if doc.company != SCHOOL or doc.name not in TEMPLATES:
-        return
-    if doc.name == TUITION and (doc.term_type != "Duration Based Fees" or doc.bill_every != "Month"):
+    family = _template_family(doc)
+    if family == TUITION and (doc.term_type != "Duration Based Fees" or doc.bill_every != "Month"):
         frappe.throw("本园小中班保教费须选择按周期收费，计费间隔为月。")
-    if doc.name == MEALS and (doc.term_type != "Fixed Fees of Dates" or len(doc.payment_terms) != 1):
+    if family == MEALS and (doc.term_type != "Fixed Fees of Dates" or len(doc.payment_terms) != 1):
         frappe.throw("本园伙食费须选择固定收费（按到期日期），并为当月设置一条付款条件。")
 
 

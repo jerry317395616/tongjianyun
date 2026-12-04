@@ -49,7 +49,45 @@ bench build --app tongjianyun
 
 安装结束后，在「工作流」列表可找到「本周供餐」，初始为停用。管理员核对经办和复核岗位后，打开该工作流，勾选「启用」并保存。[本周供餐办理说明](weekly-meal-workflow/README.md)
 
-临潼区幼儿园的收费方案默认从安装后的第一个完整自然月开始。小中班保教费按月等额，初始设置一个月。伙食费按当月供餐天数核定，使用一条占当月金额 100% 的付款条件。配置齐全时随安装提交方案，缺项可在「教育培训 → 收费与财务 → 收费方案」查看并补齐。园方核定金额后，再按月办理收费。
+### 临潼区幼儿园的学年、学期与收费方案
+
+安装前可在站点的 `site_config.json` 中写入本园已核对的校历和收费公示。以下字段值均为占位说明，请以同一园所的实际资料填写。
+
+```json
+{
+  "tongjianyun_lintong_education": {
+    "calendar_source": "<本园校历文件名或公示链接>",
+    "fee_source": "<本园收费公示文件名或链接>",
+    "year": {
+      "name": "<学年名称>",
+      "start_date": "<YYYY-MM-DD>",
+      "end_date": "<YYYY-MM-DD>"
+    },
+    "terms": [
+      {
+        "name": "<学期名称>",
+        "start_date": "<YYYY-MM-DD>",
+        "end_date": "<YYYY-MM-DD>",
+        "tuition": { "first_date": "<实际首期日期>", "months": "<应收月数，用 JSON 整数填写>" },
+        "meals": {
+          "<有供餐的月份 YYYY-MM>": {
+            "due_date": "<公示到期日期 YYYY-MM-DD>",
+            "serving_days": "<计划供餐天数，用 JSON 整数填写>"
+          }
+        }
+      }
+    ]
+  }
+}
+```
+
+应用按校历创建学年和各学期。保教费每学期一份方案，按已确认的月份等额设置。伙食费按有供餐的月份分别建立方案，使用各月公示的到期日和一条占当月金额 100% 的付款条件。符合配置校验的方案随安装提交。园方按公示金额办理实际收费。
+
+已有站点补齐资料后，用以下命令同步。命令会列出成功创建、提交和待核对的项目。
+
+```bash
+bench --site <站点名> execute tongjianyun.setup.education_fee_templates.submit_configured
+```
 
 ### 内置标准食材与营养数据
 
