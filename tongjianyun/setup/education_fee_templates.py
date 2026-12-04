@@ -5,10 +5,11 @@ from frappe.utils import cstr, getdate, strip_html
 
 from tongjianyun import education_meal_classes
 from tongjianyun.education_fees import FEE_CATEGORY, FEE_COMPANY, validate_fee_term_accounts
+from tongjianyun.setup import education_courses
 from tongjianyun.setup import education_school_calendar as calendar
 
 
-SCHOOL = "临潼区幼儿园"
+SCHOOL = calendar.SCHOOL
 INITIAL_PLAN_DEFAULT = "tongjianyun_lintong_fee_templates_installed"
 TUITION = f"{SCHOOL} · 小中班保教费"
 MEALS = f"{SCHOOL} · 幼儿伙食费"
@@ -112,6 +113,12 @@ def _configure(*, submit):
                 _finish_plan(doc, submit, result)
     if submit and not result["pending"]:
         result["retired"] = _retire_initial_plans()
+    if submit:
+        error = _try_change(lambda: result.update(education_courses.install(
+            company, result["academic_year"], result["academic_terms"], _get_category("保教费", SCHOOL),
+        )))
+        if error:
+            result["course_pending"] = {"课程资料": error}
     return result
 
 

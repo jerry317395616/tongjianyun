@@ -56,6 +56,7 @@ setup_wizard_success = [
 scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders"]}
 doctype_js = {
     "Course": ["public/js/education_fees.js", "public/js/education_grading.js"],
+    "Admission Register": "public/js/education_course_admission.js",
     "Student Batch Name": "public/js/education_meal_classes.js",
     "Student": "public/js/education_meal_students.js",
     "Fee Term": "public/js/education_fees.js",
@@ -81,6 +82,7 @@ doctype_list_js = {"Purchase Order": "public/js/meal_purchase_order_list.js",
                    "Tongjianyun Food Sample": "public/js/canteen_sample_list.js"}
 extend_doctype_class = {
     "Fee Category": ["tongjianyun.education_fees.SchoolFeeCategory"],
+    "Admission Register": ["tongjianyun.education_course_billing.TuitionExemptAdmission"],
     "Student Batch Name": ["tongjianyun.education_meal_classes.MealRosterClass"],
     "Student": ["tongjianyun.education_meal_students.MealRosterStudent"],
     "Meal Planning Week": ["tongjianyun.canteen_ops.service_calendar.CalendarWeek"],
@@ -88,12 +90,22 @@ extend_doctype_class = {
     "BOM": ["tongjianyun.meal_portions.MealExecutionBOM"],
 }
 doc_events = {
-    "Course": {"validate": "tongjianyun.education_fees.validate_course_fee_term"},
-    "Student Applicant": {"validate": "tongjianyun.education_meal_classes.validate_applicant_batch"},
+    "Course": {"validate": [
+        "tongjianyun.education_fees.validate_course_fee_term",
+        "tongjianyun.education_course_billing.validate_course_exemption",
+    ]},
+    "Student Applicant": {
+        "before_validate": "tongjianyun.education_course_billing.set_admission_fee_term",
+        "validate": "tongjianyun.education_meal_classes.validate_applicant_batch",
+    },
+    "Course Enrollment": {"before_validate": "tongjianyun.education_course_billing.set_admission_fee_term"},
     "Fee Term": {
         "before_submit": "tongjianyun.setup.education_fee_templates.validate_template_policy",
         "onload": "tongjianyun.setup.education_fee_templates.show_configuration_issues",
-        "validate": "tongjianyun.education_fees.validate_fee_term",
+        "validate": [
+            "tongjianyun.education_fees.validate_fee_term",
+            "tongjianyun.education_course_billing.validate_exempt_fee_term",
+        ],
     },
     "Supplier Quotation": {"before_submit": "tongjianyun.canteen_ops.purchasing.validate_meal_quote_submission"},
     "Company": {"on_update": [

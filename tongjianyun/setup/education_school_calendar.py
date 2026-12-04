@@ -8,6 +8,7 @@ from frappe.utils import add_months, get_first_day, get_last_day, getdate
 from tongjianyun.canteen_ops.term_schedule import build_weeks, holidays_for
 
 
+SCHOOL = "临潼区幼儿园"
 CONFIG_KEY = "tongjianyun_lintong_education"
 
 # State Council notices for 2026 and 2027. School-specific closures come from the assigned Holiday List.
