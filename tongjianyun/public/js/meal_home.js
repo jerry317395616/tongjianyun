@@ -228,8 +228,48 @@ async function load(args={},restore=false,focus=null) {
 function choose(date,focus) {
   return load({company:model.company,canteen:model.canteen,service_date:date},false,focus);
 }
+function openClassDialog(company) {
+  const dialog = new frappe.ui.Dialog({
+    title: "新建班级",
+    fields: [
+      {fieldname:"company", fieldtype:"Data", label:"所属园所", default:company, read_only:1},
+      {fieldname:"batch_name", fieldtype:"Data", label:"班级名称", reqd:1, placeholder:"例如：小一班"},
+      {fieldname:"course", fieldtype:"Link", label:"关联课程", options:"Course", reqd:1, only_select:1,
+        description:"选择本园课程，例如“小班课程”。", get_query:() => ({filters:{company}})},
+      {fieldname:"start_date", fieldtype:"Date", label:"班级开始日期", reqd:1},
+      {fieldname:"end_date", fieldtype:"Date", label:"班级结束日期", reqd:1,
+        description:"起止日期应覆盖该班的供餐日。"},
+    ],
+    primary_action_label: "保存班级",
+    async primary_action({batch_name, course, start_date, end_date}) {
+      dialog.disable_primary_action();
+      try {
+        const {message} = await frappe.call({method:"frappe.client.insert", type:"POST", args:{doc:{
+          doctype:"Student Batch Name", company, batch_name, course, start_date, end_date,
+        }}});
+        if (!message?.name) return;
+        dialog.hide();
+        await choose(model.date);
+        frappe.show_alert({message:"班级已建立，可前往学生名册登记在读班级。", indicator:"green"});
+      } finally {
+        dialog.enable_primary_action();
+      }
+    },
+  });
+  if (frappe.model.can_create("Course")) {
+    dialog.set_secondary_action(() => {
+      dialog.hide();
+      return frappe.new_doc("Course", {company});
+    });
+    dialog.set_secondary_action_label("新建课程");
+  }
+  return dialog.show();
+}
 async function act(a) {
-  if(a.kind==="opening-new") return frappe.new_doc(a.doctype,a.defaults);
+  if(a.kind==="opening-new") {
+    if (a.doctype==="Student Batch Name") return openClassDialog(a.defaults.company);
+    return frappe.new_doc(a.doctype,a.defaults);
+  }
   if(a.kind==="list") {
     frappe.route_options={};
     return frappe.set_route("List",a.doctype);
