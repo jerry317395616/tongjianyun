@@ -10,19 +10,34 @@ def _definition():
     return json.loads(Path(__file__).with_name("weekly_meal_workflow.json").read_text(encoding="utf-8"))
 
 
-def ensure_weekly_workflow():
-    """Seed a missing workflow after install/migrate and preserve site-managed definitions."""
+def install_weekly_workflow():
+    """Enable the bundled workflow on the first installation of a clean meal workspace."""
+    return ensure_weekly_workflow(activate_new=True)
+
+
+def ensure_weekly_workflow(*, activate_new=False):
+    """Seed a missing workflow and preserve site-managed definitions and activation."""
     frappe.only_for("System Manager")
     bundle = _definition()
     name = bundle["workflow"]["workflow_name"]
+    target = bundle["target_doctype"]["name"]
     existing_type = frappe.db.get_value("Workflow", name, "document_type")
     if existing_type is None:
+        if activate_new and _can_activate_new_workflow(target):
+            bundle["workflow"]["is_active"] = 1
         return _install(bundle)
-    if existing_type != bundle["target_doctype"]["name"]:
+    if existing_type != target:
         frappe.throw("同名工作流已用于其他单据类型，请核对「本周供餐」配置。")
     sync_weekly_access()
     _upgrade_packaged_graph(bundle)
     return name
+
+
+def _can_activate_new_workflow(target):
+    if frappe.db.exists("Workflow", {"document_type": target, "is_active": 1}):
+        return False
+    return not any(frappe.db.exists("DocType", doctype) and frappe.db.exists(doctype, {"docstatus": ("<", 2)})
+                   for doctype in (target, "Meal Planning Week"))
 
 
 

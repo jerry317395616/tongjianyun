@@ -20,6 +20,7 @@ app_logo_url = "/assets/tongjianyun/images/tongjianyun-logo-20261029.svg"
 add_to_apps_screen = [{"name": app_name, "title": app_title, "route": app_home, "logo": app_logo_url}]
 before_install = "tongjianyun.canteen_ops.setup.ensure_roles"
 before_migrate = before_install
+_weekly_workflow_seed = "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow"
 after_migrate = [
     before_install,
     "tongjianyun.reports_setup.install",
@@ -32,14 +33,17 @@ after_migrate = [
     "tongjianyun.canteen_ops.setup.install_public_notice_field",
     "tongjianyun.meal_order_quotation.install",
     "tongjianyun.meal_inquiry_layout.install",
-    "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow",
+    _weekly_workflow_seed,
     "tongjianyun.business_admin.install",
     "tongjianyun.education_meal_classes.install_fields",
     "tongjianyun.education_meal_students.install_fields",
     "tongjianyun.canteen_ops.home_setup.install",
     "tongjianyun.canteen_ops.warehouse_setup.install",
 ]
-after_install = [*after_migrate]
+after_install = [
+    "tongjianyun.canteen_ops.weekly_workflow_setup.install_weekly_workflow" if step == _weekly_workflow_seed else step
+    for step in after_migrate
+]
 setup_wizard_success = [
     "tongjianyun.ingredient_library_setup.ensure_food_masters",
     "tongjianyun.canteen_ops.warehouse_setup.install",
