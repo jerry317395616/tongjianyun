@@ -38,6 +38,7 @@ after_migrate = [
     "tongjianyun.education_meal_classes.install_fields",
     "tongjianyun.education_meal_students.install_fields",
     "tongjianyun.setup.education_sidebar.install",
+    "tongjianyun.setup.education_fee_templates.install",
     "tongjianyun.canteen_ops.home_setup.install",
     "tongjianyun.canteen_ops.warehouse_setup.install",
 ]
@@ -48,6 +49,7 @@ after_install = [
 setup_wizard_success = [
     "tongjianyun.ingredient_library_setup.ensure_food_masters",
     "tongjianyun.canteen_ops.warehouse_setup.install",
+    "tongjianyun.setup.education_fee_templates.install",
 ]
 scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders"]}
 doctype_js = {
@@ -86,11 +88,15 @@ extend_doctype_class = {
 doc_events = {
     "Course": {"validate": "tongjianyun.education_fees.validate_course_fee_term"},
     "Student Applicant": {"validate": "tongjianyun.education_meal_classes.validate_applicant_batch"},
-    "Fee Term": {"validate": "tongjianyun.education_fees.validate_fee_term"},
+    "Fee Term": {
+        "before_insert": "tongjianyun.setup.education_fee_templates.clear_template_billing_type",
+        "validate": "tongjianyun.education_fees.validate_fee_term",
+    },
     "Supplier Quotation": {"before_submit": "tongjianyun.canteen_ops.purchasing.validate_meal_quote_submission"},
     "Company": {"on_update": [
         "tongjianyun.dish_guide_catalog.on_company_created",
         "tongjianyun.canteen_ops.warehouse_setup.on_company_created",
+        "tongjianyun.setup.education_fee_templates.on_company_created",
     ]},
     "Item": {
         "before_insert": [
