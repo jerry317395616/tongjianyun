@@ -354,7 +354,7 @@
 .tjy-term-tasks[open] > summary > .tjy-term-icon:last-child { transform: rotate(180deg); }
 .tjy-term-assignment-status { margin-inline-start: auto; color: var(--term-muted); font-size: 13px; }
 .tjy-term-details .tjy-term-tasks > .form-section.card-section { margin: 0; padding: 0 20px; border: 0; }
-.tjy-term-details .tjy-term-tasks > .form-section > .section-head { display: none; }
+.tjy-term-form .tjy-term-details .tjy-term-tasks > .form-section.card-section > .section-head:not(:empty) { display: none; }
 .tjy-term-details .tjy-term-tasks .frappe-control + .frappe-control { margin-top: 8px; }
 
 .tjy-term-actions {
