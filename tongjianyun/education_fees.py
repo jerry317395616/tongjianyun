@@ -11,7 +11,11 @@ from tongjianyun.business_roles import FINANCE
 
 
 def _fee_operator():
-    return is_business_admin() or FINANCE in frappe.get_roles()
+    user = frappe.session.user
+    # Frappe reports every role for Administrator, including the scoped finance role.
+    if user in ("Administrator", "Guest"):
+        return False
+    return is_business_admin(user) or FINANCE in frappe.get_roles(user)
 
 
 FEE_COMPANY = "custom_tjy_fee_company"
