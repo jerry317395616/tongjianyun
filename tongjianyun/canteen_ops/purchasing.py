@@ -27,7 +27,6 @@ class Policy(Handler):
         doc = self.doc
         dates(doc.from_date, doc.to_date)
         self.validate_weekly_duties()
-        require(doc.evidence_rules, "请至少维护一条验收必需票证规则。")
         pairs = [(row.item_group or "", row.evidence_type) for row in doc.evidence_rules]
         require(len(set(pairs)) == len(pairs), "食材分类与票证类型的组合不可重复。")
         if doc.cost_center:
@@ -66,6 +65,7 @@ class Policy(Handler):
 
     def before_submit(self):
         doc = self.doc
+        require(doc.evidence_rules, "请至少维护一条验收必需票证规则。")
         lock_company(doc.company)
         require(not frappe.db.exists(POLICY, {
             "canteen": doc.canteen, "docstatus": 1, "name": ("!=", doc.name),

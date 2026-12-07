@@ -1,77 +1,385 @@
 .tjy-policy-form {
-	--policy-ink: #203e35;
-	--policy-accent: #22624e;
-	--policy-line: var(--meal-line, var(--border-color));
-	--policy-soft: color-mix(in srgb, #4e8468 7%, var(--card-bg, white));
+	--policy-accent: #246c35;
+	--policy-button: #347b39;
+	--policy-surface: var(--card-bg);
+	--policy-line: var(--border-color);
+	--policy-tint: color-mix(in srgb, #75ab61 12%, var(--policy-surface));
+	--policy-gutter: clamp(10px, 1.55vw, 26px);
+	--policy-shadow: 0 4px 15px rgb(33 58 34 / 6%);
 }
+
+[data-theme="dark"] .tjy-policy-form {
+	--policy-accent: #a2d7a1;
+	--policy-shadow: 0 4px 15px rgb(0 0 0 / 18%);
+}
+
+.tjy-policy-desk.tjy-policy-guided .page-head .primary-action-group { display: none; }
+.tjy-policy-form .form-layout { container-type: inline-size; }
+
 .tjy-policy-form .tjy-policy-header {
-	box-sizing: border-box;
-	margin: 18px clamp(12px, 2vw, 28px) 14px;
-	padding: clamp(19px, 2.2vw, 32px);
-	border: 1px solid #d3ded3;
-	border-radius: 16px;
-	color: var(--policy-ink);
-	background: linear-gradient(92deg, #edf3e9 18%, rgba(237,243,233,.98) 46%, rgba(237,243,233,.24) 76%, transparent),
-		#edf3e9 url("/assets/tongjianyun/images/weekly-menu-banner.webp") no-repeat right center / auto 100%;
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	min-height: 138px;
+	margin: 12px var(--policy-gutter) 20px;
+	padding: 23px clamp(16px, 2.1vw, 34px);
+	border-radius: 14px;
+	color: #173f23;
+	background: linear-gradient(92deg, #f1f6ed 25%, #f1f6ed 41%, transparent 76%),
+		#e5efdd url("/assets/tongjianyun/images/weekly-menu-banner.webp") no-repeat right 54% / auto 148%;
 }
-.tjy-policy-header h2 {
-	margin: 10px 0 7px;
-	color: var(--policy-ink);
-	font-size: clamp(23px, 2vw, 33px);
-	font-weight: 650;
-	line-height: 1.25;
+
+.tjy-policy-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
 }
-.tjy-policy-header p { margin: 0; max-width: min(58%, 36em); font-size: 14px; color: #425c50; line-height: 1.65; }
+
+.tjy-policy-title h2 {
+	margin: 0;
+	color: inherit;
+	font-size: clamp(23px, 2.1vw, 33px);
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.tjy-policy-heading p {
+	max-width: min(440px, 100%);
+	margin: 7px 0 0;
+	color: #385344;
+	font-size: 14px;
+	line-height: 1.55;
+}
+
 .tjy-policy-state {
-	display: inline-flex; align-items: center; gap: 7px;
-	font-size: 12px; font-weight: 600; color: #3c6553;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 11px;
+	border: 1px solid color-mix(in srgb, currentColor 17%, transparent);
+	border-radius: 20px;
+	background: #e7f1e4;
+	color: #265b35;
+	font-size: 12px;
+	font-weight: 650;
 }
-.tjy-policy-state::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
-.tjy-policy-form .form-layout .form-tabs-list { padding-inline: clamp(10px, 2vw, 30px); }
-.tjy-policy-form .form-layout .form-tabs-list .nav-link { padding: 12px 14px; font-weight: 550; }
-.tjy-policy-form .form-layout .form-tabs-list .nav-link.active { color: var(--policy-accent); border-color: var(--policy-accent); }
+
+.tjy-policy-state::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.tjy-policy-state[data-state="草稿"],
+.tjy-policy-state[data-state="待生效"] {
+	background: #fdf4dc;
+	color: #86600a;
+}
+
+.tjy-policy-state:is([data-state="已取消"], [data-state="已到期"]) {
+	background: #eff0f0;
+	color: #555d59;
+}
+
+.tjy-policy-icon { display: inline-flex; align-items: center; flex: none; }
+.tjy-policy-icon svg { width: 18px; height: 18px; --icon-stroke: currentColor; }
+
+.tjy-policy-mark {
+	display: grid;
+	place-items: center;
+	width: 49px;
+	height: 49px;
+	border-radius: 12px;
+	background: var(--policy-tint);
+	color: var(--policy-accent);
+}
+
+.tjy-policy-mark svg { width: 24px; height: 24px; }
+.tjy-policy-header .tjy-policy-mark { width: 55px; height: 55px; color: #245c30; background: #e3eee0; }
+
+.tjy-policy-form .form-layout .form-tabs-list {
+	margin: 0 var(--policy-gutter);
+	padding: 0;
+	border: 0;
+	border-radius: 11px;
+	background: var(--policy-surface);
+	box-shadow: var(--policy-shadow);
+}
+
+.tjy-policy-form .form-layout .form-tabs-list .form-tabs { display: flex; flex-wrap: nowrap; width: 100%; }
+.tjy-policy-form .form-layout .form-tabs-list .nav-item { flex: 1; min-width: 0; padding: 0; margin: 0; }
+
+.tjy-policy-form .form-layout .form-tabs-list .nav-link {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 9px;
+	width: 100%;
+	min-height: 50px;
+	padding: 9px 5px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	border-radius: 10px 10px 5px 5px;
+	font-size: 16px;
+	white-space: nowrap;
+}
+
+.tjy-policy-form .form-layout .form-tabs-list .nav-link.active {
+	border-bottom-color: var(--policy-accent);
+	background: var(--policy-tint);
+	color: var(--policy-accent);
+	font-weight: 700;
+}
+
+.tjy-policy-form .form-layout .form-tabs-list .nav-link .tjy-policy-icon svg { width: 23px; height: 23px; }
+
 .tjy-policy-form .form-layout .tab-pane > .card-section:not(.empty-section) {
-	min-width: 0; margin: 14px clamp(10px, 2vw, 28px); border: 1px solid var(--policy-line);
-	border-radius: 13px; padding: 0 clamp(14px, 1.8vw, 26px) 7px;
-	background: var(--card-bg);
+	min-width: 0;
+	margin: 16px var(--policy-gutter);
+	padding: 15px clamp(12px, 1.6vw, 24px) 17px;
+	border: 1px solid var(--policy-line);
+	border-radius: 14px;
+	background: var(--policy-surface);
+	box-shadow: var(--policy-shadow);
 }
-.tjy-policy-form .form-layout .form-section .section-head:not(:empty) {
-	display: flex; align-items: center; gap: 9px; padding: 15px 0 12px;
-	color: var(--heading-color); font-weight: 650; font-size: 16px;
+
+.tjy-policy-form .form-layout .tab-pane > .card-section > :is(.section-head, .section-body) {
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	background: transparent;
 }
-.tjy-policy-section-icon {
-	display: inline-grid; place-items: center; width: 28px; height: 28px;
-	border-radius: 8px; color: var(--policy-accent); background: var(--policy-soft);
+
+.tjy-policy-form .form-layout .tab-pane > .card-section > .section-head:has(.tjy-policy-card-copy) {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	margin: 0 0 14px;
+	padding: 0;
+	color: var(--heading-color);
 }
-.tjy-policy-form .form-layout .tab-pane > .card-section > .section-head,
+
+.tjy-policy-form .section-head:has(.tjy-policy-card-copy)::before { display: none; }
+.tjy-policy-card-copy h3 { margin: 0; font-size: 18px; font-weight: 700; }
+.tjy-policy-card-copy p { margin: 4px 0 0; color: var(--text-muted); font-size: 13px; font-weight: 400; line-height: 1.45; }
+
 .tjy-policy-form .form-layout .tab-pane > .card-section > .section-body {
-	max-width: none; width: 100%; margin-inline: 0;
+	display: flex;
+	gap: clamp(14px, 3.2vw, 54px);
+	border: 0;
+	padding: 0;
 }
-.tjy-policy-form .form-layout .tab-pane > .card-section > .section-head {
-	padding-inline: 0; background: transparent;
+
+.tjy-policy-form .form-layout .tab-pane > .card-section .section-body > .form-column {
+	flex: 1 1 0;
+	width: 100%;
+	min-width: 0;
+	max-width: none;
+	padding: 0;
 }
-.tjy-policy-form .section-head:has(.tjy-policy-section-icon)::before { display: none; }
-.tjy-policy-form .form-layout .section-body { column-gap: 0; }
-.tjy-policy-form .form-layout .control-input .form-control:not(:focus) {
-	border: 1px solid var(--policy-line); background-color: var(--control-bg);
+
+.tjy-policy-form .form-layout .form-column > form > .frappe-control.input-max-width {
+	max-width: none;
+	padding-inline-end: 0;
 }
-.tjy-policy-form .tjy-policy-tickets { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 13px; }
-.tjy-policy-tickets button {
-	display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px;
-	border: 1px solid var(--policy-line); border-radius: 8px;
-	background: var(--card-bg); color: var(--text-color); font-size: 13px; font-weight: 550;
+
+.tjy-policy-form .form-layout .form-column > form > .frappe-control > .form-group { margin-bottom: 0; }
+.tjy-policy-form .form-layout .form-column > form > .frappe-control:not(.hide-control, .hidden) + .frappe-control:not(.hide-control, .hidden) { margin-top: 12px; }
+
+.tjy-policy-form .form-layout .form-column > form > .frappe-control:not([data-fieldtype="Check"], [data-fieldtype="HTML"], [data-fieldtype="Table"]) > .form-group {
+	display: grid;
+	grid-template-columns: var(--policy-label-width, clamp(96px, 8.7vw, 160px)) minmax(0, 1fr);
+	gap: 3px 10px;
+	align-items: start;
 }
-.tjy-policy-tickets button:hover:enabled, .tjy-policy-tickets button:disabled {
-	background: var(--policy-soft); color: var(--policy-accent);
+
+.tjy-policy-form :is([data-fieldname="parameter_section"], [data-fieldname="reminder_section"], [data-fieldname="finance_section"]) {
+	--policy-label-width: clamp(132px, 12.1vw, 218px);
 }
-.tjy-policy-tickets button:focus-visible { outline: 2px solid var(--policy-accent); outline-offset: 2px; }
+
+.tjy-policy-form .form-layout .form-column > form > .frappe-control .control-label {
+	color: var(--heading-color);
+	font-size: 14px;
+	font-weight: 550;
+}
+
+.tjy-policy-form .form-layout .form-column > form > .frappe-control:not([data-fieldtype="Check"], [data-fieldtype="Table"]) .control-label { margin: 7px 0 2px; }
+.tjy-policy-form .form-layout .form-column > form > .frappe-control .help-box { margin: 3px 0 0; line-height: 1.45; }
+.tjy-policy-form .form-layout .form-column > form > .frappe-control .control-input-wrapper { position: relative; min-width: 0; }
+.tjy-policy-form .form-layout .form-column > form > .frappe-control .control-input .form-control:not([type="checkbox"]) {
+	min-height: 35px;
+	border: 1px solid var(--policy-line);
+	border-radius: 8px;
+	background: var(--policy-surface);
+}
+
+.tjy-policy-form .form-layout .form-column > form > .frappe-control .control-input .form-control:focus {
+	border-color: var(--policy-accent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--policy-accent) 13%, transparent);
+}
+
+.tjy-policy-form .control-input-wrapper > .tjy-policy-icon {
+	position: absolute;
+	inset-inline-start: 10px;
+	top: 10px;
+	z-index: 1;
+	color: var(--text-muted);
+	pointer-events: none;
+}
+
+.tjy-policy-form .control-input-wrapper > .tjy-policy-icon svg { width: 15px; height: 15px; }
+.tjy-policy-form .control-input-wrapper:has(> .tjy-policy-icon) :is(input.form-control, .like-disabled-input) { padding-inline-start: 31px; }
+
+.tjy-policy-form .form-layout [data-fieldname="purchase_section"] .section-body > .form-column {
+	flex: 0 1 52%;
+}
+
+.tjy-policy-form .form-layout [data-fieldname="finance_section"].card-section > .section-body {
+	gap: clamp(14px, 2.1vw, 34px);
+}
+
+.tjy-policy-form .form-layout [data-fieldname="finance_section"].card-section .section-body > .form-column:first-child { flex-grow: 3; }
+.tjy-policy-form .form-layout [data-fieldname="finance_section"].card-section .section-body > .form-column:last-child {
+	flex-grow: 2;
+	border-inline-start: 1px solid var(--policy-line);
+	padding-inline-start: clamp(14px, 1.8vw, 28px);
+}
+
+.tjy-policy-form [data-fieldname="weekly_duties"] .control-label { margin-bottom: 7px; font-size: 16px; font-weight: 700; }
 .tjy-policy-form .form-grid { border-radius: 8px; }
-[data-theme="dark"] .tjy-policy-form { --policy-accent: #8fc6ab; }
-@media (max-width: 767px) {
-	.tjy-policy-form .tjy-policy-header { margin: 10px 8px; padding: 16px;
-		background-image: linear-gradient(100deg, #edf3e9 16%, rgba(237,243,233,.94) 56%, rgba(237,243,233,.46)), url("/assets/tongjianyun/images/weekly-menu-banner.webp");
-		background-size: auto 100%; }
-	.tjy-policy-header p { max-width: 80%; }
-	.tjy-policy-form .form-layout .form-tabs-list .nav-link { white-space: nowrap; padding-inline: 10px; }
-	.tjy-policy-form .tjy-policy-tickets { gap: 6px; }
+.tjy-policy-form .form-grid .grid-heading-row { background: var(--policy-tint); }
+.tjy-policy-form [data-fieldname="remarks"] textarea { height: 82px; padding-bottom: 23px; }
+
+.tjy-policy-count {
+	position: absolute;
+	right: 11px;
+	bottom: 6px;
+	color: var(--text-muted);
+	font-size: 12px;
+	pointer-events: none;
+}
+
+.tjy-policy-form .tjy-policy-upload-ready .btn-attach { display: none; }
+
+.tjy-policy-drop {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	width: 100%;
+	min-height: 70px;
+	padding: 8px 12px;
+	border: 1px dashed var(--policy-line);
+	border-radius: 9px;
+	background: var(--subtle-fg, var(--policy-tint));
+	color: var(--text-color);
+	text-align: center;
+}
+
+.tjy-policy-upload-label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	column-gap: 7px;
+}
+
+.tjy-policy-upload-label :is(strong, .tjy-policy-icon) { color: var(--policy-accent); }
+.tjy-policy-drop small { color: var(--text-muted); }
+.tjy-policy-drop:is(:hover, .is-dragging) { border-color: var(--policy-accent); background: var(--policy-tint); }
+
+.tjy-policy-tickets { display: flex; flex-wrap: wrap; gap: 8px; }
+.tjy-policy-tickets button {
+	min-height: 32px;
+	padding: 4px 12px;
+	border: 1px solid var(--policy-line);
+	border-radius: 8px;
+	background: var(--policy-surface);
+	color: var(--text-color);
+	font-weight: 550;
+}
+
+.tjy-policy-tickets button:hover:enabled, .tjy-policy-tickets button:disabled {
+	background: var(--policy-tint);
+	color: var(--policy-accent);
+}
+
+.tjy-policy-form :is(.tjy-policy-tickets button, .tjy-policy-drop, .tjy-policy-actions button):focus-visible {
+	outline: 2px solid var(--policy-accent);
+	outline-offset: 2px;
+}
+
+.tjy-policy-tip {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 14px var(--policy-gutter);
+	padding: 12px 16px;
+	border-radius: 10px;
+	background: var(--policy-tint);
+	color: var(--text-color);
+}
+
+.tjy-policy-tip > :is(strong, .tjy-policy-icon) { flex: none; color: var(--policy-accent); }
+.tjy-policy-tip > strong { padding-inline-end: 12px; border-inline-end: 1px solid var(--policy-line); }
+
+.tjy-policy-actions {
+	display: none;
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+	justify-content: flex-end;
+	gap: 10px;
+	margin-top: 4px;
+	padding: 12px var(--policy-gutter);
+	border-top: 1px solid var(--policy-line);
+	background: var(--policy-surface);
+	box-shadow: 0 -4px 16px rgb(32 53 34 / 4%);
+}
+
+.tjy-policy-actions.is-visible { display: flex; }
+
+.tjy-policy-actions .btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	min-height: 40px;
+	padding: 8px 15px;
+	border-radius: 10px;
+	font-size: 14px;
+	font-weight: 650;
+}
+
+.tjy-policy-actions .tjy-policy-secondary { color: var(--heading-color); border: 1px solid var(--policy-line); }
+.tjy-policy-actions .tjy-policy-secondary:hover { background: var(--policy-tint); }
+.tjy-policy-actions .tjy-policy-primary { background: var(--policy-button); color: white; }
+.tjy-policy-actions .tjy-policy-primary:hover { background: #286632; }
+
+@container (max-width: 920px) {
+	.tjy-policy-form .form-layout .form-column > form > .frappe-control > .form-group { display: block; }
+	.tjy-policy-form .form-layout [data-fieldname="finance_section"].card-section .section-body > .form-column:first-child { flex-grow: 4; }
+}
+
+@container (max-width: 620px) {
+	.tjy-policy-form .tjy-policy-header { min-height: 100px; gap: 12px; padding: 15px; background-size: auto 100%; }
+	.tjy-policy-form .tjy-policy-header .tjy-policy-mark { width: 42px; height: 42px; }
+	.tjy-policy-title h2 { font-size: 21px; }
+	.tjy-policy-heading p { font-size: 12px; }
+	.tjy-policy-form .form-layout .form-tabs-list .nav-link { min-height: 44px; gap: 4px; font-size: 13px; }
+	.tjy-policy-form .form-layout .form-tabs-list .nav-link .tjy-policy-icon svg { width: 16px; height: 16px; }
+	.tjy-policy-form .form-layout .tab-pane > .card-section > .section-body { display: grid; gap: 12px; }
+	.tjy-policy-form .form-layout .tab-pane > .card-section > .section-body > .form-column { padding: 0; }
+	.tjy-policy-form .form-layout [data-fieldname="finance_section"].card-section .section-body > .form-column:last-child {
+		padding: 10px 0 0;
+		border-inline-start: 0;
+		border-top: 1px solid var(--policy-line);
+	}
+	.tjy-policy-tip { flex-wrap: wrap; gap: 6px; padding: 9px 12px; font-size: 12px; }
+	.tjy-policy-tip > span:last-child { flex: 1 0 100%; }
 }

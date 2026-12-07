@@ -121,28 +121,29 @@
   "scope_section",
   "company",
   "canteen",
+  "policy_name",
   "column_from_date",
   "from_date",
   "to_date",
-  "owner_column",
   "purchase_assignee",
-  "policy_name",
-  "evidence_section",
-  "evidence_shortcuts",
-  "evidence_rules",
+  "parameter_section",
+  "price_deviation",
+  "lead_days",
+  "column_min_quotations",
+  "contract_deviation",
+  "min_quotations",
   "purchasing_tab",
   "purchase_section",
   "procurement_mode",
-  "lead_days",
-  "min_quotations",
-  "column_min_quotations",
-  "price_deviation",
-  "contract_deviation",
   "safety_section",
   "require_photo",
   "require_dual_review",
+  "column_acceptance",
   "require_supplier_credential",
   "require_location",
+  "evidence_section",
+  "evidence_shortcuts",
+  "evidence_rules",
   "reminder_section",
   "stock_warning_days",
   "credential_warning_days",
@@ -155,14 +156,16 @@
   "finance_section",
   "weekly_roster_mode",
   "weekly_duties",
-  "settlement_cycle",
-  "finance_reviewer",
   "column_settlement_cycle",
   "settlement_limit",
+  "settlement_cycle",
   "cost_center",
+  "finance_reviewer",
   "attachment_section",
   "report_template",
+  "column_remarks",
   "remarks",
+  "revision_section",
   "amended_from"
  ],
  "fields": [
@@ -194,6 +197,13 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "policy_name",
+   "label": "规则名称",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
    "fieldname": "column_from_date",
    "fieldtype": "Column Break"
   },
@@ -212,10 +222,6 @@
    "reqd": 1
   },
   {
-   "fieldname": "owner_column",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "purchase_assignee",
    "label": "采购经办人",
    "fieldtype": "Link",
@@ -224,48 +230,16 @@
    "description": "下发采购申请时，系统把待办发给此人。"
   },
   {
-   "fieldname": "policy_name",
-   "label": "规则名称",
-   "fieldtype": "Data",
-   "reqd": 1,
-   "in_list_view": 1,
-   "description": "按生效日期自动命名，可自行修改。"
-  },
-  {
-   "fieldname": "evidence_section",
+   "fieldname": "parameter_section",
    "fieldtype": "Section Break",
-   "label": "收货时核对哪些票证"
+   "label": "相关设置（可选）"
   },
   {
-   "fieldname": "evidence_shortcuts",
-   "fieldtype": "HTML",
-   "label": "常用票证"
-  },
-  {
-   "fieldname": "evidence_rules",
-   "label": "验收票证清单",
-   "fieldtype": "Table",
-   "options": "Tongjianyun Canteen Evidence Rule",
-   "description": "至少选一种票证。食材分类留空表示适用于所有食材，验收时逐条核对。"
-  },
-  {
-   "fieldname": "purchasing_tab",
-   "fieldtype": "Tab Break",
-   "label": "采购与验收"
-  },
-  {
-   "fieldname": "purchase_section",
-   "label": "报价与下单",
-   "fieldtype": "Section Break"
-  },
-  {
-   "fieldname": "procurement_mode",
-   "label": "采购方式",
-   "fieldtype": "Select",
-   "reqd": 1,
-   "options": "校内采购\n框架协议采购\n区域集中采购",
-   "default": "校内采购",
-   "in_list_view": 1
+   "fieldname": "price_deviation",
+   "label": "历史成交价差提醒阈值（%）",
+   "fieldtype": "Float",
+   "non_negative": 1,
+   "default": "20"
   },
   {
    "fieldname": "lead_days",
@@ -276,22 +250,8 @@
    "description": "按首个需求日期向前推算下单期限。"
   },
   {
-   "fieldname": "min_quotations",
-   "label": "至少比较几家报价",
-   "fieldtype": "Int",
-   "non_negative": 1,
-   "description": "填 0 表示不设最低家数。"
-  },
-  {
    "fieldname": "column_min_quotations",
    "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "price_deviation",
-   "label": "历史成交偏差提醒阈值（%）",
-   "fieldtype": "Float",
-   "non_negative": 1,
-   "default": "20"
   },
   {
    "fieldname": "contract_deviation",
@@ -299,6 +259,32 @@
    "fieldtype": "Float",
    "non_negative": 1,
    "default": "0"
+  },
+  {
+   "fieldname": "min_quotations",
+   "label": "至少比较几家报价",
+   "fieldtype": "Int",
+   "non_negative": 1,
+   "description": "填 0 表示不设最低家数。"
+  },
+  {
+   "fieldname": "purchasing_tab",
+   "fieldtype": "Tab Break",
+   "label": "采购与验收"
+  },
+  {
+   "fieldname": "purchase_section",
+   "label": "采购方式",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "procurement_mode",
+   "label": "采购方式",
+   "fieldtype": "Select",
+   "reqd": 1,
+   "options": "校内采购\n框架协议采购\n区域集中采购",
+   "default": "校内采购",
+   "in_list_view": 1
   },
   {
    "fieldname": "safety_section",
@@ -318,6 +304,10 @@
    "default": "1"
   },
   {
+   "fieldname": "column_acceptance",
+   "fieldtype": "Column Break"
+  },
+  {
    "fieldname": "require_supplier_credential",
    "label": "下单及收货须核对供应商资质",
    "fieldtype": "Check",
@@ -327,6 +317,23 @@
    "fieldname": "require_location",
    "label": "验收须定位",
    "fieldtype": "Check"
+  },
+  {
+   "fieldname": "evidence_section",
+   "fieldtype": "Section Break",
+   "label": "收货时核对哪些票证"
+  },
+  {
+   "fieldname": "evidence_shortcuts",
+   "fieldtype": "HTML",
+   "label": "常用票证"
+  },
+  {
+   "fieldname": "evidence_rules",
+   "label": "验收票证清单",
+   "fieldtype": "Table",
+   "options": "Tongjianyun Canteen Evidence Rule",
+   "description": "至少选一种票证。食材分类留空表示适用于所有食材，验收时逐条核对。"
   },
   {
    "fieldname": "reminder_section",
@@ -392,61 +399,6 @@
    "fieldtype": "Section Break"
   },
   {
-   "fieldname": "settlement_cycle",
-   "label": "对账周期",
-   "fieldtype": "Select",
-   "options": "按送货验收\n按周\n按月",
-   "default": "按月"
-  },
-  {
-   "fieldname": "finance_reviewer",
-   "label": "指定财务审核人",
-   "fieldtype": "Link",
-   "options": "User",
-   "description": "指定后，该人员负责提交财务复核。"
-  },
-  {
-   "fieldname": "column_settlement_cycle",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "settlement_limit",
-   "label": "单批结算审核限额",
-   "fieldtype": "Currency",
-   "description": "留空或填 0 表示不限额。"
-  },
-  {
-   "fieldname": "cost_center",
-   "label": "食堂成本中心",
-   "fieldtype": "Link",
-   "options": "Cost Center",
-   "description": "生成会计凭证时使用。"
-  },
-  {
-   "fieldname": "attachment_section",
-   "fieldtype": "Section Break",
-   "label": "报送与备注"
-  },
-  {
-   "fieldname": "report_template",
-   "label": "地方报送模板",
-   "fieldtype": "Attach",
-   "description": "先保存草稿，再上传私有附件。"
-  },
-  {
-   "fieldname": "remarks",
-   "label": "备注",
-   "fieldtype": "Small Text"
-  },
-  {
-   "fieldname": "amended_from",
-   "label": "修订自",
-   "fieldtype": "Link",
-   "read_only": 1,
-   "no_copy": 1,
-   "options": "Tongjianyun Canteen Policy"
-  },
-  {
    "fieldname": "weekly_roster_mode",
    "fieldtype": "Select",
    "label": "园外供餐岗位核验",
@@ -461,6 +413,68 @@
    "options": "Tongjianyun Weekly Duty",
    "description": "按计划登记具体日期、培训对象与主题，或会计凭证业务依据编号。归档时逐项核对。",
    "allow_on_submit": 1
+  },
+  {
+   "fieldname": "column_settlement_cycle",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "settlement_limit",
+   "label": "单批结算审核限额",
+   "fieldtype": "Currency",
+   "description": "留空或填 0 表示不限额。"
+  },
+  {
+   "fieldname": "settlement_cycle",
+   "label": "对账周期",
+   "fieldtype": "Select",
+   "options": "按送货验收\n按周\n按月",
+   "default": "按月"
+  },
+  {
+   "fieldname": "cost_center",
+   "label": "食堂成本中心",
+   "fieldtype": "Link",
+   "options": "Cost Center",
+   "description": "生成会计凭证时使用。"
+  },
+  {
+   "fieldname": "finance_reviewer",
+   "label": "指定财务审核人",
+   "fieldtype": "Link",
+   "options": "User",
+   "description": "指定后，该人员负责提交财务复核。"
+  },
+  {
+   "fieldname": "attachment_section",
+   "fieldtype": "Section Break",
+   "label": "报送与备注"
+  },
+  {
+   "fieldname": "report_template",
+   "label": "地方报送模板",
+   "fieldtype": "Attach"
+  },
+  {
+   "fieldname": "column_remarks",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "remarks",
+   "label": "备注",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "revision_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "amended_from",
+   "label": "修订自",
+   "fieldtype": "Link",
+   "read_only": 1,
+   "no_copy": 1,
+   "options": "Tongjianyun Canteen Policy"
   }
  ],
  "show_title_field_in_link": 1
