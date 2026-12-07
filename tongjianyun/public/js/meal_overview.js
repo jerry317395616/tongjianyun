@@ -230,7 +230,7 @@
 			.filter(head=>head.offsetWidth && head.textContent.trim() && !head.closest(".grid-row"));
 	}
 	function form(frm,title,labels) {
-		if (["Tongjianyun Canteen", "Tongjianyun Canteen Policy", "Tongjianyun Canteen Delivery",
+		if (["Tongjianyun Canteen", "Tongjianyun Canteen Credential", "Tongjianyun Canteen Policy", "Tongjianyun Canteen Delivery",
 			"Tongjianyun Canteen Receiving", "Meal Kitchen Day"].includes(frm.doctype)) return;
 		const main=frm.page.main?.[0];
 		if (!main) return;

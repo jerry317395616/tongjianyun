@@ -374,7 +374,7 @@
 		}
 	});
 	f.ui.form.on(rule, { setup: setSiteQuery });
-	for (const doctype of [review, "Tongjianyun Canteen Credential", "Tongjianyun Canteen Training"]) {
+	for (const doctype of [review, "Tongjianyun Canteen Training"]) {
 		f.ui.form.on(doctype, { setup: setSiteQuery, refresh: photoExisting });
 	}
 	const serviceModes = [
