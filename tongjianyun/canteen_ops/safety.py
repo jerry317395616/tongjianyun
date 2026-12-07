@@ -4,6 +4,7 @@ from hashlib import sha256
 import frappe
 from frappe.utils import add_to_date, cint, get_datetime, getdate, now_datetime
 
+from tongjianyun.canteen_ops.canteen_profile import validate_manager
 from tongjianyun.canteen_ops.common import (
     CANTEEN, COMPANION, CREDENTIAL, DAY, DELIVERY, FINDING, POLICY, PRICE,
     RECEIVING, SAMPLE, STATEMENT, TASK, TERM, VOUCHER, WEEK, Handler,
@@ -18,6 +19,7 @@ FINDING_SOURCES = {"Tongjianyun Meal Delivery Handover", "Tongjianyun Meal Safet
 class Canteen(Handler):
     def validate(self):
         doc = self.doc
+        validate_manager(doc)
         if doc.service_mode in ("委托承包", "园外供餐"):
             require(doc.service_supplier and doc.service_contract and doc.responsibilities, "请登记供餐单位、合同和责任约定。")
         require(doc.service_mode == "园外供餐" or (doc.raw_warehouse and doc.kitchen_warehouse), "园内供餐须设置原料仓和厨房仓。")

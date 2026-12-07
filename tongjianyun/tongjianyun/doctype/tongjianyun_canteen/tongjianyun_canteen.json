@@ -125,21 +125,24 @@
   "section_company",
   "company",
   "canteen_name",
-  "region",
-  "district",
-  "location_column",
+  "column_manager",
+  "manager",
+  "section_service",
+  "service_mode_selector",
   "service_mode",
   "service_supplier",
   "service_contract",
   "responsibilities",
   "section_raw_warehouse",
   "raw_warehouse",
+  "column_kitchen",
   "kitchen_warehouse",
   "quarantine_warehouse",
-  "column_manager",
-  "manager",
-  "site_address",
-  "disabled"
+  "section_status",
+  "disabled",
+  "region",
+  "district",
+  "site_address"
  ],
  "fields": [
   {
@@ -162,20 +165,15 @@
    "fieldname": "region",
    "label": "市级行政区",
    "fieldtype": "Data",
-   "reqd": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "hidden": 1
   },
   {
    "fieldname": "district",
    "label": "区县",
    "fieldtype": "Data",
-   "reqd": 1,
-   "in_standard_filter": 1
-  },
-  {
-   "fieldname": "location_column",
-   "label": "",
-   "fieldtype": "Column Break"
+   "in_standard_filter": 1,
+   "hidden": 1
   },
   {
    "fieldname": "raw_warehouse",
@@ -202,12 +200,14 @@
    "label": "食堂责任人",
    "fieldtype": "Link",
    "options": "User",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "仅可选择本园已启用的园务负责人。"
   },
   {
    "fieldname": "site_address",
    "label": "验收地址",
-   "fieldtype": "Small Text"
+   "fieldtype": "Small Text",
+   "hidden": 1
   },
   {
    "fieldname": "disabled",
@@ -227,31 +227,57 @@
    "fieldname": "service_supplier",
    "label": "承包或供餐单位",
    "fieldtype": "Link",
-   "options": "Supplier"
+   "options": "Supplier",
+   "depends_on": "eval:doc.service_mode=='委托承包' || doc.service_mode=='园外供餐'",
+   "mandatory_depends_on": "eval:doc.service_mode=='委托承包' || doc.service_mode=='园外供餐'"
   },
   {
    "fieldname": "service_contract",
    "label": "合同编号",
-   "fieldtype": "Data"
+   "fieldtype": "Data",
+   "depends_on": "eval:doc.service_mode=='委托承包' || doc.service_mode=='园外供餐'",
+   "mandatory_depends_on": "eval:doc.service_mode=='委托承包' || doc.service_mode=='园外供餐'"
   },
   {
    "fieldname": "responsibilities",
    "label": "园方与供餐方责任约定",
-   "fieldtype": "Small Text"
+   "fieldtype": "Small Text",
+   "depends_on": "eval:doc.service_mode=='委托承包' || doc.service_mode=='园外供餐'",
+   "mandatory_depends_on": "eval:doc.service_mode=='委托承包' || doc.service_mode=='园外供餐'"
   },
   {
    "fieldname": "section_company",
    "fieldtype": "Section Break",
-   "label": "食堂档案"
+   "label": "基本信息"
   },
   {
    "fieldname": "section_raw_warehouse",
    "fieldtype": "Section Break",
-   "label": "仓库与管理"
+   "label": "仓库配置",
+   "depends_on": "eval:doc.service_mode!='园外供餐'"
   },
   {
    "fieldname": "column_manager",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_service",
+   "fieldtype": "Section Break",
+   "label": "供餐方式"
+  },
+  {
+   "fieldname": "service_mode_selector",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "column_kitchen",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_status",
+   "fieldtype": "Section Break",
+   "label": "档案状态",
+   "collapsible": 1
   }
  ],
  "show_title_field_in_link": 1

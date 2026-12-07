@@ -1,0 +1,77 @@
+.tjy-canteen-profile {
+	--tjy-canteen-accent: #28604a;
+	--tjy-canteen-selected: color-mix(in srgb, var(--tjy-canteen-accent) 9%, var(--card-bg));
+}
+
+[data-theme="dark"] .tjy-canteen-profile { --tjy-canteen-accent: #a4d8bd; }
+
+.tjy-canteen-profile .form-layout .form-section[data-fieldname]:not(.empty-section) {
+	width: min(calc(100% - 32px), 760px);
+	margin: 0 auto;
+	padding: 18px 24px 8px;
+	border-bottom: 1px solid var(--border-color);
+}
+
+.tjy-canteen-profile .form-layout .form-section > .section-head,
+.tjy-canteen-profile .form-layout .form-section > .section-body {
+	width: 100%;
+	max-width: none;
+	margin-inline: 0;
+}
+
+.tjy-canteen-profile .form-layout .form-section > .section-head {
+	padding: 0 0 12px;
+	background: transparent;
+	font-size: 16px;
+	font-weight: 650;
+}
+
+.tjy-canteen-profile .form-layout .form-section > .section-head::before { display: none; }
+.tjy-canteen-profile .form-layout .form-column { min-width: 0; }
+
+.tjy-canteen-profile .form-control:not(:focus) { border: 1px solid var(--border-color); }
+
+.tjy-canteen-modes {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+	margin: 0 0 8px;
+	padding: 0;
+	border: 0;
+}
+
+.tjy-canteen-mode {
+	position: relative;
+	display: block;
+	margin: 0;
+}
+
+.tjy-canteen-mode span {
+	display: block;
+	padding: 8px;
+	text-align: center;
+	color: var(--text-color);
+	background: var(--card-bg);
+	border: 1px solid var(--border-color);
+	border-radius: 8px;
+}
+
+.tjy-canteen-mode input:not(:disabled) + span { cursor: pointer; }
+.tjy-canteen-mode input:checked + span {
+	color: var(--tjy-canteen-accent);
+	background: var(--tjy-canteen-selected);
+	border-color: var(--tjy-canteen-accent);
+	font-weight: 650;
+}
+.tjy-canteen-mode input:focus-visible + span {
+	outline: 2px solid var(--tjy-canteen-accent);
+	outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+	.tjy-canteen-profile .form-layout .form-section[data-fieldname]:not(.empty-section) {
+		width: calc(100% - 16px);
+		padding-inline: 10px;
+	}
+	.tjy-canteen-mode span { padding-inline: 3px; }
+}

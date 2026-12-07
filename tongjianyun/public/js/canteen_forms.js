@@ -377,17 +377,59 @@
 	for (const doctype of [review, "Tongjianyun Canteen Credential", "Tongjianyun Canteen Training"]) {
 		f.ui.form.on(doctype, { setup: setSiteQuery, refresh: photoExisting });
 	}
+	const serviceModes = ["自主经营", "委托承包", "园外供餐"];
+	const canteenWarehouses = ["raw_warehouse", "kitchen_warehouse", "quarantine_warehouse"];
+	const managerHint = "仅可选择本园已启用的园务负责人。";
+	const canEditProfile = (frm) => !frm.read_only && (frm.is_new() ? frm.perm[0]?.create : frm.perm[0]?.write);
+
+	function showServiceModes(frm) {
+		const control = frm.fields_dict.service_mode_selector;
+		if (!control) return;
+		const wrapper = control.$wrapper;
+		let group = wrapper.find(".tjy-canteen-modes");
+		if (!group.length) {
+			group = $('<fieldset class="tjy-canteen-modes" aria-label="供餐方式">').appendTo(wrapper);
+			for (const mode of serviceModes) {
+				const label = $('<label class="tjy-canteen-mode">').appendTo(group);
+				$('<input type="radio" name="tjy-canteen-service-mode" class="sr-only">')
+					.val(mode).appendTo(label);
+				$("<span>").text(mode).appendTo(label);
+			}
+			group.on("change", "input", (event) => frm.set_value("service_mode", event.target.value));
+		}
+		group.find("input").prop("disabled", !canEditProfile(frm)).each((_, input) => {
+			input.checked = input.value === frm.doc.service_mode;
+		});
+		frm.toggle_display("service_mode", false);
+	}
+
+	async function fillCanteenDefaults(frm) {
+		const { company, service_mode, name } = frm.doc;
+		const request = frm.tjyProfileRequest = {};
+		if (!canEditProfile(frm) || !company) {
+			frm.set_df_property("manager", "description", managerHint);
+			return;
+		}
+		const data = await api("canteen_profile.get_defaults", {
+			company, service_mode, canteen: frm.is_new() ? null : name,
+		}, "GET");
+		if (frm.tjyProfileRequest !== request || frm.doc.name !== name ||
+			frm.doc.company !== company || frm.doc.service_mode !== service_mode) return;
+
+		const description = data.manager_count ? managerHint : "本园尚无可选的园务负责人，请联系系统管理员配置账号。";
+		frm.set_df_property("manager", "description", description);
+		const defaults = {};
+		if (!frm.doc.manager && !frm.doc.disabled && data.manager) defaults.manager = data.manager.name;
+		for (const [field, value] of Object.entries(data.warehouses)) {
+			if (!frm.doc[field]) defaults[field] = value;
+		}
+		if (Object.keys(defaults).length) await frm.set_value(defaults);
+	}
+
 	function guideCanteen(frm) {
+		showServiceModes(frm);
 		const contract = ["委托承包", "园外供餐"].includes(frm.doc.service_mode);
-		const warehouses = frm.doc.service_mode !== "园外供餐";
-		for (const key of ["service_supplier", "service_contract", "responsibilities"]) {
-			frm.toggle_display(key, contract || Boolean(frm.doc[key]));
-			frm.toggle_reqd(key, contract);
-		}
-		for (const key of ["raw_warehouse", "kitchen_warehouse"]) {
-			frm.toggle_display(key, warehouses || Boolean(frm.doc[key]));
-			frm.toggle_reqd(key, warehouses);
-		}
+		frm.set_df_property("service_supplier", "label", frm.doc.service_mode === "委托承包" ? "承包单位" : "供餐单位");
 		const wrapper = frm.fields_dict.service_supplier.$wrapper;
 		wrapper.find(".tjy-add-provider").remove();
 		if (!contract || !frm.doc.company || !role("童健云管理员", "园务负责人") || !allowed("Supplier")
@@ -403,17 +445,40 @@
 	}
 	f.ui.form.on(site, {
 		refresh(frm) {
+			frm.$wrapper.addClass("tjy-canteen-profile");
 			guideCanteen(frm);
-			if (!frm.is_new() && role("童健云管理员", "园务负责人"))
+			if (frm.is_new() || !frm.is_dirty()) fillCanteenDefaults(frm);
+			if (frm.is_new()) return;
+			if (!frm.doc.disabled && allowed("Tongjianyun Canteen Credential")) {
+				frm.add_custom_button("登记食堂证照", () => newDoc("Tongjianyun Canteen Credential", {
+					company: frm.doc.company, canteen: frm.doc.name, subject_kind: "食堂",
+				}));
+			}
+			if (role("童健云管理员", "园务负责人"))
 				frm.add_custom_button("返回食堂工作台", () => f.set_route("膳食与食堂"));
 		},
-		service_mode: guideCanteen,
-		company: guideCanteen,
+		async service_mode(frm) {
+			guideCanteen(frm);
+			if (frm.is_new() && frm.doc.service_mode === "园外供餐") {
+				await frm.set_value(Object.fromEntries(canteenWarehouses.map((field) => [field, null])));
+			}
+			await fillCanteenDefaults(frm);
+		},
+		company(frm) {
+			guideCanteen(frm);
+			return fillCanteenDefaults(frm);
+		},
 		setup(frm) {
 			if (role("童健云管理员", "园务负责人")) {
-				frm.set_query("service_supplier", () => ({query:prefix+"home_opening.school_supplier_query", filters:{company:frm.doc.company}}));
+				frm.set_query("service_supplier", () => ({
+					query: prefix + "home_opening.school_supplier_query", filters: { company: frm.doc.company },
+				}));
 			}
-			for (const field of ["raw_warehouse", "kitchen_warehouse", "quarantine_warehouse"]) {
+			frm.set_query("manager", () => ({
+				query: prefix + "canteen_profile.manager_query",
+				filters: { company: frm.doc.company, canteen: frm.is_new() ? null : frm.doc.name },
+			}));
+			for (const field of canteenWarehouses) {
 				frm.set_query(field, () => ({ filters: { company: frm.doc.company, is_group: 0, disabled: 0 } }));
 			}
 		}
