@@ -224,7 +224,7 @@
 	padding: 16px 20px;
 }
 
-.tjy-term-details .form-section.card-section > :is(.section-head:not(:empty), .section-body) {
+.tjy-term-form .tjy-term-details .form-section.card-section > :is(.section-head:not(:empty), .section-body) {
 	width: 100%;
 	max-width: none;
 	margin: 0;
@@ -232,11 +232,11 @@
 	background: transparent;
 }
 
-.tjy-term-details .form-section.card-section > .section-head:not(:empty) {
+.tjy-term-form .tjy-term-details .form-section.card-section > .section-head:not(:empty) {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	margin-bottom: 14px;
+	margin: 0 0 12px;
 	font-size: 17px;
 	font-weight: 700;
 	color: var(--term-ink);
@@ -252,7 +252,8 @@
 }
 
 .tjy-term-details .form-section.card-section .section-body > .form-column {
-	flex-basis: 0;
+	flex: 1 1 0;
+	width: 100%;
 	min-width: 0;
 	max-width: none;
 	padding-inline: 0;
@@ -270,7 +271,7 @@
 	grid-column: 1 / -1;
 }
 
-.tjy-term-details .frappe-control { max-width: none; }
+.tjy-term-details .form-column.col-sm-12 > form > .frappe-control.input-max-width { max-width: none; padding-inline-end: 0; }
 .tjy-term-details .frappe-control > .form-group { margin-bottom: 0; }
 .tjy-term-details .tjy-term-fields > .card-section .frappe-control > .form-group {
 	display: grid;
@@ -324,7 +325,7 @@
 .tjy-term-details .control-input-wrapper > .tjy-term-icon svg { width: 15px; height: 15px; }
 .tjy-term-details .control-input-wrapper:has(> .tjy-term-icon) input.form-control { padding-inline-start: 31px; }
 .tjy-term-details .control-input-wrapper:has(> .tjy-term-icon) .like-disabled-input { padding-inline-start: 31px; }
-.tjy-term-details .frappe-control textarea.form-control { min-height: 73px; }
+.tjy-term-form .tjy-term-details [data-fieldname="remarks"] textarea.form-control { height: 85px !important; min-height: 73px; }
 .tjy-term-details textarea:has(+ .tjy-term-count) { padding-bottom: 23px; }
 .tjy-term-count {
 	position: absolute;
@@ -336,7 +337,7 @@
 }
 
 .tjy-term-details .tjy-term-fields > [data-fieldname="service_details"].card-section:not(.empty-section) { padding-block: 12px; }
-.tjy-term-details [data-fieldname="service_details"] > .section-head:not(:empty) { margin-bottom: 0; font-size: 14px; }
+.tjy-term-form .tjy-term-details [data-fieldname="service_details"].card-section > .section-head:not(:empty) { margin-bottom: 0; font-size: 14px; }
 .tjy-term-details [data-fieldname="service_details"] > .section-body { margin-top: 10px; }
 .tjy-term-details [data-fieldname="service_details"] .frappe-control + .frappe-control { margin-top: 10px; }
 
@@ -405,7 +406,7 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.tjy-term-details .tjy-term-tasks .section-body { flex-wrap: wrap; }
-	.tjy-term-details .tjy-term-tasks .form-column { flex: 0 0 100%; }
+	.tjy-term-details .tjy-term-tasks .form-section.card-section .section-body > .form-column { flex: 0 0 100%; }
 	.tjy-term-details .tjy-term-tasks .form-column + .form-column { margin: 8px 0 0; }
 	.tjy-term-steps li { font-size: 12px; }
 }
