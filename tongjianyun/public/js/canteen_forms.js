@@ -377,7 +377,71 @@
 	for (const doctype of [review, "Tongjianyun Canteen Credential", "Tongjianyun Canteen Training"]) {
 		f.ui.form.on(doctype, { setup: setSiteQuery, refresh: photoExisting });
 	}
-	const serviceModes = ["自主经营", "委托承包", "园外供餐"];
+	const serviceModes = [
+		{ value: "自主经营", icon: "salad", description: "由本园自主建设和运营食堂" },
+		{ value: "委托承包", icon: "handshake", description: "委托第三方单位承包供餐" },
+		{ value: "园外供餐", icon: "truck", description: "由外部供餐单位统一配送" },
+	];
+	const profileSections = {
+		section_company: "file-text",
+		section_service: "utensils",
+		section_raw_warehouse: "package",
+		section_status: "layers",
+	};
+	const profileFieldIcons = {
+		company: "building-2",
+		canteen_name: "utensils",
+		manager: "user-round",
+		raw_warehouse: "warehouse",
+		kitchen_warehouse: "cooking-pot",
+		quarantine_warehouse: "shield-check",
+		service_supplier: "building-2",
+		service_contract: "file-text",
+		responsibilities: null,
+	};
+	const profileIcon = (name) => $('<span class="tjy-canteen-icon" aria-hidden="true">').html(f.utils.icon(name, "md"));
+
+	function decorateCanteenProfile(frm) {
+		const page = frm.layout.wrapper.children(".form-page").first();
+		if (!page.children(".tjy-canteen-hero").length) {
+			const hero = $('<header class="tjy-canteen-hero">').prependTo(page);
+			hero.append(profileIcon("store"));
+			const copy = $('<div class="tjy-canteen-hero-copy">').appendTo(hero);
+			$("<h2>").text("食堂资质与场所档案").appendTo(copy);
+			$("<p>").text("建立园所食堂信息，明确供餐与仓储等基础资料，便于合规管理与追溯。").appendTo(copy);
+		}
+
+		for (const [field, icon] of Object.entries(profileSections)) {
+			const heading = page.children(`[data-fieldname="${field}"]`).children(".section-head");
+			if (!heading.children(".tjy-canteen-icon").length) {
+				heading.prepend(profileIcon(icon));
+				if (field === "section_service") {
+					$('<span class="tjy-canteen-required" aria-hidden="true">').text("*").appendTo(heading);
+				}
+			}
+		}
+		for (const [field, icon] of Object.entries(profileFieldIcons)) {
+			const control = frm.fields_dict[field];
+			control.$wrapper.addClass("tjy-canteen-field");
+			if (!icon) continue;
+			control.$wrapper.addClass("tjy-canteen-with-icon");
+			const input = control.$wrapper.children(".control-input-wrapper");
+			if (!input.children(".tjy-canteen-icon").length) input.prepend(profileIcon(icon));
+		}
+		frm.fields_dict.canteen_name.$input?.attr("placeholder", "请输入食堂名称");
+
+		const save = frm.page.btn_primary;
+		const saveLabel = save.find(".es-button__label").first();
+		if (saveLabel.text() === __("Save") && !save.children(".tjy-canteen-save-icon").length) {
+			saveLabel.before(profileIcon("save").addClass("tjy-canteen-save-icon"));
+		}
+		const menuButton = frm.page.menu_btn_group.children("button");
+		if (!menuButton.children(".tjy-canteen-menu-label").length) {
+			menuButton.children(".es-button__icon").addClass("tjy-canteen-menu-ellipsis");
+			$('<span class="tjy-canteen-menu-label">').text("更多").appendTo(menuButton);
+			menuButton.append(profileIcon("chevron-down").addClass("tjy-canteen-menu-label"));
+		}
+	}
 	const canteenWarehouses = ["raw_warehouse", "kitchen_warehouse", "quarantine_warehouse"];
 	const managerHint = "仅可选择本园已启用的园务负责人。";
 	const canEditProfile = (frm) => !frm.read_only && (frm.is_new() ? frm.perm[0]?.create : frm.perm[0]?.write);
@@ -389,11 +453,17 @@
 		let group = wrapper.find(".tjy-canteen-modes");
 		if (!group.length) {
 			group = $('<fieldset class="tjy-canteen-modes" aria-label="供餐方式">').appendTo(wrapper);
-			for (const mode of serviceModes) {
+			for (const { value, icon, description } of serviceModes) {
 				const label = $('<label class="tjy-canteen-mode">').appendTo(group);
-				$('<input type="radio" name="tjy-canteen-service-mode" class="sr-only">')
-					.val(mode).appendTo(label);
-				$("<span>").text(mode).appendTo(label);
+				$('<input type="radio" name="tjy-canteen-service-mode">')
+					.attr({ "aria-label": value, "aria-describedby": "tjy-canteen-mode-" + icon })
+					.val(value).appendTo(label);
+				const card = $('<span class="tjy-canteen-mode-card">').appendTo(label);
+				card.append(profileIcon(icon));
+				const copy = $('<span class="tjy-canteen-mode-copy">').appendTo(card);
+				$("<strong>").text(value).appendTo(copy);
+				$("<small>").attr("id", "tjy-canteen-mode-" + icon).text(description).appendTo(copy);
+				card.append(profileIcon("check").addClass("tjy-canteen-mode-tick"));
 			}
 			group.on("change", "input", (event) => frm.set_value("service_mode", event.target.value));
 		}
@@ -448,6 +518,7 @@
 	f.ui.form.on(site, {
 		refresh(frm) {
 			frm.$wrapper.addClass("tjy-canteen-profile");
+			decorateCanteenProfile(frm);
 			guideCanteen(frm);
 			if (frm.is_new() || !frm.is_dirty()) fillCanteenDefaults(frm);
 			if (frm.is_new()) return;
