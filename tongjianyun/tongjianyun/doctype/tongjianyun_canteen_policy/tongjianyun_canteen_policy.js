@@ -33,7 +33,7 @@
 		remarks: [null, "请输入备注信息（可选）"],
 	};
 	const canEdit = frm => frm.doc.docstatus === 0 && !frm.read_only &&
-		(frm.is_new() ? frm.perm?.[0]?.create : frm.perm?.[0]?.write);
+		Boolean(frm.is_new() ? frm.perm?.[0]?.create : frm.perm?.[0]?.write);
 	const icon = name => $('<span class="tjy-policy-icon" aria-hidden="true">').html(f.utils.icon(name, "md"));
 
 	function button(parent, label, style, action, symbol) {
