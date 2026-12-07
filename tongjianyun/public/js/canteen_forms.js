@@ -425,7 +425,7 @@
 			control.$wrapper.addClass("tjy-canteen-field");
 			if (!icon) continue;
 			control.$wrapper.addClass("tjy-canteen-with-icon");
-			const input = control.$wrapper.children(".control-input-wrapper");
+			const input = control.$wrapper.find(".control-input-wrapper").first();
 			if (!input.children(".tjy-canteen-icon").length) input.prepend(profileIcon(icon));
 		}
 		frm.fields_dict.canteen_name.$input?.attr("placeholder", "请输入食堂名称");
@@ -437,10 +437,11 @@
 		}
 		const menuButton = frm.page.menu_btn_group.children("button");
 		if (!menuButton.children(".tjy-canteen-menu-label").length) {
-			menuButton.children(".es-button__icon").addClass("tjy-canteen-menu-ellipsis");
+			menuButton.children("svg").addClass("tjy-canteen-menu-ellipsis");
 			$('<span class="tjy-canteen-menu-label">').text("更多").appendTo(menuButton);
 			menuButton.append(profileIcon("chevron-down").addClass("tjy-canteen-menu-label"));
 		}
+		if (frm.page.menu.children("li:not(.hide, .hidden-xl, .dropdown-divider)").length) frm.page.show_menu();
 	}
 	const canteenWarehouses = ["raw_warehouse", "kitchen_warehouse", "quarantine_warehouse"];
 	const managerHint = "仅可选择本园已启用的园务负责人。";
