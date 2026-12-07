@@ -5,28 +5,44 @@
 
 [data-theme="dark"] .tjy-canteen-profile { --tjy-canteen-accent: #a4d8bd; }
 
-.tjy-canteen-profile .form-layout .form-section[data-fieldname]:not(.empty-section) {
+.tjy-canteen-profile .form-layout > .form-page {
 	width: min(calc(100% - 32px), 760px);
-	margin: 0 auto;
-	padding: 18px 24px 8px;
-	border-bottom: 1px solid var(--border-color);
+	margin: 20px auto;
+	padding: 0;
+	background: var(--card-bg);
+	border: 1px solid var(--border-color);
+	border-radius: 12px;
 }
 
-.tjy-canteen-profile .form-layout .form-section > .section-head,
-.tjy-canteen-profile .form-layout .form-section > .section-body {
+.tjy-canteen-profile .form-layout .form-page > .form-section.card-section:not(.empty-section) {
+	width: auto;
+	margin: 0;
+	padding: 16px 24px 8px;
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+.tjy-canteen-profile .form-layout .form-page > .form-section.card-section:not(.hide-control):not(.empty-section)
+	~ .form-section.card-section:not(.empty-section) { border-top: 1px solid var(--border-color); }
+
+.tjy-canteen-profile .form-layout .form-section.card-section > .section-head:not(:empty),
+.tjy-canteen-profile .form-layout .form-section.card-section > .section-body {
 	width: 100%;
 	max-width: none;
 	margin-inline: 0;
+	background: transparent;
 }
 
-.tjy-canteen-profile .form-layout .form-section > .section-head {
+.tjy-canteen-profile .form-layout .form-section.card-section > .section-head:not(:empty) {
 	padding: 0 0 12px;
-	background: transparent;
 	font-size: 16px;
 	font-weight: 650;
 }
 
-.tjy-canteen-profile .form-layout .form-section > .section-head::before { display: none; }
+.tjy-canteen-profile .form-layout .form-section.card-section > .section-head:not(:empty)::before { display: none; }
+.tjy-canteen-profile .form-layout .form-section.card-section > .section-head:not(:empty) + .section-body { border: 0; }
 .tjy-canteen-profile .form-layout .form-column { min-width: 0; }
 
 .tjy-canteen-profile .form-control:not(:focus) { border: 1px solid var(--border-color); }
@@ -44,6 +60,14 @@
 	position: relative;
 	display: block;
 	margin: 0;
+}
+
+.tjy-canteen-mode input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	clip-path: inset(50%);
 }
 
 .tjy-canteen-mode span {
@@ -69,9 +93,10 @@
 }
 
 @media (max-width: 767px) {
-	.tjy-canteen-profile .form-layout .form-section[data-fieldname]:not(.empty-section) {
+	.tjy-canteen-profile .form-layout > .form-page {
 		width: calc(100% - 16px);
-		padding-inline: 10px;
+		margin-block: 8px;
 	}
+	.tjy-canteen-profile .form-layout .form-page > .form-section.card-section:not(.empty-section) { padding-inline: 10px; }
 	.tjy-canteen-mode span { padding-inline: 3px; }
 }

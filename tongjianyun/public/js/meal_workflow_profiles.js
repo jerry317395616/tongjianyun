@@ -37,9 +37,8 @@
 			sections:{section_company:"先核对食材、供应商批号和有效期。",section_posting_date:"按流转日期核对出入仓库和库存单位数量。",section_source_type:"打开关联验收或库存单据，核查这笔流转的依据。"}
 		},
 		"食堂资质与场所档案": {
-			icon:"warehouse", purpose:"建立园所供餐点，明确在哪里供餐、由谁负责，以及采购验收和厨房领用使用哪些仓库。",
-			lookup:["canteen_name","查食堂名称"],
-			sections:{section_company:"填写食堂名称、地区和实际供餐方式；涉及委托或园外供餐时补全供餐方资料。",section_raw_warehouse:"核对原料仓、厨房仓、责任人和验收地址，供后续业务引用。"}
+			icon:"warehouse", purpose:"查看园所各食堂的供餐方式和责任人。",
+			lookup:["canteen_name","查食堂名称"]
 		},
 		"食堂证照与健康证": {
 			icon:"badge-check", purpose:"按食堂、员工或供应商登记证照原件和有效期，供验收核验、到期提醒和续证使用。",

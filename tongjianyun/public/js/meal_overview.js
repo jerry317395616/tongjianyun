@@ -230,7 +230,8 @@
 			.filter(head=>head.offsetWidth && head.textContent.trim() && !head.closest(".grid-row"));
 	}
 	function form(frm,title,labels) {
-		if (["Tongjianyun Canteen Policy", "Tongjianyun Canteen Delivery", "Tongjianyun Canteen Receiving", "Meal Kitchen Day"].includes(frm.doctype)) return;
+		if (["Tongjianyun Canteen", "Tongjianyun Canteen Policy", "Tongjianyun Canteen Delivery",
+			"Tongjianyun Canteen Receiving", "Meal Kitchen Day"].includes(frm.doctype)) return;
 		const main=frm.page.main?.[0];
 		if (!main) return;
 		if (frappe.tjyMealWorkflows?.showForm(frm,title,byTitle.get(title)?.[0])) return;
