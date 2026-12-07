@@ -36,6 +36,7 @@ after_migrate = [
     "tongjianyun.meal_inquiry_layout.install",
     _weekly_workflow_seed,
     "tongjianyun.business_admin.install",
+    "tongjianyun.canteen_ops.credential_opening.record_all_openings",
     "tongjianyun.education_meal_classes.install_fields",
     "tongjianyun.education_meal_students.install_fields",
     "tongjianyun.setup.education_sidebar.install",
@@ -53,7 +54,8 @@ setup_wizard_success = [
     "tongjianyun.setup.education_fee_templates.install",
     _submit_fee_templates,
 ]
-scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders"]}
+scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders",
+                              "tongjianyun.canteen_ops.credential_opening.record_all_openings"]}
 doctype_js = {
     "Course": ["public/js/education_fees.js", "public/js/education_grading.js"],
     "Admission Register": "public/js/education_course_admission.js",
@@ -292,3 +294,15 @@ has_permission = _combine_hooks(has_permission, _NATIVE_HAS_PERMISSION)
 doc_events["Supplier"] = _combine_hooks(doc_events.get("Supplier", {}), {
     "before_validate": "tongjianyun.business_admin_scope.restrict_new_supplier",
 })
+
+
+# Remember the first successful opening check when its source records change.
+for _source, _hooks in {
+    "Tongjianyun Canteen Credential": {"on_submit": "credential_submitted"},
+    "Tongjianyun Canteen": {"on_update": "canteen_updated"},
+    "Tongjianyun Canteen Staffing Rule": {"on_submit": "roster_changed"},
+    "Shift Assignment": {"on_submit": "roster_changed", "on_update_after_submit": "roster_changed"},
+}.items():
+    doc_events[_source] = _combine_hooks(doc_events.get(_source, {}), {
+        event: f"tongjianyun.canteen_ops.credential_opening.{handler}" for event, handler in _hooks.items()
+    })

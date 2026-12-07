@@ -1,0 +1,72 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Canteen Opening Record",
+ "module": "Tongjianyun",
+ "engine": "InnoDB",
+ "autoname": "format:{canteen}-{item}",
+ "title_field": "item",
+ "allow_rename": 0,
+ "field_order": [
+  "company",
+  "canteen",
+  "item",
+  "completed_at",
+  "detail",
+  "credential_references"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "园所",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "canteen",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "label": "食堂",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "item",
+   "label": "开办事项",
+   "fieldtype": "Select",
+   "options": "登记食堂证照\n核对从业人员健康证",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "completed_at",
+   "label": "首次核对完成时间",
+   "fieldtype": "Datetime",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "detail",
+   "label": "核对结果",
+   "fieldtype": "Small Text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "credential_references",
+   "label": "核对依据",
+   "fieldtype": "Small Text",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1
+  }
+ ]
+}

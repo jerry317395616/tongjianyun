@@ -107,7 +107,7 @@ function businessLinks() {
 function openingStatus() {
   const info=model.opening;
   if (!info) return {steps:[], pending:[], completed:[]};
-  const steps=[info.canteen,info.menu,info.supplier,info.credential,info.policy].filter(Boolean);
+  const steps=[info.canteen,info.canteen_credentials,info.worker_health,info.menu,info.supplier,info.credential,info.policy].filter(Boolean);
   const completed=steps.filter(step=>step.done);
   const pending=steps.filter(step=>!step.done).map(step=>({
     ...step,

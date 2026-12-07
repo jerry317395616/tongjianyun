@@ -4,6 +4,8 @@ from hashlib import sha256
 import frappe
 from frappe.utils import add_to_date, cint, get_datetime, getdate, now_datetime
 
+from tongjianyun.canteen_ops.credential import validate_employee
+
 from tongjianyun.canteen_ops.canteen_profile import validate_manager
 from tongjianyun.canteen_ops.common import (
     CANTEEN, COMPANION, CREDENTIAL, DAY, DELIVERY, FINDING, POLICY, PRICE,
@@ -49,7 +51,7 @@ class Credential(Handler):
         doc = self.doc
         dates(doc.from_date, doc.to_date)
         if doc.subject_kind == "从业人员":
-            company_doc(doc, "Employee", doc.employee)
+            validate_employee(doc)
             require(not doc.supplier, "从业人员证照仅关联员工。")
         elif doc.subject_kind == "供应商":
             linked("Supplier", doc.supplier)

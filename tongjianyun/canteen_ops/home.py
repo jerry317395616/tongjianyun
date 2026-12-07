@@ -9,7 +9,7 @@ from tongjianyun import meal_kitchen
 from tongjianyun.meal_adjustments import get_effective_meals
 from tongjianyun import meal_ledger
 from tongjianyun.business_admin import allowed_companies, is_business_admin
-from tongjianyun.canteen_ops import common, home_history, home_opening, home_tasks
+from tongjianyun.canteen_ops import common, credential_opening, home_history, home_opening, home_tasks
 from tongjianyun.canteen_ops.meal_operations import PUBLIC, DELIVERY as HANDOVER
 from tongjianyun.canteen_ops.task_menus import WeekMenus
 
@@ -137,11 +137,12 @@ def _day_status(rows, date, today, weekend):
     return "供餐中" if date == today else "待确认" if date < today else "已编排"
 
 
-def personal_work(site, today, meals, *, weeks=None):
+def personal_work(site, today, meals, *, weeks=None, certificates=None):
     q = home_tasks.WorkQueue(today)
     scope = {"company": site.company, "canteen": site.name}
     if weeks is None:
         weeks = home_tasks.scoped_weeks(site)
+    credential_opening.renewal_tasks(q, site, certificates)
     home_tasks.purchasing_setup_tasks(q, site)
     home_tasks.buying_tasks(q, site, weeks)
     home_tasks.stock_tasks(q, site, weeks)
@@ -263,7 +264,7 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     admin = is_business_admin()
     if admin:
         site_filters["company"] = ["in", sorted(allowed_companies())]
-    sites = _list(common.CANTEEN, site_filters, ["name", "canteen_name", "company", "service_mode", "service_supplier"],
+    sites = _list(common.CANTEEN, site_filters, ["name", "canteen_name", "company", "service_mode", "service_supplier", credential_opening.REQUIREMENTS],
                   "company asc, canteen_name asc, name asc")
     companies = list(dict.fromkeys(row.company for row in sites))
     opening_allowed = admin and not common.allowed_values(common.CANTEEN)
@@ -280,8 +281,11 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     result = dict(sites=sites, companies=companies, queue_scope=queue_scope, today=today, date=str(selected), company=company, canteen=None,
                   rows=[], todos=[], waiting=[], completed=[], history_days=home_history.HISTORY_DAYS,
                   roles=home_tasks.role_labels(common.roles()), days=[], menu=None, note="当前账号暂无可查看的食堂。")
+    certificates = credential_opening.snapshot(site, today)
     if opening_allowed and company and frappe.has_permission(common.CANTEEN, "create"):
-        result["opening"] = home_opening.checklist(company, site, today)
+        result["opening"] = home_opening.checklist(company, site, today, certificates=certificates)
+    elif certificates:
+        result["opening"] = credential_opening.steps(site, certificates)
     if not site:
         return result
     common.linked(common.CANTEEN, site.name)
@@ -304,7 +308,8 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
             current_loader = _external if scope.service_mode == "园外供餐" else _internal
             current = current_loader(scope, monday_today, [today], today)[0][today]
         weeks_by_site[scope.name] = home_tasks.scoped_weeks(scope)
-        work = personal_work(scope, today, current, weeks=weeks_by_site[scope.name])
+        scoped_certificates = certificates if scope.name == site.name else credential_opening.snapshot(scope, today)
+        work = personal_work(scope, today, current, weeks=weeks_by_site[scope.name], certificates=scoped_certificates)
         for bucket, entries in queues.items():
             for row in work[bucket]:
                 row["canteen"] = scope.name

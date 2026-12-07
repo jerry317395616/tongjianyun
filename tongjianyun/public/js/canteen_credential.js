@@ -233,7 +233,12 @@
 	f.ui.form.on(credential, {
 		setup(frm) {
 			frm.set_query("canteen", () => ({ filters: { company: frm.doc.company, disabled: 0 } }));
-			frm.set_query("employee", () => ({ filters: { company: frm.doc.company } }));
+			const scoped = !f.user_roles.includes("System Manager") &&
+				["童健云管理员", "园务负责人", "保健与食品安全员"].some((role) => f.user_roles.includes(role));
+			frm.set_query("employee", () => scoped ? {
+				query: "tongjianyun.canteen_ops.credential.employee_query",
+				filters: { company: frm.doc.company, canteen: frm.doc.canteen, credential: frm.is_new() ? null : frm.doc.name },
+			} : { filters: { company: frm.doc.company } });
 		},
 		refresh(frm) {
 			render(frm);

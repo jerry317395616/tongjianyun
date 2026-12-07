@@ -6,7 +6,7 @@ from frappe.utils import getdate
 
 from tongjianyun import business_admin_scope
 from tongjianyun.business_admin import can_manage
-from tongjianyun.canteen_ops import common
+from tongjianyun.canteen_ops import common, credential_opening
 
 
 def _first(doctype, filters, fields=("name",), order="modified desc"):
@@ -120,7 +120,7 @@ def _policy(site, scope, today):
                  _new(common.POLICY, "设置规则", scope))
 
 
-def checklist(company, site, today):
+def checklist(company, site, today, *, certificates=None):
     scope = {"company": company}
     if site:
         scope["canteen"] = site.name
@@ -144,7 +144,8 @@ def checklist(company, site, today):
     )
     return dict(create=create, canteen=canteen, inactive=_open(common.CANTEEN, inactive, "查看停用食堂") if inactive else None,
                 menu=_menu(site, scope, today), supplier=supplier,
-                credential=_credential(site, relevant, scope, today), policy=_policy(site, scope, today))
+                credential=_credential(site, relevant, scope, today), policy=_policy(site, scope, today),
+                **credential_opening.steps(site, certificates))
 
 
 @frappe.whitelist(methods=["POST"])

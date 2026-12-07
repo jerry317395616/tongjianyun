@@ -139,6 +139,7 @@
   "column_kitchen",
   "kitchen_warehouse",
   "section_status",
+  "opening_credential_types",
   "disabled",
   "region",
   "district",
@@ -278,6 +279,12 @@
    "fieldtype": "Section Break",
    "label": "档案状态",
    "collapsible": 1
+  },
+  {
+   "fieldname": "opening_credential_types",
+   "fieldtype": "Small Text",
+   "label": "开办需核对的证照",
+   "description": "填写本食堂适用的证照名称，每行一项。留空时，开办检查至少一份已提交且有效的食堂证照。"
   }
  ],
  "show_title_field_in_link": 1
