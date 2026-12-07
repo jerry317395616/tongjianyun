@@ -430,6 +430,8 @@
 		showServiceModes(frm);
 		const contract = ["委托承包", "园外供餐"].includes(frm.doc.service_mode);
 		frm.set_df_property("service_supplier", "label", frm.doc.service_mode === "委托承包" ? "承包单位" : "供餐单位");
+		frm.layout.refresh_dependency();
+		frm.layout.refresh_sections();
 		const wrapper = frm.fields_dict.service_supplier.$wrapper;
 		wrapper.find(".tjy-add-provider").remove();
 		if (!contract || !frm.doc.company || !role("童健云管理员", "园务负责人") || !allowed("Supplier")
