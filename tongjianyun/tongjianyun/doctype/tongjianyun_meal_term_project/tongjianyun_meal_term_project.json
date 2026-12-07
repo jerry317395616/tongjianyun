@@ -124,20 +124,23 @@
  "is_submittable": 1,
  "field_order": [
   "term_details",
-  "project_title",
   "basics",
+  "project_title",
   "company",
-  "responsible_user",
   "separate_week_tasks",
-  "term_dates_column",
   "canteen",
-  "target_group",
-  "age_band",
-  "service_scope",
+  "responsible_user",
   "dates_section",
   "from_date",
-  "dates_column",
   "to_date",
+  "advanced_settings",
+  "target_group",
+  "age_band",
+  "management_project",
+  "remarks",
+  "service_details",
+  "service_holiday_list",
+  "service_scope",
   "task_assignments",
   "menu_planner",
   "menu_reviewer",
@@ -149,10 +152,7 @@
   "outside_delivery_owner",
   "preview_section",
   "task_summary",
-  "advanced_settings",
-  "management_project",
-  "service_holiday_list",
-  "remarks",
+  "revision_section",
   "amended_from",
   "service_holidays_snapshot",
   "week_progress_section",
@@ -173,7 +173,8 @@
   },
   {
    "fieldname": "basics",
-   "fieldtype": "Section Break"
+   "fieldtype": "Section Break",
+   "label": "项目基本信息"
   },
   {
    "fieldname": "company",
@@ -201,10 +202,6 @@
    "default": "0"
   },
   {
-   "fieldname": "term_dates_column",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "canteen",
    "label": "食堂",
    "fieldtype": "Link",
@@ -220,7 +217,8 @@
   },
   {
    "fieldname": "dates_section",
-   "fieldtype": "Section Break"
+   "fieldtype": "Section Break",
+   "label": "执行周期"
   },
   {
    "fieldname": "from_date",
@@ -228,10 +226,6 @@
    "fieldtype": "Date",
    "reqd": 1,
    "in_list_view": 1
-  },
-  {
-   "fieldname": "dates_column",
-   "fieldtype": "Column Break"
   },
   {
    "fieldname": "to_date",
@@ -317,12 +311,11 @@
   {
    "fieldname": "advanced_settings",
    "fieldtype": "Section Break",
-   "label": "更多设置",
-   "collapsible": 1
+   "label": "更多设置（可选）"
   },
   {
    "fieldname": "management_project",
-   "label": "ERPNext 管理项目",
+   "label": "ERPNext 关联项目",
    "fieldtype": "Link",
    "options": "Project",
    "description": "可选用同一园所的已有项目。留空时，提交后按本表信息自动关联。",
@@ -351,6 +344,16 @@
    "options": "Tongjianyun Meal Term Project"
   },
   {
+   "fieldname": "service_details",
+   "fieldtype": "Section Break",
+   "label": "其他供餐设置",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "revision_section",
+   "fieldtype": "Section Break"
+  },
+  {
    "fieldname": "service_holidays_snapshot",
    "fieldtype": "Long Text",
    "hidden": 1,
@@ -368,13 +371,13 @@
   },
   {
    "fieldname": "target_group",
-   "label": "适用班级（选填）",
+   "label": "适用班级",
    "fieldtype": "Link",
    "options": "Student Batch Name"
   },
   {
    "fieldname": "age_band",
-   "label": "适用年龄组（选填）",
+   "label": "适用年龄组",
    "fieldtype": "Data"
   }
  ],

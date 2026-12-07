@@ -9,6 +9,165 @@
 	const outdoor = {"供餐方菜单公示": "outside_menu_owner", "到园成品交接": "outside_delivery_owner"};
 	const assignmentFields = {...indoor, ...outdoor};
 
+	const basicFields = ["project_title", "company", "canteen", "responsible_user"];
+	const stepDetails = [
+		["填写项目信息", "输入项目名称，选择园所、食堂和负责人。"],
+		["设置关联与时间", "填写执行周期，按需关联班级和管理项目，并安排任务分工。"],
+		["完成创建", "创建后在「每周任务」查看供餐周和各岗位的安排。"],
+	];
+	const sectionIcons = {basics: "notepad-text", dates_section: "calendar-days", advanced_settings: "layout-grid"};
+	const fieldDecorations = {
+		project_title: [null, "请输入项目名称"],
+		company: ["building-2", "选择园所"],
+		canteen: ["utensils", "选择食堂"],
+		responsible_user: ["user-round", "选择项目负责人"],
+		from_date: ["calendar-days", "选择开始日期"],
+		to_date: ["calendar-days", "选择结束日期"],
+		target_group: ["layers", "选择适用班级"],
+		age_band: ["users-round", "填写适用年龄组"],
+		management_project: ["link", "选择 ERPNext 项目"],
+		remarks: [null, "补充项目说明、供餐安排等信息（可选）"],
+	};
+	const canEdit = frm => frm.doc.docstatus === 0 && !frm.read_only &&
+		(frm.is_new() ? frm.perm?.[0]?.create : frm.perm?.[0]?.write);
+	const canSubmit = frm => canEdit(frm) && frm.perm?.[0]?.submit && !frm.toolbar.has_workflow();
+	const termIcon = name => $('<span class="tjy-term-icon" aria-hidden="true">').html(frappe.utils.icon(name, "md"));
+
+	function currentAssignments(frm) {
+		const assignment = frm.__term_assignment_mode;
+		return frm.doc.canteen && assignment?.canteen === frm.doc.canteen ? assignment.fields : null;
+	}
+
+	function renderSteps(frm) {
+		const pane = frm.$wrapper.find(".tjy-term-details");
+		const step = frm.doc.docstatus === 1 ? 2 : basicFields.every(field => frm.doc[field]) ? 1 : 0;
+		pane.find("[data-tjy-term-step]").each((_, item) => {
+			const index = Number(item.dataset.tjyTermStep);
+			const done = frm.doc.docstatus === 1 || (frm.doc.docstatus === 0 && index < step);
+			const active = frm.doc.docstatus === 0 && index === step;
+			$(item).toggleClass("is-complete", done).attr("aria-current", active ? "step" : null);
+			$(item).children(".tjy-term-number").text(done ? "✓" : index + 1);
+		});
+		const fields = currentAssignments(frm);
+		const count = fields?.filter(field => !frm.doc[field]).length;
+		pane.find(".tjy-term-assignment-status").text(!frm.doc.canteen ? "请先选择食堂" :
+			frm.doc.docstatus !== 0 ? "" : count === undefined ? "" : count ? "待分配 " + count + " 项" : "已分配");
+	}
+
+	function saveDraft(frm, btn, done) {
+		if (!frm.is_new() && !frm.is_dirty()) {
+			if (done) done();
+			else frappe.show_alert("草稿已保存");
+			return;
+		}
+		return frm.save("Save", result => {
+			if (!result?.exc && done) frappe.after_ajax(() => {
+				if (cur_frm === frm && frm.doc.docstatus === 0 && !frm.is_new() && !frm.is_dirty()) done();
+			});
+		}, btn);
+	}
+
+	async function createProject(frm, btn) {
+		if (!canSubmit(frm)) return;
+		const doc = frm.doc;
+		if (basicFields.every(field => doc[field]) && doc.from_date && doc.to_date && doc.from_date <= doc.to_date) {
+			if (!currentAssignments(frm)) await showAssignmentFields(frm);
+			if (cur_frm !== frm || frm.doc !== doc) return;
+			const fields = currentAssignments(frm);
+			const missing = fields?.find(field => !doc[field]);
+			const sameReviewer = fields?.includes("menu_reviewer") && doc.menu_planner === doc.menu_reviewer;
+			if (missing || sameReviewer) {
+				frm.$wrapper.find(".tjy-term-tasks").prop("open", true);
+				const field = missing || "menu_reviewer";
+				frm.scroll_to_field(field);
+				frm.fields_dict[field].$input?.trigger("focus");
+				frappe.show_alert({message: missing ? "请先完成任务分工。" : "食谱编排与审核须由不同账号负责。", indicator: "orange"});
+				return;
+			}
+		}
+		saveDraft(frm, btn, () => frm.savesubmit(btn));
+	}
+
+	function renderProjectForm(frm) {
+		const sections = frm.layout.sections_dict;
+		const $basics = sections.basics?.wrapper;
+		if (!$basics?.length) return;
+		const $pane = $basics.closest(".tab-pane");
+		if (!$pane.length) return;
+		frm.$wrapper.addClass("tjy-term-form");
+
+		if (!$pane.hasClass("tjy-term-details")) {
+			$pane.addClass("tjy-term-details");
+			const header = $('<header class="tjy-term-banner">').prependTo($pane);
+			const identity = $('<div class="tjy-term-identity">').appendTo(header);
+			$('<span class="tjy-term-art tjy-term-grains" aria-hidden="true">').appendTo(identity);
+			const copy = $("<div>").appendTo(identity);
+			$("<h2>").appendTo(copy);
+			$("<p>").appendTo(copy);
+			const steps = $('<ol class="tjy-term-steps" aria-label="创建进度">').appendTo(header);
+			const body = $('<div class="tjy-term-body">').insertAfter(header);
+			const fields = $('<div class="tjy-term-fields">').appendTo(body);
+			const guide = $('<aside class="tjy-term-guide" aria-label="操作指引">').appendTo(body);
+			$('<span class="tjy-term-art tjy-term-clipboard" aria-hidden="true">').appendTo(guide);
+			$("<h3>").text("操作指引").appendTo(guide);
+			const instructions = $("<ol>").appendTo(guide);
+			stepDetails.forEach(([title, description], index) => {
+				const step = $("<li>").attr("data-tjy-term-step", index).appendTo(steps);
+				$('<span class="tjy-term-number" aria-hidden="true">').appendTo(step);
+				$("<span>").text(title).appendTo(step);
+				const item = $("<li>").attr("data-tjy-term-step", index).appendTo(instructions);
+				$('<span class="tjy-term-number" aria-hidden="true">').appendTo(item);
+				const detail = $("<div>").appendTo(item);
+				$("<strong>").text(title).appendTo(detail);
+				$("<p>").text(description).appendTo(detail);
+			});
+
+			for (const [field, symbol] of Object.entries(sectionIcons)) {
+				sections[field].wrapper.appendTo(fields).children(".section-head").prepend(termIcon(symbol));
+			}
+			sections.service_details.wrapper.appendTo(fields);
+			const tasks = $('<details class="tjy-term-tasks">').appendTo(fields);
+			const summary = $("<summary>").appendTo(tasks);
+			summary.append(termIcon("list-checks"), $("<strong>").text("任务分工与每周安排"),
+				$('<span class="tjy-term-assignment-status">'), termIcon("chevron-down"));
+			for (const field of ["task_assignments", "preview_section"]) {
+				sections[field].wrapper.appendTo(tasks);
+			}
+			sections.revision_section.wrapper.appendTo(fields);
+			$('<footer class="tjy-term-actions">').appendTo($pane);
+		}
+
+		$pane.find(".tjy-term-identity h2").text(frm.is_new() ? "新建学期膳食项目" : "学期膳食项目");
+		$pane.find(".tjy-term-identity p").text(frm.doc.docstatus === 1 ? "项目已创建，可在「每周任务」查看办理进度。" :
+			frm.doc.docstatus === 2 ? "项目已取消。" : "关联食堂和负责人，设置执行周期与每周任务。");
+		for (const [name, [symbol, placeholder]] of Object.entries(fieldDecorations)) {
+			const field = frm.fields_dict[name];
+			const input = field.$input;
+			input?.attr("placeholder", placeholder);
+			if (!symbol) continue;
+			const wrapper = field.$wrapper.find(".control-input-wrapper").first();
+			if (!wrapper.children(".tjy-term-icon").length) wrapper.prepend(termIcon(symbol));
+		}
+		const remarks = frm.fields_dict.remarks.$input?.filter("textarea");
+		if (remarks?.length) {
+			let count = remarks.next(".tjy-term-count");
+			if (!count.length) count = $('<span class="tjy-term-count">').insertAfter(remarks);
+			const update = () => count.text((remarks.val() || "").length + " / 500");
+			remarks.attr("maxlength", 500).off("input.tjyTerm").on("input.tjyTerm", update);
+			update();
+		}
+		const actions = $pane.children(".tjy-term-actions").empty();
+		const guided = canEdit(frm) && !frm.toolbar.has_workflow();
+		actions.toggleClass("is-visible", guided);
+		if (guided) {
+			button(actions, "保存草稿", e => saveDraft(frm, e.currentTarget), "tjy-term-secondary");
+			if (canSubmit(frm)) {
+				button(actions, "创建项目", e => createProject(frm, e.currentTarget), "tjy-term-primary").prepend(termIcon("check"));
+			}
+		}
+		renderSteps(frm);
+	}
+
 	async function call(method, frm, type = "GET") {
 		const response = await frappe.call({
 			method: `tongjianyun.canteen_ops.term_projects.${method}`,
@@ -53,6 +212,7 @@
 	async function showAssignmentFields(frm) {
 		const {doc} = frm;
 		const canteen = doc.canteen;
+		renderSteps(frm);
 		if (!canteen) {
 			frm.toggle_display(Object.values(assignmentFields), false);
 			return;
@@ -61,7 +221,10 @@
 		if (frm.doc !== doc || doc.canteen !== canteen || !message) return;
 		const fields = message.service_mode === "园外供餐" ? outdoor : indoor;
 		frm.toggle_display(Object.values(assignmentFields).filter(field => !Object.values(fields).includes(field)), false);
-		frm.toggle_display(Object.values(fields), true);
+		const visible = Object.values(fields);
+		frm.toggle_display(visible, true);
+		frm.__term_assignment_mode = {canteen, fields: visible};
+		renderSteps(frm);
 	}
 
 	function transfer(frm, kinds) {
@@ -216,7 +379,12 @@
 	}
 
 	frappe.ui.form.on(doctype, {
-		...Object.fromEntries(Object.values(assignmentFields).map(field => [field, refreshAssignees])),
+		...Object.fromEntries(Object.values(assignmentFields).map(field => [field, frm => {
+			refreshAssignees(frm);
+			renderSteps(frm);
+		}])),
+		project_title: renderSteps,
+		responsible_user: renderSteps,
 		setup(frm) {
 			frm.set_query("management_project", () => ({
 				filters: { company: frm.doc.company, status: ["!=", "Cancelled"] },
@@ -241,7 +409,10 @@
 		canteen(frm) {
 			return Promise.all([showAssignmentFields(frm), refresh(frm)]);
 		},
-		company: refresh,
+		company(frm) {
+			renderSteps(frm);
+			return refresh(frm);
+		},
 		on_submit(frm) {
 			frm.layout.select_tab("week_progress_section");
 		},
@@ -249,21 +420,15 @@
 		to_date: refresh,
 		service_holiday_list: refresh,
 		refresh(frm) {
+			renderProjectForm(frm);
 			showAssignmentFields(frm);
 			const state = frm.doc.name + "/" + frm.doc.docstatus;
 			if (frm.doc.docstatus === 1 && frm.__term_view !== state && window.location.hash !== "#term_details") {
 				frm.layout.select_tab("week_progress_section");
 			}
 			frm.__term_view = state;
-			if (frm.doc.docstatus === 0 && frm.perm?.[0]?.submit && !frappe.model.has_workflow(doctype)) {
-				if (frm.is_new() || frm.is_dirty()) {
-					frm.add_custom_button("提交并生成任务", async () => {
-						if (frm.is_new() || frm.is_dirty()) await frm.save();
-						if (!frm.is_new() && !frm.is_dirty() && frm.doc.docstatus === 0) return frm.savesubmit();
-					});
-				} else if (frm.toolbar.get_action_status() === "Submit") {
-					frm.page.set_primary_action("提交并生成任务", () => frm.savesubmit(), "check");
-				}
+			if (canSubmit(frm) && frm.toolbar.get_action_status() === "Submit") {
+				frm.page.set_primary_action("创建项目", () => createProject(frm), "check");
 			}
             if (frm.doc.docstatus === 1 && !frm.doc.separate_week_tasks && frm.perm?.[0]?.submit && frm.perm?.[0]?.write) {
                 frm.add_custom_button("启用分岗办理", () => frappe.prompt(

@@ -231,7 +231,7 @@
 	}
 	function form(frm,title,labels) {
 		if (["Tongjianyun Canteen", "Tongjianyun Canteen Credential", "Tongjianyun Canteen Policy", "Tongjianyun Canteen Delivery",
-			"Tongjianyun Canteen Receiving", "Meal Kitchen Day"].includes(frm.doctype)) return;
+			"Tongjianyun Canteen Receiving", "Tongjianyun Meal Term Project", "Meal Kitchen Day"].includes(frm.doctype)) return;
 		const main=frm.page.main?.[0];
 		if (!main) return;
 		if (frappe.tjyMealWorkflows?.showForm(frm,title,byTitle.get(title)?.[0])) return;
