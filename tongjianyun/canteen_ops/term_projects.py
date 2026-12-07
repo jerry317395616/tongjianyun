@@ -12,7 +12,7 @@ from frappe.utils import escape_html, get_url_to_form, getdate
 from tongjianyun.business_admin import can_manage
 from tongjianyun.business_admin_scope import from_source
 from tongjianyun.canteen_ops.common import (
-    DAY, TASK, TERM, WEEK, company_doc, linked, lock_company, permission, require, submitted,
+    CANTEEN, DAY, TASK, TERM, WEEK, company_doc, linked, lock_company, permission, require, submitted,
 )
 
 from tongjianyun.canteen_ops.task_menus import WeekMenus, confirm, source_weeks as _source_weeks
@@ -107,7 +107,14 @@ def _progress(term, schedule):
                 status="已送审" if sent else "退回待修改" if week and week.review_return_note else "编排中" if week else "待编排"))
             if not sent:
                 steps[1].update(complete=False, status="等待编排人送审")
+        phase = "unplanned"
+        if week:
+            if week.docstatus == 1:
+                phase = "active"
+            elif not term.get("separate_week_tasks") or week.review_pending:
+                phase = "review"
         rows.append(dict(monday=str(monday), first=service["days"][0], last=service["days"][-1],
+                         days=service["days"], active_days=sorted(allowed), phase=phase,
                          week=week.name if week else None, request=request,
                          kitchen_days=[row.name for row in kitchen_days], steps=steps))
     return rows
@@ -142,6 +149,7 @@ def progress(term_project):
         row["kitchen_days"] = [day for day in row["kitchen_days"] if day in days]
     return {
         "weeks": rows, "task_count": len(tasks), "project": project if project in _visible("Project", [project]) else None,
+        "canteen_title": frappe.db.get_value(CANTEEN, term.canteen, "canteen_name") if term.canteen else None,
         "may_transfer": term.docstatus == 1 and bool(term.separate_week_tasks) and may_transfer(term),
     }
 

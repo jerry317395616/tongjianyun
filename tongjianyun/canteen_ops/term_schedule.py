@@ -94,6 +94,7 @@ def preview(company, from_date, to_date, holiday_list=None, canteen=None):
     require(not site or site.company == company, "请核对园所和食堂。")
     weeks = build_weeks(from_date, to_date, {getdate(day) for day in holidays}, separate=True,
                         external=bool(site and site.service_mode == "园外供餐"))
-    return {"weeks": [{"monday": monday, "first": data["days"][0], "last": data["days"][-1],
+    return {"canteen_title": site.canteen_name if site else None,
+            "weeks": [{"monday": monday, "first": data["days"][0], "last": data["days"][-1], "days": data["days"],
                        "steps": [{"kind": k, "due": due} for k, due in data["due"].items()]}
                       for monday, data in weeks.items()]}

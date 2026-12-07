@@ -1,7 +1,5 @@
 (() => {
 	const doctype = "Tongjianyun Meal Term Project";
-	const weekType = "Meal Planning Week";
-	const dayType = "Meal Kitchen Day";
 	const indoor = {
 		"编排周食谱": "menu_planner", "食谱审核": "menu_reviewer", "准备采购": "procurement_owner",
 		"逐餐供餐与日结": "kitchen_owner", "周核销": "week_close_owner",
@@ -181,12 +179,6 @@
 		return () => frappe.set_route("Form", doctype, name);
 	}
 
-	const weeklyTask = "Tongjianyun Meal Weekly Task";
-	const proofs = {"编排周食谱":"编排人安排本周餐次、核对人数并送审。", "食谱审核":"由独立审核人提交周食谱。",
-        "准备采购":"采购申请已审核，或本周无需采购。", "逐餐供餐与日结":"各供餐日均已日结。", "周核销":"厨房周核销已完成。",
-        "供餐方菜单公示":"本周供餐方菜单已公示。", "到园成品交接":"按餐核对接收份数，拒收或缺餐须补办。"};
-	const pageSize = 6;
-
 	function button($parent, label, handler, style = "btn-default") {
 		return $("<button>", { type: "button", class: `btn btn-xs ${style} mr-2` })
 			.text(label).on("click", handler).appendTo($parent);
@@ -269,71 +261,12 @@
 		dialog.show();
 	}
 
-	function openDays(row) {
-		if (row.kitchen_days?.length === 1) return openForm(dayType, row.kitchen_days[0]);
-		if (!row.kitchen_days?.length) return null;
-		return () => {
-			frappe.route_options = { name: ["in", row.kitchen_days] };
-			frappe.set_route("List", dayType);
-		};
-	}
-
-	function drawWeeks(frm, $panel, weeks, draft, page = 0) {
-		$panel.empty();
-		const first = page * pageSize;
-		const pageRows = weeks.slice(first, first + pageSize);
-		if (!pageRows.length) {
-			$panel.text("所选日期内没有供餐周。");
-			return;
-		}
-		const completed = weeks.filter(row => row.steps.every(step => step.complete)).length;
-		$("<p>", { class: "text-muted mb-2" }).text(draft ? "预计截止日" : `已完成 ${completed} / ${weeks.length} 周`).appendTo($panel);
-		const $table = $("<table>", { class: "table table-sm", "aria-label": "每周膳食任务" })
-			.appendTo($("<div>", { class: "table-responsive" }).appendTo($panel));
-		const $head = $("<tr>").appendTo($("<thead>").appendTo($table));
-		["供餐周", ...pageRows[0].steps.map(s => s.kind)].forEach(label => {
-			const $column = $("<th>", {scope: "col", class: "text-nowrap"}).text(label).appendTo($head);
-			if (draft && assignmentFields[label]) {
-				$("<div>", {class: "small text-muted font-weight-normal", "data-tjy-assignee": label}).appendTo($column);
-			}
-		});
-		const $body = $("<tbody>").appendTo($table);
-		const $detail = $("<div>", { class: "mt-3", role: "status" });
-		pageRows.forEach((row, i) => {
-			const $line = $("<tr>").appendTo($body);
-			const title = `第 ${first + i + 1} 周`;
-			const $week = $("<th>", { scope: "row", class: "text-nowrap" }).text(title).appendTo($line);
-			$("<div>", { class: "text-muted small" }).text(row.first.slice(5) + " 至 " + row.last.slice(5)).appendTo($week);
-			row.steps.forEach(step => {
-				const $cell = $("<td>", { class: "align-middle text-nowrap" }).appendTo($line);
-				const label = draft ? step.due.slice(5) : step.status;
-				const $btn = button($cell, label, () => {
-					$detail.empty();
-					$("<strong>").text(title + " · " + step.kind).appendTo($detail);
-					$("<div>", { class: "my-1" }).text(`责任人　${step.assigned_to || assignedUser(frm.doc, step.kind) || "待选择"}　　截止　${step.due}`).appendTo($detail);
-					$("<p>", { class: "text-muted mb-2" }).text(proofs[step.kind]).appendTo($detail);
-					if (step.task) button($detail, "打开每周任务", openForm(weeklyTask, step.task));
-					if (row.week) button($detail, "打开周食谱", openForm(weekType, row.week));
-					if (step.kind === "准备采购" && row.request) button($detail, "打开采购申请", openForm("Material Request", row.request));
-					if (step.kind === "逐餐供餐与日结" && openDays(row)) button($detail, "查看日结", openDays(row));
-				}, step.complete ? "btn-success" : "btn-default");
-				$btn.attr("aria-label", title + " " + step.kind + " " + label);
-			});
-		});
-		if (weeks.length > pageSize) {
-			const $pager = $("<div>", { class: "d-flex align-items-center" }).appendTo($panel);
-			$("<span>", { class: "text-muted mr-auto" }).text(`第 ${first + 1}–${first + pageRows.length} 周，共 ${weeks.length} 周`).appendTo($pager);
-			button($pager, "上一页", () => drawWeeks(frm, $panel, weeks, draft, page - 1)).prop("disabled", !page);
-			button($pager, "下一页", () => drawWeeks(frm, $panel, weeks, draft, page + 1)).prop("disabled", first + pageRows.length >= weeks.length);
-		}
-		$detail.appendTo($panel);
-		refreshAssignees(frm);
-	}
-
 	async function refresh(frm) {
 		const $container = frm.fields_dict.week_progress?.$wrapper;
 		const $summary = frm.fields_dict.task_summary?.$wrapper;
 		if (!$container?.length || !$summary?.length) return;
+		const calendar = frappe.tjyMealTermCalendar;
+		calendar.prepare(frm, $container);
 		const $panel = $("<div>").appendTo($container.empty());
 		const $bar = $("<div>", { class: "d-flex align-items-center flex-wrap my-2" }).appendTo($summary.empty());
 		const message = text => { $bar.text(text); $panel.text(text); };
@@ -362,10 +295,12 @@
 				frm.remove_custom_button("批量转交任务");
 				frm.add_custom_button("批量转交任务", () => transfer(frm, kinds));
 			}
-			drawWeeks(frm, $panel, data.weeks, draft);
+			calendar.render(frm, $panel, data, draft, assignedUser);
 			if (data.project) frm.add_custom_button("打开管理项目", openForm("Project", data.project));
 		} catch {
 			if (frm.doc !== doc || !$panel.parent().length) return;
+			calendar.prepare(frm, $container);
+			$panel.removeClass("tjy-term-week-layout").empty();
 			message("读取每周任务失败。");
 			button($panel, "重试", () => refresh(frm));
 		}

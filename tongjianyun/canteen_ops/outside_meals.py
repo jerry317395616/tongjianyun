@@ -36,7 +36,8 @@ def progress(term, schedule):
         if term.get("separate_week_tasks"):
             status = [("供餐方菜单公示", bool(menu), "已公示" if menu else "待登记公示"),
                       ("到园成品交接", done, f"已交接 {len(expected & accepted)}/{len(expected)} 餐")]
-        rows.append(dict(monday=str(monday),first=service["days"][0],last=service["days"][-1],week=None,request=None,
+        rows.append(dict(monday=str(monday), first=service["days"][0], last=service["days"][-1],
+                         days=service["days"], phase="active" if menu else "unplanned", week=None, request=None,
                          kitchen_days=[],steps=[dict(kind=k,due=service["due"][k],complete=b,status=s) for k,b,s in status]))
     return rows
 
