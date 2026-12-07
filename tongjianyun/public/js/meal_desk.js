@@ -1,5 +1,14 @@
 /* Native Desk presentation for meal operations. Rows and links keep their original IDs. */
 (() => {
+	const pickerApp = frappe.boot.tjy_app_picker_app;
+	if (pickerApp && typeof frappe.utils.get_apps_screen_apps === "function") {
+		const getApps = frappe.utils.get_apps_screen_apps.bind(frappe.utils);
+		frappe.utils.get_apps_screen_apps = () => getApps().filter(app => app.app_name === pickerApp);
+	}
+	if (pickerApp && Array.isArray(frappe.boot.apps_data?.apps)) {
+		frappe.boot.apps_data.apps = frappe.boot.apps_data.apps.filter(app => app.name === pickerApp);
+	}
+
 	const types = {
 		"Meal Planning Week": "自定义周食谱", "Meal Kitchen Day": "逐餐供餐与日结",
 		"Material Request": "采购申请", "Item": "标准菜品库",

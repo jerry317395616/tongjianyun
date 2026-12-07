@@ -3,16 +3,33 @@ from __future__ import annotations
 import json
 
 import frappe
+from frappe.apps import get_apps
 
+from tongjianyun.business_roles import ADMIN
+
+TONGJIANYUN = "tongjianyun"
 APP_TITLES = {
 	"frappe": "系统",
 	"erpnext": "ERPNext",
 	"education": "教育管理",
 	"hrms": "人事管理",
-	"tongjianyun": "童健云",
+	TONGJIANYUN: "童健云",
 }
 
 HIDDEN_APPS_CONFIG_KEY = "ione_hidden_apps"
+
+
+def is_tongjianyun_only() -> bool:
+	user = frappe.session.user
+	return user not in ("Administrator", "Guest") and ADMIN in frappe.get_roles(user)
+
+
+@frappe.whitelist()
+def get_visible_apps():
+	apps = get_apps()
+	if is_tongjianyun_only():
+		return [app for app in apps if app["name"] == TONGJIANYUN]
+	return apps
 
 
 def ensure_desktop_app_labels() -> dict[str, int]:
@@ -50,11 +67,12 @@ def ensure_desktop_app_labels() -> dict[str, int]:
 
 
 def localize_app_titles(bootinfo) -> None:
-	"""Localize app titles and apply site-scoped Apps desktop visibility."""
+	"""Localize app titles and apply app picker visibility for the site and session."""
 	hidden_apps = get_hidden_apps()
-	# Hiding an app only changes navigation visibility; it does not revoke any
-	# permissions. Apply this display choice to Administrator as well so the
-	# selected apps stay out of the app picker for every account.
+	limited = is_tongjianyun_only()
+	if limited:
+		bootinfo.tjy_app_picker_app = TONGJIANYUN
+		bootinfo.studio_apps = []
 	visible_apps = []
 	for app in getattr(bootinfo, "app_data", None) or []:
 		app_name = app.get("app_name")
@@ -62,6 +80,9 @@ def localize_app_titles(bootinfo) -> None:
 			app["app_title"] = APP_TITLES[app_name]
 		if app_name in hidden_apps:
 			continue
+		if limited and app_name != TONGJIANYUN:
+			# Native procurement and education forms still use the app data to resolve their Desk routes.
+			app["on_apps_screen"] = False
 		visible_apps.append(app)
 	bootinfo.app_data = visible_apps
 
@@ -72,7 +93,10 @@ def localize_app_titles(bootinfo) -> None:
 	if isinstance(desktop_icons, (list, tuple)):
 		bootinfo.desktop_icons = [
 			icon for icon in desktop_icons if icon.get("app") not in hidden_apps
+			and (not limited or icon.get("app") == TONGJIANYUN)
 		]
+		if limited and not bootinfo.desktop_icons:
+			bootinfo.desktop_page = "Apps"
 
 
 def get_hidden_apps() -> set[str]:

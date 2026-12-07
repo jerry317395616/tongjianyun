@@ -9,6 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, flt, get_first_day, getdate, nowdate, strip_html
 
+from tongjianyun.desktop_i18n import TONGJIANYUN, is_tongjianyun_only
+
 
 def _require_login():
 	if frappe.session.user == "Guest":
@@ -100,6 +102,8 @@ def has_app_permission():
 def get_app_registry():
 	_require_login()
 	installed = set(frappe.get_installed_apps())
+	if is_tongjianyun_only():
+		installed.intersection_update({TONGJIANYUN})
 	result = []
 	for item in frappe.get_hooks("add_to_apps_screen", default=[]):
 		app_name = item.get("name")
