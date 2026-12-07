@@ -42,8 +42,33 @@ class WeeklyWorkflowSetupTests(TestCase):
         self.existing_type.return_value = self.target
         sync = self.enterContext(patch.object(setup, "sync_weekly_access"))
         upgrade = self.enterContext(patch.object(setup, "_upgrade_packaged_graph"))
+        stage_roles = self.enterContext(patch.object(setup, "_sync_stage_roles"))
         self.assertEqual(setup.install_weekly_workflow(), "本周供餐")
         self.assertEqual(setup.ensure_weekly_workflow(), "本周供餐")
         self.install.assert_not_called()
         self.assertEqual(sync.call_count, 2)
         self.assertEqual(upgrade.call_count, 2)
+        self.assertEqual(stage_roles.call_count, 2)
+
+    def test_upgrade_keeps_site_transition_conditions_and_custom_roles(self):
+        from unittest.mock import Mock
+
+        class Row(dict):
+            def set(self, key, value):
+                self[key] = value
+
+        bundle = setup._definition()
+        original = next(row for row in bundle["workflow"]["transitions"] if row["action"] == "送交园内周核验")
+        edge = Row(original, allowed="采购经办员", condition="doc.local_approval")
+        customized = Row(original, allowed="园务负责人")
+        state = Row(state="供餐执行中", allow_edit="采购经办员")
+        tables = {"states": [state], "transitions": [edge, customized]}
+        workflow = Mock(document_type=self.target)
+        workflow.get.side_effect = tables.__getitem__
+        with patch.object(frappe, "get_doc", return_value=workflow), patch.object(frappe, "clear_cache"):
+            setup._sync_stage_roles(bundle)
+            setup._sync_stage_roles(bundle)
+        self.assertEqual((state["allow_edit"], edge["allowed"]), ("厨房经办员", "厨房经办员"))
+        self.assertEqual(edge["condition"], "doc.local_approval")
+        self.assertEqual(customized["allowed"], "园务负责人")
+        workflow.save.assert_called_once()

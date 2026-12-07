@@ -5,6 +5,10 @@ from pathlib import Path
 
 import frappe
 
+from tongjianyun.business_roles import BUYER, FINANCE, KITCHEN, RECEIVER, STOCK
+
+STAGE_ROLES = {FINANCE, KITCHEN, RECEIVER, STOCK}
+
 
 def _definition():
     return json.loads(Path(__file__).with_name("weekly_meal_workflow.json").read_text(encoding="utf-8"))
@@ -30,7 +34,29 @@ def ensure_weekly_workflow(*, activate_new=False):
         frappe.throw("同名工作流已用于其他单据类型，请核对「本周供餐」配置。")
     sync_weekly_access()
     _upgrade_packaged_graph(bundle)
+    _sync_stage_roles(bundle)
     return name
+
+
+def _sync_stage_roles(bundle):
+    """Reassign the shipped actions and state editors without replacing the site graph."""
+    definition = bundle["workflow"]
+    workflow = frappe.get_doc("Workflow", definition["workflow_name"], for_update=True)
+    changed = False
+    for table, role_field, identity in (
+        ("states", "allow_edit", ("state",)),
+        ("transitions", "allowed", ("state", "action", "next_state")),
+    ):
+        configured = {tuple(row[key] for key in identity): row[role_field]
+                      for row in definition[table] if row[role_field] in STAGE_ROLES}
+        for row in workflow.get(table):
+            role = configured.get(tuple(row.get(key) for key in identity))
+            if role and row.get(role_field) == BUYER:
+                row.set(role_field, role)
+                changed = True
+    if changed:
+        workflow.save()
+        frappe.clear_cache(doctype=workflow.document_type)
 
 
 def _can_activate_new_workflow(target):
@@ -165,7 +191,7 @@ def _install(bundle):
                         ("待周核验", "退回补办", "执行中"), ("待周核验", "确认本周供餐完成", "本周供餐完成")}
             v1 = old_edges == expected and states == {"准备中", "执行中", "待周核验", "本周供餐完成"}
             # Compare the managed v2 actions, roles and conditions before replacing its terminal milestone.
-            target_v2 = [(r["state"], r["action"], r["next_state"], r["allowed"], r.get("condition") or "",
+            target_v2 = [(r["state"], r["action"], r["next_state"], BUYER if r["allowed"] in STAGE_ROLES else r["allowed"], r.get("condition") or "",
                           int(r["allow_self_approval"])) for r in definition["transitions"][:12]]
             target_v2[0] = ("准备中", "开始园内供餐", "待食谱审核", "采购经办员",
                             'doc.service_mode in ("自主经营", "委托承包")', 1)

@@ -160,6 +160,10 @@
  ],
  "permissions": [
   {
+   "role": "现场验收员",
+   "read": 1
+  },
+  {
    "role": "System Manager",
    "read": 1,
    "write": 1,

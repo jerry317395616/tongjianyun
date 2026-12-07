@@ -5,6 +5,7 @@ import frappe
 from frappe.utils import getdate, flt, escape_html
 
 from tongjianyun.business_admin import can_manage, is_business_admin
+from tongjianyun import business_roles as roles
 from tongjianyun.canteen_ops import common as c, home_tasks, meal_operations as ops
 from tongjianyun.canteen_ops.finance import STATEMENT_ITEM
 from tongjianyun.canteen_ops.service_calendar import effective_dates, confirmed_suspension_dates, online_dates
@@ -12,6 +13,17 @@ from tongjianyun.canteen_ops.task_menus import WeekMenus
 from tongjianyun.canteen_ops.term_projects import _covered_by_stock
 
 SERVICE = "Tongjianyun Weekly Meal Service"
+ROLE_DUTIES = {
+    roles.DIRECTOR: "审核食谱和采购，独立核验本周供餐并复核归档。",
+    roles.HEALTH: "编排和送审周食谱，办理食品安全检查、陪餐及特殊膳食。",
+    roles.BUYER: "建立周总单，按备料缺口发起采购申请、询价和订单。",
+    roles.RECEIVER: "登记现场实收、拒收和凭证；园外供餐按餐登记成品交接并送核。",
+    roles.STOCK: "确认备料或转入采购，复核验收入库、厨房日结和周核销。",
+    roles.KITCHEN: "逐餐登记领料、供餐、留样和日结依据，办理园内供餐送核。",
+    roles.TEACHER: "在本班记录中登记进餐反馈和特殊餐交接。",
+    roles.FINANCE: "核对适用的对账、发票、付款及记账依据，送交归档复核。",
+    roles.SUPPLIER: "在供应商门户办理受邀询价的报价、供货与对账确认。",
+}
 REQUEST, ORDER = "Material Request", "Purchase Order"
 RFQ, QUOTE = "Request for Quotation", "Supplier Quotation"
 RECEIPT, INVOICE, STOCK = "Purchase Receipt", "Purchase Invoice", "Stock Entry"
@@ -161,17 +173,17 @@ def stage(title, role, instruction, rows, *types, status=None):
 def weekly_stages(site, monday, rows):
     out = []
     def add(title, role, text, *types, status=None):
-        out.append(stage(title, role, text, rows, *types, status=status))
+        out.append(stage(title, role if isinstance(role, str) else " · ".join(role), text, rows, *types, status=status))
     external = site.service_mode == "园外供餐"
-    add("学期安排与本周任务", "园方负责人 · 各任务负责人", "核对供餐日历，打开任务查看负责人、期限和办理依据。", c.TERM, c.TASK)
+    add("学期安排与本周任务", roles.DIRECTOR, "核对供餐日历，打开任务查看负责人、期限和办理依据。", c.TERM, c.TASK)
     menu = frappe.get_doc(c.WEEK, rows[c.WEEK][0].name) if rows[c.WEEK] else None
     if not external:
-        add("编排周食谱", "编排责任人", "确定餐次、菜品和人数，核对采购需求后送审。", c.WEEK,
+        add("编排周食谱", roles.HEALTH, "确定餐次、菜品和人数，核对采购需求后送审。", c.WEEK,
             status="已完成编排" if menu and menu.docstatus == 1 else "已送审" if menu and menu.review_pending else
                    "退回待修改" if menu and menu.review_return_note else "继续编排" if menu else "待创建食谱")
-        add("审核食谱与公示", "园务负责人", "核对送审菜单，审核通过后办理公示。", c.WEEK, ops.PUBLIC)
+        add("审核食谱与公示", roles.DIRECTOR, "核对送审菜单，审核通过后办理公示。", c.WEEK, ops.PUBLIC)
     else:
-        add("登记并公示供餐方菜单", "供餐经办", "核对供餐方菜单，按公示餐次办理交接。", ops.PUBLIC)
+        add("登记并公示供餐方菜单", roles.HEALTH, "核对供餐方菜单，按公示餐次办理交接。", ops.PUBLIC)
     if external:
         pubs = [r for r in rows[ops.PUBLIC] if r.docstatus == 1]
         status = "待核对供餐菜单"
@@ -182,29 +194,29 @@ def weekly_stages(site, monday, rows):
                        if m.docstatus == 1 and m.result == "接收" and m.publication == pubs[0].name]
             totals = portion_totals(publication.meals, visible)
             status = f"可见记录中已交接 {sum(not issue for issue in totals.values())} / {len(totals)} 餐" if totals else "公示未列餐次"
-        add("到园成品交接", "供餐方 · 园方接收人", "按餐确认实收份数，拒收后跟进补送。", ops.DELIVERY, status=status)
+        add("到园成品交接", (roles.SUPPLIER, roles.RECEIVER), "按餐确认实收份数，拒收后跟进补送。", ops.DELIVERY, status=status)
     else:
         covered = menu and menu.docstatus == 1 and _covered_by_stock(menu.procurement_snapshot) and not rows[REQUEST]
-        add("库存核对与采购申请", "采购经办 · 采购审核员", "核对库存，缺口从周食谱生成申请，由另一位审核人提交。", REQUEST,
+        add("库存核对与采购申请", (roles.STOCK, roles.BUYER, roles.DIRECTOR), "库存主管确认备料或转入采购，采购经办员按缺口制单，由园务负责人审核。", REQUEST,
             status="已核对 · 无需采购" if covered else None)
-        add("下单与供应商报价", "采购经办 · 供应商 · 采购审核员", "按申请生成订单，供应商填价，审核员确认报价并提交订单。", ORDER, RFQ, QUOTE)
+        add("下单与供应商报价", (roles.BUYER, roles.SUPPLIER, roles.DIRECTOR), "采购经办员发起询价，供应商在门户报价，园务负责人核价并审批订单。", ORDER, RFQ, QUOTE)
         orders = [r for r in rows[ORDER] if r.docstatus == 1]
         rejected = keys("Tongjianyun Canteen Receiving Item", {"parenttype": c.RECEIVING, "parent": one_of([r.name for r in rows[c.RECEIVING] if r.docstatus]), "docstatus": 1, "rejected_qty": (">", 0)})
         closed = sum(flt(r.per_received) >= 100 for r in orders)
         shipping = f"已收齐 {closed} / {len(orders)} 单" if orders else None
         if rejected:
             shipping = f"{shipping or '验收记录'} · 有 {len(rejected)} 行拒收记录"
-        add("分批配送与验收入库", "供应商 · 验收员 · 库存主管", "订单可分批送货。逐批核对实收，跟进缺货、拒收、退货及补送。", c.DELIVERY, c.RECEIVING, RECEIPT, status=shipping)
+        add("分批配送与验收入库", (roles.SUPPLIER, roles.RECEIVER, roles.STOCK), "供应商登记配送，现场验收员核对称量与票证，库存主管复核入库。", c.DELIVERY, c.RECEIVING, RECEIPT, status=shipping)
         expected = online_dates(menu, effective_dates(menu)) if menu and menu.docstatus == 1 else set()
         closed_days = {getdate(r.meal_date) for r in rows[c.DAY] if r.docstatus == 1}
-        add("厨房执行与日结", "厨房经办 · 库存主管", "按日领料、登记各餐实际人数、耗用与余料，再独立复核日结。", c.DAY, STOCK,
+        add("厨房执行与日结", (roles.KITCHEN, roles.STOCK), "按日领料、登记各餐实际人数、耗用与余料，再独立复核日结。", c.DAY, STOCK,
             status=f"已日结 {len(expected & closed_days)} / {len(expected)} 个线上应供日" if expected else None)
-    add("随餐登记", "保健员 · 陪餐人 · 班级教师", "按实际餐次办理留样、陪餐、特殊餐交接和班级反馈。", c.SAMPLE, c.COMPANION, ops.HANDOVER, ops.FEEDBACK)
-    add("安全检查与整改", "安全员 · 责任人 · 复核人", "检查和家长意见中的问题跟随原整改记录，办理后可回看结果。", ops.SAFETY, ops.OPINION, c.FINDING)
+    add("随餐登记", (roles.HEALTH, roles.TEACHER) if external else (roles.KITCHEN, roles.HEALTH, roles.TEACHER), "厨房留样、保健陪餐和核对特殊餐，班级教师登记本班反馈与接餐结果。", c.SAMPLE, c.COMPANION, ops.HANDOVER, ops.FEEDBACK)
+    add("安全检查与整改", (roles.HEALTH, roles.DIRECTOR), "检查和家长意见中的问题跟随原整改记录，办理后可回看结果。", ops.SAFETY, ops.OPINION, c.FINDING)
     state = rows[SERVICE][0].workflow_state if rows[SERVICE] else None
-    add("本周核验", "经办员 · 园方负责人", "园外按应供餐次核对接收凭据。" if external else "从周食谱办理厨房周核销，核对日结及库存、采购来源。",
+    add("本周核验", (roles.RECEIVER, roles.DIRECTOR) if external else (roles.KITCHEN, roles.STOCK, roles.DIRECTOR), "园外按应供餐次核对接收凭据。" if external else "从周食谱办理厨房周核销，核对日结及库存、采购来源。",
         SERVICE, *( () if external else (c.WEEK,) ), status=state or ("厨房已周核销" if menu and menu.kitchen_reconciled else "核对本周依据"))
-    add("对账与财务", "供应商 · 财务审核", "对账按收货明细归周，同一张月结单可关联多个供餐周。当周凭证按记账日列示。" if not external else "园外按接收份数、合同单价与财务发票核对，按账期跟踪结清。", c.STATEMENT, INVOICE, c.VOUCHER)
+    add("对账与财务", (roles.SUPPLIER, roles.FINANCE, roles.DIRECTOR), "对账按收货明细归周，同一张月结单可关联多个供餐周。当周凭证按记账日列示。财务经办员送交归档，园务负责人复核。" if not external else "园外按接收份数、合同单价与财务发票核对，按账期跟踪结清，再由财务经办员送交归档。", c.STATEMENT, INVOICE, c.VOUCHER)
     by_title = {item["title"]: item for item in out}
     def offer(title, action):
         by_title[title].setdefault("actions", []).append(action)
@@ -389,6 +401,7 @@ def overview(canteen, week):
                     weekly_actions.append(dict(kind="prepare", term=term.name, label="建立本周总记录 · "+(term.project_title or term.name)))
     return dict(canteen=site.name, company=site.company, label=site.canteen_name, week=str(monday), end=str(monday + timedelta(days=6)),
                 mode=site.service_mode, steps=steps, resources=resources(), mine=mine, waiting=waiting,
+                role_duties=[dict(role=role, duty=duty) for role, duty in ROLE_DUTIES.items()],
                 approvals=approval, weekly_actions=weekly_actions,
                 preview_terms=[dict(name=r.name, title=r.project_title or r.name) for r in rows[c.TERM] if r.docstatus == 1],
                 can_design="System Manager" in c.roles() and frappe.has_permission("Workflow", "read", doc="本周供餐"))
@@ -688,6 +701,8 @@ def signoff_tasks(queue, site):
             queue.add((SERVICE, archived.name), "复查归档后业务变更",
                       home_tasks.form(SERVICE, archived.name, "核对归档依据", view="archive"), date=archived.week_start,
                       detail="对照本周清单核实变更，必要时撤销归档并修订。", priority=16)
+    workflow = frappe.get_cached_doc("Workflow", "本周供餐")
+    state_owners = {row.state: row.allow_edit for row in workflow.states}
     for row in rows:
         if not frappe.has_permission(SERVICE, "read", doc=row.name):
             continue
@@ -703,7 +718,7 @@ def signoff_tasks(queue, site):
                 queue.add(("week-publication", row.name), "办理本周食谱公示", publication,
                           date=monday, detail=f"{monday} 起 · 核对后发布给家长", priority=18)
         review = row.workflow_state in ("待周核验", "待归档复核")
-        responsible = "园务负责人" if review else "采购经办员"
+        responsible = state_owners.get(row.workflow_state)
         mine = responsible in queue.roles and frappe.has_permission(SERVICE, "write", doc=row.name)
         if review:
             requester = row.archive_requested_by if row.workflow_state == "待归档复核" else row.review_requested_by

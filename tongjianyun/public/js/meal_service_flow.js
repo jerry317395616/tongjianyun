@@ -106,7 +106,7 @@
         if (a.kind === "handover") return frappe.new_doc("Tongjianyun Meal Delivery Handover", {company:context.company,canteen:context.canteen,publication:a.publication,service_date:a.date,meal_type:a.slot});
         if (a.kind === "receive") return form("Tongjianyun Canteen Delivery", a.delivery);
     }
-    async function open({doctype, name, canteen, week, act}) {
+    async function open({doctype, name, canteen, week, act, view = "map"}) {
         if (doctype) {
             const options = await read("sources", {doctype,name});
             if (!options.length) return frappe.msgprint("这份记录尚未关联到可查看的供餐周。");
@@ -115,7 +115,7 @@
                 const box = chooser.fields_dict.weeks.$wrapper;
                 options.forEach(row => {
                     $("<button>", {type:"button",class:"btn btn-default btn-sm",text:row.label+" · "+row.week})
-                        .css("margin","4px").on("click",()=>{chooser.hide();open({...row,act});}).appendTo(box);
+                        .css("margin","4px").on("click",()=>{chooser.hide();open({...row,act,view});}).appendTo(box);
                 });
                 return chooser.show();
             }
@@ -141,18 +141,22 @@
             return '<details class="tjy-flow-step" data-step-index="'+i+'" '+(i===0?"open":"")+'><summary><strong>'+esc(s.title)+'</strong><span>'+esc(s.status)+'</span></summary>'+
                 '<p>'+esc(s.role)+' · '+esc(s.instruction)+'</p>'+next+(records?'<ul>'+records+'</ul>':'')+'</details>';
         }).join("");
+        const duties = (data.role_duties || []).map(({role, duty}) =>
+            '<tr><th scope="row">'+esc(role)+'</th><td>'+esc(duty)+'</td></tr>').join("");
         const groups = data.resources.map(g => '<div><strong>'+esc(g.title)+'</strong> '+g.items.map(x=>action(x.label,()=>resource(x))).join(" ")+'</div>').join("");
         box.html('<style>.tjy-flow-board{color:var(--text-color)}.tjy-flow-summary{padding:16px;background:var(--subtle-fg);border-radius:10px;margin-bottom:12px}.tjy-flow-summary strong{font-size:18px}.tjy-flow-board p,.tjy-flow-board small{color:var(--text-muted);margin:6px 0}.tjy-flow-work{margin:10px 0}.tjy-flow-step{border-bottom:1px solid var(--border-color);padding:10px 3px}.tjy-flow-step summary{cursor:pointer;padding:3px}.tjy-flow-step summary span{color:var(--text-muted);margin-left:12px;font-size:12px}.tjy-flow-step ul{list-style:none;margin:8px 0;padding:0}.tjy-flow-step li{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:3px 0}.tjy-flow-board button{white-space:normal;margin:2px}.tjy-flow-board .tjy-flow-tools{margin-top:15px}.tjy-flow-tools div{margin:8px 0}.tjy-flow-views{margin:8px 0 12px}.tjy-flow-views [aria-pressed=true]{background:#24543f;border-color:#24543f;color:#fff}.tjy-flow-board [hidden]{display:none!important}</style>'+
             '<section class="tjy-flow-board"><header class="tjy-flow-summary"><strong>'+esc(data.label)+'</strong><p>'+esc(data.week)+' 至 '+esc(data.end)+' · '+esc(data.mode)+'</p>'+weeklyActions+' '+preview+nativeFlow+'</header>'+
-            '<div role="group" aria-label="流程视图" class="tjy-flow-views"><button type="button" class="btn btn-default btn-sm" data-view="map" aria-pressed="true">业务流程图</button> <button type="button" class="btn btn-default btn-sm" data-view="work" aria-pressed="false">本周办理</button></div><div data-week-map></div><div data-week-work hidden><div class="tjy-flow-work"><b>本周我的待办</b> '+(work||'<small>当前没有待我办理的已关联事项</small>')+'</div>'+
+            '<div role="group" aria-label="流程视图" class="tjy-flow-views"><button type="button" class="btn btn-default btn-sm" data-view="map" aria-pressed="true">业务流程图</button> <button type="button" class="btn btn-default btn-sm" data-view="work" aria-pressed="false">本周办理</button> <button type="button" class="btn btn-default btn-sm" data-view="roles" aria-pressed="false">岗位分工</button></div><div data-week-map></div><div data-week-work hidden><div class="tjy-flow-work"><b>本周我的待办</b> '+(work||'<small>当前没有待我办理的已关联事项</small>')+'</div>'+
             (waiting?'<div class="tjy-flow-work"><b>等待他人</b> '+waiting+'</div>':'')+markup+
             '<details class="tjy-flow-tools"><summary>业务入口与报表</summary>'+groups+'</details>'+
-            (!data.approvals?'<p>周总审批暂未启用。各岗位可继续办理上方原单。</p>':'')+'</div></section>');
+            (!data.approvals?'<p>周总审批暂未启用。各岗位可继续办理上方原单。</p>':'')+'</div><div data-week-roles hidden><table class="table"><thead><tr><th scope="col">角色</th><th scope="col">办理事项</th></tr></thead><tbody>'+duties+'</tbody></table></div></section>');
         const map = box.find("[data-week-map]")[0];
         const workPanel = box.find("[data-week-work]")[0];
+        const rolesPanel = box.find("[data-week-roles]")[0];
         function showView(view) {
             map.hidden = view !== "map";
             workPanel.hidden = view !== "work";
+            rolesPanel.hidden = view !== "roles";
             for (const tab of box[0].querySelectorAll("[data-view]")) {
                 tab.setAttribute("aria-pressed", String(tab.dataset.view === view));
             }
@@ -171,7 +175,7 @@
                 if (data.can_design) return previewChecklist(data);
                 const target = (data.weekly_actions || [])[0];
                 if (target) return perform(target, data, act);
-                frappe.show_alert({message: "本周业务归档由授权经办员和园方负责人办理", indicator: "blue"});
+                frappe.show_alert({message: "本周业务归档由财务经办员送审，园务负责人复核", indicator: "blue"});
                 return;
             }
             if ((outside && ["P","PUB","I","O","D","R","K","S","J","H"].includes(id))
@@ -198,8 +202,9 @@
             try {await callbacks[Number(button.dataset.flow)]();dialog.hide();}
             finally {button.disabled=false;}
         });
-        dialog.set_secondary_action(()=>{dialog.hide();return open({canteen,week,act});});
+        dialog.set_secondary_action(()=>{dialog.hide();return open({canteen,week,act,view:box.find("[aria-pressed=true]").data("view")});});
         dialog.set_secondary_action_label("刷新进度");
+        showView(view);
         dialog.show();
         await frappe.require("/assets/tongjianyun/js/meal_flow_map.js");
         const detach = await frappe.tjyMealMap.mount(map, selectNode);

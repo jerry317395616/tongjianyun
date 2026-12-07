@@ -82,13 +82,17 @@
         const layout = $(frm.layout.wrapper);
         layout.prev(".tjy-week-stock-summary").remove();
         if (frm.is_new()) return;
+        frm.add_custom_button("查看岗位分工", async () => {
+            await frappe.require("/assets/tongjianyun/js/meal_service_flow.js?v=20261207.roles");
+            await frappe.tjyMealFlow.open({canteen: frm.doc.canteen, week: frm.doc.week_start, view: "roles"});
+        });
         const field = frm.fields_dict.archive_checklist;
         if (field) {
             const refresh = async () => {
-                if (!frappe.tjyWeeklyChecklist) await frappe.require("/assets/tongjianyun/js/meal_service_flow.js");
+                if (!frappe.tjyWeeklyChecklist) await frappe.require("/assets/tongjianyun/js/meal_service_flow.js?v=20261207.roles");
                 await frappe.tjyWeeklyChecklist({name: frm.doc.name}, field.$wrapper, {
                     state: frm.doc.workflow_state, savedReady: !!frm.doc.archive_ready, returnReason: frm.doc.return_reason,
-                    canPrepare: frm.has_perm("write") && frappe.user_roles.includes("采购经办员"), refresh: refreshEvidence
+                    canPrepare: frm.has_perm("write") && frappe.user_roles.includes("财务经办员"), refresh: refreshEvidence
                 });
                 if (window.cur_frm === frm && frappe.tjyWeeklyArchiveTarget === frm.doc.name) {
                     delete frappe.tjyWeeklyArchiveTarget;

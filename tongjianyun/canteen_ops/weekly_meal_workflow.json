@@ -371,19 +371,23 @@
       },
       {
         "role": "库存主管",
-        "read": 1
+        "read": 1,
+        "write": 1
       },
       {
         "role": "现场验收员",
-        "read": 1
+        "read": 1,
+        "write": 1
       },
       {
         "role": "厨房经办员",
-        "read": 1
+        "read": 1,
+        "write": 1
       },
       {
         "role": "财务经办员",
-        "read": 1
+        "read": 1,
+        "write": 1
       }
     ]
   },
@@ -424,7 +428,7 @@
       {
         "state": "待库存核对",
         "doc_status": "0",
-        "allow_edit": "采购经办员",
+        "allow_edit": "库存主管",
         "send_email": 0,
         "message": "按有效餐次核对原料仓已到货且可用的合格库存。",
         "workflow_builder_id": "3"
@@ -432,7 +436,7 @@
       {
         "state": "采购与备料中",
         "doc_status": "0",
-        "allow_edit": "采购经办员",
+        "allow_edit": "库存主管",
         "send_email": 0,
         "message": "缺口按原采购申请、订单、配送与验收办理；首个供餐日备齐即可开始供餐。",
         "workflow_builder_id": "4"
@@ -440,7 +444,7 @@
       {
         "state": "供餐执行中",
         "doc_status": "0",
-        "allow_edit": "采购经办员",
+        "allow_edit": "厨房经办员",
         "send_email": 0,
         "message": "按供餐日逐餐登记、办理库存单、复核日结。",
         "workflow_builder_id": "5"
@@ -448,7 +452,7 @@
       {
         "state": "待供餐方食谱公示",
         "doc_status": "0",
-        "allow_edit": "采购经办员",
+        "allow_edit": "现场验收员",
         "send_email": 0,
         "message": "登记并提交本周供餐方菜单公示。",
         "workflow_builder_id": "6"
@@ -456,7 +460,7 @@
       {
         "state": "成品交接中",
         "doc_status": "0",
-        "allow_edit": "采购经办员",
+        "allow_edit": "现场验收员",
         "send_email": 0,
         "message": "逐餐接收，拒收后跟进补送并重新登记。",
         "workflow_builder_id": "7"
@@ -475,7 +479,7 @@
       {
         "state": "供餐已核验",
         "doc_status": "0",
-        "allow_edit": "采购经办员",
+        "allow_edit": "财务经办员",
         "send_email": 0,
         "message": "供餐已核验。继续办理本周随餐、安全与结算事项。",
         "workflow_builder_id": "9"
@@ -483,7 +487,7 @@
       {
         "state": "待全部办结",
         "doc_status": "0",
-        "allow_edit": "采购经办员",
+        "allow_edit": "财务经办员",
         "send_email": 0,
         "message": "按清单补齐适用业务。跨月对账可在账期结束后办理。",
         "workflow_builder_id": "10"
@@ -545,7 +549,7 @@
         "state": "待库存核对",
         "action": "库存充足，开始供餐",
         "next_state": "供餐执行中",
-        "allowed": "采购经办员",
+        "allowed": "库存主管",
         "allow_self_approval": 1,
         "condition": "doc.menu_ready == 1 and doc.stock_route == \"全周已备齐\"",
         "workflow_builder_id": "action-4"
@@ -554,7 +558,7 @@
         "state": "待库存核对",
         "action": "按缺口采购备料",
         "next_state": "采购与备料中",
-        "allowed": "采购经办员",
+        "allowed": "库存主管",
         "allow_self_approval": 1,
         "condition": "doc.menu_ready == 1 and doc.stock_route in (\"首日已备齐\", \"待补料\")",
         "workflow_builder_id": "action-5"
@@ -563,7 +567,7 @@
         "state": "采购与备料中",
         "action": "确认备料，开始供餐",
         "next_state": "供餐执行中",
-        "allowed": "采购经办员",
+        "allowed": "库存主管",
         "allow_self_approval": 1,
         "condition": "doc.menu_ready == 1 and doc.stock_route in (\"全周已备齐\", \"首日已备齐\")",
         "workflow_builder_id": "action-6"
@@ -572,7 +576,7 @@
         "state": "待供餐方食谱公示",
         "action": "按已公示菜单交接",
         "next_state": "成品交接中",
-        "allowed": "采购经办员",
+        "allowed": "现场验收员",
         "allow_self_approval": 1,
         "condition": "doc.menu_ready == 1",
         "workflow_builder_id": "action-7"
@@ -581,7 +585,7 @@
         "state": "供餐执行中",
         "action": "送交园内周核验",
         "next_state": "待周核验",
-        "allowed": "采购经办员",
+        "allowed": "厨房经办员",
         "allow_self_approval": 1,
         "condition": "doc.service_mode in (\"自主经营\", \"委托承包\") and doc.menu_ready == 1 and doc.service_ready == 1",
         "workflow_builder_id": "action-8"
@@ -590,7 +594,7 @@
         "state": "成品交接中",
         "action": "送交园外周核验",
         "next_state": "待周核验",
-        "allowed": "采购经办员",
+        "allowed": "现场验收员",
         "allow_self_approval": 1,
         "condition": "doc.service_mode == \"园外供餐\" and doc.menu_ready == 1 and doc.service_ready == 1",
         "workflow_builder_id": "action-9"
@@ -626,7 +630,7 @@
         "state": "供餐已核验",
         "next_state": "待全部办结",
         "action": "办理剩余业务",
-        "allowed": "采购经办员",
+        "allowed": "财务经办员",
         "allow_self_approval": 1,
         "condition": "",
         "workflow_builder_id": "action-13"
@@ -635,7 +639,7 @@
         "state": "待全部办结",
         "next_state": "待归档复核",
         "action": "送交归档复核",
-        "allowed": "采购经办员",
+        "allowed": "财务经办员",
         "allow_self_approval": 1,
         "condition": "doc.archive_ready == 1",
         "workflow_builder_id": "action-14"

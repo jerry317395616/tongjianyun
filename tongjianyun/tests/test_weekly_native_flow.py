@@ -72,6 +72,28 @@ class WeeklyNativeFlowTests(unittest.TestCase):
         self.assertTrue(grants["园务负责人"]["submit"])
         self.assertFalse(grants["园务负责人"].get("create"))
 
+    def test_operating_roles_can_advance_their_own_stage(self):
+        from tongjianyun import business_roles as roles
+
+        spec = Path(__file__).resolve().parents[1] / "canteen_ops/weekly_meal_workflow.json"
+        bundle = json.loads(spec.read_text(encoding="utf-8"))
+        edges = {row["action"]: row for row in bundle["workflow"]["transitions"]}
+        editor = {row["state"]: row["allow_edit"] for row in bundle["workflow"]["states"]}
+        permissions = {row["role"]: row for row in bundle["target_doctype"]["permissions"]}
+        for action, role in {
+            "库存充足，开始供餐": roles.STOCK, "按缺口采购备料": roles.STOCK,
+            "确认备料，开始供餐": roles.STOCK, "送交园内周核验": roles.KITCHEN,
+            "按已公示菜单交接": roles.RECEIVER, "送交园外周核验": roles.RECEIVER,
+            "办理剩余业务": roles.FINANCE, "送交归档复核": roles.FINANCE,
+        }.items():
+            self.assertEqual(edges[action]["allowed"], role)
+            self.assertEqual(editor[edges[action]["state"]], role)
+            self.assertTrue(permissions[role]["write"])
+            self.assertFalse(permissions[role].get("submit"))
+        for role in (roles.TEACHER, roles.SUPPLIER):
+            self.assertNotIn(role, permissions)
+            self.assertNotIn(role, {row["allowed"] for row in edges.values()})
+
     def test_external_meal_is_counted_once_across_dishes_and_delivery_batches(self):
         from datetime import date
         from tongjianyun.canteen_ops.meal_portion_check import portion_totals
