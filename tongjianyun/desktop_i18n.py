@@ -5,7 +5,7 @@ import json
 import frappe
 from frappe.apps import get_apps
 
-from tongjianyun.business_roles import ADMIN
+from tongjianyun.business_roles import APP_ROLES
 
 TONGJIANYUN = "tongjianyun"
 APP_TITLES = {
@@ -21,7 +21,7 @@ HIDDEN_APPS_CONFIG_KEY = "ione_hidden_apps"
 
 def is_tongjianyun_only() -> bool:
 	user = frappe.session.user
-	return user not in ("Administrator", "Guest") and ADMIN in frappe.get_roles(user)
+	return user not in ("Administrator", "Guest") and any(role in APP_ROLES for role in frappe.get_roles(user))
 
 
 @frappe.whitelist()
