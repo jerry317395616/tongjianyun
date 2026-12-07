@@ -9,7 +9,7 @@ from tongjianyun import meal_kitchen
 from tongjianyun.meal_adjustments import get_effective_meals
 from tongjianyun import meal_ledger
 from tongjianyun.business_admin import allowed_companies, is_business_admin
-from tongjianyun.canteen_ops import common, home_opening, home_tasks
+from tongjianyun.canteen_ops import common, home_history, home_opening, home_tasks
 from tongjianyun.canteen_ops.meal_operations import PUBLIC, DELIVERY as HANDOVER
 from tongjianyun.canteen_ops.task_menus import WeekMenus
 
@@ -137,10 +137,11 @@ def _day_status(rows, date, today, weekend):
     return "供餐中" if date == today else "待确认" if date < today else "已编排"
 
 
-def personal_work(site, today, meals):
+def personal_work(site, today, meals, *, weeks=None):
     q = home_tasks.WorkQueue(today)
     scope = {"company": site.company, "canteen": site.name}
-    weeks = home_tasks.scoped_weeks(site)
+    if weeks is None:
+        weeks = home_tasks.scoped_weeks(site)
     home_tasks.purchasing_setup_tasks(q, site)
     home_tasks.buying_tasks(q, site, weeks)
     home_tasks.stock_tasks(q, site, weeks)
@@ -161,7 +162,8 @@ def personal_work(site, today, meals):
         own = q.user == week.owner
         if week.stock_reviewed and (own or frappe.has_permission(common.WEEK, "submit", doc=week.name)):
             q.add((common.WEEK,week.name), "审核周食谱", _form(common.WEEK,week.name,"查看进度" if own else "审核食谱"),
-                  waiting=own, detail=f"{week.week_start} 起 · 周食谱待复核", date=week.week_start, priority=15)
+                  waiting=own, waiting_for="等食谱审核", detail=f"{week.week_start} 起 · 周食谱待复核",
+                  date=week.week_start, priority=15)
         elif own and frappe.has_permission(common.WEEK, "write", doc=week.name):
             q.add((common.WEEK,week.name), "继续编排周食谱", _form(common.WEEK,week.name,"编排食谱"),
                   detail=f"{week.week_start} 起 · 食谱草稿", date=week.week_start)
@@ -173,7 +175,7 @@ def personal_work(site, today, meals):
         if frappe.has_permission(common.FINDING,"write",doc=r.name) and (allowed or review and own):
             wait = bool(review and own)
             q.add((common.FINDING,r.name),r.finding_title,_form(common.FINDING,r.name,"查看进度" if wait else "去复查" if review else "去整改"),
-                  detail=r.progress, date=r.due_date, deadline=True, waiting=wait, priority=16)
+                  detail=r.progress, date=r.due_date, deadline=True, waiting=wait, waiting_for="等园务复核", priority=16)
     for r in tasks:
         menu = menus.get(r.meal_week)
         split = r.term_project in split_terms
@@ -190,7 +192,8 @@ def personal_work(site, today, meals):
             label = ("审核本周食谱" if r.task_kind == "食谱审核" else "等待食谱审核" if pending else
                      "修改退回的食谱" if menu and menu.review_return_note else "继续编排周食谱" if menu else "编排本周食谱")
             q.add((common.TASK,r.name),label,_form(common.TASK,r.name,"查看进度" if pending and r.task_kind == "编排周食谱" else "去办理"),
-                  waiting=pending and r.task_kind == "编排周食谱", date=r.due_date, detail=str(r.week_start)+" 起",priority=15)
+                  waiting=pending and r.task_kind == "编排周食谱", waiting_for="等食谱审核",
+                  date=r.due_date, detail=str(r.week_start)+" 起",priority=15)
             continue
         if getdate(r.due_date) > getdate(today) or (split and r.task_kind in ("准备采购","逐餐供餐与日结","周核销") and not (menu and menu.docstatus == 1)):
             continue
@@ -275,7 +278,8 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     company = company or (site.company if site else default if default in companies else next(iter(companies), None))
     site = site or next((s for s in sites if s.company == company), None)
     result = dict(sites=sites, companies=companies, queue_scope=queue_scope, today=today, date=str(selected), company=company, canteen=None,
-                  rows=[], todos=[], waiting=[], roles=home_tasks.role_labels(common.roles()), days=[], menu=None, note="当前账号暂无可查看的食堂。")
+                  rows=[], todos=[], waiting=[], completed=[], history_days=home_history.HISTORY_DAYS,
+                  roles=home_tasks.role_labels(common.roles()), days=[], menu=None, note="当前账号暂无可查看的食堂。")
     if opening_allowed and company and frappe.has_permission(common.CANTEEN, "create"):
         result["opening"] = home_opening.checklist(company, site, today)
     if not site:
@@ -291,16 +295,16 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     current_date = getdate(today)
     monday_today = current_date - timedelta(days=current_date.weekday())
     queues = {"todos": [], "waiting": []}
-    today_by_site = {}
     work_sites = sites if queue_scope == "all" else [site]
+    weeks_by_site = {}
     for scope in work_sites:
         if scope.name == site.name and today in days:
             current = days[today]
         else:
             current_loader = _external if scope.service_mode == "园外供餐" else _internal
             current = current_loader(scope, monday_today, [today], today)[0][today]
-        today_by_site[scope.name] = current
-        work = personal_work(scope, today, current)
+        weeks_by_site[scope.name] = home_tasks.scoped_weeks(scope)
+        work = personal_work(scope, today, current, weeks=weeks_by_site[scope.name])
         for bucket, entries in queues.items():
             for row in work[bucket]:
                 row["canteen"] = scope.name
@@ -319,6 +323,5 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
             queues["todos"].extend(work_for_school(school, school_sites, today))
     for bucket, entries in queues.items():
         result[bucket] = sorted(entries, key=lambda row: home_tasks.task_order(row,today))
-    context_site = result["todos"][0]["canteen"] if result["todos"] else site.name
-    result["today_meals"] = today_by_site[context_site]
+    result["completed"] = home_history.recent({scope.name: scope for scope in work_sites}, weeks_by_site, today)
     return result

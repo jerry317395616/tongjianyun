@@ -113,6 +113,7 @@ class WorkQueue:
         group="kitchen",
         date=None,
         waiting=False,
+        waiting_for="",
         context=None,
         priority=30,
         deadline=False,
@@ -124,6 +125,7 @@ class WorkQueue:
             detail=detail,
             group=group,
             waiting=bool(waiting),
+            waiting_for=waiting_for if waiting else "",
             context=context,
             priority=priority,
             deadline=deadline,
@@ -164,7 +166,7 @@ def purchasing_setup_tasks(q, site):
                 date = row.needed_by
                 detail = f"采购申请 {row.material_request} · 提交后交给采购经办人"
             q.add((dt, row.name), title, form(dt, row.name, label), group="buying",
-                  waiting=not review, detail=detail, date=date, priority=12)
+                  waiting=not review, waiting_for="等采购审核", detail=detail, date=date, priority=12)
 
 
 def buying_tasks(q, site, weeks):
@@ -223,6 +225,7 @@ def buying_tasks(q, site, weeks):
                 form(mr, row.name, "查看申请" if own else "审核申请"),
                 group="buying",
                 waiting=own,
+                waiting_for="等采购审核",
                 date=row.schedule_date,
                 priority=10,
                 detail=f"{row.name} · {len(items)} 行采购明细",
@@ -243,7 +246,7 @@ def buying_tasks(q, site, weeks):
             q.add(
                 (purchasing.RFQ, row.name), "审核食材询价单" if can_submit else "食材询价待审核",
                 form(purchasing.RFQ, row.name, "审核询价单" if can_submit else "查看询价单"),
-                group="buying", waiting=not can_submit, date=row.transaction_date, priority=11,
+                group="buying", waiting=not can_submit, waiting_for="等询价审核", date=row.transaction_date, priority=11,
                 detail=f"{row.name} · 核对采购明细和询价供应商",
             )
     submitted_inquiries = [row.name for row in inquiries if row.docstatus == 1]
@@ -305,14 +308,16 @@ def buying_tasks(q, site, weeks):
                     action = (form(common.PRICE, step["draft"], "审核价格") if approve else
                               form(po, row.name, "填写价格复核" if prepare else "查看进度"))
                     q.add((po, row.name), "审核采购价格" if approve else "填写采购价格复核" if prepare else "等待采购价格复核",
-                          action, group="buying", waiting=not (prepare or approve), date=row.schedule_date,
+                          action, group="buying", waiting=not (prepare or approve), waiting_for="等采购价格复核", date=row.schedule_date,
                           priority=12, detail=f"{row.name} · {step['reason']}")
                 continue
         if confirmed:
             label, title = "审核订单", "审核采购订单"
+            waiting_for = "等采购审核"
             actionable = managers and frappe.has_permission(ptype="submit", doc=doc)
         elif quoted:
             label, title = "核对报价", "等待采购主管确认报价" if own else "确认供应商报价"
+            waiting_for = "等报价确认"
             actionable = managers and not own and frappe.has_permission(ptype="write", doc=doc)
         else:
             from tongjianyun.meal_order_quotation import status as invitation_status
@@ -329,6 +334,7 @@ def buying_tasks(q, site, weeks):
             if own and not can_read_quotes:
                 title = "待采购主管跟进报价"
             label = "应用供应商报价" if received else "办理报价"
+            waiting_for = "等供应商" if awaiting else "等采购跟进"
             actionable = not awaiting and buyers and can_read_quotes and frappe.has_permission(ptype="write", doc=doc)
         if actionable or own:
             q.add(
@@ -337,6 +343,7 @@ def buying_tasks(q, site, weeks):
                 form(po, row.name, label if actionable else "查看进度"),
                 group="buying",
                 waiting=not actionable,
+                waiting_for=waiting_for,
                 date=row.schedule_date,
                 priority=12,
                 detail=f"{doc.supplier_name or row.supplier} · {row.name}",
@@ -407,6 +414,7 @@ def stock_tasks(q, site, weeks):
             detail=r.name,
             group="stock",
             waiting=own,
+            waiting_for="等库存主管",
             priority=14,
             date=r.posting_date,
             context={
@@ -494,6 +502,7 @@ def receipt_tasks(q, site):
             detail=f"{r.delivery} · {r.supplier} · {len(doc.items)} 行配送明细",
             group="stock",
             waiting=wait,
+            waiting_for="等库存主管",
             priority=8,
             date=get_datetime(r.arrived_at).date(),
             context={
@@ -637,6 +646,7 @@ def kitchen_tasks(q, site, weeks):
                     form(common.DAY, day.name, "查看进度" if own or hold else "复核日结", view="close"),
                     detail=f"{day.name} · {hold['message']}" if hold else day.name,
                     waiting=bool(own or hold),
+                    waiting_for="等供餐流程处理" if hold else "等库存主管",
                     date=day.meal_date, deadline=True,
                     priority=20,
                 )
@@ -783,6 +793,7 @@ def settlement_tasks(q, site):
             q.add(
                 (common.DELIVERY, row.name), title, form(common.DELIVERY, row.name, label),
                 detail=f"{row.name} · {row.progress}", group="stock", date=row.expected_on, waiting=waiting,
+                waiting_for="等现场验收",
             )
     for dt, title in ((common.STATEMENT, "供应商对账单"), (common.VOUCHER, "会计凭证申请")):
         for row in visible(dt, scope):
@@ -800,6 +811,7 @@ def settlement_tasks(q, site):
                         title,
                         form(dt, doc.name, "查看进度" if waiting else "核对明细"),
                         waiting=waiting,
+                        waiting_for="等园方财务复核" if confirmed else "等园方核实争议",
                         group="buying",
                         detail=doc.name,
                     )
@@ -825,6 +837,7 @@ def settlement_tasks(q, site):
                     form(dt, doc.name, label),
                     group="buying",
                     waiting=wait,
+                    waiting_for="等供应商确认" if awaiting_supplier else "等财务复核",
                     detail=doc.name,
                     priority=22,
                 )

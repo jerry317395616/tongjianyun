@@ -751,7 +751,7 @@ def signoff_tasks(queue, site):
                 action = "查看办结清单"
                 target["view"] = "archive"
             queue.add((SERVICE, row.name), title, home_tasks.form(SERVICE, row.name, action, **target),
-                      detail=detail, date=row.week_start,
+                      detail=detail, date=row.week_start, waiting_for=f"等{responsible}" if responsible else "",
                       priority=16 if review else 36, waiting=not mine)
 
 

@@ -33,11 +33,11 @@ const dayLabels = ["周一","周二","周三","周四","周五","周六","周日
 const dateLabel = day => day ? `${Number(day.slice(5,7))}月${Number(day.slice(8,10))}日` : "";
 const stateTone = state => ({"已确认":"good","已日结":"good","已接收":"good","已确认零供餐":"good","供餐中":"current","已编排":"planned","待交接":"amber","待确认":"amber","待编排":"amber","待核对":"risk","已拒收":"risk","部分拒收":"risk"})[state] || "quiet";
 const pill = state => `<span class="mh-pill mh-${stateTone(state)}"><i></i>${esc(state)}</span>`;
-let model, requestId=0, expanded=false, waitingTab=false, actions=[];
+let model, requestId=0, queueFilter="all", expanded=false, historyExpanded=false, mealsExpanded=false, actions=[];
 function actionButton(action, style="mh-link", prefix="",suffix="") {
   if (!action) return '<span class="mh-dash">—</span>';
   const id=actions.push(action)-1;
-  return `<button type="button" class="${style}" data-action="${id}">${prefix}${esc(action.label)}${suffix}</button>`;
+  return `<button type="button" class="${style}" data-action="${id}"${action.ariaLabel?` aria-label="${esc(action.ariaLabel)}"`:""}>${prefix}${esc(action.label)}${suffix}</button>`;
 }
 function option(v,label,current) {
   return `<option value="${esc(v)}"${current===v ? " selected" : ""}>${esc(label)}</option>`;
@@ -46,9 +46,13 @@ function filters() {
   const companies=model.companies;
   const selector=(key,label,ico,html)=>`<label class="mh-control">${icon(ico)}<select data-field="${key}" aria-label="${label}">${html}</select>${icon("down")}</label>`;
   const school=selector("company","选择园所","school",companies.map(c=>option(c,c,model.company)).join(""));
-  if (!model.canteen) return companies.length>1 ? `<div class="mh-toolbar">${school}</div>` : "";
-  return `<div class="mh-toolbar">${school}
-    ${selector("canteen","选择食堂","kitchen",model.sites.filter(s=>s.company===model.company).map(s=>option(s.name,s.canteen_name,model.canteen)).join(""))}
+  const sites=model.sites.filter(s=>s.company===model.company);
+  const schoolLabel=companies.length>1 ? school : model.company ? `<span class="mh-place">${icon("school")}${esc(model.company)}</span>` : "";
+  const siteLabel=sites.length>1 ? selector("canteen","选择食堂","kitchen",sites.map(s=>option(s.name,s.canteen_name,model.canteen)).join("")) :
+    sites.length===1 ? `<span class="mh-place">${icon("kitchen")}${esc(sites[0].canteen_name)}</span>` : "";
+  if (!model.canteen) return schoolLabel ? `<div class="mh-toolbar">${schoolLabel}</div>` : "";
+  return `<div class="mh-toolbar">${schoolLabel}${siteLabel}
+    ${model.sites.length>1?selector("queue_scope","待办与已办范围","checklist",option("all","全部授权食堂",model.queue_scope)+option("canteen","当前食堂",model.queue_scope)):""}
     <div class="mh-date-tools"><label class="mh-control mh-date">${icon("calendar")}<span>${esc(model.date.slice(0,4))}年${dateLabel(model.date)}　${dayLabels[model.days.findIndex(d=>d.date===model.date)]||""}</span><input type="date" data-field="date" aria-label="供餐日期" value="${esc(model.date)}"></label>
     <button type="button" class="mh-today" data-cmd="today">今天</button></div></div>`;
 }
@@ -100,90 +104,80 @@ function businessLinks() {
   }).join("");
   return links ? `<nav class="mh-business-links" aria-label="岗位业务入口">${links}</nav>` : "";
 }
-function openingRows(steps) {
-  return steps.map(step=>`<li><div class="mh-opening-line"><strong>${esc(step.title)}</strong>
-    <small class="mh-opening-status ${step.done?"mh-good":""}">${esc(step.status)}</small></div>
-    <p>${esc(step.detail)}</p>${step.action?actionButton(step.action,"mh-link","",icon("arrow")):""}</li>`).join("");
-}
-function openingPanel(first) {
+function openingStatus() {
   const info=model.opening;
-  if (!info) return "";
-  const steps=[info.menu,info.supplier,info.credential,info.policy];
-  const total=steps.length+1;
-  const finished=steps.filter(step=>step.done);
-  if (model.canteen) {
-    const site=model.sites.find(row=>row.name===model.canteen);
-    finished.unshift({title:"食堂档案",status:"已建档",detail:site?.canteen_name || model.company,done:true,
-      action:{kind:"form",doctype:"Tongjianyun Canteen",name:model.canteen,label:"查看食堂档案"}});
-  }
-  const done=finished.length;
-  const active=Boolean(first || model.waiting?.length);
-  const compact=active || done===total;
-  const lane=(title,symbol,entries)=>`<section class="mh-opening-lane"><h3>${icon(symbol)}${title}</h3>
-    <ul>${openingRows(entries)}</ul></section>`;
-  // Leave completed items accessible without obscuring the next action.
-  const buying=[info.supplier,info.credential,info.policy];
-  const current=buying.filter(step=>!step.done);
-  return `<details class="mh-opening mh-panel" ${compact?"":"open"}><summary><span>${icon("checklist")}本园开办</span>
-    <small>${done} / ${total} 项已完成 ${icon("down")}</small></summary><div class="mh-opening-columns">
-    ${info.menu.done?"":lane("供餐安排","calendar",[info.menu])}
-    ${current.length?lane("采购准备","kitchen",current):""}</div>
-    ${finished.length?`<details class="mh-finished"><summary>已完成事项（${done}）</summary><ul>${openingRows(finished)}</ul></details>`:""}</details>`;
+  if (!info) return {steps:[], pending:[], completed:[]};
+  const steps=[info.canteen,info.menu,info.supplier,info.credential,info.policy].filter(Boolean);
+  const completed=steps.filter(step=>step.done);
+  const pending=steps.filter(step=>!step.done).map(step=>({
+    ...step,
+    waiting:Boolean(step.waiting_for || !step.action),
+    waiting_for:step.waiting_for || (!step.action ? step.status : ""),
+    peek:step===info.canteen ? info.inactive : null,
+  }));
+  return {steps,pending,completed};
 }
-function openingHero() {
-  const info=model.opening;
-  const pending=[info.menu,info.supplier,info.credential,info.policy].find(s=>!s.done&&s.action);
-  if (model.canteen && !pending) return "";
-  const first=!model.canteen;
-  const title=first ? (info.inactive?"本园暂无启用的食堂":"建立第一个食堂") : pending.action.label;
-  const detail=first?"选择供餐方式，登记食堂场所、仓库或供餐单位。":pending.detail;
-  const action=first?info.create:pending.action;
-  return `<section class="mh-priority mh-art-kitchen mh-opening-hero"><div class="mh-priority-copy">
-    <div class="mh-eyebrow">${icon("school")}${esc(model.company)}</div>
-    <h2>${esc(title)}</h2><p>${esc(detail)}</p><div class="mh-opening-actions">
-    ${action?actionButton(action,"mh-primary","",icon("arrow")):""}${first&&info.inactive?actionButton(info.inactive,"mh-link"):""}</div></div></section>`;
+function openingProgress(opening) {
+  if (!opening.pending.length) return "";
+  return `<section class="mh-opening-progress" aria-label="本园开办进度">
+    <strong>${icon("checklist")}本园开办</strong><div><div class="mh-opening-count"><span>开办已完成</span>
+    <b>${opening.completed.length} / ${opening.steps.length} 项</b></div>
+    <progress aria-label="已完成开办事项" value="${opening.completed.length}" max="${opening.steps.length}"></progress></div></section>`;
 }
-function priority(task) {
-  const waiting=!task && model.opening && model.waiting?.[0];
-  if (model.opening && !task && !waiting) {
-    const opening=openingHero();
-    if (opening) return opening;
-  }
-  if (waiting) {
-    const stock=waiting.action?.doctype==="Tongjianyun Canteen Receiving";
-    const title=stock?"等待库存主管复核":waiting.title;
-    return `<section class="mh-priority mh-art-${esc(waiting.group)}"><div class="mh-priority-copy">
-      <div class="mh-eyebrow">${icon("clock")}等待他人处理</div><h2>${esc(title)}</h2><p>${esc(waiting.detail)}</p>
-      ${actionButton({...waiting.action,label:"查看进度"},"mh-primary","",icon("arrow"))}</div></section>`;
-  }
-  const theme=task?.group || (model.roles?.includes("采购审核员") ? "buying" : model.roles?.includes("库存主管") ? "stock" : "kitchen");
-  const text=task ? task.title : model.canteen ? "当前待办已清空" : "暂无可查看的食堂";
-  const detail=task?.detail || (!model.canteen ? "工作台需要可查看的食堂才能汇总待办。若需查看食堂待办，请联系园所管理员确认账号范围。" :
-    model.waiting?.length ? `另有 ${model.waiting.length} 项正在等待他人处理。` : "");
-  return `<section class="mh-priority mh-art-${theme}"><div class="mh-priority-copy">
-    <div class="mh-eyebrow">${icon(task?"clock":"check")}${task?"优先处理":model.canteen?"我的待办":"食堂范围"}</div><h2>${esc(text)}</h2>
-    ${detail?`<p>${esc(detail)}</p>`:""}${task?actionButton(task.action,"mh-primary","",icon("arrow")):businessLinks()}</div></section>`;
+function queueRow(task, first) {
+  const late=!task.waiting && task.deadline && task.date && task.date<model.today;
+  const source=task.action && frappe.tjyMealDesk?.flowSource(task.action);
+  const context=task.context?.rows || [];
+  const more=source || context.length || task.peek;
+  const primary=first && !task.waiting && Boolean(task.action);
+  const title=task.waiting && task.action ? actionButton({...task.action,label:task.title},"mh-task-link") : esc(task.title);
+  return `<li class="mh-task${primary?" mh-next":""}">
+    <span class="mh-task-symbol${task.waiting?" mh-is-waiting":late?" mh-overdue":""}">${icon(task.waiting?"clock":late?"calendar":"checklist")}</span>
+    <div class="mh-task-text"><h3>${title}</h3>${late || task.detail?`<p>${late?`<b>已逾期 · ${dateLabel(task.date)}</b> `:""}${esc(task.detail || "")}</p>`:""}</div>
+    ${task.waiting?`<span class="mh-wait-tag">${esc(task.waiting_for || "等后续处理")}</span>`:
+      task.action?actionButton(task.action,primary?"mh-row-btn mh-primary":"mh-row-btn","",primary?icon("arrow"):""):""}
+    ${more?`<details class="mh-task-more"><summary>查看办理依据</summary>
+      ${context.length?`<dl>${context.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>`:""}
+      ${source?actionButton({...source,kind:"source-flow",label:"来源流程"},"mh-link"):""}
+      ${task.peek?actionButton(task.peek,"mh-link"):""}</details>`:""}</li>`;
 }
-function todos() {
-  const all=waitingTab?(model.waiting || []):model.todos;
-  const shown=expanded?all:all.slice(0,5);
-  const html=shown.map(t=>{
-    const source=frappe.tjyMealDesk?.flowSource(t.action);
-    const late=!waitingTab && t.deadline && t.date && t.date<model.today;
-    return `<li><span class="mh-task-symbol ${late?"mh-overdue":""}">${icon(waitingTab?"clock":late?"calendar":"checklist")}</span>
-      <div class="mh-task-text"><strong>${esc(t.title)}</strong><small>${late?`<b>已逾期 · ${dateLabel(t.date)}</b>　`:""}${esc(t.detail || "")}</small></div>
-      ${source?actionButton({...source,kind:"source-flow",label:"来源流程"},"mh-link"):""}${actionButton(t.action,"mh-row-btn","",icon("chevron"))}</li>`;
-  }).join("");
-  const tab=(key,label,count,on)=>`<button type="button" data-cmd="${key}" aria-pressed="${on}" class="mh-queue-tab">${label} <span>${count}</span></button>`;
-  return `<section class="mh-panel mh-todos" aria-label="个人事项"><div class="mh-queue-tabs">${tab("mine","我的待办",model.todos.length,!waitingTab)}${tab("waiting","等待他人",(model.waiting || []).length,waitingTab)}${model.sites.length>1?`<label class="mh-queue-scope"><select data-field="queue_scope" aria-label="待办范围">${option("all","全部授权食堂",model.queue_scope)}${option("canteen","当前食堂",model.queue_scope)}</select></label>`:""}</div>
-    ${html?`<ul class="mh-worklist">${html}</ul>`:`<div class="mh-empty"><span class="mh-clear">${icon("check")}</span><strong>${waitingTab?"暂无等待他人处理的事项":"当前待办已清空"}</strong></div>`}
-    ${all.length>5?`<button type="button" class="mh-more" data-cmd="expand" aria-expanded="${expanded}">${expanded?"收起":`查看全部 ${all.length} 项`}${icon("down")}</button>`:""}</section>`;
+function queue(opening) {
+  const todos=model.todos || [], pending=model.waiting || [];
+  const queuedForms=[...todos,...pending].map(task=>task.action).filter(action=>action?.kind==="form");
+  const setup=opening.pending.filter(({action})=>action?.kind!=="form" ||
+    !queuedForms.some(queued=>queued.doctype===action.doctype && queued.name===action.name));
+  const mine=[...setup.filter(step=>!step.waiting),...todos];
+  const waiting=[...setup.filter(step=>step.waiting),...pending];
+  const all=queueFilter==="mine"?mine:queueFilter==="waiting"?waiting:[...mine,...waiting];
+  const shown=expanded?all:all.slice(0,6);
+  const filter=(key,label,count)=>`<button type="button" data-cmd="${key}" aria-pressed="${queueFilter===key}" class="mh-queue-tab">${label} <b>${count}</b></button>`;
+  const empty=queueFilter==="mine"?"暂无待你办理的事项":queueFilter==="waiting"?"暂无等待中的事项":"暂无待办理事项";
+  return `<section class="mh-panel mh-todos" aria-label="待办理事项">
+    <div class="mh-panel-head"><h2>${icon("checklist")}待办理</h2></div>
+    <div class="mh-queue-tabs" role="group" aria-label="按办理状态筛选">${filter("all","全部",mine.length+waiting.length)}
+    ${filter("mine","待我办",mine.length)}${filter("waiting","等待中",waiting.length)}</div>
+    ${shown.length?`<ul class="mh-worklist">${shown.map((task,i)=>queueRow(task,i===0)).join("")}</ul>`:
+      `<div class="mh-empty"><strong>${empty}</strong></div>`}
+    ${all.length>6?`<button type="button" class="mh-more" data-cmd="expand" aria-expanded="${expanded}">${expanded?"收起":`查看全部 ${all.length} 项`}${icon("down")}</button>`:""}</section>`;
 }
-function context(task) {
-  const preview=task?.context;
-  const rows=preview?.rows || (model.today_meals || []).map(m=>[m.slot,m.status]);
-  return `<section class="mh-panel mh-context"><div class="mh-panel-head"><h2>${icon(preview?"checklist":"spoon")}${esc(preview?.title || "今日餐次")}</h2></div>
-    ${rows.length?`<dl>${rows.map(([label,value])=>`<div><dt>${!preview?icon(slotIcons[label]):""}${esc(label)}</dt><dd>${preview?esc(value):pill(value)}</dd></div>`).join("")}</dl>`:'<div class="mh-empty">今日暂无可查看的供餐安排</div>'}</section>`;
+function completed(opening) {
+  const recent=model.completed || [];
+  const setup=opening.pending.length ? opening.completed : [];
+  const settledSetup=opening.pending.length ? [] : opening.completed;
+  const shown=historyExpanded?recent:recent.slice(0,5);
+  const row=task=>`<li>${icon("check")}<div><h3>${esc(task.title)}</h3>
+    <p>${esc([task.at?`${dateLabel(task.at)} ${task.at.slice(11,16)}`:"",task.status,task.detail].filter(Boolean).join(" · "))}</p></div>
+    ${task.action?actionButton({...task.action,label:"查看",ariaLabel:`查看${task.title}`},"mh-link"):""}</li>`;
+  const count=setup.length+recent.length;
+  return `<section class="mh-panel mh-completed" aria-label="已办结事项">
+    <div class="mh-panel-head"><h2>${icon("check")}已办结 <span class="mh-meta">${count} 项</span></h2>
+    ${!setup.length?`<span class="mh-meta">近 ${esc(model.history_days || 7)} 天</span>`:""}</div>
+    ${setup.length?`<ul class="mh-history-list">${setup.map(row).join("")}</ul>`:""}
+    ${shown.length?`${setup.length?`<div class="mh-history-label">近 ${esc(model.history_days || 7)} 天</div>`:""}
+      <ul class="mh-history-list">${shown.map(row).join("")}</ul>`:""}
+    ${count?"":'<div class="mh-empty"><strong>近期暂无办结记录</strong></div>'}
+    ${recent.length>5?`<button type="button" class="mh-more" data-cmd="expand-history" aria-expanded="${historyExpanded}">${historyExpanded?"收起":"查看全部已办记录"}${icon("down")}</button>`:""}
+    ${settledSetup.length?`<details class="mh-setup-history"><summary>本园开办记录 · ${settledSetup.length} 项</summary><ul class="mh-history-list">${settledSetup.map(row).join("")}</ul></details>`:""}</section>`;
 }
 function calendar() {
   if (!model.days.length) return "";
@@ -193,9 +187,14 @@ function calendar() {
 }
 function render() {
   actions=[];
-  const first=model.todos[0];
-  root.innerHTML=`<header class="mh-header"><div class="mh-title-line"><h1>我的工作台</h1><div class="mh-identity">${account()}<button class="mh-refresh" type="button" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button></div></div>${model.companies?.length?filters():""}</header>
-    <div class="mh-grid" aria-live="polite">${priority(first)}${openingPanel(first)}${model.canteen ? todos()+context(first)+calendar()+meals() : ""}</div>`;
+  const opening=openingStatus();
+  const inScope=model.canteen || opening.steps.length;
+  root.innerHTML=`<header class="mh-header"><div class="mh-title-line"><h1>我的工作台</h1><div class="mh-identity">${account()}<button class="mh-refresh" type="button" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button></div></div>${filters()}</header>
+    ${openingProgress(opening)}
+    ${inScope?`<div class="mh-grid" aria-live="polite">${queue(opening)}${completed(opening)}</div>`:
+      `<section class="mh-panel mh-empty"><strong>暂无可查看的食堂</strong><span>请联系园所管理员确认账号的园所和食堂范围。</span>${businessLinks()}</section>`}
+    ${model.canteen?`<details class="mh-meal-details"${mealsExpanded?" open":""}><summary>${icon("calendar")}供餐日历和餐次${icon("down")}</summary>
+      <div class="mh-meal-sections">${calendar()}${meals()}</div></details>`:""}`;
   const week=root.querySelector(".mh-days"), selected=week?.querySelector(".mh-selected");
   if(selected && week.scrollWidth>week.clientWidth) week.scrollLeft=Math.max(0,selected.getBoundingClientRect().right-week.getBoundingClientRect().right+8);
 }
@@ -217,7 +216,6 @@ async function load(args={},restore=false,focus=null) {
     }
     try { sessionStorage.setItem(pref,JSON.stringify({company:model.company,canteen:model.canteen,queue_scope:model.queue_scope})); } catch {}
     expanded=false;
-    waitingTab=!model.todos.length && Boolean(model.waiting?.length);
     render();
     if (focus) root.querySelector(focus)?.focus({preventScroll:true});
   } catch {
@@ -264,7 +262,7 @@ async function act(a) {
     return frappe.new_doc(a.doctype,a.defaults);
   }
   if(a.kind==="list") {
-    frappe.route_options={};
+    frappe.route_options=a.filters || {};
     return frappe.set_route("List",a.doctype);
   }
   if(a.kind==="opening-supplier") {
@@ -324,6 +322,9 @@ root.addEventListener("change",event=>{
   if(field==="date") args.service_date=event.target.value;
   load(args,false,`[data-field="${field}"]`);
 });
+root.addEventListener("toggle",event=>{
+  if (event.target.matches(".mh-meal-details")) mealsExpanded=event.target.open;
+},true);
 root.addEventListener("click",event=>{
   if (event.target.matches("input[type=date]") && event.target.showPicker) {
     try { event.target.showPicker(); } catch {}
@@ -338,10 +339,12 @@ root.addEventListener("click",event=>{
     case "today": return choose(model.today,'[data-cmd="today"]');
     case "refresh": return load({service_date:model.date},true,'[data-cmd="refresh"]');
     case "retry": return load({},true);
+    case "all":
     case "mine":
     case "waiting":
-      waitingTab=el.dataset.cmd==="waiting";expanded=false;render();root.querySelector(`[data-cmd="${el.dataset.cmd}"]`)?.focus({preventScroll:true});break;
+      queueFilter=el.dataset.cmd;expanded=false;render();root.querySelector(`[data-cmd="${el.dataset.cmd}"]`)?.focus({preventScroll:true});break;
     case "expand": expanded=!expanded;render();root.querySelector('[data-cmd="expand"]')?.focus({preventScroll:true});break;
+    case "expand-history": historyExpanded=!historyExpanded;render();root.querySelector('[data-cmd="expand-history"]')?.focus({preventScroll:true});break;
   }
 });
 let hasAppeared=false, wasHidden=false;

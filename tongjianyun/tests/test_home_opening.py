@@ -88,3 +88,14 @@ class OpeningTests(TestCase):
             active = opening.checklist("甲园", site, "2026-12-03")
             self.assertEqual(active["menu"]["action"]["doctype"], common.TERM)
             self.assertEqual(active["policy"]["action"]["defaults"], {"company":"甲园", "canteen":"食堂"})
+
+    def test_first_opening_shows_completed_supplier_and_blocked_steps(self):
+        with (patch.object(opening, "_first", return_value=None),
+              patch.object(opening, "_suppliers", return_value=["本园供应商"]),
+              patch.object(frappe, "has_permission", return_value=True)):
+            opening_status = opening.checklist("甲园", None, "2026-12-07")
+        self.assertFalse(opening_status["canteen"]["done"])
+        self.assertEqual(opening_status["canteen"]["action"]["kind"], "opening-new")
+        self.assertEqual(opening_status["menu"]["waiting_for"], "等食堂建档")
+        self.assertTrue(opening_status["supplier"]["done"])
+        self.assertEqual(opening_status["supplier"]["action"]["name"], "本园供应商")
