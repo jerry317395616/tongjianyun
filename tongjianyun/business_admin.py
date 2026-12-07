@@ -96,8 +96,8 @@ def school_permission(doc, user=None, **kwargs):
 
 
 def _grant(doctype, rights, *, role=ROLE):
-    from frappe.permissions import add_permission
     from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
+    from frappe.permissions import add_permission, setup_custom_perms
 
     meta = frappe.get_meta(doctype)
     needed = set(rights.split())
@@ -106,10 +106,10 @@ def _grant(doctype, rights, *, role=ROLE):
     row = next((p for p in meta.permissions if p.role == role and not p.permlevel and not p.if_owner), None)
     if row and all(row.get(key) for key in needed):
         return
-    if not row:
+    setup_custom_perms(doctype)
+    name = frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0})
+    if not name:
         name = add_permission(doctype, role, ptype="read" if "read" in needed else "select")
-    else:
-        name = frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0})
     if not name:
         frappe.throw(f"无法配置 {doctype} 的童健云岗位权限。")
     grant = frappe.get_doc("Custom DocPerm", name)
