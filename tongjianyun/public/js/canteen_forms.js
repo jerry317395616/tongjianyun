@@ -390,7 +390,7 @@
 		}
 		const wrapper = frm.fields_dict.service_supplier.$wrapper;
 		wrapper.find(".tjy-add-provider").remove();
-		if (!contract || !frm.doc.company || !role("园务负责人") || !allowed("Supplier")
+		if (!contract || !frm.doc.company || !role("童健云管理员", "园务负责人") || !allowed("Supplier")
 			|| frm.fields_dict.service_supplier.get_status() !== "Write") return;
 		$('<button type="button" class="btn btn-xs btn-secondary tjy-add-provider">添加本园供应商</button>')
 			.appendTo(wrapper).on("click", async () => {
@@ -404,13 +404,13 @@
 	f.ui.form.on(site, {
 		refresh(frm) {
 			guideCanteen(frm);
-			if (!frm.is_new() && role("园务负责人"))
+			if (!frm.is_new() && role("童健云管理员", "园务负责人"))
 				frm.add_custom_button("返回食堂工作台", () => f.set_route("膳食与食堂"));
 		},
 		service_mode: guideCanteen,
 		company: guideCanteen,
 		setup(frm) {
-			if (role("园务负责人")) {
+			if (role("童健云管理员", "园务负责人")) {
 				frm.set_query("service_supplier", () => ({query:prefix+"home_opening.school_supplier_query", filters:{company:frm.doc.company}}));
 			}
 			for (const field of ["raw_warehouse", "kitchen_warehouse", "quarantine_warehouse"]) {

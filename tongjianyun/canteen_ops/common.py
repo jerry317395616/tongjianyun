@@ -5,7 +5,7 @@ from frappe.model.document import Document
 from frappe.permissions import get_user_permissions
 from frappe.utils import cint, getdate
 
-from tongjianyun.business_roles import DIRECTOR, HEALTH, KITCHEN, SCHOOL_ROLES, TEACHER
+from tongjianyun.business_roles import ADMIN_ROLES, HEALTH, KITCHEN, SCHOOL_ROLES, TEACHER
 from tongjianyun.business_roles import SUPPLIER as SUPPLIER_ROLE
 
 CANTEEN = "Tongjianyun Canteen"
@@ -26,7 +26,7 @@ FINDING = "Tongjianyun Canteen Finding"
 LOT_MOVEMENT = "Tongjianyun Canteen Stock Lot Movement"
 MANAGED = (CANTEEN, POLICY, CREDENTIAL, TRAINING, TERM, TASK, DISPATCH, PRICE, DELIVERY, RECEIVING,
            SAMPLE, COMPANION, STATEMENT, VOUCHER, FINDING, LOT_MOVEMENT)
-OPERATION_STAFF = {DIRECTOR, HEALTH, KITCHEN, TEACHER}
+OPERATION_STAFF = {*ADMIN_ROLES, HEALTH, KITCHEN, TEACHER}
 DAY = "Meal Kitchen Day"
 WEEK = "Meal Planning Week"
 ZERO = Decimal("0")

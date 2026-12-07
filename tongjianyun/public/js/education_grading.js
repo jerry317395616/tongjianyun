@@ -1,7 +1,7 @@
 ;(() => {
     frappe.ui.form.on("Course", {
         setup(frm) {
-            if (!(frappe.user_roles || []).includes("园务负责人")) return;
+            if (!["童健云管理员", "园务负责人"].some(role => (frappe.user_roles || []).includes(role))) return;
             const selectCompany = () => ({filters: {company: frm.doc.company || ""}});
             const defaults = () => ({company: frm.doc.company});
             frm.set_query("grade_templates", selectCompany);

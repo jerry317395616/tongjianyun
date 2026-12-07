@@ -1,7 +1,7 @@
 ;(() => {
-    const role = "园务负责人";
+    const adminRoles = ["童健云管理员", "园务负责人"];
     const companyField = "custom_tjy_fee_company";
-    const managesFees = () => (frappe.user_roles || []).includes(role);
+    const managesFees = () => adminRoles.some(role => (frappe.user_roles || []).includes(role));
 
     frappe.ui.form.on("Course", {
         setup(frm) {

@@ -7,7 +7,7 @@ from tongjianyun import business_admin as admin
 
 class SchoolPermissionTests(unittest.TestCase):
     def setUp(self):
-        self.user_check = self.enterContext(patch.object(admin, "is_business_admin", return_value=True))
+        self.user_check = self.enterContext(patch.object(admin, "is_school_user", return_value=True))
         self.schools = self.enterContext(patch.object(admin, "allowed_companies", return_value={"甲园"}))
         self.api = self.enterContext(patch.object(admin, "frappe"))
         self.api.db.escape.side_effect = lambda value: "'" + value.replace("'", "''") + "'"
@@ -17,7 +17,7 @@ class SchoolPermissionTests(unittest.TestCase):
     def doc(self, dt, name, is_new=False, **fields):
         return SimpleNamespace(doctype=dt, name=name, is_new=Mock(return_value=is_new), get=fields.get)
 
-    def test_only_restricts_school_admin_and_fails_closed_without_company(self):
+    def test_only_restricts_school_roles_and_fails_closed_without_company(self):
         doc = self.doc(admin.STOCK_MOVEMENT, "lot", company="甲园")
         self.user_check.return_value = False
         self.assertTrue(admin.school_permission(doc, user="staff"))

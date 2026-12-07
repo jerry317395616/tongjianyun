@@ -10,6 +10,7 @@ from tongjianyun import meal_planning as planning
 from tongjianyun import menu_recommendation_engine as engine
 from tongjianyun import weekly_menu_editor as editor
 from tongjianyun.business_admin import allowed_companies, is_business_admin
+from tongjianyun.business_roles import ADMIN_ROLES, HEALTH
 from tongjianyun.canteen_ops.common import permission, require
 from tongjianyun.canteen_ops.service_calendar import scheduled_dates
 from tongjianyun.dish_library import _visible
@@ -17,14 +18,13 @@ from tongjianyun.meal_portions import SOURCE
 from tongjianyun.standard_recipes import AGE, CATEGORY, DISH, MARKER, METHOD, NET_QTY, PUBLISHED, STATE
 
 RULE = "Tongjianyun Menu Recommendation Rule"
-MANAGE = {"System Manager", "园务负责人", "保健与食品安全员"}
-ACCESS = MANAGE | {"保健与食品安全员", "园务负责人"}
+MANAGE = {"System Manager", *ADMIN_ROLES, HEALTH}
 ORIGIN = "custom_tjy_recommendation"
 
 
 @frappe.whitelist(methods=["GET"])
 def company_choices():
-    permission(not ACCESS.isdisjoint(frappe.get_roles()))
+    permission(_manage())
     if is_business_admin():
         assigned = allowed_companies()
         if not assigned:

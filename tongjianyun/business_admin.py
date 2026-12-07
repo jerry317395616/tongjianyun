@@ -2,7 +2,7 @@
 import frappe
 
 from tongjianyun.business_roles import (
-    APP_ROLES, BUYER, DIRECTOR, FINANCE, HEALTH, KITCHEN, RECEIVER, STOCK, TEACHER, is_school_user,
+    ADMIN_ROLES, APP_ROLES, BUYER, DIRECTOR, FINANCE, HEALTH, KITCHEN, RECEIVER, STOCK, TEACHER, is_school_user,
 )
 
 ROLE = DIRECTOR
@@ -10,7 +10,7 @@ ROLE = DIRECTOR
 
 def is_business_admin(user=None):
     user = user or frappe.session.user
-    return user not in ("Administrator", "Guest") and ROLE in frappe.get_roles(user)
+    return user not in ("Administrator", "Guest") and bool(set(ADMIN_ROLES).intersection(frappe.get_roles(user)))
 
 
 def allowed_companies(user=None):
@@ -129,7 +129,7 @@ def _report_access():
         if not existing:
             continue
         declared = [row.role for row in report.roles if row.role in APP_ROLES]
-        missing = set(declared) | {ROLE}
+        missing = set(declared).union(ADMIN_ROLES)
         missing.difference_update(existing)
         if not missing:
             continue
@@ -145,7 +145,7 @@ def _report_access():
 
 
 def install():
-    """Register an assignable role without changing any user's roles or site settings."""
+    """Install school administration grants without assigning roles to users."""
     from tongjianyun.business_admin_scope import NATIVE_GRANTS
     from tongjianyun.education_fees import install_fields as install_education_fee_fields
     from tongjianyun.education_grading import ensure_assignment_types
@@ -168,7 +168,8 @@ def install():
     grants["Student"] = "read write create"
     for doctype, rights in grants.items():
         if frappe.db.exists("DocType", doctype):
-            _grant(doctype, rights)
+            for role in ADMIN_ROLES:
+                _grant(doctype, rights, role=role)
     _report_access()
     _sync_standard_school_permissions()
     _install_operating_permissions()

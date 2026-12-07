@@ -1,5 +1,5 @@
 ;(() => {
-  const businessAdmin = (frappe.user_roles || []).includes("园务负责人");
+  const businessAdmin = ["童健云管理员", "园务负责人"].some(role => (frappe.user_roles || []).includes(role));
 
   // Education's Student refresh loads site settings to decide whether to require a login email.
   if (businessAdmin) frappe.ui.form.off("Student", "refresh");

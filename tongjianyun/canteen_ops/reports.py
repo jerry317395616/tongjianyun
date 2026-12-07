@@ -5,7 +5,7 @@ import frappe
 from frappe.utils import cint, getdate, now_datetime
 
 from tongjianyun import ingredient_analysis, meal_ledger
-from tongjianyun.business_roles import BUYER, DIRECTOR, FINANCE, HEALTH, KITCHEN, RECEIVER, SCHOOL_ROLES, STOCK
+from tongjianyun.business_roles import ADMIN_ROLES, BUYER, FINANCE, HEALTH, KITCHEN, RECEIVER, SCHOOL_ROLES, STOCK
 from tongjianyun.canteen_ops import inventory, purchasing, safety
 from tongjianyun.canteen_ops.common import (
     CANTEEN, COMPANION, CREDENTIAL, DAY, DELIVERY, FINDING, POLICY, PRICE,
@@ -90,7 +90,7 @@ class Context:
 
     def can_audit(self, kind):
         assigned = self.assigned_roles.intersection(SCHOOL_ROLES)
-        if not assigned or DIRECTOR in assigned or "System Manager" in self.assigned_roles:
+        if not assigned or assigned.intersection(ADMIN_ROLES) or "System Manager" in self.assigned_roles:
             return True
         return any(kind in AUDIT_CATEGORIES.get(role, ()) for role in assigned)
 

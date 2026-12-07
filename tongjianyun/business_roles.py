@@ -1,7 +1,8 @@
-"""The nine assignable roles owned by Tongjianyun."""
+"""Assignable roles owned by Tongjianyun."""
 
 import frappe
 
+ADMIN = "童健云管理员"
 DIRECTOR = "园务负责人"
 HEALTH = "保健与食品安全员"
 BUYER = "采购经办员"
@@ -12,7 +13,8 @@ TEACHER = "班级教师"
 FINANCE = "财务经办员"
 SUPPLIER = "供应商门户"
 
-SCHOOL_ROLES = (DIRECTOR, HEALTH, BUYER, RECEIVER, STOCK, KITCHEN, TEACHER, FINANCE)
+ADMIN_ROLES = (ADMIN, DIRECTOR)
+SCHOOL_ROLES = (ADMIN, DIRECTOR, HEALTH, BUYER, RECEIVER, STOCK, KITCHEN, TEACHER, FINANCE)
 APP_ROLES = (*SCHOOL_ROLES, SUPPLIER)
 
 
