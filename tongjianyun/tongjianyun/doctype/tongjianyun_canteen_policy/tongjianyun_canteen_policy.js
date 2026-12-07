@@ -81,6 +81,17 @@
 			const wrapper = field.$wrapper.find(".control-input-wrapper").first();
 			if (!wrapper.children(".tjy-policy-icon").length) wrapper.prepend(icon(symbol));
 		}
+		const portion = frm.fields_dict.custom_tjy_portion_item;
+		const rate = frm.fields_dict.custom_tjy_portion_rate;
+		if (portion && rate) {
+			let settings = portion.$wrapper.parent(".tjy-policy-portion");
+			if (!settings.length) {
+				settings = $('<details class="tjy-policy-portion">').insertAfter(frm.fields_dict.finance_reviewer.$wrapper);
+				$("<summary>").text("园外供餐计价").appendTo(settings);
+				settings.append(portion.$wrapper, rate.$wrapper);
+			}
+			if (frm.doc.custom_tjy_portion_item || frm.doc.custom_tjy_portion_rate) settings.prop("open", true);
+		}
 		const textarea = frm.fields_dict.remarks.$input?.filter("textarea");
 		if (!textarea?.length) return;
 		let count = textarea.next(".tjy-policy-count");

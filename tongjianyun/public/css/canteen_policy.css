@@ -110,7 +110,19 @@
 	box-shadow: var(--policy-shadow);
 }
 
-.tjy-policy-form .form-layout .form-tabs-list .form-tabs { display: flex; flex-wrap: nowrap; width: 100%; margin: 0; padding: 0; gap: 0; }
+.tjy-policy-form .form-layout .form-tabs-list .form-tabs {
+	display: flex;
+	flex-wrap: nowrap;
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+	margin: 0;
+	padding: 0;
+	gap: 0;
+	overflow: hidden;
+	scrollbar-width: none;
+}
+.tjy-policy-form .form-layout .form-tabs-list .form-tabs::-webkit-scrollbar { display: none; }
 .tjy-policy-form .form-layout .form-tabs-list .nav-item { flex: 1; min-width: 0; padding: 0; margin: 0; }
 
 .tjy-policy-form .form-layout .form-tabs-list .nav-link {
@@ -254,6 +266,10 @@
 	padding-inline-start: clamp(14px, 1.8vw, 28px);
 }
 
+.tjy-policy-portion { margin-top: 10px; color: var(--text-color); }
+.tjy-policy-portion > summary { width: max-content; cursor: pointer; color: var(--policy-accent); }
+.tjy-policy-portion .frappe-control { margin: 8px 0 0; }
+
 .tjy-policy-form [data-fieldname="weekly_duties"] .control-label { margin-bottom: 7px; font-size: 16px; font-weight: 700; }
 .tjy-policy-form .form-grid { border-radius: 8px; }
 .tjy-policy-form .form-grid .grid-heading-row { background: var(--policy-tint); }
@@ -372,7 +388,11 @@
 }
 
 @container (max-width: 620px) {
-	.tjy-policy-form .tjy-policy-header { min-height: 100px; gap: 12px; padding: 15px; background-size: auto 100%; }
+	.tjy-policy-form .tjy-policy-header { min-height: 100px; gap: 12px; padding: 15px;
+		background-image: linear-gradient(90deg, #f1f6ed 23%, rgb(241 246 237 / 90%) 68%, rgb(241 246 237 / 50%)),
+			url("/assets/tongjianyun/images/weekly-menu-banner.webp");
+		background-size: auto 100%;
+	}
 	.tjy-policy-form .tjy-policy-header .tjy-policy-mark { width: 42px; height: 42px; }
 	.tjy-policy-title h2 { font-size: 21px; }
 	.tjy-policy-heading p { font-size: 12px; }
