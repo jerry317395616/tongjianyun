@@ -145,7 +145,7 @@
 		panel.empty();
 		const evidence = frm.doc.evidence;
 		const editable = canEdit(frm);
-		panel.append(icon(evidence ? "file-check-2" : "file-plus-2").addClass("tjy-credential-upload-icon"));
+		panel.append(icon(evidence ? "file-check" : "file-plus").addClass("tjy-credential-upload-icon"));
 		$("<strong>").text(evidence ? "证照原件" : editable ? "上传证照原件" : "暂无证照原件").appendTo(panel);
 
 		if (evidence?.startsWith("/private/files/")) {
@@ -182,6 +182,16 @@
 			$("<div>").append(icon("user-round"), $('<span class="tjy-credential-manager-name">').text("请选择食堂"))
 				.appendTo(manager);
 		}
+
+		const scope = frm.fields_dict.credential_scope;
+		let scopeDetails = scope.$wrapper.parent(".tjy-credential-scope");
+		if (!scopeDetails.length) {
+			scopeDetails = $('<details class="tjy-credential-scope">').insertBefore(scope.$wrapper);
+			$("<summary>").text("资质范围 / 适用岗位").appendTo(scopeDetails);
+			scope.$wrapper.appendTo(scopeDetails);
+			scope.$input?.attr("aria-label", "资质范围 / 适用岗位");
+		}
+		if (frm.doc.credential_scope) scopeDetails.prop("open", true);
 
 		const remarks = frm.fields_dict.remarks;
 		remarks.$wrapper.find(".control-label").text("说明（可选）");
