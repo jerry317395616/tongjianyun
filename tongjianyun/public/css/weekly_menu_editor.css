@@ -1268,10 +1268,13 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
 	min-height:36px; width:calc(100% - 14px); margin:7px auto; padding:5px;
 	align-items:center; border-radius:8px; background:var(--wb-tint); color:var(--wb-green); text-align:center;
 }
-.tgy-wb-current-cell { background:var(--wb-tint); }
-.tgy-wb-current-cell.tgy-wb-empty-cell { background:transparent; }
+.tgy-wb-current-cell {
+	background:var(--wb-tint);
+	outline:2px solid var(--wb-green);
+	outline-offset:-2px;
+}
 .tgy-wb-current-cell.tgy-wb-empty-cell .tgy-meal-cell {
-	position:absolute; inset:6px; width:auto; margin:0; border:1px solid var(--wb-green);
+	position:absolute; inset:6px; width:auto; margin:0;
 }
 .tgy-wb-day-energy:not(:empty) {
 	display:inline-flex; align-items:center; justify-content:center; flex-wrap:wrap;
@@ -1330,7 +1333,6 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
 	appearance:none; padding:0; min-height:24px; height:auto; width:100%; background:transparent;
 	border:0; box-shadow:none; color:var(--heading-color); font-size:15px; font-weight:750;
 }
-.tgy-wb-current-cell:not(.tgy-wb-empty-cell) { background:var(--wb-tint); }
 .tgy-wb-drop-cell { transition:background-color .12s ease; }
 .tgy-wb-layout.is-dragging .tgy-wb-drop-cell { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--wb-green) 30%, transparent); }
 .tgy-wb-layout.is-dragging .tgy-wb-drop-hover { background:var(--wb-tint); box-shadow:inset 0 0 0 2px var(--wb-green); }
