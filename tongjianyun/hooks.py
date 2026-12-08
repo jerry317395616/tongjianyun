@@ -214,7 +214,9 @@ from tongjianyun.canteen_ops.navigation import GROUPS as _MEAL_GROUPS
 
 for _dt in {target for _, _, entries in _MEAL_GROUPS for kind, target, _, _ in entries if kind == "DocType"}:
     _previous = doctype_list_js.get(_dt)
-    doctype_list_js[_dt] = ([_previous] if _previous else []) + ["public/js/meal_desk_list.js"]
+    doctype_list_js[_dt] = ([_previous] if isinstance(_previous, str) else (_previous or [])) + [
+        "public/js/meal_desk_list.js"
+    ]
 
 # Preserve the original ordering when both applications handled the same event.
 from tongjianyun import core_service_hooks as _core
