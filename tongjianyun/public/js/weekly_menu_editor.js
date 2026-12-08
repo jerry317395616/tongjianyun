@@ -204,8 +204,11 @@
 			const entry = frm.__tjy_handoff;
 			return entry?.name === name && entry.modified === frm.doc.modified ? entry.send : null;
 		};
+		const start = days[0];
+		const end = days.at(-1);
+		const period = `${dateLabel(start, true)}—${dateLabel(end, start.slice(0, 4) !== end.slice(0, 4))}`;
 		const workspace = frappe.tjyWeeklyMenuWorkspace?.mount(frm, $panel, data, entries, {total, scheduled, stopped}, {
-			editing: canEdit, recommend, open, call,
+			editing: canEdit, period, recommend, open, call,
 			editDish: (row, bom, action, applied) => mutate(frm, "edit_dish", {
 				meal_date: row.day, meal_type: row.slot, bom_name: bom, action, modified: data.modified,
 			}, applied),
@@ -216,9 +219,6 @@
 		if (!workspace) {
 			const $headBand = $("<div>", { class: "tgy-week-overview" }).appendTo($panel);
 			const $heading = $("<div>").appendTo($headBand);
-			const start = days[0];
-			const end = days.at(-1);
-			const period = `${dateLabel(start, true)} – ${dateLabel(end, start.slice(0, 4) !== end.slice(0, 4))}`;
 			$("<div>", { class: "tgy-week-period" }).text(frm.doc.company || "供餐周历").appendTo($heading);
 			$("<h3>", { class: "tgy-week-title" }).text(period).appendTo($heading);
 			if (canEdit && !frm.doc.review_pending) {
@@ -251,7 +251,7 @@
 		}
 		const $body = $("<tbody>").appendTo($table);
 		for (const [slotIndex, slot] of slots.entries()) {
-			const $row = $("<tr>").appendTo($body);
+			const $row = $("<tr>", {"data-meal-slot": slot}).appendTo($body);
 			const $slot = $("<th>", { scope: "row" }).appendTo($row);
 			slotLabel($slot, slot);
 			for (const [dayIndex, day] of days.entries()) {
@@ -268,9 +268,11 @@
 				const cellClass = `tgy-meal-cell tgy-${state}`;
 				let $card;
 				if (canEdit && state !== "history") {
-					$card = $("<button>", { type: "button", class: cellClass, "aria-label": `${day} ${slot} ${label}`,
-						"aria-haspopup": "dialog" }).on("click", () => {
-						if (workspace && state === "pending") return workspace.selectMeal(index, true);
+					const opensPicker = workspace && state === "pending";
+					$card = $("<button>", { type: "button", class: cellClass,
+						"aria-label": `${day} ${slot} ${opensPicker ? "添加菜品" : label}`,
+						"aria-haspopup": opensPicker ? undefined : "dialog" }).on("click", () => {
+						if (opensPicker) return workspace.selectMeal(index, true);
 						return openMeal(frm, data, index);
 					}).appendTo($cell);
 				} else {
