@@ -13,7 +13,7 @@ from tongjianyun.dish_guide_catalog import GUIDE_FIELD
 from tongjianyun.menu_recommendation_engine import AGES
 from tongjianyun.standard_recipes import (
     AGE, ALLERGENS, CATEGORIES, CATEGORY, DISH, DISH_CATEGORY, DISH_DEFAULT_AGE, DRAFT, MARKER, METHOD, NET_QTY,
-    PENDING, PUBLISHED, REPLACES, STATE,
+    GUIDE_NOTE, PENDING, PUBLISHED, REPLACES, STATE,
 )
 
 APP = "tongjianyun"
@@ -51,6 +51,9 @@ FIELDS = {
          "description": "新建配方时自动带入，可按配方调整。"},
     ],
     "BOM": [
+        {"fieldname": GUIDE_NOTE, "label": "指南来源与食材核对", "fieldtype": "Text Editor",
+         "insert_after": METHOD, "read_only": 1, "no_copy": 1,
+         "depends_on": f"eval:doc.{MARKER} && doc.{GUIDE_NOTE}"},
         {"fieldname": GUIDE_FIELD, "label": "指南配方编号", "fieldtype": "Data",
          "insert_after": AGE, "read_only": 1, "no_copy": 1, "hidden": 1, "search_index": 1},
         {"fieldname": MARKER, "label": "标准菜品", "fieldtype": "Check",
@@ -79,8 +82,8 @@ def install():
 
     create_custom_fields({
         doctype: [
-            dict(field, module="Tongjianyun", **({"depends_on": f"eval:doc.{MARKER}"} if doctype == "BOM"
-                                               and field["fieldname"] != MARKER else {}))
+            dict({"depends_on": f"eval:doc.{MARKER}"} if doctype == "BOM" and field["fieldname"] != MARKER else {},
+                 **field, module="Tongjianyun")
             for field in fields
         ]
         for doctype, fields in FIELDS.items()
@@ -92,14 +95,7 @@ def install():
         "qty": {"label": "每份采购毛用量"},
         NET_QTY: {"hidden": 0, "in_list_view": 1},
     }, is_child_table=1)
-    _save_layout("BOM", LAYOUT, {
-        "item": {"label": "菜品物料"},
-        "quantity": {"label": "基准份数", "default": "1", "read_only": 1},
-        "items": {"label": "每份食材带量"},
-        CATEGORY: {"in_list_view": 1, "in_standard_filter": 1},
-        STATE: {"in_list_view": 1, "in_standard_filter": 1},
-        "item_name": {"label": "菜名", "in_list_view": 1},
-    }, condition=CONDITION, child_tables=[{"table_fieldname": "items", "child_layout": ITEM_LAYOUT}])
+    _install_bom_layout()
     _save_layout("Item", DISH_LAYOUT, {
         "section_break_zlmj": {"label": "菜品信息"},
         "section_break_11": {"label": "更多物料属性"},
@@ -115,6 +111,23 @@ def install():
     classify_existing_dishes(DISH)
     _install_sidebar()
     frappe.clear_cache()
+
+
+def install_guide_note():
+    note = next(field for field in FIELDS["BOM"] if field["fieldname"] == GUIDE_NOTE)
+    create_custom_fields({"BOM": [dict(note, module="Tongjianyun")]})
+    _install_bom_layout()
+
+
+def _install_bom_layout():
+    _save_layout("BOM", LAYOUT, {
+        "item": {"label": "菜品物料"},
+        "quantity": {"label": "基准份数", "default": "1", "read_only": 1},
+        "items": {"label": "每份食材带量"},
+        CATEGORY: {"in_list_view": 1, "in_standard_filter": 1},
+        STATE: {"in_list_view": 1, "in_standard_filter": 1},
+        "item_name": {"label": "菜名", "in_list_view": 1},
+    }, condition=CONDITION, child_tables=[{"table_fieldname": "items", "child_layout": ITEM_LAYOUT}])
 
 
 def _install_dish_layout_fields():

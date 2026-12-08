@@ -19,7 +19,21 @@ class TestDishGuideCatalog(unittest.TestCase):
         recipes = [v for v in variants if "ingredients" in v]
         self.assertEqual(len(recipes), 161)
         self.assertEqual(sum(len(v["ingredients"]) for v in recipes), 448)
-        self.assertEqual(len([d for d in dishes if not any("ingredients" in v for v in d["variants"])]), 67)
+        uncovered = [d for d in dishes if not any("ingredients" in v for v in d["variants"])]
+        self.assertEqual(len(uncovered), 67)
+        drafts = [v for d in uncovered for v in d["variants"]]
+        self.assertEqual(len(drafts), 79)
+        for variant in drafts:
+            lines = variant["reference_ingredients"]
+            self.assertTrue(any(line.get("reference_name") for line in lines))
+            for line in lines:
+                self.assertGreater(line["net"], 0)
+                if "reference_name" in line:
+                    self.assertIn(line["unit"], ("g", "mL"))
+                    self.assertNotIn("gross", line)
+                else:
+                    self.assertIn(line["food_id"], foods)
+                    self.assertGreaterEqual(line["gross"], line["net"])
         self.assertEqual({v["guide_age"] for v in variants}, {"2～3岁", "4～5岁", "6岁"})
         for dish in dishes:
             self.assertEqual(dish["default_age"], "3～6岁")

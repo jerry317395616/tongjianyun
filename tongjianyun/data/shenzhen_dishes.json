@@ -64,7 +64,14 @@
         {
           "source": "TJY-SZ489-DFE25EB1EA32C4EA50",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.28 星期日 午点（PDF第59页）</p><p>来源餐次：午点</p><p>指南菜名：水果。适用年龄：6岁。<br>每人每份原表用量：丑橘 100 g。<br>指南营养标识：每份能量 37 kcal、蛋白质 0.8 g、碳水化合物 9 g、脂肪 0.2 g。</p><p>配方待核对：丑橘：缺少丑橘（不知火）这一具体品种。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-DFE25EB1EA32C4EA50</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "丑橘",
+              "unit": "g",
+              "net": 100.0
+            }
+          ]
         }
       ]
     },
@@ -114,7 +121,24 @@
         {
           "source": "TJY-SZ489-3F37472625FA34F11C",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.25 星期四 晚餐（PDF第55页）</p><p>来源餐次：晚餐</p><p>指南菜名：丝瓜白玉菇。适用年龄：6岁。<br>每人每份原表用量：白玉菇 40 g；丝瓜 70 g；花生油 2 g。<br>指南营养标识：每份能量 44 kcal、蛋白质 1.9 g、碳水化合物 5.4 g、脂肪 2.2 g。</p><p>配方待核对：白玉菇：没有白玉菇（白色真姬菇）。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-3F37472625FA34F11C</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-429\" rel=\"noopener noreferrer\">丝瓜</a>、<a href=\"/desk/item/TJY-REF-NLC-1500\" rel=\"noopener noreferrer\">花生油</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "白玉菇",
+              "unit": "g",
+              "net": 40.0
+            },
+            {
+              "food_id": "429",
+              "net": 70.0,
+              "gross": 84.338
+            },
+            {
+              "food_id": "1500",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         }
       ]
     },
@@ -174,7 +198,14 @@
         {
           "source": "TJY-SZ489-0F8A4D3166FF9C2EF9",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.26 星期五 早点（PDF第56页）</p><p>来源餐次：早点</p><p>指南菜名：奶及奶制品。适用年龄：6岁。<br>每人每份原表用量：纯牛奶（代表值，全脂） 150 mL。<br>指南营养标识：原表仅给出组合营养值。</p><p>配方待核对：纯牛奶（代表值，全脂）：库内普通牛乳均值未标全脂规格，品牌奶未明确为该代表值。；纯牛奶（代表值，全脂）：指南单位为 mL，此食材没有经维护的体积与重量换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-0F8A4D3166FF9C2EF9</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "纯牛奶（代表值，全脂）",
+              "unit": "mL",
+              "net": 150.0
+            }
+          ]
         }
       ]
     },
@@ -190,7 +221,14 @@
         {
           "source": "TJY-SZ489-CA151B6A9A69907F10",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.22 星期一 早餐（PDF第51页）、表 C.23 星期二 早餐（PDF第52页）、表 C.25 星期四 早餐（PDF第55页）、表 C.28 星期日 早餐（PDF第58页）</p><p>来源餐次：早餐</p><p>指南菜名：奶及奶制品。适用年龄：6岁。<br>每人每份原表用量：纯牛奶（代表值，全脂） 200 mL。<br>指南营养标识：每份能量 130 kcal、蛋白质 6.6 g、碳水化合物 9.8 g、脂肪 7.2 g。</p><p>配方待核对：纯牛奶（代表值，全脂）：库内普通牛乳均值未标全脂规格，品牌奶未明确为该代表值。；纯牛奶（代表值，全脂）：指南单位为 mL，此食材没有经维护的体积与重量换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-CA151B6A9A69907F10</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "纯牛奶（代表值，全脂）",
+              "unit": "mL",
+              "net": 200.0
+            }
+          ]
         }
       ]
     },
@@ -206,7 +244,14 @@
         {
           "source": "TJY-SZ489-76E45B3179F2BEDDB6",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.25 星期四 早点（PDF第55页）</p><p>来源餐次：早点</p><p>指南菜名：全麦面包。适用年龄：6岁。<br>每人每份原表用量：全麦面粉 15 g。<br>指南营养标识：每份能量 54 kcal、蛋白质 2 g、碳水化合物 10.7 g、脂肪 0.3 g。</p><p>配方待核对：全麦面粉：现有小麦标准粉、特一粉不确认是全麦面粉。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-76E45B3179F2BEDDB6</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "全麦面粉",
+              "unit": "g",
+              "net": 15.0
+            }
+          ]
         }
       ]
     },
@@ -222,7 +267,14 @@
         {
           "source": "TJY-SZ489-5110E3AA6BE8FF9172",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.23 星期二 早餐（PDF第52页）</p><p>来源餐次：早餐</p><p>指南菜名：全麦馒头。适用年龄：6岁。<br>每人每份原表用量：全麦面粉 50 g。<br>指南营养标识：每份能量 179 kcal、蛋白质 6.5 g、碳水化合物 35.7 g、脂肪 0.9 g。</p><p>配方待核对：全麦面粉：现有小麦标准粉、特一粉不确认是全麦面粉。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-5110E3AA6BE8FF9172</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "全麦面粉",
+              "unit": "g",
+              "net": 50.0
+            }
+          ]
         }
       ]
     },
@@ -238,7 +290,24 @@
         {
           "source": "TJY-SZ489-053F4423A1A25C2579",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.26 星期五 晚餐（PDF第56页）</p><p>来源餐次：晚餐</p><p>指南菜名：凉拌海带丝。适用年龄：6岁。<br>每人每份原表用量：海带丝 35 g；大蒜（白皮）[蒜头] 10 g；橄榄油 2 g。<br>指南营养标识：每份能量 39 kcal、蛋白质 0.7 g、碳水化合物 4.5 g、脂肪 2 g。<br>用库内代表条目核算：大蒜（白皮）[蒜头] → 大蒜[蒜头](鲜)（按同种食材通用库存条目核算，采购规格保留为白皮）。</p><p>配方待核对：海带丝：没有标明含水状态的海带丝，现有鲜、干、浸海带不能等量套用。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-053F4423A1A25C2579</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-436\" rel=\"noopener noreferrer\">大蒜[蒜头](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-1510\" rel=\"noopener noreferrer\">油（橄榄油)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "海带丝",
+              "unit": "g",
+              "net": 35.0
+            },
+            {
+              "food_id": "436",
+              "net": 10.0,
+              "gross": 11.765
+            },
+            {
+              "food_id": "1510",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         }
       ]
     },
@@ -575,7 +644,29 @@
         {
           "source": "TJY-SZ489-43CD586F6357F99061",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.28 星期日 晚餐（PDF第59页）</p><p>来源餐次：晚餐</p><p>指南菜名：土豆烧乳鸽。适用年龄：6岁。<br>每人每份原表用量：鸽 30 g；马铃薯[土豆、洋芋] 40 g；甜椒[青椒，灯笼椒，柿子椒] 20 g；豆油 3 g。<br>指南营养标识：每份能量 123 kcal、蛋白质 6.2 g、碳水化合物 8.4 g、脂肪 7.4 g。</p><p>配方待核对：甜椒[青椒，灯笼椒，柿子椒]：甜椒档案未标青色，不能把另一编号直接指定为青椒。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-43CD586F6357F99061</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-912\" rel=\"noopener noreferrer\">鸽</a>、<a href=\"/desk/item/TJY-REF-NLC-313\" rel=\"noopener noreferrer\">马铃薯[土豆，洋芋]</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "912",
+              "net": 30.0,
+              "gross": 71.429
+            },
+            {
+              "food_id": "313",
+              "net": 40.0,
+              "gross": 42.554
+            },
+            {
+              "reference_name": "甜椒[青椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 20.0
+            },
+            {
+              "food_id": "1497",
+              "net": 3.0,
+              "gross": 3.0
+            }
+          ]
         }
       ]
     },
@@ -657,7 +748,14 @@
         {
           "source": "TJY-SZ489-408FF3F011805F3F73",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.26 星期五 午点（PDF第56页）</p><p>来源餐次：午点</p><p>指南菜名：原味坚果。适用年龄：6岁。<br>每人每份原表用量：夏威夷果 10 g。<br>指南营养标识：每份能量 72 kcal、蛋白质 0.8 g、碳水化合物 1.4 g、脂肪 7.6 g。</p><p>配方待核对：夏威夷果：缺少夏威夷果（澳洲坚果）。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-408FF3F011805F3F73</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "夏威夷果",
+              "unit": "g",
+              "net": 10.0
+            }
+          ]
         }
       ]
     },
@@ -736,7 +834,34 @@
         {
           "source": "TJY-SZ489-5DADDAF2B8A59F37E9",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.24 星期三 中餐（PDF第54页）</p><p>来源餐次：午餐</p><p>指南菜名：孜然鱿鱼。适用年龄：6岁。<br>每人每份原表用量：鱿鱼（鲜）[枪乌贼] 50 g；洋葱（紫） 35 g；甜椒[青椒，灯笼椒，柿子椒] 20 g；甜椒[红椒，灯笼椒，柿子椒] 20 g；花生油 5 g。<br>指南营养标识：每份能量 111 kcal、蛋白质 9.4 g、碳水化合物 5.3 g、脂肪 6 g。<br>用库内代表条目核算：洋葱（紫） → 洋葱[葱头](鲜)（按同种食材通用库存条目核算，采购规格保留为紫皮）。</p><p>配方待核对：鱿鱼（鲜）[枪乌贼]：现有条目主名写乌贼而别名含鱿鱼，两者不同，无法确认属于枪乌贼。；甜椒[青椒，灯笼椒，柿子椒]：甜椒档案未标青色，不能把另一编号直接指定为青椒。；甜椒[红椒，灯笼椒，柿子椒]：甜椒档案未标红色，不能仅凭重复的甜椒名把编号指定为红椒。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-5DADDAF2B8A59F37E9</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-444\" rel=\"noopener noreferrer\">洋葱[葱头](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-1500\" rel=\"noopener noreferrer\">花生油</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "鱿鱼（鲜）[枪乌贼]",
+              "unit": "g",
+              "net": 50.0
+            },
+            {
+              "food_id": "444",
+              "net": 35.0,
+              "gross": 38.889
+            },
+            {
+              "reference_name": "甜椒[青椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 20.0
+            },
+            {
+              "reference_name": "甜椒[红椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 20.0
+            },
+            {
+              "food_id": "1500",
+              "net": 5.0,
+              "gross": 5.0
+            }
+          ]
         }
       ]
     },
@@ -752,7 +877,29 @@
         {
           "source": "TJY-SZ489-022F5671C616C28F8A",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.22 星期一 中餐（PDF第51页）</p><p>来源餐次：午餐</p><p>指南菜名：家常豆腐。适用年龄：6岁。<br>每人每份原表用量：豆腐（北豆腐） 60 g；木耳（干）[黑木耳，云耳] 10 g；甜椒[青椒，灯笼椒，柿子椒] 20 g；菜籽油 5 g。<br>指南营养标识：每份能量 145 kcal、蛋白质 6.9 g、碳水化合物 9.1 g、脂肪 10 g。</p><p>配方待核对：甜椒[青椒，灯笼椒，柿子椒]：甜椒档案未标青色，不能把另一编号直接指定为青椒。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-022F5671C616C28F8A</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-334\" rel=\"noopener noreferrer\">豆腐(北)</a>、<a href=\"/desk/item/TJY-REF-NLC-579\" rel=\"noopener noreferrer\">木耳(干)[黑木耳，云耳]</a>、<a href=\"/desk/item/TJY-REF-NLC-1495\" rel=\"noopener noreferrer\">油（菜籽油)[青油]</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "334",
+              "net": 60.0,
+              "gross": 60.0
+            },
+            {
+              "food_id": "579",
+              "net": 10.0,
+              "gross": 10.0
+            },
+            {
+              "reference_name": "甜椒[青椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 20.0
+            },
+            {
+              "food_id": "1495",
+              "net": 5.0,
+              "gross": 5.0
+            }
+          ]
         }
       ]
     },
@@ -768,7 +915,34 @@
         {
           "source": "TJY-SZ489-D7C3B024ED067AB297",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.12 星期五 午餐（PDF第38页）</p><p>来源餐次：午餐</p><p>指南菜名：小白菜魔芋烩肉丸。适用年龄：2～3岁。<br>每人每份原表用量：小白菜[青菜] 60 g；猪肉（里脊） 25 g；胡萝卜 15 g；豆油 3 g；魔芋（薯类） 10 g。<br>指南营养标识：每份能量 96 kcal、蛋白质 6.3 g、碳水化合物 9.3 g、脂肪 5.2 g。<br>用库内代表条目核算：胡萝卜 → 胡萝卜(红)[金笋，丁香萝卜]（指南通称胡萝卜，采用库内普通红胡萝卜，保留原文。）。</p><p>配方待核对：魔芋（薯类）：只有魔芋精粉，不能按鲜魔芋重量替代。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-D7C3B024ED067AB297</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-452\" rel=\"noopener noreferrer\">小白菜</a>、<a href=\"/desk/item/TJY-REF-NLC-784\" rel=\"noopener noreferrer\">猪肉(里脊)</a>、<a href=\"/desk/item/TJY-REF-NLC-380\" rel=\"noopener noreferrer\">胡萝卜(红)[金笋，丁香萝卜]</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "452",
+              "net": 60.0,
+              "gross": 74.075
+            },
+            {
+              "food_id": "784",
+              "net": 25.0,
+              "gross": 25.0
+            },
+            {
+              "food_id": "380",
+              "net": 15.0,
+              "gross": 15.625
+            },
+            {
+              "food_id": "1497",
+              "net": 3.0,
+              "gross": 3.0
+            },
+            {
+              "reference_name": "魔芋（薯类）",
+              "unit": "g",
+              "net": 10.0
+            }
+          ]
         }
       ]
     },
@@ -1015,7 +1189,14 @@
         {
           "source": "TJY-SZ489-6DCFE3B414D3BA49F0",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.22 星期一 午点（PDF第51页）</p><p>来源餐次：午点</p><p>指南菜名：原味坚果。适用年龄：6岁。<br>每人每份原表用量：巴旦木（扁桃仁） 10 g。<br>指南营养标识：每份能量 54 kcal、蛋白质 2 g、碳水化合物 2.8 g、脂肪 4.3 g。</p><p>配方待核对：巴旦木（扁桃仁）：杏仁与扁桃仁来源不同，不能据“大杏仁”直接匹配。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-6DCFE3B414D3BA49F0</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "巴旦木（扁桃仁）",
+              "unit": "g",
+              "net": 10.0
+            }
+          ]
         }
       ]
     },
@@ -1031,7 +1212,34 @@
         {
           "source": "TJY-SZ489-2CEA2CAB88B32D1D5B",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.28 星期日 中餐（PDF第58页）</p><p>来源餐次：午餐</p><p>指南菜名：干锅虾。适用年龄：6岁。<br>每人每份原表用量：长毛对虾[大虾、白露虾] 50 g；玉米（鲜） 40 g；藕[莲藕] 30 g；黄瓜[胡瓜] 30 g；豆油 4 g。<br>指南营养标识：每份能量 145 kcal、蛋白质 11.5 g、碳水化合物 14.9 g、脂肪 4.9 g。</p><p>配方待核对：长毛对虾[大虾、白露虾]：没有长毛对虾，东方对虾是另一物种。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-2CEA2CAB88B32D1D5B</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-292\" rel=\"noopener noreferrer\">玉米(鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-516\" rel=\"noopener noreferrer\">藕[莲藕]</a>、<a href=\"/desk/item/TJY-REF-NLC-422\" rel=\"noopener noreferrer\">黄瓜[胡瓜](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "长毛对虾[大虾、白露虾]",
+              "unit": "g",
+              "net": 50.0
+            },
+            {
+              "food_id": "292",
+              "net": 40.0,
+              "gross": 86.957
+            },
+            {
+              "food_id": "516",
+              "net": 30.0,
+              "gross": 34.091
+            },
+            {
+              "food_id": "422",
+              "net": 30.0,
+              "gross": 32.609
+            },
+            {
+              "food_id": "1497",
+              "net": 4.0,
+              "gross": 4.0
+            }
+          ]
         }
       ]
     },
@@ -1183,7 +1391,39 @@
         {
           "source": "TJY-SZ489-721016E3B1F3113000",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.17 星期三 午餐（PDF第44页）</p><p>来源餐次：午餐</p><p>指南菜名：木耳菜烩豆腐。适用年龄：4～5岁。<br>每人每份原表用量：豆腐（均值） 60 g；落葵[木耳菜，软浆菜] 50 g；胡萝卜 15 g；木耳（干）[黑木耳，云耳] 2 g；亚麻籽油 2 g；豆油 4 g。<br>指南营养标识：每份能量 126 kcal、蛋白质 5.2 g、碳水化合物 5.2 g、脂肪 9.4 g。<br>用库内代表条目核算：胡萝卜 → 胡萝卜(红)[金笋，丁香萝卜]（指南通称胡萝卜，采用库内普通红胡萝卜，保留原文。）。</p><p>配方待核对：落葵[木耳菜，软浆菜]：缺少落葵或木耳菜。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-721016E3B1F3113000</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-333\" rel=\"noopener noreferrer\">豆腐(均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-380\" rel=\"noopener noreferrer\">胡萝卜(红)[金笋，丁香萝卜]</a>、<a href=\"/desk/item/TJY-REF-NLC-579\" rel=\"noopener noreferrer\">木耳(干)[黑木耳，云耳]</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "333",
+              "net": 60.0,
+              "gross": 60.0
+            },
+            {
+              "reference_name": "落葵[木耳菜，软浆菜]",
+              "unit": "g",
+              "net": 50.0
+            },
+            {
+              "food_id": "380",
+              "net": 15.0,
+              "gross": 15.625
+            },
+            {
+              "food_id": "579",
+              "net": 2.0,
+              "gross": 2.0
+            },
+            {
+              "food_id": "1499",
+              "net": 2.0,
+              "gross": 2.0
+            },
+            {
+              "food_id": "1497",
+              "net": 4.0,
+              "gross": 4.0
+            }
+          ]
         }
       ]
     },
@@ -1199,12 +1439,46 @@
         {
           "source": "TJY-SZ489-B6151D11576BF9D00B",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.13 星期六 晚餐（PDF第39页）</p><p>来源餐次：晚餐</p><p>指南菜名：杂粮饭。适用年龄：2～3岁。<br>每人每份原表用量：稻米[大米]（均值） 30 g；燕麦 5 g；红小豆[红豆，小豆，赤小豆] 5 g。<br>指南营养标识：每份能量 137 kcal、蛋白质 3.9 g、碳水化合物 29.6 g、脂肪 0.3 g。</p><p>配方待核对：燕麦：只有燕麦片和莜麦面，均不是该表所指的燕麦原粮。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-B6151D11576BF9D00B</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-351\" rel=\"noopener noreferrer\">赤小豆[小豆，红小豆](干)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 30.0,
+              "gross": 30.0
+            },
+            {
+              "reference_name": "燕麦",
+              "unit": "g",
+              "net": 5.0
+            },
+            {
+              "food_id": "351",
+              "net": 5.0,
+              "gross": 5.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-C25B4726F7D3EA6E38",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.19 星期五 晚餐（PDF第47页）</p><p>来源餐次：晚餐</p><p>指南菜名：杂粮饭。适用年龄：4～5岁。<br>每人每份原表用量：稻米[大米]（均值） 30 g；燕麦 10 g；红小豆[红豆，小豆，赤小豆] 10 g。<br>指南营养标识：每份能量 170 kcal、蛋白质 5.4 g、碳水化合物 36.2 g、脂肪 0.4 g。</p><p>配方待核对：燕麦：只有燕麦片和莜麦面，均不是该表所指的燕麦原粮。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-C25B4726F7D3EA6E38</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-351\" rel=\"noopener noreferrer\">赤小豆[小豆，红小豆](干)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 30.0,
+              "gross": 30.0
+            },
+            {
+              "reference_name": "燕麦",
+              "unit": "g",
+              "net": 10.0
+            },
+            {
+              "food_id": "351",
+              "net": 10.0,
+              "gross": 10.0
+            }
+          ]
         }
       ]
     },
@@ -1471,7 +1745,14 @@
         {
           "source": "TJY-SZ489-A686AAA1C4D276CECA",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.27 星期六 早点（PDF第57页）</p><p>来源餐次：早点</p><p>指南菜名：水果。适用年龄：6岁。<br>每人每份原表用量：树莓 50 g。<br>指南营养标识：每份能量 26 kcal、蛋白质 0.6 g、碳水化合物 6 g、脂肪 0.3 g。</p><p>配方待核对：树莓：没有树莓，现有杨梅别名树梅指不同水果。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-A686AAA1C4D276CECA</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "树莓",
+              "unit": "g",
+              "net": 50.0
+            }
+          ]
         }
       ]
     },
@@ -1715,7 +1996,39 @@
         {
           "source": "TJY-SZ489-83CACB68523FE9CBF3",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.26 星期五 早餐（PDF第56页）</p><p>来源餐次：早餐</p><p>指南菜名：清汤荞麦面。适用年龄：6岁。<br>每人每份原表用量：荞麦面 50 g；番茄[西红柿] 60 g；鳕鱼丸（冷冻） 50 g；鸡蛋（均值） 40 g；小白菜 50 g；橄榄油 3 g。<br>指南营养标识：每份能量 318 kcal、蛋白质 16.4 g、碳水化合物 44.6 g、脂肪 9.3 g。</p><p>配方待核对：荞麦面：荞麦、苦荞麦粉、莜麦面都无法准确表示指南所指荞麦面。；鳕鱼丸（冷冻）：鱼丸没有鳕鱼及冷冻规格。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-83CACB68523FE9CBF3</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-405\" rel=\"noopener noreferrer\">番茄[西红柿]</a>、<a href=\"/desk/item/TJY-REF-NLC-978\" rel=\"noopener noreferrer\">蛋（鸡蛋，均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-452\" rel=\"noopener noreferrer\">小白菜</a>、<a href=\"/desk/item/TJY-REF-NLC-1510\" rel=\"noopener noreferrer\">油（橄榄油)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "荞麦面",
+              "unit": "g",
+              "net": 50.0
+            },
+            {
+              "food_id": "405",
+              "net": 60.0,
+              "gross": 61.856
+            },
+            {
+              "reference_name": "鳕鱼丸（冷冻）",
+              "unit": "g",
+              "net": 50.0
+            },
+            {
+              "food_id": "978",
+              "net": 40.0,
+              "gross": 45.455
+            },
+            {
+              "food_id": "452",
+              "net": 50.0,
+              "gross": 61.729
+            },
+            {
+              "food_id": "1510",
+              "net": 3.0,
+              "gross": 3.0
+            }
+          ]
         }
       ]
     },
@@ -1943,7 +2256,29 @@
         {
           "source": "TJY-SZ489-8D82C7D501DE580AAC",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.10 星期三 晚餐（PDF第36页）</p><p>来源餐次：晚餐</p><p>指南菜名：清蒸巴沙鱼。适用年龄：2～3岁。<br>每人每份原表用量：巴沙鱼 30 g；金针菇[智力菇] 15 g；油菜心 30 g；亚麻籽油 2 g。<br>指南营养标识：每份能量 52 kcal、蛋白质 5.5 g、碳水化合物 1.6 g、脂肪 2.7 g。</p><p>配方待核对：巴沙鱼：没有巴沙鱼，不能用鲶鱼或舌鳎代替。；油菜心：原文油菜心，无法判定与现有白菜薹、油菜薹或油菜的确切对应。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-8D82C7D501DE580AAC</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-575\" rel=\"noopener noreferrer\">金针菇[智力菇](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "巴沙鱼",
+              "unit": "g",
+              "net": 30.0
+            },
+            {
+              "food_id": "575",
+              "net": 15.0,
+              "gross": 15.0
+            },
+            {
+              "reference_name": "油菜心",
+              "unit": "g",
+              "net": 30.0
+            },
+            {
+              "food_id": "1499",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         }
       ]
     },
@@ -1959,7 +2294,19 @@
         {
           "source": "TJY-SZ489-69CB57A6B4AD2E4374",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.23 星期二 晚餐（PDF第53页）</p><p>来源餐次：晚餐</p><p>指南菜名：清蒸鲈鱼。适用年龄：6岁。<br>每人每份原表用量：海鲈鱼（鲜） 50 g；亚麻籽油 2 g。<br>指南营养标识：每份能量 74 kcal、蛋白质 9.8 g、碳水化合物 0.2 g、脂肪 3.8 g。</p><p>配方待核对：海鲈鱼（鲜）：现有鲈鱼仅标鲈花，未明确所指品种为海鲈。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-69CB57A6B4AD2E4374</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "海鲈鱼（鲜）",
+              "unit": "g",
+              "net": 50.0
+            },
+            {
+              "food_id": "1499",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         }
       ]
     },
@@ -2036,17 +2383,53 @@
         {
           "source": "TJY-SZ489-CD104B03E1B7642869",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.10 星期三 午餐（PDF第36页）</p><p>来源餐次：午餐</p><p>指南菜名：燕麦米饭。适用年龄：2～3岁。<br>每人每份原表用量：稻米[大米]（均值） 35 g；燕麦 5 g。<br>指南营养标识：每份能量 138 kcal、蛋白质 3.3 g、碳水化合物 30.5 g、脂肪 0.3 g。</p><p>配方待核对：燕麦：只有燕麦片和莜麦面，均不是该表所指的燕麦原粮。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-CD104B03E1B7642869</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 35.0,
+              "gross": 35.0
+            },
+            {
+              "reference_name": "燕麦",
+              "unit": "g",
+              "net": 5.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-6558330CAFE035C17D",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.15 星期一 午餐（PDF第41页）</p><p>来源餐次：午餐</p><p>指南菜名：燕麦米饭。适用年龄：4～5岁。<br>每人每份原表用量：稻米[大米]（均值） 30 g；燕麦 10 g。<br>指南营养标识：每份能量 138 kcal、蛋白质 3.4 g、碳水化合物 30.4 g、脂肪 0.3 g。</p><p>配方待核对：燕麦：只有燕麦片和莜麦面，均不是该表所指的燕麦原粮。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-6558330CAFE035C17D</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 30.0,
+              "gross": 30.0
+            },
+            {
+              "reference_name": "燕麦",
+              "unit": "g",
+              "net": 10.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-0443082DB881EDDC17",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.22 星期一 中餐（PDF第51页）</p><p>来源餐次：午餐</p><p>指南菜名：燕麦米饭。适用年龄：6岁。<br>每人每份原表用量：稻米（代表值） 50 g；燕麦 25 g。<br>指南营养标识：每份能量 257 kcal、蛋白质 6.5 g、碳水化合物 58 g、脂肪 0.5 g。<br>用库内代表条目核算：稻米（代表值） → 稻米(均值)（指南原文代表值，现有稻米均值作为同种食材参考。）。</p><p>配方待核对：燕麦：只有燕麦片和莜麦面，均不是该表所指的燕麦原粮。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-0443082DB881EDDC17</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 50.0,
+              "gross": 50.0
+            },
+            {
+              "reference_name": "燕麦",
+              "unit": "g",
+              "net": 25.0
+            }
+          ]
         }
       ]
     },
@@ -2064,7 +2447,14 @@
         {
           "source": "TJY-SZ489-91F9520049E1DC1F95",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.15 星期一 早点（PDF第41页）、表 C.15 星期一 晚点（PDF第42页）、表 C.16 星期二 早点（PDF第42页）、表 C.16 星期二 午点（PDF第43页）、表 C.16 星期二 晚点（PDF第43页）、表 C.17 星期三 早点（PDF第44页）、表 C.17 星期三 午点（PDF第44页）、表 C.17 星期三 晚点（PDF第44页）、表 C.18 星期四 早餐（PDF第45页）、表 C.18 星期四 午点（PDF第45页）、表 C.18 星期四 晚点（PDF第46页）、表 C.19 星期五 早餐（PDF第46页）、表 C.19 星期五 晚点（PDF第47页）、表 C.20 星期六 早点（PDF第47页）、表 C.20 星期六 晚点（PDF第48页）、表 C.21 星期日 早点（PDF第49页）、表 C.21 星期日 午点（PDF第49页）</p><p>来源餐次：早点、晚点、午点、早餐</p><p>指南菜名：奶及奶制品。适用年龄：4～5岁。<br>每人每份原表用量：牛乳（均值）[牛奶] 150 mL。<br>指南营养标识：每份能量 81 kcal、蛋白质 4.5 g、碳水化合物 5 g、脂肪 4.8 g。</p><p>配方待核对：牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-91F9520049E1DC1F95</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 150.0
+            }
+          ]
         }
       ]
     },
@@ -2080,7 +2470,19 @@
         {
           "source": "TJY-SZ489-5964D2233CD3FC75CA",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.24 星期三 早餐（PDF第53页）</p><p>来源餐次：早餐</p><p>指南菜名：牛奶燕麦粥。适用年龄：6岁。<br>每人每份原表用量：纯牛奶（代表值，低脂） 150 mL；燕麦片 25 g。<br>指南营养标识：每份能量 155 kcal、蛋白质 7.8 g、碳水化合物 26.6 g、脂肪 2.3 g。<br>用库内代表条目核算：燕麦片 → 燕麦片（库内存在两条普通燕麦片记录；选用无品牌无添加的在库编号1274，营养按此档案计算。）。</p><p>配方待核对：纯牛奶（代表值，低脂）：无明确低脂纯牛奶代表档案；品牌部分脱脂奶不能视为同一代表值。；纯牛奶（代表值，低脂）：指南单位为 mL，此食材没有经维护的体积与重量换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-5964D2233CD3FC75CA</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-1274\" rel=\"noopener noreferrer\">燕麦片</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "纯牛奶（代表值，低脂）",
+              "unit": "mL",
+              "net": 150.0
+            },
+            {
+              "food_id": "1274",
+              "net": 25.0,
+              "gross": 25.0
+            }
+          ]
         }
       ]
     },
@@ -2096,12 +2498,36 @@
         {
           "source": "TJY-SZ489-BFD2299ED8211E4B9A",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.10 星期三 午点（PDF第36页）</p><p>来源餐次：午点</p><p>指南菜名：牛奶饼干。适用年龄：2～3岁。<br>每人每份原表用量：牛乳（均值）[牛奶] 50 mL；小麦面粉（标准粉） 20 g。<br>指南营养标识：每份能量 99 kcal、蛋白质 4.6 g、碳水化合物 15.4 g、脂肪 2.1 g。</p><p>配方待核对：牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-BFD2299ED8211E4B9A</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-259\" rel=\"noopener noreferrer\">小麦粉(标准粉)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 50.0
+            },
+            {
+              "food_id": "259",
+              "net": 20.0,
+              "gross": 20.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-66C44CCD84166C1079",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.15 星期一 午点（PDF第41页）</p><p>来源餐次：午点</p><p>指南菜名：牛奶饼干。适用年龄：4～5岁。<br>每人每份原表用量：牛乳（均值）[牛奶] 50 mL；小麦面粉（标准粉） 30 g。<br>指南营养标识：每份能量 136 kcal、蛋白质 6.2 g、碳水化合物 22.6 g、脂肪 2.4 g。</p><p>配方待核对：牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-66C44CCD84166C1079</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-259\" rel=\"noopener noreferrer\">小麦粉(标准粉)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 50.0
+            },
+            {
+              "food_id": "259",
+              "net": 30.0,
+              "gross": 30.0
+            }
+          ]
         }
       ]
     },
@@ -2115,12 +2541,36 @@
         {
           "source": "TJY-SZ489-E0E4C3965D43F5DB86",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.8 星期一 晚点（PDF第34页）</p><p>来源餐次：晚点</p><p>指南菜名：牛奶鸡蛋羹。适用年龄：2～3岁。<br>每人每份原表用量：鸡蛋（均值） 30 g；牛乳（均值）[牛奶] 100 mL。<br>指南营养标识：每份能量 97 kcal、蛋白质 7 g、碳水化合物 4.1 g、脂肪 5.8 g。</p><p>配方待核对：牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-E0E4C3965D43F5DB86</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-978\" rel=\"noopener noreferrer\">蛋（鸡蛋，均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "978",
+              "net": 30.0,
+              "gross": 34.091
+            },
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 100.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-90B12349665127F8AE",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.21 星期日 晚点（PDF第50页）</p><p>来源餐次：晚点</p><p>指南菜名：牛奶鸡蛋羹。适用年龄：4～5岁。<br>每人每份原表用量：鸡蛋（均值） 30 g；牛乳（均值）[牛奶] 100 mL。<br>指南营养标识：每份能量 97 kcal、蛋白质 7 g、碳水化合物 4.1 g、脂肪 5.8 g。</p><p>配方待核对：牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-90B12349665127F8AE</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-978\" rel=\"noopener noreferrer\">蛋（鸡蛋，均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "978",
+              "net": 30.0,
+              "gross": 34.091
+            },
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 100.0
+            }
+          ]
         }
       ]
     },
@@ -2137,7 +2587,14 @@
         {
           "source": "TJY-SZ489-8F9961C14C416B2B3C",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.8 星期一 午点（PDF第34页）、表 C.11 星期四 午点（PDF第37页）、表 C.12 星期五 早点（PDF第38页）</p><p>来源餐次：午点、早点</p><p>指南菜名：奶及奶制品。适用年龄：2～3岁。<br>每人每份原表用量：牛乳（均值）[牛奶] 100 mL。<br>指南营养标识：每份能量 54 kcal、蛋白质 3 g、碳水化合物 3.3 g、脂肪 3.2 g。</p><p>配方待核对：牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-8F9961C14C416B2B3C</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 100.0
+            }
+          ]
         }
       ]
     },
@@ -2155,7 +2612,14 @@
         {
           "source": "TJY-SZ489-41345E8F1EA3DF8011",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.8 星期一 早点（PDF第34页）、表 C.9 星期二 午点（PDF第35页）、表 C.9 星期二 晚点（PDF第35页）、表 C.10 星期三 早点（PDF第36页）、表 C.10 星期三 晚点（PDF第36页）、表 C.11 星期四 早点（PDF第37页）、表 C.11 星期四 晚点（PDF第37页）、表 C.12 星期五 早餐（PDF第38页）、表 C.12 星期五 晚点（PDF第38页）、表 C.13 星期六 早餐（PDF第39页）、表 C.13 星期六 晚点（PDF第39页）、表 C.14 星期日 早点（PDF第40页）、表 C.14 星期日 晚点（PDF第40页）</p><p>来源餐次：早点、午点、晚点、早餐</p><p>指南菜名：奶及奶制品。适用年龄：2～3岁。<br>每人每份原表用量：牛乳（均值）[牛奶] 150 mL。<br>指南营养标识：每份能量 81 kcal、蛋白质 4.5 g、碳水化合物 5 g、脂肪 4.8 g。</p><p>配方待核对：牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-41345E8F1EA3DF8011</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 150.0
+            }
+          ]
         }
       ]
     },
@@ -2215,7 +2679,34 @@
         {
           "source": "TJY-SZ489-B271A0CF5D371F1B9A",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.28 星期日 早餐（PDF第58页）</p><p>来源餐次：早餐</p><p>指南菜名：牛肉炒河粉。适用年龄：6岁。<br>每人每份原表用量：牛肉（里脊）[牛柳] 20 g；河粉 100 g；芥蓝[甘蓝菜，盖蓝菜] 50 g；腰果 10 g；豆油 3 g。<br>指南营养标识：每份能量 267 kcal、蛋白质 11.3 g、碳水化合物 36 g、脂肪 9.3 g。</p><p>配方待核对：河粉：未找到湿河粉或沙河粉，干米粉与湿河粉的份量不等价。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-B271A0CF5D371F1B9A</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-827\" rel=\"noopener noreferrer\">牛肉(里脊)</a>、<a href=\"/desk/item/TJY-REF-NLC-468\" rel=\"noopener noreferrer\">芥蓝[甘蓝菜，盖蓝菜]</a>、<a href=\"/desk/item/TJY-REF-NLC-756\" rel=\"noopener noreferrer\">腰果</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "827",
+              "net": 20.0,
+              "gross": 20.0
+            },
+            {
+              "reference_name": "河粉",
+              "unit": "g",
+              "net": 100.0
+            },
+            {
+              "food_id": "468",
+              "net": 50.0,
+              "gross": 64.103
+            },
+            {
+              "food_id": "756",
+              "net": 10.0,
+              "gross": 10.0
+            },
+            {
+              "food_id": "1497",
+              "net": 3.0,
+              "gross": 3.0
+            }
+          ]
         }
       ]
     },
@@ -2407,12 +2898,86 @@
         {
           "source": "TJY-SZ489-8D3B1AAE949C2401FC",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.8 星期一 早餐（PDF第34页）</p><p>来源餐次：早餐</p><p>指南菜名：猪肉虾仁馄饨。适用年龄：2～3岁。<br>每人每份原表用量：小麦面粉（标准粉） 30 g；猪肉（里脊） 20 g；虾仁 10 g；小白菜[青菜] 30 g；香菇[香蕈，冬菇] 25 g；裙带菜（干）[海芥菜、海木耳] 1 g；亚麻籽油 2 g。<br>指南营养标识：每份能量 190 kcal、蛋白质 12 g、碳水化合物 25.4 g、脂肪 4.7 g。</p><p>配方待核对：虾仁：库内虾米属干制品，海虾、河虾均为整虾，未找到鲜虾仁。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-8D3B1AAE949C2401FC</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-259\" rel=\"noopener noreferrer\">小麦粉(标准粉)</a>、<a href=\"/desk/item/TJY-REF-NLC-784\" rel=\"noopener noreferrer\">猪肉(里脊)</a>、<a href=\"/desk/item/TJY-REF-NLC-452\" rel=\"noopener noreferrer\">小白菜</a>、<a href=\"/desk/item/TJY-REF-NLC-584\" rel=\"noopener noreferrer\">香菇[香蕈，冬菇](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-612\" rel=\"noopener noreferrer\">裙带菜(干)[海芥菜、海木耳]</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "259",
+              "net": 30.0,
+              "gross": 30.0
+            },
+            {
+              "food_id": "784",
+              "net": 20.0,
+              "gross": 20.0
+            },
+            {
+              "reference_name": "虾仁",
+              "unit": "g",
+              "net": 10.0
+            },
+            {
+              "food_id": "452",
+              "net": 30.0,
+              "gross": 37.038
+            },
+            {
+              "food_id": "584",
+              "net": 25.0,
+              "gross": 25.0
+            },
+            {
+              "food_id": "612",
+              "net": 1.0,
+              "gross": 1.0
+            },
+            {
+              "food_id": "1499",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-21133FF5D718CE8E00",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.21 星期日 早餐（PDF第49页）</p><p>来源餐次：早餐</p><p>指南菜名：猪肉虾仁馄饨。适用年龄：4～5岁。<br>每人每份原表用量：小麦面粉（标准粉） 35 g；猪肉（里脊） 20 g；虾仁 10 g；油菜 50 g；香菇[香蕈，冬菇] 15 g；裙带菜（干）[海芥菜、海木耳] 1 g；亚麻籽油 3 g。<br>指南营养标识：每份能量 217 kcal、蛋白质 12.8 g、碳水化合物 28.6 g、脂肪 5.9 g。</p><p>配方待核对：虾仁：库内虾米属干制品，海虾、河虾均为整虾，未找到鲜虾仁。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-21133FF5D718CE8E00</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-259\" rel=\"noopener noreferrer\">小麦粉(标准粉)</a>、<a href=\"/desk/item/TJY-REF-NLC-784\" rel=\"noopener noreferrer\">猪肉(里脊)</a>、<a href=\"/desk/item/TJY-REF-NLC-457\" rel=\"noopener noreferrer\">油菜</a>、<a href=\"/desk/item/TJY-REF-NLC-584\" rel=\"noopener noreferrer\">香菇[香蕈，冬菇](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-612\" rel=\"noopener noreferrer\">裙带菜(干)[海芥菜、海木耳]</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "259",
+              "net": 35.0,
+              "gross": 35.0
+            },
+            {
+              "food_id": "784",
+              "net": 20.0,
+              "gross": 20.0
+            },
+            {
+              "reference_name": "虾仁",
+              "unit": "g",
+              "net": 10.0
+            },
+            {
+              "food_id": "457",
+              "net": 50.0,
+              "gross": 57.472
+            },
+            {
+              "food_id": "584",
+              "net": 15.0,
+              "gross": 15.0
+            },
+            {
+              "food_id": "612",
+              "net": 1.0,
+              "gross": 1.0
+            },
+            {
+              "food_id": "1499",
+              "net": 3.0,
+              "gross": 3.0
+            }
+          ]
         }
       ]
     },
@@ -2608,12 +3173,81 @@
         {
           "source": "TJY-SZ489-1FEB7FCC34B4E3CA12",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.12 星期五 午餐（PDF第38页）</p><p>来源餐次：午餐</p><p>指南菜名：番茄鱼丁。适用年龄：2～3岁。<br>每人每份原表用量：巴沙鱼 30 g；黄瓜[胡瓜] 20 g；番茄[西红柿] 40 g；黄豆[大豆] 10 g；豆油 3 g；亚麻籽油 2 g。<br>指南营养标识：每份能量 117 kcal、蛋白质 8.8 g、碳水化合物 4.3 g、脂肪 7.2 g。</p><p>配方待核对：巴沙鱼：没有巴沙鱼，不能用鲶鱼或舌鳎代替。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-1FEB7FCC34B4E3CA12</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-422\" rel=\"noopener noreferrer\">黄瓜[胡瓜](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-405\" rel=\"noopener noreferrer\">番茄[西红柿]</a>、<a href=\"/desk/item/TJY-REF-NLC-326\" rel=\"noopener noreferrer\">黄豆[大豆]</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "巴沙鱼",
+              "unit": "g",
+              "net": 30.0
+            },
+            {
+              "food_id": "422",
+              "net": 20.0,
+              "gross": 21.74
+            },
+            {
+              "food_id": "405",
+              "net": 40.0,
+              "gross": 41.238
+            },
+            {
+              "food_id": "326",
+              "net": 10.0,
+              "gross": 10.0
+            },
+            {
+              "food_id": "1497",
+              "net": 3.0,
+              "gross": 3.0
+            },
+            {
+              "food_id": "1499",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-0286CFBBEFBCA3F487",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.18 星期四 午餐（PDF第45页）</p><p>来源餐次：午餐</p><p>指南菜名：番茄鱼丁。适用年龄：4～5岁。<br>每人每份原表用量：巴沙鱼 30 g；黄瓜[胡瓜] 20 g；番茄[西红柿] 60 g；黄豆[大豆] 10 g；豆油 4 g；亚麻籽油 2 g；猪肉（里脊） 25 g。<br>指南营养标识：每份能量 129 kcal、蛋白质 8.9 g、碳水化合物 4.7 g、脂肪 8.2 g。</p><p>配方待核对：巴沙鱼：没有巴沙鱼，不能用鲶鱼或舌鳎代替。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-0286CFBBEFBCA3F487</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-422\" rel=\"noopener noreferrer\">黄瓜[胡瓜](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-405\" rel=\"noopener noreferrer\">番茄[西红柿]</a>、<a href=\"/desk/item/TJY-REF-NLC-326\" rel=\"noopener noreferrer\">黄豆[大豆]</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a>、<a href=\"/desk/item/TJY-REF-NLC-784\" rel=\"noopener noreferrer\">猪肉(里脊)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "巴沙鱼",
+              "unit": "g",
+              "net": 30.0
+            },
+            {
+              "food_id": "422",
+              "net": 20.0,
+              "gross": 21.74
+            },
+            {
+              "food_id": "405",
+              "net": 60.0,
+              "gross": 61.856
+            },
+            {
+              "food_id": "326",
+              "net": 10.0,
+              "gross": 10.0
+            },
+            {
+              "food_id": "1497",
+              "net": 4.0,
+              "gross": 4.0
+            },
+            {
+              "food_id": "1499",
+              "net": 2.0,
+              "gross": 2.0
+            },
+            {
+              "food_id": "784",
+              "net": 25.0,
+              "gross": 25.0
+            }
+          ]
         }
       ]
     },
@@ -2862,7 +3496,19 @@
         {
           "source": "TJY-SZ489-9E9D02F958D70E4867",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.9 星期二 晚餐（PDF第35页）</p><p>来源餐次：晚餐</p><p>指南菜名：米饭。适用年龄：2～3岁。<br>每人每份原表用量：稻米[大米]（均值） 40 g；藜麦 5 g。<br>指南营养标识：每份能量 156 kcal、蛋白质 4 g、碳水化合物 33.5 g、脂肪 0.7 g。</p><p>配方待核对：藜麦：缺少藜麦。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-9E9D02F958D70E4867</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 40.0,
+              "gross": 40.0
+            },
+            {
+              "reference_name": "藜麦",
+              "unit": "g",
+              "net": 5.0
+            }
+          ]
         }
       ]
     },
@@ -2878,7 +3524,19 @@
         {
           "source": "TJY-SZ489-D2C6DBCA43E9B20787",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.27 星期六 晚餐（PDF第57页）</p><p>来源餐次：晚餐</p><p>指南菜名：糙米米饭。适用年龄：6岁。<br>每人每份原表用量：稻米[大米]（均值） 40 g；糙米 20 g。<br>指南营养标识：每份能量 208 kcal、蛋白质 4.7 g、碳水化合物 45.9 g、脂肪 0.9 g。</p><p>配方待核对：糙米：没有糙米，白米或稻米均值不能作为糙米。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-D2C6DBCA43E9B20787</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 40.0,
+              "gross": 40.0
+            },
+            {
+              "reference_name": "糙米",
+              "unit": "g",
+              "net": 20.0
+            }
+          ]
         }
       ]
     },
@@ -2966,7 +3624,19 @@
         {
           "source": "TJY-SZ489-FBD2C887099542B048",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.27 星期六 中餐（PDF第57页）</p><p>来源餐次：午餐</p><p>指南菜名：紫薯米饭。适用年龄：6岁。<br>每人每份原表用量：稻米[大米]（均值） 50 g；紫薯 40 g。<br>指南营养标识：每份能量 222 kcal、蛋白质 4.4 g、碳水化合物 51.3 g、脂肪 0.6 g。</p><p>配方待核对：紫薯：没有紫薯，红心或白心甘薯不能作为紫薯。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-FBD2C887099542B048</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 50.0,
+              "gross": 50.0
+            },
+            {
+              "reference_name": "紫薯",
+              "unit": "g",
+              "net": 40.0
+            }
+          ]
         }
       ]
     },
@@ -2982,7 +3652,19 @@
         {
           "source": "TJY-SZ489-11807BE5A5E1B23418",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.10 星期三 晚餐（PDF第36页）</p><p>来源餐次：晚餐</p><p>指南菜名：紫薯米饭。适用年龄：2～3岁。<br>每人每份原表用量：稻米[大米]（均值） 35 g；紫薯 15 g。<br>指南营养标识：每份能量 141 kcal、蛋白质 3 g、碳水化合物 31.5 g、脂肪 0.3 g。</p><p>配方待核对：紫薯：没有紫薯，红心或白心甘薯不能作为紫薯。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-11807BE5A5E1B23418</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 35.0,
+              "gross": 35.0
+            },
+            {
+              "reference_name": "紫薯",
+              "unit": "g",
+              "net": 15.0
+            }
+          ]
         }
       ]
     },
@@ -2998,7 +3680,19 @@
         {
           "source": "TJY-SZ489-CC47F794B01D07F514",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.13 星期六 午餐（PDF第39页）</p><p>来源餐次：午餐</p><p>指南菜名：紫薯米饭。适用年龄：2～3岁。<br>每人每份原表用量：稻米[大米]（均值） 35 g；紫薯 30 g。<br>指南营养标识：每份能量 161 kcal、蛋白质 3.2 g、碳水化合物 36.2 g、脂肪 0.4 g。</p><p>配方待核对：紫薯：没有紫薯，红心或白心甘薯不能作为紫薯。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-CC47F794B01D07F514</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 35.0,
+              "gross": 35.0
+            },
+            {
+              "reference_name": "紫薯",
+              "unit": "g",
+              "net": 30.0
+            }
+          ]
         }
       ]
     },
@@ -3014,7 +3708,19 @@
         {
           "source": "TJY-SZ489-3FBBA449C3D97C0B1C",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.15 星期一 晚餐（PDF第41页）</p><p>来源餐次：晚餐</p><p>指南菜名：紫薯米饭。适用年龄：4～5岁。<br>每人每份原表用量：稻米[大米]（均值） 20 g；紫薯 15 g。<br>指南营养标识：每份能量 102 kcal、蛋白质 2 g、碳水化合物 23.2 g、脂肪 0.2 g。</p><p>配方待核对：紫薯：没有紫薯，红心或白心甘薯不能作为紫薯。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-3FBBA449C3D97C0B1C</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 20.0,
+              "gross": 20.0
+            },
+            {
+              "reference_name": "紫薯",
+              "unit": "g",
+              "net": 15.0
+            }
+          ]
         }
       ]
     },
@@ -3030,7 +3736,19 @@
         {
           "source": "TJY-SZ489-68516133B33C4A7D63",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.19 星期五 午餐（PDF第46页）</p><p>来源餐次：午餐</p><p>指南菜名：紫薯米饭。适用年龄：4～5岁。<br>每人每份原表用量：稻米[大米]（均值） 40 g；紫薯 30 g。<br>指南营养标识：每份能量 178 kcal、蛋白质 3.6 g、碳水化合物 39.9 g、脂肪 0.5 g。</p><p>配方待核对：紫薯：没有紫薯，红心或白心甘薯不能作为紫薯。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-68516133B33C4A7D63</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 40.0,
+              "gross": 40.0
+            },
+            {
+              "reference_name": "紫薯",
+              "unit": "g",
+              "net": 30.0
+            }
+          ]
         }
       ]
     },
@@ -3046,7 +3764,34 @@
         {
           "source": "TJY-SZ489-16C2D76CF714721591",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.23 星期二 中餐（PDF第52页）</p><p>来源餐次：午餐</p><p>指南菜名：红洋葱爆牛柳。适用年龄：6岁。<br>每人每份原表用量：牛肉（里脊）[牛柳] 35 g；洋葱（鲜）[葱头] 50 g；甜椒[青椒，灯笼椒，柿子椒] 25 g；甜椒[红椒，灯笼椒，柿子椒] 20 g；山茶油 5 g。<br>指南营养标识：每份能量 109 kcal、蛋白质 8.6 g、碳水化合物 6.8 g、脂肪 5.5 g。</p><p>配方待核对：甜椒[青椒，灯笼椒，柿子椒]：甜椒档案未标青色，不能把另一编号直接指定为青椒。；甜椒[红椒，灯笼椒，柿子椒]：甜椒档案未标红色，不能仅凭重复的甜椒名把编号指定为红椒。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-16C2D76CF714721591</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-827\" rel=\"noopener noreferrer\">牛肉(里脊)</a>、<a href=\"/desk/item/TJY-REF-NLC-444\" rel=\"noopener noreferrer\">洋葱[葱头](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-1514\" rel=\"noopener noreferrer\">油茶籽油</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "827",
+              "net": 35.0,
+              "gross": 35.0
+            },
+            {
+              "food_id": "444",
+              "net": 50.0,
+              "gross": 55.556
+            },
+            {
+              "reference_name": "甜椒[青椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 25.0
+            },
+            {
+              "reference_name": "甜椒[红椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 20.0
+            },
+            {
+              "food_id": "1514",
+              "net": 5.0,
+              "gross": 5.0
+            }
+          ]
         }
       ]
     },
@@ -3062,7 +3807,19 @@
         {
           "source": "TJY-SZ489-BE9A745B76444797A8",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.25 星期四 中餐（PDF第55页）</p><p>来源餐次：午餐</p><p>指南菜名：红米米饭。适用年龄：6岁。<br>每人每份原表用量：稻米[大米]（均值） 50 g；红米 25 g。<br>指南营养标识：每份能量 262 kcal、蛋白质 5.8 g、碳水化合物 58.7 g、脂肪 0.9 g。</p><p>配方待核对：红米：没有红米，紫红糯米是糯米品种。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-BE9A745B76444797A8</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 50.0,
+              "gross": 50.0
+            },
+            {
+              "reference_name": "红米",
+              "unit": "g",
+              "net": 25.0
+            }
+          ]
         }
       ]
     },
@@ -3241,7 +3998,29 @@
         {
           "source": "TJY-SZ489-2B2D78F53E771A7326",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.23 星期二 中餐（PDF第52页）</p><p>来源餐次：午餐</p><p>指南菜名：绿豆芽炒香干。适用年龄：6岁。<br>每人每份原表用量：豆腐干（香干） 35 g；绿豆芽 50 g；韭菜 50 g；山茶油 2 g。<br>指南营养标识：每份能量 91 kcal、蛋白质 7.5 g、碳水化合物 5.4 g、脂肪 5 g。</p><p>配方待核对：豆腐干（香干）：现有豆腐干均值无法确认香干的加工规格。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-2B2D78F53E771A7326</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-400\" rel=\"noopener noreferrer\">绿豆芽</a>、<a href=\"/desk/item/TJY-REF-NLC-445\" rel=\"noopener noreferrer\">韭菜</a>、<a href=\"/desk/item/TJY-REF-NLC-1514\" rel=\"noopener noreferrer\">油茶籽油</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "豆腐干（香干）",
+              "unit": "g",
+              "net": 35.0
+            },
+            {
+              "food_id": "400",
+              "net": 50.0,
+              "gross": 50.0
+            },
+            {
+              "food_id": "445",
+              "net": 50.0,
+              "gross": 55.556
+            },
+            {
+              "food_id": "1514",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         }
       ]
     },
@@ -3340,7 +4119,29 @@
         {
           "source": "TJY-SZ489-83E5F9BD8FC9A31543",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.25 星期四 晚餐（PDF第55页）</p><p>来源餐次：晚餐</p><p>指南菜名：胡萝卜溜肝尖。适用年龄：6岁。<br>每人每份原表用量：猪肝 40 g；胡萝卜 50 g；甜椒[青椒，灯笼椒，柿子椒] 15 g；花生油 4 g。<br>指南营养标识：每份能量 105 kcal、蛋白质 8.4 g、碳水化合物 5.3 g、脂肪 6 g。<br>用库内代表条目核算：胡萝卜 → 胡萝卜(红)[金笋，丁香萝卜]（指南通称胡萝卜，采用库内普通红胡萝卜，保留原文。）。</p><p>配方待核对：甜椒[青椒，灯笼椒，柿子椒]：甜椒档案未标青色，不能把另一编号直接指定为青椒。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-83E5F9BD8FC9A31543</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-797\" rel=\"noopener noreferrer\">猪肝</a>、<a href=\"/desk/item/TJY-REF-NLC-380\" rel=\"noopener noreferrer\">胡萝卜(红)[金笋，丁香萝卜]</a>、<a href=\"/desk/item/TJY-REF-NLC-1500\" rel=\"noopener noreferrer\">花生油</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "797",
+              "net": 40.0,
+              "gross": 40.405
+            },
+            {
+              "food_id": "380",
+              "net": 50.0,
+              "gross": 52.084
+            },
+            {
+              "reference_name": "甜椒[青椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 15.0
+            },
+            {
+              "food_id": "1500",
+              "net": 4.0,
+              "gross": 4.0
+            }
+          ]
         }
       ]
     },
@@ -3390,7 +4191,14 @@
         {
           "source": "TJY-SZ489-79A4721B43922753E1",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.23 星期二 午点（PDF第53页）</p><p>来源餐次：午点</p><p>指南菜名：原味坚果。适用年龄：6岁。<br>每人每份原表用量：腰果（熟） 10 g。<br>指南营养标识：原表10克熟腰果能量记录与全天合计不一致，原表数值待核，不作为本菜品核算值。</p><p>配方待核对：腰果（熟）：现有腰果档案未标熟制。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-79A4721B43922753E1</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "腰果（熟）",
+              "unit": "g",
+              "net": 10.0
+            }
+          ]
         }
       ]
     },
@@ -3406,12 +4214,36 @@
         {
           "source": "TJY-SZ489-FD4D1DDABD19CF011E",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.14 星期日 午点（PDF第40页）</p><p>来源餐次：午点</p><p>指南菜名：芋仔牛奶。适用年龄：2～3岁。<br>每人每份原表用量：芋头（煮） 80 g；牛乳（均值）[牛奶] 100 mL。<br>指南营养标识：每份能量 102 kcal、蛋白质 5.3 g、碳水化合物 12.8 g、脂肪 3.3 g。</p><p>配方待核对：芋头（煮）：芋头与煮芋头含水率不同，无熟重换算。；牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-FD4D1DDABD19CF011E</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "芋头（煮）",
+              "unit": "g",
+              "net": 80.0
+            },
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 100.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-C87DCEC882857F5A37",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.20 星期六 午点（PDF第48页）</p><p>来源餐次：午点</p><p>指南菜名：芋仔牛奶。适用年龄：4～5岁。<br>每人每份原表用量：芋头（煮） 60 g；牛乳（均值）[牛奶] 150 mL。<br>指南营养标识：每份能量 117 kcal、蛋白质 6.2 g、碳水化合物 12.1 g、脂肪 4.9 g。</p><p>配方待核对：芋头（煮）：芋头与煮芋头含水率不同，无熟重换算。；牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-C87DCEC882857F5A37</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "芋头（煮）",
+              "unit": "g",
+              "net": 60.0
+            },
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 150.0
+            }
+          ]
         }
       ]
     },
@@ -3634,12 +4466,51 @@
         {
           "source": "TJY-SZ489-2FABBC9A70F4706675",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.11 星期四 晚餐（PDF第37页）</p><p>来源餐次：晚餐</p><p>指南菜名：芦笋虾仁。适用年龄：2～3岁。<br>每人每份原表用量：芦笋[石刁柏，龙须菜] 50 g；虾仁（红） 25 g；豆油 2 g。<br>指南营养标识：每份能量 40 kcal、蛋白质 3.9 g、碳水化合物 1.1 g、脂肪 2.3 g。</p><p>配方待核对：虾仁（红）：没有红虾仁可匹配，不能用虾米或整虾代替。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-2FABBC9A70F4706675</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-510\" rel=\"noopener noreferrer\">芦笋[石刁柏，龙须菜]</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "510",
+              "net": 50.0,
+              "gross": 55.556
+            },
+            {
+              "reference_name": "虾仁（红）",
+              "unit": "g",
+              "net": 25.0
+            },
+            {
+              "food_id": "1497",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-0A9640E2BF63019E66",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.17 星期三 晚餐（PDF第44页）</p><p>来源餐次：晚餐</p><p>指南菜名：芦笋虾仁。适用年龄：4～5岁。<br>每人每份原表用量：芦笋[石刁柏，龙须菜] 50 g；虾仁（红） 15 g；香菇[香蕈，冬菇] 10 g；豆油 3 g。<br>指南营养标识：每份能量 56.2 kcal、蛋白质 4.2 g、碳水化合物 2.9 g、脂肪 3.3 g。</p><p>配方待核对：虾仁（红）：没有红虾仁可匹配，不能用虾米或整虾代替。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-0A9640E2BF63019E66</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-510\" rel=\"noopener noreferrer\">芦笋[石刁柏，龙须菜]</a>、<a href=\"/desk/item/TJY-REF-NLC-584\" rel=\"noopener noreferrer\">香菇[香蕈，冬菇](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "510",
+              "net": 50.0,
+              "gross": 55.556
+            },
+            {
+              "reference_name": "虾仁（红）",
+              "unit": "g",
+              "net": 15.0
+            },
+            {
+              "food_id": "584",
+              "net": 10.0,
+              "gross": 10.0
+            },
+            {
+              "food_id": "1497",
+              "net": 3.0,
+              "gross": 3.0
+            }
+          ]
         }
       ]
     },
@@ -3987,7 +4858,14 @@
         {
           "source": "TJY-SZ489-9D6C88F723FB02CBAA",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.13 星期六 午点（PDF第39页）</p><p>来源餐次：午点</p><p>指南菜名：水果。适用年龄：2～3岁。<br>每人每份原表用量：草莓[洋莓，凤阳草莓] 150 mL。<br>指南营养标识：每份能量 48 kcal、蛋白质 1.5 g、碳水化合物 9.8 g、脂肪 0.3 g。</p><p>配方待核对：草莓[洋莓，凤阳草莓]：指南单位为 mL，此食材没有经维护的体积与重量换算；草莓[洋莓，凤阳草莓]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-9D6C88F723FB02CBAA</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-701\" rel=\"noopener noreferrer\">草莓[洋莓，凤阳草莓]</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "草莓[洋莓，凤阳草莓]",
+              "unit": "mL",
+              "net": 150.0
+            }
+          ]
         }
       ]
     },
@@ -4137,7 +5015,29 @@
         {
           "source": "TJY-SZ489-28F15BE3AEFC2309EC",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.9 星期二 晚餐（PDF第35页）</p><p>来源餐次：晚餐</p><p>指南菜名：荷兰豆胡萝卜炒虾仁。适用年龄：2～3岁。<br>每人每份原表用量：荷兰豆 50 g；胡萝卜 10 g；虾仁（红） 30 g；豆油 2 g。<br>指南营养标识：每份能量 50 kcal、蛋白质 4.5 g、碳水化合物 2.8 g、脂肪 2.4 g。<br>用库内代表条目核算：胡萝卜 → 胡萝卜(红)[金笋，丁香萝卜]（指南通称胡萝卜，采用库内普通红胡萝卜，保留原文。）。</p><p>配方待核对：虾仁（红）：没有红虾仁可匹配，不能用虾米或整虾代替。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-28F15BE3AEFC2309EC</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-389\" rel=\"noopener noreferrer\">荷兰豆</a>、<a href=\"/desk/item/TJY-REF-NLC-380\" rel=\"noopener noreferrer\">胡萝卜(红)[金笋，丁香萝卜]</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "389",
+              "net": 50.0,
+              "gross": 56.819
+            },
+            {
+              "food_id": "380",
+              "net": 10.0,
+              "gross": 10.417
+            },
+            {
+              "reference_name": "虾仁（红）",
+              "unit": "g",
+              "net": 30.0
+            },
+            {
+              "food_id": "1497",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         }
       ]
     },
@@ -4651,7 +5551,14 @@
         {
           "source": "TJY-SZ489-AB15FADB7027AEEAB3",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.22 星期一 早点（PDF第51页）</p><p>来源餐次：早点</p><p>指南菜名：蒸紫薯。适用年龄：6岁。<br>每人每份原表用量：紫薯 60 g。<br>指南营养标识：每份能量 74 kcal、蛋白质 0.8 g、碳水化合物 19 g、脂肪 0.2 g。</p><p>配方待核对：紫薯：没有紫薯，红心或白心甘薯不能作为紫薯。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-AB15FADB7027AEEAB3</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "紫薯",
+              "unit": "g",
+              "net": 60.0
+            }
+          ]
         }
       ]
     },
@@ -4740,7 +5647,24 @@
         {
           "source": "TJY-SZ489-37F87C5B32BAAFD833",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.15 星期一 早餐（PDF第41页）</p><p>来源餐次：早餐</p><p>指南菜名：蒸鸡蛋羹。适用年龄：4～5岁。<br>每人每份原表用量：鸡蛋（均值） 50 g；牛乳（均值）[牛奶] 50 mL；亚麻籽油 2 g。<br>指南营养标识：每份能量 117 kcal、蛋白质 8.2 g、碳水化合物 3.2 g、脂肪 8 g。</p><p>配方待核对：牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-37F87C5B32BAAFD833</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-978\" rel=\"noopener noreferrer\">蛋（鸡蛋，均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "978",
+              "net": 50.0,
+              "gross": 56.819
+            },
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 50.0
+            },
+            {
+              "food_id": "1499",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         }
       ]
     },
@@ -4756,12 +5680,26 @@
         {
           "source": "TJY-SZ489-54181CC53B44AC7B7F",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.11 星期四 早点（PDF第37页）</p><p>来源餐次：早点</p><p>指南菜名：水果。适用年龄：2～3岁。<br>每人每份原表用量：蓝莓 30 g。<br>指南营养标识：每份能量 17 kcal、蛋白质 0.2 g、碳水化合物 3.8 g、脂肪 0.1 g。</p><p>配方待核对：蓝莓：缺少蓝莓。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-54181CC53B44AC7B7F</p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "蓝莓",
+              "unit": "g",
+              "net": 30.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-0C081201AF8D0541E3",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.22 星期一 早点（PDF第51页）</p><p>来源餐次：早点</p><p>指南菜名：水果。适用年龄：6岁。<br>每人每份原表用量：蓝莓 50 g。<br>指南营养标识：每份能量 28 kcal、蛋白质 0.3 g、碳水化合物 7.3 g、脂肪 0.1 g。</p><p>配方待核对：蓝莓：缺少蓝莓。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-0C081201AF8D0541E3</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "蓝莓",
+              "unit": "g",
+              "net": 50.0
+            }
+          ]
         }
       ]
     },
@@ -4777,7 +5715,14 @@
         {
           "source": "TJY-SZ489-C28B653919DFF5B882",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.20 星期六 早点（PDF第47页）</p><p>来源餐次：早点</p><p>指南菜名：水果。适用年龄：4～5岁。<br>每人每份原表用量：蓝莓 50 g。<br>指南营养标识：每份能量 29 kcal、蛋白质 0.4 g、碳水化合物 6.6 g、脂肪 0.2 g。</p><p>配方待核对：蓝莓：缺少蓝莓。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-C28B653919DFF5B882</p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "蓝莓",
+              "unit": "g",
+              "net": 50.0
+            }
+          ]
         }
       ]
     },
@@ -4793,7 +5738,14 @@
         {
           "source": "TJY-SZ489-591967A455C9303967",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.16 星期二 早点（PDF第42页）</p><p>来源餐次：早点</p><p>指南菜名：水果。适用年龄：4～5岁。<br>每人每份原表用量：蓝莓 70 g。<br>指南营养标识：每份能量 40 kcal、蛋白质 0.5 g、碳水化合物 9 g、脂肪 0.2 g。</p><p>配方待核对：蓝莓：缺少蓝莓。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-591967A455C9303967</p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "蓝莓",
+              "unit": "g",
+              "net": 70.0
+            }
+          ]
         }
       ]
     },
@@ -4887,7 +5839,19 @@
         {
           "source": "TJY-SZ489-5F3DE2B1754197D5B8",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.23 星期二 中餐（PDF第52页）</p><p>来源餐次：午餐</p><p>指南菜名：藜麦米饭。适用年龄：6岁。<br>每人每份原表用量：稻米[大米]（均值） 50 g；藜麦 25 g。<br>指南营养标识：每份能量 262 kcal、蛋白质 7.5 g、碳水化合物 53 g、脂肪 1.9 g。</p><p>配方待核对：藜麦：缺少藜麦。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-5F3DE2B1754197D5B8</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 50.0,
+              "gross": 50.0
+            },
+            {
+              "reference_name": "藜麦",
+              "unit": "g",
+              "net": 25.0
+            }
+          ]
         }
       ]
     },
@@ -4903,7 +5867,19 @@
         {
           "source": "TJY-SZ489-7DE6015A889CF9E28D",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.16 星期二 晚餐（PDF第43页）</p><p>来源餐次：晚餐</p><p>指南菜名：藜麦米饭。适用年龄：4～5岁。<br>每人每份原表用量：小麦粉 15 g；藜麦 30 g。<br>指南营养标识：每份能量 160.4 kcal、蛋白质 4.8 g、碳水化合物 33.5 g、脂肪 1.1 g。<br>用库内代表条目核算：小麦粉 → 小麦粉(标准粉)（指南未指定小麦粉等级，选用库内小麦标准粉。）。</p><p>配方待核对：藜麦：缺少藜麦。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-7DE6015A889CF9E28D</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-259\" rel=\"noopener noreferrer\">小麦粉(标准粉)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "259",
+              "net": 15.0,
+              "gross": 15.0
+            },
+            {
+              "reference_name": "藜麦",
+              "unit": "g",
+              "net": 30.0
+            }
+          ]
         }
       ]
     },
@@ -4919,7 +5895,19 @@
         {
           "source": "TJY-SZ489-51960D49C8B3441882",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.17 星期三 晚餐（PDF第44页）</p><p>来源餐次：晚餐</p><p>指南菜名：藜麦米饭。适用年龄：4～5岁。<br>每人每份原表用量：稻米[大米]（均值） 35 g；藜麦 5 g。<br>指南营养标识：每份能量 139 kcal、蛋白质 3.6 g、碳水化合物 29.8 g、脂肪 0.6 g。</p><p>配方待核对：藜麦：缺少藜麦。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-51960D49C8B3441882</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 35.0,
+              "gross": 35.0
+            },
+            {
+              "reference_name": "藜麦",
+              "unit": "g",
+              "net": 5.0
+            }
+          ]
         }
       ]
     },
@@ -4935,7 +5923,19 @@
         {
           "source": "TJY-SZ489-C423806ABC3E0D4CD5",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.21 星期日 晚餐（PDF第49页）</p><p>来源餐次：晚餐</p><p>指南菜名：藜麦饭。适用年龄：4～5岁。<br>每人每份原表用量：稻米[大米]（均值） 35 g；藜麦 15 g。<br>指南营养标识：每份能量 176 kcal、蛋白质 5.2 g、碳水化合物 36 g、脂肪 1.3 g。</p><p>配方待核对：藜麦：缺少藜麦。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-C423806ABC3E0D4CD5</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 35.0,
+              "gross": 35.0
+            },
+            {
+              "reference_name": "藜麦",
+              "unit": "g",
+              "net": 15.0
+            }
+          ]
         }
       ]
     },
@@ -5000,7 +6000,24 @@
         {
           "source": "TJY-SZ489-2CC849FFEBE55A45D6",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.24 星期三 晚餐（PDF第54页）</p><p>来源餐次：晚餐</p><p>指南菜名：西兰花炒口蘑。适用年龄：6岁。<br>每人每份原表用量：西兰花[绿菜花] 50 g；白蘑菇[双孢蘑菇、洋蘑菇] 20 g；花生油 2 g。<br>指南营养标识：每份能量 37 kcal、蛋白质 2.4 g、碳水化合物 2.6 g、脂肪 2.4 g。</p><p>配方待核对：白蘑菇[双孢蘑菇、洋蘑菇]：缺少明确为鲜双孢蘑菇的档案。库内同近名口蘑记录营养水分仅9.2g/100g，不作鲜菇。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-2CC849FFEBE55A45D6</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-465\" rel=\"noopener noreferrer\">西兰花[绿菜花]</a>、<a href=\"/desk/item/TJY-REF-NLC-1500\" rel=\"noopener noreferrer\">花生油</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "465",
+              "net": 50.0,
+              "gross": 60.241
+            },
+            {
+              "reference_name": "白蘑菇[双孢蘑菇、洋蘑菇]",
+              "unit": "g",
+              "net": 20.0
+            },
+            {
+              "food_id": "1500",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         }
       ]
     },
@@ -5083,7 +6100,34 @@
         {
           "source": "TJY-SZ489-5DF16BC705F73A4CD2",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.16 星期二 晚餐（PDF第43页）</p><p>来源餐次：晚餐</p><p>指南菜名：西兰花胡萝卜炒虾仁。适用年龄：4～5岁。<br>每人每份原表用量：西兰花[绿菜花] 50 g；胡萝卜 15 g；虾仁（红） 20 g；豆油 3 g；亚麻籽油 2 g。<br>指南营养标识：每份能量 89.1 kcal、蛋白质 5.8 g、碳水化合物 4.3 g、脂肪 5.6 g。<br>用库内代表条目核算：胡萝卜 → 胡萝卜(红)[金笋，丁香萝卜]（指南通称胡萝卜，采用库内普通红胡萝卜，保留原文。）。</p><p>配方待核对：虾仁（红）：没有红虾仁可匹配，不能用虾米或整虾代替。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-5DF16BC705F73A4CD2</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-465\" rel=\"noopener noreferrer\">西兰花[绿菜花]</a>、<a href=\"/desk/item/TJY-REF-NLC-380\" rel=\"noopener noreferrer\">胡萝卜(红)[金笋，丁香萝卜]</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "465",
+              "net": 50.0,
+              "gross": 60.241
+            },
+            {
+              "food_id": "380",
+              "net": 15.0,
+              "gross": 15.625
+            },
+            {
+              "reference_name": "虾仁（红）",
+              "unit": "g",
+              "net": 20.0
+            },
+            {
+              "food_id": "1497",
+              "net": 3.0,
+              "gross": 3.0
+            },
+            {
+              "food_id": "1499",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         }
       ]
     },
@@ -5172,7 +6216,34 @@
         {
           "source": "TJY-SZ489-D870565EC00F83C81B",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.22 星期一 中餐（PDF第51页）</p><p>来源餐次：午餐</p><p>指南菜名：西芹百合炒虾仁。适用年龄：6岁。<br>每人每份原表用量：虾仁（红） 50 g；西芹[西洋芹菜、美芹] 60 g；百合（鲜） 25 g；甜椒[红椒，灯笼椒，柿子椒] 30 g；菜籽油 3 g。<br>指南营养标识：每份能量 110 kcal、蛋白质 6.6 g、碳水化合物 14.7 g、脂肪 3.6 g。</p><p>配方待核对：虾仁（红）：没有红虾仁可匹配，不能用虾米或整虾代替。；西芹[西洋芹菜、美芹]：未找到西芹（西洋芹菜）档案。；甜椒[红椒，灯笼椒，柿子椒]：甜椒档案未标红色，不能仅凭重复的甜椒名把编号指定为红椒。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-D870565EC00F83C81B</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-506\" rel=\"noopener noreferrer\">百合(鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-1495\" rel=\"noopener noreferrer\">油（菜籽油)[青油]</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "虾仁（红）",
+              "unit": "g",
+              "net": 50.0
+            },
+            {
+              "reference_name": "西芹[西洋芹菜、美芹]",
+              "unit": "g",
+              "net": 60.0
+            },
+            {
+              "food_id": "506",
+              "net": 25.0,
+              "gross": 30.488
+            },
+            {
+              "reference_name": "甜椒[红椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 30.0
+            },
+            {
+              "food_id": "1495",
+              "net": 3.0,
+              "gross": 3.0
+            }
+          ]
         }
       ]
     },
@@ -5447,7 +6518,29 @@
         {
           "source": "TJY-SZ489-3BED50CC60354D8AE0",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.25 星期四 中餐（PDF第55页）</p><p>来源餐次：午餐</p><p>指南菜名：酸汤鱼片。适用年龄：6岁。<br>每人每份原表用量：龙利鱼[鳎目鱼] 60 g；番茄[西红柿] 80 g；娃娃菜 80 g；亚麻籽油 3 g。<br>指南营养标识：每份能量 99 kcal、蛋白质 12.8 g、碳水化合物 4.6 g、脂肪 4.1 g。</p><p>配方待核对：龙利鱼[鳎目鱼]：原文鳎目鱼通常指半滑舌鳎，库内舌鳎未明确同物种。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-3BED50CC60354D8AE0</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-405\" rel=\"noopener noreferrer\">番茄[西红柿]</a>、<a href=\"/desk/item/TJY-REF-NLC-461\" rel=\"noopener noreferrer\">娃娃菜</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "龙利鱼[鳎目鱼]",
+              "unit": "g",
+              "net": 60.0
+            },
+            {
+              "food_id": "405",
+              "net": 80.0,
+              "gross": 82.475
+            },
+            {
+              "food_id": "461",
+              "net": 80.0,
+              "gross": 82.475
+            },
+            {
+              "food_id": "1499",
+              "net": 3.0,
+              "gross": 3.0
+            }
+          ]
         }
       ]
     },
@@ -5492,12 +6585,56 @@
         {
           "source": "TJY-SZ489-BACD6E0C3D3397E182",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.11 星期四 午餐（PDF第37页）</p><p>来源餐次：午餐</p><p>指南菜名：青椒炒肉。适用年龄：2～3岁。<br>每人每份原表用量：甜椒[青椒，灯笼椒，柿子椒] 40 g；猪肉（里脊） 30 g；豆油 3 g；亚麻籽油 2 g。<br>指南营养标识：每份能量 97 kcal、蛋白质 6.3 g、碳水化合物 1.2 g、脂肪 7.5 g。</p><p>配方待核对：甜椒[青椒，灯笼椒，柿子椒]：甜椒档案未标青色，不能把另一编号直接指定为青椒。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-BACD6E0C3D3397E182</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-784\" rel=\"noopener noreferrer\">猪肉(里脊)</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "甜椒[青椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 40.0
+            },
+            {
+              "food_id": "784",
+              "net": 30.0,
+              "gross": 30.0
+            },
+            {
+              "food_id": "1497",
+              "net": 3.0,
+              "gross": 3.0
+            },
+            {
+              "food_id": "1499",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-A2F5418A852891F89E",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.17 星期三 午餐（PDF第44页）</p><p>来源餐次：午餐</p><p>指南菜名：青椒炒肉。适用年龄：4～5岁。<br>每人每份原表用量：甜椒[青椒，灯笼椒，柿子椒] 60 g；猪肉（里脊） 35 g；豆油 4 g；亚麻籽油 2 g。<br>指南营养标识：每份能量 118 kcal、蛋白质 7.5 g、碳水化合物 2.1 g、脂肪 8.9 g。</p><p>配方待核对：甜椒[青椒，灯笼椒，柿子椒]：甜椒档案未标青色，不能把另一编号直接指定为青椒。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-A2F5418A852891F89E</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-784\" rel=\"noopener noreferrer\">猪肉(里脊)</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a>、<a href=\"/desk/item/TJY-REF-NLC-1499\" rel=\"noopener noreferrer\">油（胡麻油)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "甜椒[青椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 60.0
+            },
+            {
+              "food_id": "784",
+              "net": 35.0,
+              "gross": 35.0
+            },
+            {
+              "food_id": "1497",
+              "net": 4.0,
+              "gross": 4.0
+            },
+            {
+              "food_id": "1499",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         }
       ]
     },
@@ -5770,12 +6907,51 @@
         {
           "source": "TJY-SZ489-0C58B975F4FEFCFCD4",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.12 星期五 早餐（PDF第38页）</p><p>来源餐次：早餐</p><p>指南菜名：香葱饼。适用年龄：2～3岁。<br>每人每份原表用量：小麦面粉（标准粉） 25 g；细香葱[香葱、四季葱] 5 g；胡萝卜 10 g；豆油 2 g。<br>指南营养标识：每份能量 113 kcal、蛋白质 4.1 g、碳水化合物 18.1 g、脂肪 2.6 g。<br>用库内代表条目核算：胡萝卜 → 胡萝卜(红)[金笋，丁香萝卜]（指南通称胡萝卜，采用库内普通红胡萝卜，保留原文。）。</p><p>配方待核对：细香葱[香葱、四季葱]：缺可核实的食部比例，无法推算采购毛量</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-0C58B975F4FEFCFCD4</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-259\" rel=\"noopener noreferrer\">小麦粉(标准粉)</a>、<a href=\"/desk/item/TJY-REF-NLC-442\" rel=\"noopener noreferrer\">细香葱[香葱，四季葱]</a>、<a href=\"/desk/item/TJY-REF-NLC-380\" rel=\"noopener noreferrer\">胡萝卜(红)[金笋，丁香萝卜]</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "259",
+              "net": 25.0,
+              "gross": 25.0
+            },
+            {
+              "reference_name": "细香葱[香葱、四季葱]",
+              "unit": "g",
+              "net": 5.0
+            },
+            {
+              "food_id": "380",
+              "net": 10.0,
+              "gross": 10.417
+            },
+            {
+              "food_id": "1497",
+              "net": 2.0,
+              "gross": 2.0
+            }
+          ]
         },
         {
           "source": "TJY-SZ489-22FF13EF1D50231A3A",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.18 星期四 早餐（PDF第45页）</p><p>来源餐次：早餐</p><p>指南菜名：香葱饼。适用年龄：4～5岁。<br>每人每份原表用量：小麦面粉（标准粉） 35 g；细香葱[香葱、四季葱] 5 g；豆油 4 g。<br>指南营养标识：每份能量 164 kcal、蛋白质 5.6 g、碳水化合物 24.4 g、脂肪 4.9 g。</p><p>配方待核对：细香葱[香葱、四季葱]：缺可核实的食部比例，无法推算采购毛量</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-22FF13EF1D50231A3A</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-259\" rel=\"noopener noreferrer\">小麦粉(标准粉)</a>、<a href=\"/desk/item/TJY-REF-NLC-442\" rel=\"noopener noreferrer\">细香葱[香葱，四季葱]</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "259",
+              "net": 35.0,
+              "gross": 35.0
+            },
+            {
+              "reference_name": "细香葱[香葱、四季葱]",
+              "unit": "g",
+              "net": 5.0
+            },
+            {
+              "food_id": "1497",
+              "net": 4.0,
+              "gross": 4.0
+            }
+          ]
         }
       ]
     },
@@ -5905,7 +7081,19 @@
         {
           "source": "TJY-SZ489-DB198F0E1F6FFE4FB2",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.23 星期二 早点（PDF第52页）</p><p>来源餐次：早点</p><p>指南菜名：高钙牛奶饼干。适用年龄：6岁。<br>每人每份原表用量：纯牛奶（代表值，全脂） 40 mL；小麦面粉（标准粉） 15 g。<br>指南营养标识：每份能量 80 kcal、蛋白质 3.7 g、碳水化合物 12.6 g、脂肪 1.9 g。</p><p>配方待核对：纯牛奶（代表值，全脂）：库内普通牛乳均值未标全脂规格，品牌奶未明确为该代表值。；纯牛奶（代表值，全脂）：指南单位为 mL，此食材没有经维护的体积与重量换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-DB198F0E1F6FFE4FB2</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-259\" rel=\"noopener noreferrer\">小麦粉(标准粉)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "纯牛奶（代表值，全脂）",
+              "unit": "mL",
+              "net": 40.0
+            },
+            {
+              "food_id": "259",
+              "net": 15.0,
+              "gross": 15.0
+            }
+          ]
         }
       ]
     },
@@ -5921,7 +7109,29 @@
         {
           "source": "TJY-SZ489-4188C3B9F89EBA63F4",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.9 星期二 早餐（PDF第35页）</p><p>来源餐次：早餐</p><p>指南菜名：鲜奶炒蛋。适用年龄：2～3岁。<br>每人每份原表用量：鸡蛋（均值） 50 g；牛乳（均值）[牛奶] 50 mL；韭黄[韭芽] 30 g；豆油 5 g。<br>指南营养标识：每份能量 151 kcal、蛋白质 8.9 g、碳水化合物 4.1 g、脂肪 11 g。</p><p>配方待核对：牛乳（均值）[牛奶]：指南单位为 mL，此食材没有经维护的体积与重量换算；牛乳（均值）[牛奶]：标准食材没有 mL 到 Kg 的物料换算</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-4188C3B9F89EBA63F4</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-978\" rel=\"noopener noreferrer\">蛋（鸡蛋，均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-916\" rel=\"noopener noreferrer\">乳品（牛乳，均值)</a>、<a href=\"/desk/item/TJY-REF-NLC-446\" rel=\"noopener noreferrer\">韭黄[韭芽]</a>、<a href=\"/desk/item/TJY-REF-NLC-1497\" rel=\"noopener noreferrer\">豆油</a></p>",
-          "guide_age": "2～3岁"
+          "guide_age": "2～3岁",
+          "reference_ingredients": [
+            {
+              "food_id": "978",
+              "net": 50.0,
+              "gross": 56.819
+            },
+            {
+              "reference_name": "牛乳（均值）[牛奶]",
+              "unit": "mL",
+              "net": 50.0
+            },
+            {
+              "food_id": "446",
+              "net": 30.0,
+              "gross": 34.091
+            },
+            {
+              "food_id": "1497",
+              "net": 5.0,
+              "gross": 5.0
+            }
+          ]
         }
       ]
     },
@@ -6020,7 +7230,14 @@
         {
           "source": "TJY-SZ489-EFE42381EA57F61E6A",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.24 星期三 早点（PDF第53页）</p><p>来源餐次：早点</p><p>指南菜名：零食。适用年龄：6岁。<br>每人每份原表用量：鹰嘴豆（煮） 20 g。<br>指南营养标识：每份能量 33 kcal、蛋白质 1.8 g、碳水化合物 5.5 g、脂肪 0.5 g。</p><p>配方待核对：鹰嘴豆（煮）：干鹰嘴豆与煮熟鹰嘴豆含水率不同，无熟重换算。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-EFE42381EA57F61E6A</p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "reference_name": "鹰嘴豆（煮）",
+              "unit": "g",
+              "net": 20.0
+            }
+          ]
         }
       ]
     },
@@ -6129,7 +7346,29 @@
         {
           "source": "TJY-SZ489-F946A022EA8907BF3F",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.26 星期五 晚餐（PDF第56页）</p><p>来源餐次：晚餐</p><p>指南菜名：黑椒牛肉。适用年龄：6岁。<br>每人每份原表用量：牛肉（里脊）[牛柳] 30 g；洋葱（鲜）[葱头] 30 g；甜椒[红椒，灯笼椒，柿子椒] 15 g；橄榄油 5 g。<br>指南营养标识：每份能量 96 kcal、蛋白质 6.8 g、碳水化合物 4.1 g、脂肪 6 g。</p><p>配方待核对：甜椒[红椒，灯笼椒，柿子椒]：甜椒档案未标红色，不能仅凭重复的甜椒名把编号指定为红椒。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-F946A022EA8907BF3F</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-827\" rel=\"noopener noreferrer\">牛肉(里脊)</a>、<a href=\"/desk/item/TJY-REF-NLC-444\" rel=\"noopener noreferrer\">洋葱[葱头](鲜)</a>、<a href=\"/desk/item/TJY-REF-NLC-1510\" rel=\"noopener noreferrer\">油（橄榄油)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "827",
+              "net": 30.0,
+              "gross": 30.0
+            },
+            {
+              "food_id": "444",
+              "net": 30.0,
+              "gross": 33.334
+            },
+            {
+              "reference_name": "甜椒[红椒，灯笼椒，柿子椒]",
+              "unit": "g",
+              "net": 15.0
+            },
+            {
+              "food_id": "1510",
+              "net": 5.0,
+              "gross": 5.0
+            }
+          ]
         }
       ]
     },
@@ -6145,7 +7384,19 @@
         {
           "source": "TJY-SZ489-63C26042CB648232A6",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.23 星期二 晚餐（PDF第53页）</p><p>来源餐次：晚餐</p><p>指南菜名：黑米米饭。适用年龄：6岁。<br>每人每份原表用量：稻米[大米]（均值） 40 g；黑米 20 g。<br>指南营养标识：每份能量 206 kcal、蛋白质 5.1 g、碳水化合物 45.4 g、脂肪 0.9 g。</p><p>配方待核对：黑米：没有黑米，紫红糯米不能直接当黑米。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-63C26042CB648232A6</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "6岁"
+          "guide_age": "6岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 40.0,
+              "gross": 40.0
+            },
+            {
+              "reference_name": "黑米",
+              "unit": "g",
+              "net": 20.0
+            }
+          ]
         }
       ]
     },
@@ -6161,7 +7412,19 @@
         {
           "source": "TJY-SZ489-D70739957FC19BE814",
           "description": "<p>深圳市地方标准《0岁～6岁儿童营养配餐指南》DB4403/T 489—2024 附录 C</p><p>来源表格：表 C.21 星期日 午餐（PDF第49页）</p><p>来源餐次：午餐</p><p>指南菜名：黑米饭。适用年龄：4～5岁。<br>每人每份原表用量：稻米[大米]（均值） 40 g；黑米 10 g。<br>指南营养标识：每份能量 172 kcal、蛋白质 4.1 g、碳水化合物 37.5 g、脂肪 0.7 g。</p><p>配方待核对：黑米：没有黑米，紫红糯米不能直接当黑米。</p><p>https://wjw.sz.gov.cn/attachment/1/1479/1479172/11506786.pdf</p><p>导入编号 TJY-SZ489-D70739957FC19BE814</p><p>已匹配标准食材：<a href=\"/desk/item/TJY-REF-NLC-280\" rel=\"noopener noreferrer\">稻米(均值)</a></p>",
-          "guide_age": "4～5岁"
+          "guide_age": "4～5岁",
+          "reference_ingredients": [
+            {
+              "food_id": "280",
+              "net": 40.0,
+              "gross": 40.0
+            },
+            {
+              "reference_name": "黑米",
+              "unit": "g",
+              "net": 10.0
+            }
+          ]
         }
       ]
     }

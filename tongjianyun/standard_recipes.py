@@ -19,6 +19,8 @@ ALLERGENS = "custom_tjy_recipe_allergens"
 METHOD = "custom_tjy_recipe_method"
 STATE = "custom_tjy_recipe_state"
 NET_QTY = "custom_tjy_recipe_net_qty"
+GUIDE_REFERENCE_PREFIX = "TJY-GUIDE-REF-"
+GUIDE_NOTE = "custom_tjy_guide_recipe_note"
 
 DRAFT, PENDING, PUBLISHED = "草稿", "待审核", "已发布"
 APPROVERS = {"Manufacturing Manager", "System Manager", "园务负责人"}
@@ -69,6 +71,8 @@ def save_draft(doc, method=None):
         return
     pending = was_standard and previous.get(STATE) == PENDING
     transition = doc.flags.get("tjy_recipe_review_transition")
+    if transition == PENDING:
+        _require_reviewed_ingredients(doc)
     if pending and transition != DRAFT:
         frappe.throw(_("请先撤回审核，再编辑配方。"))
     doc.set(STATE, (transition or DRAFT) if doc.get(MARKER) else None)
@@ -89,6 +93,14 @@ def set_review_pending(name, pending):
     return {"state": doc.get(STATE)}
 
 
+def _require_reviewed_ingredients(doc):
+    from tongjianyun.food_reference_import import REFERENCE_FIELD
+
+    codes = {row.item_code for row in doc.items if row.item_code}
+    if codes and frappe.db.exists("Item", {"name": ["in", sorted(codes)], REFERENCE_FIELD: ["like", "tjy-guide:%"]}):
+        frappe.throw(_("请将「待核对」食材换成本园实际使用的食材，核对单位和采购毛用量后再送审。"))
+
+
 def publish_recipe(doc, method=None):
     previous = doc.get_doc_before_save()
     previously_standard = previous and previous.get(MARKER)
@@ -102,6 +114,7 @@ def publish_recipe(doc, method=None):
             and APPROVERS.isdisjoint(frappe.get_roles())):
         frappe.throw(_("标准菜品须由有 BOM 提交权限的园务负责人、制造经理或系统管理员发布。"),
                      frappe.PermissionError)
+    _require_reviewed_ingredients(doc)
     if not doc.is_active:
         frappe.throw(_("请先启用此配方再发布。"))
     if _recipe_values(doc) != _recipe_values(previous):
