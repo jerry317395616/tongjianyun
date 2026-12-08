@@ -6,6 +6,7 @@
 	const checks = "tongjianyun.weekly_menu_checks.";
 	const batch = "tongjianyun.weekly_menu_batch.";
 	const dragType = "application/x-tjy-meal-dish";
+	let dishMenuSequence = 0;
 	frappe.router?.on?.("change", () => document.body.classList.remove(
 		"tgy-week-reference", "tgy-week-reference-send", "tgy-week-reference-intro"
 	));
@@ -125,6 +126,9 @@
 		updateSubmit();
 
 		const workspace = el(panel, "div", "tgy-wb-layout");
+		const dishMenuId = "tgy-wb-dish-actions-" + ++dishMenuSequence;
+		const dishMenu = el(workspace, "div", "tgy-wb-dish-actions")
+			.attr({id:dishMenuId, popover:"auto", role:"group"});
 		const board = el(workspace, "section", "tgy-wb-board");
 		const matrixHeader = el(board, "header", "tgy-wb-matrix-header");
 		leaves.clone().appendTo(matrixHeader);
@@ -402,6 +406,35 @@
 			}
 			filterStatus?.text(state.allergens ? state.allergens + " · " + matches + " 道菜品标注匹配" : "").toggle(Boolean(state.allergens));
 		}
+		function dishMenuButton(chip, dish, meal, index, writable) {
+			el(chip, "button", "tgy-wb-dish-more", "⋯").attr({
+				type:"button", title:"菜品操作", "aria-label":dish.name + "的操作",
+				popovertarget:dishMenuId, popovertargetaction:"show",
+			}).on("click", event => {
+				if (!valid()) return event.preventDefault();
+				const popover = dishMenu[0];
+				if (popover.matches(":popover-open")) popover.hidePopover();
+				dishMenu.empty().attr("aria-label", dish.name + "的操作");
+				const option = (label, icon, action) => button(dishMenu, label, () => {
+					popover.hidePopover();
+					if (valid()) action();
+				}, icon);
+				if (writable) option("编辑食材带量", "pencil", () => {
+					selectMeal(index);
+					actions.open(index, {portionBom:dish.bom});
+				});
+				option("查看标准配方", "book-open", () => {
+					frappe.route_options = {layout:"标准菜品"};
+					frappe.set_route("Form", "BOM", dish.standard_recipe);
+				}).prop("disabled", !dish.standard_recipe);
+				option("查看营养信息", "leaf", () => dishDetails(dish, meal));
+				if (writable) option("删除菜品", "trash-2", () => {
+					const name = frappe.utils.escape_html(dish.name);
+					frappe.confirm("从本餐删除「" + name + "」？", () => changeDish(index, dish, "remove"));
+				}).addClass("tgy-wb-dish-delete");
+			});
+		}
+
 		function paintDishes(cell, meal, index, writable) {
 			const dishes = meal.dishes?.length ? meal.dishes : meal.menu.split("、").map(name => ({name}));
 			const block = el(cell, "div", "tgy-wb-dishes");
@@ -422,8 +455,7 @@
 				const copy = el(detail, "div", "tgy-wb-dish-copy");
 				el(copy, "span", "tgy-wb-dish-name", dish.name).attr("title", dish.name);
 				dishEnergy.set([meal.date,meal.slot,dish.bom].join("|"), el(copy, "small", "tgy-wb-kcal", "营养待核对"));
-				if (writable && dish.bom) el(chip, "button", "tgy-wb-remove", "×")
-					.attr({type:"button", "aria-label":"移除 " + dish.name}).on("click", () => changeDish(index, dish, "remove"));
+				if (dish.bom) dishMenuButton(chip, dish, meal, index, writable);
 				marked.push([chip,dish]);
 				first ||= detail;
 			}

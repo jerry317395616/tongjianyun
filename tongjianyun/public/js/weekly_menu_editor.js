@@ -499,6 +499,9 @@
 		try {
 			const meal = await call("get_meal", args);
 			if (isCurrentWeek(frm, name) && editable(frm) && canAct(frm)) {
+				if (edit?.portionBom && !meal.dishes.some(dish => dish.bom === edit.portionBom)) {
+					return frappe.msgprint("这道菜的配方已变更，请刷新周食谱后重试。");
+				}
 				mealDialog(frm, schedule, index, args, weekdays[dayIndex], meal, edit);
 			}
 		} catch {
@@ -525,7 +528,8 @@
 		let request = 0;
 		let $options, $chosen, $validation, $adjustments;
 		let lastOptions = null;
-		let expandedBom = selected[0]?.bom;
+		const initialPortion = selected.find(dish => dish.bom === edit?.portionBom)?.bom;
+		let expandedBom = initialPortion || selected[0]?.bom;
 		let ordering = false;
 		let dragged;
 		let updatePortionTotals;
@@ -643,6 +647,9 @@
 		}
 		$validation = $("<p>", { class: "tgy-picker-validation text-danger", role: "alert" }).appendTo($adjustmentFields);
 		fields.search.$input.on("input", frappe.utils.debounce(resetSearch, 250));
+		if (initialPortion) dialog.$wrapper.one("shown.bs.modal", () => {
+			$chosen.find(".is-expanded .tgy-picker-dish-toggle").trigger("focus");
+		});
 		dialog.show();
 		renderChosen();
 		loadOptions();

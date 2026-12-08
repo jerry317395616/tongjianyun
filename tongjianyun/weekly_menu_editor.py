@@ -157,15 +157,25 @@ def _calendar_dishes(week, meals):
         filters={"name": ["in", sorted({line.item_code for line in lines if line.item_code})]},
         or_filters=_catalog_read_scope("Item"), fields=["name", "image", DISH_CATEGORY], limit_page_length=0,
     )} if lines and frappe.has_permission("Item", "read") else {}
-    allergens = {bom.name: bom.get(ALLERGENS) for bom in frappe.get_list("BOM",
+    recipes = {bom.name: bom for bom in frappe.get_list("BOM",
         filters={"name": ["in", sorted({line.bom_no for line in lines if line.bom_no})], "company": week.company},
-        or_filters=_catalog_read_scope("BOM"), fields=["name", ALLERGENS], limit_page_length=0,
+        or_filters=_catalog_read_scope("BOM"), fields=["name", ALLERGENS, SOURCE], limit_page_length=0,
     )} if lines and frappe.has_permission("BOM", "read") else {}
+    source_names = {bom.get(SOURCE) for bom in recipes.values() if bom.get(SOURCE)} - recipes.keys()
+    readable_recipes = set(recipes)
+    if source_names:
+        readable_recipes.update(frappe.get_list("BOM",
+            filters={"name": ["in", sorted(source_names)], "company": week.company},
+            or_filters=_catalog_read_scope("BOM"), pluck="name", limit_page_length=0,
+        ))
     dishes = defaultdict(list)
     for line in lines:
         item = items.get(line.item_code) or {}
+        recipe = recipes.get(line.bom_no) or {}
+        standard = recipe.get(SOURCE) or recipe.get("name")
         dishes[line.parent].append(dict(name=line.custom_dish_name or line.item_code, item=line.item_code, bom=line.bom_no,
-            image=item.get("image"), category=item.get(DISH_CATEGORY), allergens=allergens.get(line.bom_no)))
+            image=item.get("image"), category=item.get(DISH_CATEGORY), allergens=recipe.get(ALLERGENS),
+            standard_recipe=standard if standard in readable_recipes else None))
     return dishes
 
 
