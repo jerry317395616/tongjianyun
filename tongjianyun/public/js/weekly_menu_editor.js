@@ -190,6 +190,10 @@
 		const workspace = frappe.tjyWeeklyMenuWorkspace?.mount(frm, $panel, data, entries, {total, scheduled, stopped}, {
 			editing: canEdit, recommend, open, call,
 			copyPrevious: () => copyPreviousWeek(frm),
+			copyMeal: (source, target) => mutate(frm, "copy_meal", {
+				source_date: source.day, source_slot: source.slot,
+				target_date: target.day, target_slot: target.slot, modified: data.modified,
+			}, result => frappe.show_alert({message: "已复制 " + result.count + " 道菜品。", indicator: "green"})).catch(() => {}),
 			canSend: () => Boolean(handoff() || canSubmit(frm)),
 			send: () => { if (canAct(frm)) (handoff() || (() => openReview(frm)))(); },
 		}, dishArt);
@@ -238,7 +242,8 @@
 				const index = dayIndex * slots.length + slotIndex;
 				const { meal, state } = entries[index];
 				const label = meal?.stopped ? "整餐停供" : state === "history" ? (meal?.menu || "历史待核实") : meal?.menu || "未编排";
-				const $cell = $("<td>").appendTo($row);
+				const $cell = $("<td>", {"data-meal-index": index}).appendTo($row);
+				if (workspace && state === "pending" && canEdit) $cell.addClass("tgy-wb-empty-cell");
 				if (workspace && state === "scheduled") {
 					cells[index] = workspace.paintDishes($cell, meal, index, canEdit);
 					continue;
@@ -247,7 +252,10 @@
 				let $card;
 				if (canEdit && state !== "history") {
 					$card = $("<button>", { type: "button", class: cellClass, "aria-label": `${day} ${slot} ${label}`,
-						"aria-haspopup": "dialog" }).on("click", () => openMeal(frm, data, index)).appendTo($cell);
+						"aria-haspopup": "dialog" }).on("click", () => {
+						workspace?.selectMeal(index);
+						return openMeal(frm, data, index);
+					}).appendTo($cell);
 				} else {
 					$card = $("<div>", { class: cellClass }).appendTo($cell);
 				}

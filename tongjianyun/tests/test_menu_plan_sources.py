@@ -1,5 +1,7 @@
+from contextlib import nullcontext
+from datetime import date
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import frappe
 
@@ -39,3 +41,43 @@ class TestMealPlanSources(TestCase):
             with self.subTest(rights=rights), patch.object(editor, "get_role_permissions", return_value=rights), \
                     patch.object(frappe.share, "get_shared", return_value=["shared"]):
                 self.assertEqual(editor._catalog_read_scope("Item"), expected)
+
+
+    def test_copy_meal_preserves_target_headcount_and_rejects_occupied_or_stopped_slots(self):
+        monday = date(2026, 12, 7)
+        source = frappe._dict(meal_date=str(monday), meal_type="早餐", service_suspended=0, menu="蒸蛋")
+        target = frappe._dict(meal_date=str(monday), meal_type="午餐", service_suspended=0, menu=None,
+                              base_student_count=32, excluded_count=2)
+        week = frappe._dict(name="WEEK", company="本园", week_start=monday, modified="current",
+                            meals=[source, target], save=Mock(), revision=2)
+        source_plan = frappe._dict(name="SOURCE", docstatus=0)
+        target_plan = frappe._dict(name="TARGET", docstatus=0, po_items=[], check_permission=Mock())
+        standard = [frappe._dict(bom_no="STANDARD-BOM")]
+        bound = lambda _week, meal: source_plan if meal is source else target_plan
+
+        with (
+            patch.object(editor, "_meal_lock", return_value=nullcontext()),
+            patch.object(editor, "_editable_week", return_value=week),
+            patch.object(editor, "scheduled_dates", return_value={monday}),
+            patch.object(meal_planning, "draft_start", return_value=monday),
+            patch.object(meal_planning, "_bound_plan", side_effect=bound),
+            patch.object(editor, "_copy_menu", return_value=(frappe._dict(po_items=standard), 0)) as copy_menu,
+            patch.object(editor, "_dish_rows", return_value=standard) as dish_rows,
+            patch.object(editor, "_write_menu") as write,
+        ):
+            args = (week.name, str(monday), "早餐", str(monday), "午餐")
+            self.assertEqual(editor.copy_meal(*args, "current")["count"], 1)
+            copy_menu.assert_called_once_with(source_plan.name, week.company)
+            dish_rows.assert_called_once_with(week, target_plan, ["STANDARD-BOM"])
+            write.assert_called_once_with(week, target, target_plan, standard, monday, "午餐", 30)
+            week.save.assert_called_once()
+            self.assertEqual(week.revision, 3)
+            self.assertEqual(target.excluded_count, 2)
+
+            with self.assertRaisesRegex(frappe.ValidationError, "更新或已送审"):
+                editor.copy_meal(*args, "earlier")
+            for change in ({"menu": "青菜"}, {"service_suspended": 1}):
+                with self.subTest(change=change), patch.dict(target, change):
+                    with self.assertRaisesRegex(frappe.ValidationError, "尚未编排"):
+                        editor.copy_meal(*args, "current")
+            week.save.assert_called_once()

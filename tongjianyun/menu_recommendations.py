@@ -110,7 +110,7 @@ def _pool(company, age):
         return []
     items = {r.name: r for r in frappe.get_list("Item", filters={"name": ["in", [r.item for r in recipes]],
         DISH: 1, "disabled": 0, "is_purchase_item": 0, "has_variants": 0},
-        fields=["name", "item_name", *planning.SLOT_FIELDS.values()], limit_page_length=0)}
+        fields=["name", "item_name", "image", *planning.SLOT_FIELDS.values()], limit_page_length=0)}
     lines = frappe.get_all("BOM Item", filters={"parenttype": "BOM", "parentfield": "items",
         "parent": ["in", [r.name for r in recipes]]}, fields=["parent", "item_code", "bom_no", "stock_qty", "conversion_factor", NET_QTY], order_by="idx")
     codes = sorted({r.item_code for r in lines})
@@ -140,7 +140,7 @@ def _pool(company, age):
         desc = engine.describe_recipe(item.item_name, recipe.get(METHOD), recipe.get(CATEGORY), ingredients)
         if desc:
             slots = [s for s, f in planning.SLOT_FIELDS.items() if item.get(f)] or list(planning.SLOTS)
-            choices[item.name] = dict(item=item.name, bom=recipe.name, label=item.item_name, category=recipe.get(CATEGORY),
+            choices[item.name] = dict(item=item.name, bom=recipe.name, label=item.item_name, image=item.image, category=recipe.get(CATEGORY),
                                       slots=slots, parts=desc[0], protein=desc[1])
     return list(choices.values())
 

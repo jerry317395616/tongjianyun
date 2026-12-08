@@ -447,6 +447,48 @@ def save_meal(week_name: str, meal_date: str, meal_type: str, modified: str, bom
         return {"name": week.name, "modified": str(week.modified)}
 
 
+@frappe.whitelist(methods=["POST"])
+def copy_meal(week_name: str, source_date: str, source_slot: str, target_date: str,
+              target_slot: str, modified: str):
+    with _meal_lock(week_name):
+        week = _editable_week(week_name, lock=True)
+        if week.review_pending or str(week.modified) != modified:
+            frappe.throw("周食谱已更新或已送审，请刷新后再操作。")
+        source_day = _check_meal_slot(week, source_date, source_slot)
+        target_day = _check_meal_slot(week, target_date, target_slot)
+        serving = scheduled_dates(week)
+        start = planning.draft_start(week, serving)
+        if (source_day, source_slot) == (target_day, target_slot) or any(
+            day not in serving or day < start for day in (source_day, target_day)
+        ):
+            frappe.throw("请选择本周线上供餐的两个不同餐次。")
+
+        source = _meal(week, str(source_day), source_slot)
+        target = _meal(week, str(target_day), target_slot)
+        source_plan = planning._bound_plan(week, source)
+        target_plan = planning._bound_plan(week, target)
+        target_plan.check_permission("read")
+        if source.service_suspended or not source.menu or source_plan.docstatus:
+            frappe.throw("请从正常供餐且已编排的草稿餐次复制。")
+        if target.service_suspended or target.menu or target_plan.docstatus or target_plan.po_items:
+            frappe.throw("请复制到尚未编排的供餐餐次。")
+        count = cint(target.base_student_count) - cint(target.excluded_count)
+        if count <= 0:
+            frappe.throw("请先核对目标餐次的在园人数。")
+
+        # A meal-specific BOM belongs to its original date and slot.
+        menu, skipped = _copy_menu(source_plan.name, week.company)
+        names = [line.bom_no for line in menu.po_items]
+        if skipped or not 1 <= len(names) <= 20 or len(names) != len(set(names)):
+            frappe.throw("请核对来源餐次，需有 1 至 20 个不重复且可用的标准配方。")
+        rows = _dish_rows(week, target_plan, names)
+        with planning._managed():
+            _write_menu(week, target, target_plan, rows, target_day, target_slot, count)
+            _invalidate_procurement(week)
+            week.save()
+        return {"count": len(rows), "name": week.name}
+
+
 def _write_menu(week, row, plan, rows, day, slot, count, stopped=False):
     values = planning._plan_values(week, frappe._dict(name=plan.custom_meal_source, po_items=rows), day, slot, count)
     plan.set("po_items", values["po_items"])

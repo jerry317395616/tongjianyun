@@ -136,7 +136,7 @@ def arrange(rule, days, serving, current, pool, overrides=None):
                             reason.append("上个供餐日同餐未选")
                         if proteins and rule["protein_rotation"] and category == "荤菜" and r["protein"] and r["protein"] not in proteins:
                             reason.append(f"轮换为{r['protein']}")
-                        return dict(bom=r["bom"], label=r["label"], reason=" · ".join(reason))
+                        return dict(bom=r["bom"], item=r["item"], label=r["label"], image=r.get("image"), reason=" · ".join(reason))
                     cell["dishes"].append(dict(part=part, category=category, selected=option(selected) if selected else None,
                                                choices=[option(r) for r in options if r != selected]))
             selected_labels = {r["label"] for r in chosen}
