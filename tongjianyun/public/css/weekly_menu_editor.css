@@ -1180,7 +1180,7 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
 .tgy-wb-metric .tgy-wb-metric-link { min-height:22px; margin-top:6px; padding:0; border:none; background:transparent; color:var(--wb-green); }
 .tgy-wb-metric-link .tgy-wb-icon { order:2; }
 .tgy-wb-metric-link .tgy-wb-icon svg { width:13px; height:13px; }
-.tgy-wb-meta { display:flex; flex-wrap:wrap; gap:8px 24px; margin-top:11px; font-size:13px; }
+.tgy-wb-meta { display:flex; flex-wrap:wrap; gap:8px 24px; margin-top:8px; font-size:13px; }
 .tgy-wb-icon { display:inline-flex; align-items:center; color:var(--wb-green); }
 .tgy-wb-icon svg { width:16px; height:16px; --icon-stroke:currentColor; }
 
@@ -1232,6 +1232,14 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
 .tgy-wb-button.is-primary:hover:enabled { background:#306a27; }
 .tgy-wb-button.is-primary .tgy-wb-icon { color:inherit; }
 .tgy-wb-shortcuts .tgy-wb-button { min-height:38px; padding-inline:14px; }
+@media (min-width: 1450px) {
+	.tgy-wb-band {
+		grid-template-columns: minmax(0, 1fr) 45%;
+		padding-inline-end: clamp(155px, 11vw, 190px);
+	}
+	.tgy-wb-shortcuts .tgy-wb-button { min-width:128px; font-size:14px; }
+}
+
 .tgy-wb-toolbar-search { display:flex; flex:1 1 155px; min-width:120px; max-width:320px; position:relative; }
 .tgy-wb-toolbar-search .tgy-wb-search {
 	width:100%; min-height:35px; padding-inline-end:30px; background:var(--wb-paper);
