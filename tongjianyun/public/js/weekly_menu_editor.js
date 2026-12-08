@@ -251,7 +251,7 @@
 		}
 		const $body = $("<tbody>").appendTo($table);
 		for (const [slotIndex, slot] of slots.entries()) {
-			const $row = $("<tr>", {"data-meal-slot": slot}).appendTo($body);
+			const $row = $("<tr>").appendTo($body);
 			const $slot = $("<th>", { scope: "row" }).appendTo($row);
 			slotLabel($slot, slot);
 			for (const [dayIndex, day] of days.entries()) {

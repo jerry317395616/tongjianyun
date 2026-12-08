@@ -1293,7 +1293,6 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
 	min-height:27px; margin-top:2px; padding:3px; border:0; border-radius:8px;
 	background:var(--wb-tint); color:var(--wb-green);
 }
-.tgy-week-table tr:not([data-meal-slot="午餐"]) td:not(.tgy-wb-current-cell) .tgy-wb-continue-add { display:none; }
 .tgy-wb-dishes .tgy-wb-continue-add:hover { background:color-mix(in srgb, var(--wb-green) 15%, var(--wb-paper)); }
 .tgy-wb-dish {
 	display:flex; align-items:center; gap:5px; min-width:0; min-height:40px; padding:3px 5px;
