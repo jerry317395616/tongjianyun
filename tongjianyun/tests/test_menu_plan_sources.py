@@ -81,3 +81,41 @@ class TestMealPlanSources(TestCase):
                     with self.assertRaisesRegex(frappe.ValidationError, "尚未编排"):
                         editor.copy_meal(*args, "current")
             week.save.assert_called_once()
+
+
+    def test_edit_dish_preserves_adjusted_recipes_and_rejects_stale_writes(self):
+        day = date(2026, 12, 8)
+        week = frappe._dict(name="WEEK", modified="current", save=Mock(), revision=2)
+        meal = frappe._dict(base_student_count=32, excluded_count=2, adjustment_reason="外出 2 人",
+                           custom_tjy_recommendation="自动推荐")
+        adjusted = frappe._dict(bom_no="ADJUSTED", item_code="A")
+        dish = frappe._dict(bom_no="STANDARD", item_code="B")
+        plan = frappe._dict(po_items=[adjusted])
+        with (
+            patch.object(editor, "_meal_lock", return_value=nullcontext()),
+            patch.object(editor, "_editable_week", return_value=week),
+            patch.object(editor, "_draft_meal", return_value=(day, meal, plan)) as draft,
+            patch.object(editor, "_dish_rows", return_value=[dish]) as validate,
+            patch.object(editor, "_write_menu") as write,
+        ):
+            args = (week.name, str(day), "午餐")
+            self.assertEqual(editor.edit_dish(*args, "current", dish.bom_no, "add"), {"changed": True})
+            draft.assert_called_once_with(week, str(day), "午餐")
+            validate.assert_called_once_with(week, plan, [dish.bom_no])
+            write.assert_called_once_with(week, meal, plan, [adjusted, dish], day, "午餐", 30)
+            self.assertEqual(meal.excluded_count, 2)
+            self.assertIsNone(meal.custom_tjy_recommendation)
+            self.assertEqual(week.revision, 3)
+
+            plan.po_items.append(dish)
+            self.assertEqual(editor.edit_dish(*args, "current", dish.bom_no, "add"), {"changed": False})
+            self.assertEqual(editor.edit_dish(*args, "current", "UNRELATED", "remove"), {"changed": False})
+            with self.assertRaisesRegex(frappe.ValidationError, "其他操作更新"):
+                editor.edit_dish(*args, "stale", dish.bom_no, "remove")
+            with patch.dict(meal, service_suspended=1):
+                with self.assertRaisesRegex(frappe.ValidationError, "本餐已停供"):
+                    editor.edit_dish(*args, "current", dish.bom_no, "remove")
+            week.save.assert_called_once()
+
+            self.assertEqual(editor.edit_dish(*args, "current", dish.bom_no, "remove"), {"changed": True})
+            write.assert_called_with(week, meal, plan, [adjusted], day, "午餐", 30)

@@ -53,6 +53,8 @@ def _editable_week(name, *, lock=False):
     planning._planner(week)
     if week.docstatus or week.material_request:
         frappe.throw("请在采购前的周计划草稿中调整餐次。")
+    if week.review_pending:
+        frappe.throw("周食谱已送审，请先完成审核或退回编排。")
     return week
 
 
@@ -161,7 +163,7 @@ def _calendar_dishes(week, meals):
     )} if lines and frappe.has_permission("BOM", "read") else {}
     dishes = defaultdict(list)
     for line in lines:
-        dishes[line.parent].append(dict(name=line.custom_dish_name or line.item_code, bom=line.bom_no,
+        dishes[line.parent].append(dict(name=line.custom_dish_name or line.item_code, item=line.item_code, bom=line.bom_no,
                                         image=images.get(line.item_code), allergens=allergens.get(line.bom_no)))
     return dishes
 
@@ -187,6 +189,7 @@ def calendar(week_name: str):
     return {
         "days": [str(day) for day in days], "slots": list(planning.SLOTS), "categories": list(CATEGORIES),
         "recommendation_ages": list(AGES),
+        "catalog_categories": [*CATEGORIES, UNCLASSIFIED],
         "initialized": bool(week.meals), "modified": str(week.modified), "online_start": str(planning.draft_start(week)),
         "meals": meals,
         "canteen_title": frappe.db.get_value("Tongjianyun Canteen", week.custom_tjy_canteen, "canteen_name")
@@ -325,7 +328,7 @@ def _catalog_read_scope(doctype):
 
 @frappe.whitelist(methods=["GET"])
 def dishes(week_name: str, meal_type: str, search: str = "", category: str = "", start: int = 0,
-           all_slots: int = 0):
+           all_slots: int = 0, selectable: int = 0):
     week = _editable_week(week_name)
     if meal_type not in planning.SLOTS or (category and category not in (*CATEGORIES, UNCLASSIFIED)):
         frappe.throw("请选择有效的餐次和菜品分类。")
@@ -354,13 +357,20 @@ def dishes(week_name: str, meal_type: str, search: str = "", category: str = "",
     if term := search.strip()[:140]:
         term = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         query = query.where(item.name.like(term) | item.item_name.like(term))
+    standard = {MARKER: 1, "company": week.company, SOURCE: ["is", "not set"]}
+    active_filters = {"docstatus": 1, "is_active": 1, "quantity": 1}
+    ready = bool(cint(selectable))
+    if ready:
+        recipes = Engine().get_query("BOM", fields=["item"], filters={**standard, **active_filters},
+                                     ignore_permissions=False, or_filters=_catalog_read_scope("BOM"))
+        query = query.where(item.name.isin(recipes))
     rows = query.offset(max(0, start)).limit(PAGE_SIZE + 1).run(as_dict=True)
     choices = rows[:PAGE_SIZE]
     by_item = {}
     if choices:
         for bom in frappe.get_list(
-            "BOM", filters={MARKER: 1, "company": week.company, "item": ["in", [row.name for row in choices]],
-                            "docstatus": ["<", 2]},
+            "BOM", filters={**standard, "item": ["in", [row.name for row in choices]],
+                            **(active_filters if ready else {"docstatus": ["<", 2]})},
             or_filters=_catalog_read_scope("BOM"), fields=["name", "item", "docstatus", "is_active", "quantity", STATE],
             order_by="is_default desc, creation desc, name desc", limit_page_length=0,
         ):
@@ -375,7 +385,26 @@ def dishes(week_name: str, meal_type: str, search: str = "", category: str = "",
             meal_slots=[slot for slot, field in planning.SLOT_FIELDS.items() if cint(row.get(field)) == 1],
             bom=active.name if active else None, status=status,
         ))
+    if ready:
+        _with_card_nutrition(result)
     return {"rows": result, "has_more": len(rows) > PAGE_SIZE, "page_size": PAGE_SIZE}
+
+
+def _with_card_nutrition(options):
+    from tongjianyun.recipe_nutrition import recipe_values
+    from tongjianyun.nutrition_math import summarize
+
+    names = {row["bom"] for row in options if row and row.get("bom")}
+    totals = {}
+    for name, lines in recipe_values(names).items():
+        metrics = summarize(lines)
+        totals[name] = {
+            key: float(metric["value"]) if lines and metric["covered"] == len(lines) else None
+            for key in ("energy", "protein") if (metric := metrics.get(key))
+        }
+    for row in options:
+        if row and row.get("bom") in totals:
+            row["nutrition"] = totals[row["bom"]]
 
 
 def _unavailable_status(recipes):
@@ -414,19 +443,7 @@ def save_meal(week_name: str, meal_date: str, meal_type: str, modified: str, bom
         week = _editable_week(week_name, lock=True)
         if str(week.modified) != modified:
             frappe.throw("本周计划已由其他操作更新，请刷新后继续。")
-        day = _check_meal_slot(week, meal_date, meal_type)
-        serving = scheduled_dates(week)
-        if day < planning.draft_start(week, serving):
-            frappe.throw("该餐在本周线上执行起始日之前，请在本周供餐总单核对历史情况。")
-        if day not in serving and not stopped:
-            frappe.throw("该日已按学期供餐日历停供。")
-        if not week.meals:
-            _initialize_week(week, serving)
-        row = _meal(week, meal_date, meal_type)
-        plan = planning._bound_plan(week, row)
-        plan.check_permission("read")
-        if plan.docstatus:
-            frappe.throw("只能调整尚未提交的餐次。")
+        day, row, plan = _draft_meal(week, meal_date, meal_type, allow_stopped_day=stopped)
         count = cint(row.base_student_count) - excluded_count
         if (excluded_count < 0 or (count <= 0 and (not stopped or excluded_count))
                 or (excluded_count and not adjustment_reason.strip())):
@@ -445,6 +462,58 @@ def save_meal(week_name: str, meal_date: str, meal_type: str, modified: str, bom
             _invalidate_procurement(week)
             week.save()
         return {"name": week.name, "modified": str(week.modified)}
+
+
+def _draft_meal(week, meal_date, meal_type, *, allow_stopped_day=False):
+    day = _check_meal_slot(week, meal_date, meal_type)
+    serving = scheduled_dates(week)
+    if day < planning.draft_start(week, serving):
+        frappe.throw("该餐在本周线上执行起始日之前，请在本周供餐总单核对历史情况。")
+    if day not in serving and not allow_stopped_day:
+        frappe.throw("该日已按学期供餐日历停供。")
+    if not week.meals:
+        _initialize_week(week, serving)
+    row = _meal(week, str(day), meal_type)
+    plan = planning._bound_plan(week, row)
+    plan.check_permission("read")
+    if plan.docstatus:
+        frappe.throw("只能调整尚未提交的餐次。")
+    return day, row, plan
+
+
+@frappe.whitelist(methods=["POST"])
+def edit_dish(week_name: str, meal_date: str, meal_type: str, modified: str, bom_name: str, action: str):
+    if action not in ("add", "remove") or not bom_name:
+        frappe.throw("请选择有效的菜品操作。")
+    with _meal_lock(week_name):
+        week = _editable_week(week_name, lock=True)
+        if str(week.modified) != modified:
+            frappe.throw("周食谱已被其他操作更新，请刷新后重试。")
+        day, meal, plan = _draft_meal(week, meal_date, meal_type)
+        if meal.service_suspended:
+            frappe.throw("本餐已停供，请先在「编辑本餐」恢复供餐。")
+        count = cint(meal.base_student_count) - cint(meal.excluded_count)
+        if count <= 0:
+            frappe.throw("请先核对本餐的计划供餐人数。")
+        rows = list(plan.po_items)
+        if action == "add":
+            candidate = _dish_rows(week, plan, [bom_name])[0]
+            if any(row.item_code == candidate.item_code or row.bom_no == bom_name for row in rows):
+                return {"changed": False}
+            if len(rows) >= 20:
+                frappe.throw("每餐最多选择 20 道菜品。")
+            rows.append(candidate)
+        else:
+            remaining = [row for row in rows if row.bom_no != bom_name]
+            if len(remaining) == len(rows):
+                return {"changed": False}
+            rows = remaining
+        with planning._managed():
+            _write_menu(week, meal, plan, rows, day, meal_type, count)
+            meal.custom_tjy_recommendation = None
+            _invalidate_procurement(week)
+            week.save()
+        return {"changed": True}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -518,7 +587,7 @@ def _dish_rows(week, plan, names):
         bom = _visible("BOM", name)
         item = _visible("Item", bom.item)
         if (not _usable_recipe(bom, week.company) or item.disabled or item.is_purchase_item or item.has_variants
-                or (name not in existing and not (item.get(DISH) and bom.get(MARKER)))):
+                or (name not in existing and (bom.get(SOURCE) or not (item.get(DISH) and bom.get(MARKER))))):
             frappe.throw("请选择本园所启用的单份标准菜品配方。")
         if name in existing:
             rows.append(existing[name])

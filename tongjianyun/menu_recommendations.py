@@ -183,18 +183,23 @@ def _calendar(company, week):
     return days, set(map(str, scheduled_dates(week))), current, sorted(cautions), bool(canteen)
 
 
-def _trial(company, age, config, week, overrides):
+def _trial(company, age, config, week, overrides, supplement=None):
     days, serving, current, cautions, known_site = _calendar(company, week)
     historical = set()
     if week:
         start = str(planning.draft_start(week, {getdate(day) for day in serving}))
         historical = {day for day in serving if day < start}
+    if supplement and current.get(supplement, {}).get("menu"):
+        day, slot = supplement.split("|")
+        plan = planning._bound_plan(week, editor._meal(week, day, slot))
+        plan.check_permission("read")
+        current[supplement]["items"] = [line.item_code for line in plan.po_items]
     catalog_access = all(frappe.has_permission(dt, "read") for dt in ("BOM", "Item"))
     pool = _pool(company, age) if catalog_access else []
     choices = frappe.parse_json(overrides) if overrides else {}
     require(isinstance(choices, dict) and len(choices) <= 300 and all(isinstance(v, str) for v in choices.values()), "换菜格式有误。")
     try:
-        cells = engine.arrange(config, days, serving - historical, current, pool, choices)
+        cells = engine.arrange(config, days, serving - historical, current, pool, choices, supplement=supplement)
     except ValueError as err:
         frappe.throw(str(err))
     for cell in cells:
@@ -215,6 +220,22 @@ def preview(company, age, config=None, week_name=None, overrides=None):
     if week:
         require(week.docstatus == 0, "请选择草稿周食谱进行试排。")
     return _trial(company, age, _chosen_config(doc, config), week, overrides)
+
+
+@frappe.whitelist(methods=["GET"])
+def meal_options(week_name: str, meal_date: str, meal_type: str, age: str):
+    week = editor._editable_week(week_name)
+    _access(week.company, age)
+    day = editor._check_meal_slot(week, meal_date, meal_type)
+    rule = _document(week.company, age)
+    if not rule.active_config:
+        return {"active": False}
+    key = f"{day}|{meal_type}"
+    trial = _trial(week.company, age, _chosen_config(rule, None), week, None, supplement=key)
+    cell = next(c for c in trial["cells"] if c["key"] == key)
+    options = [option for part in cell["dishes"] for option in [part["selected"], *part["choices"]] if option]
+    editor._with_card_nutrition(options)
+    return {"active": True, "cell": cell}
 
 
 @frappe.whitelist(methods=["POST"])

@@ -1165,7 +1165,7 @@ body:has(.tgy-week-picker.show) .modal-backdrop.show { opacity: .44; }
 .tgy-wb-shortcuts { display:none; flex-wrap:wrap; justify-content:flex-end; gap:7px; align-items:center; padding-block:5px; }
 .tgy-week-workbench-layout:has(.tgy-week-workbench-pane.active) .tgy-wb-shortcuts { display:flex; }
 .tgy-wb-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(226px,23%); align-items:start; gap:11px; padding-top:10px; }
-.tgy-wb-aside { display:grid; gap:10px; min-width:0; }
+.tgy-wb-aside { display:grid; gap:10px; min-width:0; position:sticky; top:12px; }
 .tgy-wb-board, .tgy-wb-side-card {
 	min-width:0; overflow:hidden; border:1px solid var(--tgy-line); border-radius:12px; background:var(--tgy-paper);
 }
@@ -1222,10 +1222,28 @@ body:has(.tgy-week-picker.show) .modal-backdrop.show { opacity: .44; }
 	flex:1; border:0; border-radius:0; border-bottom:2px solid transparent; min-height:40px; padding-inline:5px;
 }
 .tgy-wb-side-tabs .tgy-wb-button[aria-pressed="true"] { color:var(--wb-green); border-bottom-color:var(--wb-green); }
-.tgy-wb-target { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px; padding:7px 9px 0; }
+.tgy-wb-target { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:6px; padding:8px 9px; }
+.tgy-wb-target .tgy-wb-button { padding-inline:6px; min-height:29px; }
+.tgy-wb-current-cell:not(.tgy-wb-empty-cell) { background:var(--wb-tint); }
+.tgy-wb-drop-cell { transition:background-color .12s ease; }
+.tgy-wb-layout.is-dragging .tgy-wb-drop-cell { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--wb-green) 30%, transparent); }
+.tgy-wb-layout.is-dragging .tgy-wb-drop-hover { background:var(--wb-tint); box-shadow:inset 0 0 0 2px var(--wb-green); }
 .tgy-wb-target label { margin:0; color:var(--tgy-muted); font-size:11px; }
 .tgy-wb-target .form-control, .tgy-wb-recommend-head .form-control { min-width:0; height:30px; font-size:12px; }
-.tgy-wb-side-body { padding:7px 9px; max-height:356px; overflow-y:auto; }
+.tgy-wb-side-body { padding:0 9px 9px; }
+.tgy-wb-picker-status:not(:empty) { padding:0 9px 7px; font-size:11px; color:var(--wb-green); }
+.tgy-wb-catalog-controls { display:grid; gap:8px; margin-bottom:7px; }
+.tgy-wb-catalog-controls .form-control { height:35px; font-size:12px; }
+.tgy-wb-side-pane .tgy-wb-pick-hint { margin:0; padding:8px; border-radius:7px; background:var(--wb-tint); color:var(--wb-green); }
+.tgy-wb-categories { display:flex; flex-wrap:wrap; gap:4px; }
+.tgy-wb-categories .tgy-wb-button { min-height:25px; padding:2px 6px; border:none; background:var(--tgy-shade); font-size:11px; }
+.tgy-wb-categories .tgy-wb-button[aria-pressed="true"] { color:white; background:#34782d; }
+.tgy-wb-catalog-results, .tgy-wb-side-pane:has(.tgy-wb-recommend-head) { max-height:348px; overflow:auto; scrollbar-gutter:stable; }
+.tgy-wb-meal-summary { display:block; margin:2px 0 7px; }
+.tgy-wb-nutrient-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-bottom:8px; }
+.tgy-wb-nutrient-metrics > div { display:grid; padding:7px; border-radius:7px; background:var(--wb-tint); }
+.tgy-wb-nutrient-metrics strong { color:var(--wb-green); font-size:15px; }
+.tgy-wb-nutrition .tgy-wb-pick-hint { margin-bottom:8px; }
 .tgy-wb-side-pane p { color:var(--tgy-muted); margin:4px 0 8px; line-height:1.45; }
 .tgy-wb-nutrition-title {
 	display:flex; align-items:center; gap:7px; margin:0; padding:10px 11px; font-size:14px; font-weight:700; color:var(--wb-green);
@@ -1242,15 +1260,18 @@ body:has(.tgy-week-picker.show) .modal-backdrop.show { opacity: .44; }
 .tgy-wb-option strong, .tgy-wb-option small { display:block; overflow-wrap:anywhere; }
 .tgy-wb-option strong { font-size:12px; }
 .tgy-wb-option small { color:var(--tgy-muted); font-size:11px; }
-.tgy-wb-option-add { background:var(--wb-tint); }
+.tgy-wb-option[draggable="true"] { cursor:grab; }
+.tgy-wb-option .tgy-picker-art { border-radius:50%; height:35px; width:35px; }
+.tgy-wb-option-add { background:var(--wb-tint); color:var(--wb-green); font-size:16px; cursor:pointer; }
+.tgy-wb-option-add:disabled { opacity:.65; cursor:default; }
+.tgy-wb-option .tgy-wb-option-energy { margin-top:2px; font-variant-numeric:tabular-nums; }
 .tgy-wb-recommend-head { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px; }
 .tgy-week-workbench :is(button,input,select):focus-visible { outline:2px solid var(--wb-green); outline-offset:1px; }
 
 @container (max-width: 920px) {
 	.tgy-wb-layout { grid-template-columns:minmax(0,1fr); }
-	.tgy-wb-aside { grid-template-columns:repeat(2, minmax(0, 1fr)); align-items:start; }
-	.tgy-wb-nutrition:only-child { grid-column:1 / -1; }
-	.tgy-wb-side-body { max-height:205px; }
+	.tgy-wb-aside { position:static; grid-template-columns:minmax(0,1fr); }
+	.tgy-wb-catalog-results, .tgy-wb-side-pane:has(.tgy-wb-recommend-head) { max-height:235px; }
 }
 @media (max-width: 700px) {
 	.tgy-wb-hero { margin-inline:8px; padding:12px; }

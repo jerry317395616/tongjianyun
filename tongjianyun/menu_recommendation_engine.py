@@ -80,11 +80,12 @@ def describe_recipe(label, method, category, ingredients):
     return parts, protein
 
 
-def arrange(rule, days, serving, current, pool, overrides=None):
+def arrange(rule, days, serving, current, pool, overrides=None, supplement=None):
     overrides = overrides or {}
     accepted_overrides = set()
     cells, previous, use = [], {}, Counter()
     by_name = {r["label"]: r for r in pool}
+    by_item = {r["item"]: r for r in pool}
     for index, day in enumerate(days):
         for slot in STRUCTURE:
             key = f"{day}|{slot}"
@@ -95,25 +96,43 @@ def arrange(rule, days, serving, current, pool, overrides=None):
             if existing.get("stopped") or day not in serving:
                 cell.update(status="停餐")
                 continue
+            current_dishes = []
             if names:
-                cell.update(status="已编排", menu=names, source=existing.get("source"))
                 labels = names.split("、")
-                previous[slot] = [by_name.get(n, {"label": n}) for n in labels]
-                use.update(labels)
-                continue
+                current_dishes = [by_name.get(n, {"label": n}) for n in labels]
+                if key != supplement:
+                    cell.update(status="已编排", menu=names, source=existing.get("source"))
+                    previous[slot] = current_dishes
+                    use.update(labels)
+                    continue
+                if "items" in existing:
+                    current_dishes = [by_item.get(i, {"item": i}) for i in existing["items"]]
             if index not in rule["days"] or slot not in rule["slots"]:
                 cell.update(status="未选用")
                 continue
             prior = previous.get(slot, [])
             prior_names = {r["label"] for r in prior}
             proteins = {r.get("protein") for r in prior if r.get("category") == "荤菜"}
-            chosen = []
+            chosen = current_dishes[:]
+            shape = rule["shape"][slot].copy()
+            if key == supplement:
+                unclassified = 0
+                for dish in current_dishes:
+                    parts = dish.get("parts")
+                    if not parts:
+                        unclassified += 1
+                        continue
+                    matched = next((category for category in shape if shape[category] and category in parts), None)
+                    if matched:
+                        shape[matched] -= 1
+                cell.update(missing_parts={category: count for category, count in shape.items() if count},
+                            unclassified=unclassified)
             cell["status"] = "可填入"
-            for category in STRUCTURE[slot]:
-                for seq in range(rule["shape"][slot][category]):
+            for category, quantity in shape.items():
+                for seq in range(quantity):
                     part = f"{key}|{category}|{seq}"
                     options = [r for r in pool if slot in r["slots"] and category in r["parts"]
-                               and all(r["item"] != old["item"] for old in chosen)]
+                               and all(r["item"] != old.get("item") and r["label"] != old.get("label") for old in chosen)]
                     def score(r):
                         repeat = rule["no_repeat"] and r["label"] in prior_names
                         same = rule["protein_rotation"] and category == "荤菜" and r["protein"] and r["protein"] in proteins
@@ -139,10 +158,13 @@ def arrange(rule, days, serving, current, pool, overrides=None):
                         return dict(bom=r["bom"], item=r["item"], label=r["label"], image=r.get("image"), reason=" · ".join(reason))
                     cell["dishes"].append(dict(part=part, category=category, selected=option(selected) if selected else None,
                                                choices=[option(r) for r in options if r != selected]))
-            selected_labels = {r["label"] for r in chosen}
+            selected_labels = {r["label"] for r in chosen if r.get("label")}
             for dish in cell["dishes"]:
                 dish["choices"] = [r for r in dish["choices"] if r["label"] not in selected_labels][:3]
-            if cell["status"] == "可填入":
+            if current_dishes and key == supplement:
+                previous[slot] = [dish for dish in current_dishes if dish.get("label")]
+                use.update(dish["label"] for dish in previous[slot])
+            elif cell["status"] == "可填入":
                 previous[slot] = chosen
                 use.update(r["label"] for r in chosen)
     if set(overrides) != accepted_overrides:

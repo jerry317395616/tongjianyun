@@ -44,3 +44,23 @@ class MenuRecommendationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             engine.validate_rule(invalid)
         self.assertEqual(engine.canonical_age("4 ～ 5岁"), engine.canonical_age("4-5岁"))
+
+
+    def test_supplement_uses_selected_items_without_repeating_them(self):
+        rule = engine.default_rule()
+        rule["slots"] = ["午餐"]
+        rule["shape"]["午餐"].update(荤菜=0, 汤羹=0)
+        meal = "2026-12-08|午餐"
+        pool = [
+            dict(item="RICE", bom="BOM-RICE", label="杂粮饭", category="主食", parts={"主食"},
+                 slots=["午餐"], protein=""),
+            dict(item="GREENS", bom="BOM-GREENS", label="三色蔬菜", category="素菜", parts={"素菜"},
+                 slots=["午餐"], protein="", image="/files/greens.webp"),
+        ]
+        current = {meal: {"menu": "杂粮饭、另一个名称的菜", "items": ["RICE", "UNKNOWN"]}}
+        cells = engine.arrange(rule, ["2026-12-08"], {"2026-12-08"}, current, pool, supplement=meal)
+        lunch = next(row for row in cells if row["key"] == meal)
+        self.assertEqual(lunch["missing_parts"], {"素菜": 1})
+        self.assertEqual(lunch["unclassified"], 1)
+        self.assertEqual(lunch["dishes"][0]["selected"]["item"], "GREENS")
+        self.assertEqual(lunch["dishes"][0]["selected"]["image"], "/files/greens.webp")
