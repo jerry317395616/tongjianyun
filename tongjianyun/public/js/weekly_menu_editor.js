@@ -209,6 +209,7 @@
 		const period = `${dateLabel(start, true)}—${dateLabel(end, start.slice(0, 4) !== end.slice(0, 4))}`;
 		const workspace = frappe.tjyWeeklyMenuWorkspace?.mount(frm, $panel, data, entries, {total, scheduled, stopped}, {
 			editing: canEdit, period, recommend, open, call,
+			editPortions: (index, dish) => openDishPortions(frm, data, index, dish),
 			editDish: (row, bom, action, applied) => mutate(frm, "edit_dish", {
 				meal_date: row.day, meal_type: row.slot, bom_name: bom, action, modified: data.modified,
 			}, applied),
@@ -490,6 +491,30 @@
 		return frm.doc.name === name && (!route || (route[0] === "Form" && route[1] === doctype && route[2] === name));
 	}
 
+	function openDishPortions(frm, schedule, index, dish) {
+		const name = frm.doc.name;
+		if (!isCurrentWeek(frm, name) || !editable(frm) || frm.doc.review_pending || activeDrawer || !canAct(frm)) return;
+		const dayIndex = Math.floor(index / schedule.slots.length);
+		const day = schedule.days[dayIndex];
+		const slot = schedule.slots[index % schedule.slots.length];
+		const args = {week_name:name, meal_date:day, meal_type:slot, bom_name:dish.bom, modified:schedule.modified};
+		const dialog = window.tjyMealPortions.openEditor({
+			dish, dishArt, period:day + "（" + weekdays[dayIndex] + "） · " + slot,
+			async load(portions) {
+				if (portions === undefined) return call("dish_portions", args);
+				const response = await frappe.call({method:api + "dish_portions", args:{...args, portions}, type:"POST"});
+				if (response.exc) throw new Error("营养数据读取失败。");
+				return response.message;
+			},
+			save: (portions, done) => mutate(frm, "edit_dish", {...args, action:"portions", portions}, done),
+		});
+		activeDrawer = {dialog, name};
+		dialog.$wrapper.one("hidden.bs.modal", () => {
+			activeDrawer = undefined;
+			dialog.$wrapper.remove();
+		});
+	}
+
 	async function openMeal(frm, schedule, index, name = frm.doc.name, edit) {
 		if (!Number.isInteger(index) || !isCurrentWeek(frm, name) || !editable(frm) || frm.doc.review_pending || frm.__meal_opening || activeDrawer || !canAct(frm)) return;
 		const { days, slots } = schedule;
@@ -499,9 +524,6 @@
 		try {
 			const meal = await call("get_meal", args);
 			if (isCurrentWeek(frm, name) && editable(frm) && canAct(frm)) {
-				if (edit?.portionBom && !meal.dishes.some(dish => dish.bom === edit.portionBom)) {
-					return frappe.msgprint("这道菜的配方已变更，请刷新周食谱后重试。");
-				}
 				mealDialog(frm, schedule, index, args, weekdays[dayIndex], meal, edit);
 			}
 		} catch {
@@ -528,8 +550,7 @@
 		let request = 0;
 		let $options, $chosen, $validation, $adjustments;
 		let lastOptions = null;
-		const initialPortion = selected.find(dish => dish.bom === edit?.portionBom)?.bom;
-		let expandedBom = initialPortion || selected[0]?.bom;
+		let expandedBom = selected[0]?.bom;
 		let ordering = false;
 		let dragged;
 		let updatePortionTotals;
@@ -647,9 +668,7 @@
 		}
 		$validation = $("<p>", { class: "tgy-picker-validation text-danger", role: "alert" }).appendTo($adjustmentFields);
 		fields.search.$input.on("input", frappe.utils.debounce(resetSearch, 250));
-		if (initialPortion) dialog.$wrapper.one("shown.bs.modal", () => {
-			$chosen.find(".is-expanded .tgy-picker-dish-toggle").trigger("focus");
-		});
+
 		dialog.show();
 		renderChosen();
 		loadOptions();

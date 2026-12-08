@@ -1,9 +1,11 @@
 (() => {
-	const stylesheet = "/assets/tongjianyun/css/weekly_menu_editor.css?v=meal-week-workbench-20261208.15.css";
+	const stylesheet = "/assets/tongjianyun/css/weekly_menu_editor.css?v=meal-week-workbench-20261208.16.css";
 	const decimal = new Intl.NumberFormat("zh-CN", { useGrouping: false, maximumFractionDigits: 9 });
 	const amount = (value) => value == null || value === "" || !Number.isFinite(Number(value))
 		? "—" : decimal.format(Number(value));
 	const normalizedNet = (value) => value == null || Number(value) === 0 ? null : Number(value);
+	const gramUnit = unit => ["g", "gram", "grams", "克"].includes(String(unit).toLowerCase());
+	const displayUnit = unit => gramUnit(unit) ? "g" : unit;
 
 	async function load(args) {
 		const response = await frappe.call({ method: "tongjianyun.meal_portions.details", args, type: "GET" });
@@ -112,5 +114,234 @@
 		return updateTotals;
 	}
 
-	window.tjyMealPortions = { stylesheet, load, render };
+	function openEditor({dish, dishArt, period, load, save}) {
+		const dialog = new frappe.ui.Dialog({
+			title: "编辑食材带量", centered: true, static: true, no_submit_on_enter: true,
+			fields: [{fieldname:"editor", fieldtype:"HTML"}],
+			primary_action_label: "保存带量",
+			async primary_action() {
+				if (saving || !canSave()) return;
+				saving = true;
+				request += 1;
+				setSaving(true);
+				try {
+					await save(serialize(), () => {
+						dialog.hide();
+						frappe.show_alert({message:"本餐食材带量已保存", indicator:"green"});
+					});
+				} catch {
+					// Frappe displays the validation message and keeps the editor open.
+				} finally {
+					saving = false;
+					setSaving(false);
+				}
+			},
+			secondary_action_label: "取消",
+			secondary_action() { if (!saving) dialog.hide(); },
+		});
+		const $body = dialog.fields_dict.editor.$wrapper;
+		const $save = dialog.get_primary_btn();
+		const $cancel = dialog.get_secondary_btn();
+		const $close = dialog.get_close_btn().show();
+		let data, rows = [], initial, $feedback, $restore, $metricValues;
+		let closed = false;
+		let saving = false;
+		let request = 0;
+
+		const node = ($parent, tag, cls, text = "") => $("<" + tag + ">", {class:cls}).text(text).appendTo($parent);
+		const icon = ($parent, name) => $("<span>", {class:"tgy-portion-modal-icon", "aria-hidden":"true"})
+			.html(frappe.utils.icon(name, "sm")).appendTo($parent);
+
+		dialog.$wrapper.addClass("tgy-portion-modal").one("hide.bs.modal", () => { closed = true; });
+		node(dialog.header.find(".title-section"), "p", "tgy-portion-modal-subtitle", "调整菜品在本餐的食材用量。");
+		icon(dialog.header, "utensils").addClass("tgy-portion-modal-heading-icon");
+		const $scope = node(dialog.custom_actions, "div", "tgy-portion-modal-scope");
+		icon($scope, "shield-check");
+		node($scope, "span", "", "本次修改适用餐次 · " + period);
+		$save.prop("disabled", true);
+		$body.text("正在读取食材用量…");
+		dialog.show();
+		load().then(result => {
+			if (!closed) draw(result);
+		}).catch(() => {
+			if (!closed) $body.text("食材用量读取失败，请关闭弹窗后重试。");
+		});
+
+		function setSaving(active) {
+			$cancel.prop("disabled", active);
+			$close.prop("disabled", active);
+			for (const row of rows) {
+				row.gross.prop("disabled", active);
+				row.net.prop("disabled", active);
+			}
+			$restore?.prop("disabled", active || !data?.adjustable);
+			$save.prop("disabled", active || !canSave());
+		}
+
+		function serialize() {
+			const changes = rows.flatMap(({ingredient, gross, net}) => {
+				const weight = Number(gross.val());
+				const edible = normalizedNet(net.val());
+				return weight === Number(ingredient.standard_gross) && edible === normalizedNet(ingredient.standard_net)
+					? [] : [{row:ingredient.row, gross:weight, net:edible}];
+			});
+			return JSON.stringify({[dish.bom]:changes});
+		}
+
+		function issue() {
+			for (const {ingredient, gross, net} of rows) {
+				const weight = Number(gross.val());
+				const edible = normalizedNet(net.val());
+				if (gross[0].validity.badInput || !Number.isFinite(weight) || weight <= 0 || weight >= 10 ** 12)
+					return ingredient.name + "的本次毛重超出可用范围。";
+				if (net[0].validity.badInput || (edible !== null && (!Number.isFinite(edible) || edible < 0 || edible > weight)))
+					return ingredient.name + "的可食净量须在 0 与毛重之间。";
+				if (gross[0].validity.stepMismatch || net[0].validity.stepMismatch)
+					return ingredient.name + "的小数位数超出配方精度。";
+			}
+			return "";
+		}
+
+		function canSave() {
+			return Boolean(data?.adjustable && data.headcount > 0 && rows.length && !issue() && serialize() !== initial);
+		}
+
+		const queuePreview = frappe.utils.debounce(async (token, payload) => {
+			if (closed || token !== request) return;
+			try {
+				const result = await load(payload);
+				if (!closed && token === request) paintMetrics(result.metrics);
+			} catch {
+				if (!closed && token === request) paintMetrics([], "预览暂不可用");
+			}
+		}, 300);
+
+		function refreshValues() {
+			for (const {ingredient, gross, total} of rows) {
+				total.text(formatTotal(Number(gross.val()) * data.headcount, ingredient.uom));
+			}
+			const error = data.adjustable && issue();
+			$feedback.text(error || "").toggle(Boolean(error));
+			$save.prop("disabled", saving || !canSave());
+			const token = ++request;
+			if (error) return paintMetrics([], "请核对用量");
+			if (!data.adjustable || serialize() === initial) return paintMetrics(data.metrics);
+			paintMetrics([], "正在计算…");
+			queuePreview(token, serialize());
+		}
+
+		function formatTotal(total, unit) {
+			if (!Number.isFinite(total) || total <= 0) return "—";
+			return total >= 1000 && gramUnit(unit)
+				? (total / 1000).toLocaleString("zh-CN", {minimumFractionDigits:2, maximumFractionDigits:3}) + " kg"
+				: amount(total) + " " + displayUnit(unit);
+		}
+
+		function paintMetrics(metrics = [], pending) {
+			const values = new Map(metrics.map(metric => [metric.key, metric]));
+			for (const [$value, key] of $metricValues) {
+				const metric = values.get(key);
+				const readable = metric?.total > 0 && metric.covered === metric.total && metric.value != null;
+				$value.text(pending || (readable ? Number(metric.value).toLocaleString("zh-CN", {
+					maximumFractionDigits:2,
+				}) + " " + metric.unit : "资料待补"));
+			}
+		}
+
+		function makeInput($cell, ingredient, field, label) {
+			const $line = node($cell, "div", "tgy-portion-modal-number");
+			const precision = ingredient[field + "_precision"];
+			const step = Number.isInteger(precision) ? 10 ** -precision : "any";
+			const $input = $("<input>", {type:"number", min:0, step, class:"form-control",
+				"aria-label":ingredient.name + label}).val(ingredient[field] ?? "")
+				.prop("disabled", !data.adjustable).on("input", refreshValues).appendTo($line);
+			node($line, "span", "", displayUnit(ingredient.uom));
+			return $input;
+		}
+
+		function draw(result) {
+			data = result;
+			$body.empty();
+			const $card = node($body, "section", "tgy-portion-modal-dish");
+			dishArt(node($card, "div", "tgy-portion-modal-photo"), dish, true);
+			const $copy = node($card, "div", "tgy-portion-modal-dish-copy");
+			const $name = node($copy, "div", "tgy-portion-modal-dish-name");
+			node($name, "h3", "", dish.name);
+			if (dish.category) node($name, "span", "tgy-portion-modal-category", dish.category);
+			node($copy, "div", "tgy-portion-modal-period", period);
+			if (data.standard_recipe) {
+				const $recipe = node($copy, "div", "tgy-portion-modal-recipe");
+				node($recipe, "span", "", "标准配方 · " + data.standard_recipe);
+				$("<a>", {href:frappe.utils.get_form_link("BOM", data.standard_recipe, false, null, {layout:"标准菜品"}),
+					target:"_blank", rel:"noopener"}).text("查看配方").appendTo($recipe);
+			}
+			const $count = node($card, "div", "tgy-portion-modal-headcount");
+			const $countLabel = node($count, "div", "");
+			icon($countLabel, "users");
+			node($countLabel, "span", "", "本次供餐人数");
+			node($count, "strong", "", data.headcount + " 人");
+
+			const $heading = node($body, "header", "tgy-portion-modal-section-head");
+			node($heading, "h4", "", "食材用量明细");
+			const $tools = node($heading, "div", "tgy-portion-modal-tools");
+			const $netToggle = $("<button>", {type:"button", class:"btn btn-default", "aria-expanded":"false"})
+				.text("显示可食净量").appendTo($tools);
+			$restore = $("<button>", {type:"button", class:"btn btn-default"}).appendTo($tools);
+			icon($restore, "rotate-ccw");
+			node($restore, "span", "", "恢复标准用量");
+			$restore.prop("disabled", !data.adjustable).on("click", () => {
+				for (const {ingredient, gross, net} of rows) {
+					gross.val(ingredient.standard_gross);
+					net.val(ingredient.standard_net ?? "");
+				}
+				refreshValues();
+			});
+			$feedback = node($body, "p", "tgy-portion-modal-error").attr("role", "status").hide();
+			const $table = $("<table>", {class:"tgy-portion-modal-table", "aria-label":"食材用量明细"})
+				.appendTo(node($body, "div", "tgy-portion-modal-scroll"));
+			const $head = node(node($table, "thead", ""), "tr", "");
+			for (const [label, cls] of [["食材名称",""], ["标准用量（每人）",""], ["本次用量（每人）",""],
+				["可食净量（每人）","tgy-portion-modal-net"], ["预计总量（" + data.headcount + " 人）",""]]) {
+				node($head, "th", cls, label).attr("scope", "col");
+			}
+			const $ingredients = node($table, "tbody", "");
+			rows = data.rows.map(ingredient => {
+				const $row = node($ingredients, "tr", "");
+				const $ingredient = node($row, "th", "", "").attr("scope", "row");
+				const $item = node($ingredient, "div", "tgy-portion-modal-ingredient");
+				if (/^\/(?:files|private\/files|assets)\/[^/]/.test(ingredient.image || "")) {
+					const $image = $("<img>", {src:ingredient.image, alt:""}).appendTo($item);
+					$image.on("error", () => $image.remove());
+				}
+				node($item, "span", "", ingredient.name);
+				node($row, "td", "", amount(ingredient.standard_gross) + " " + displayUnit(ingredient.uom));
+				const gross = makeInput(node($row, "td", ""), ingredient, "gross", "本次每人毛重");
+				const net = makeInput(node($row, "td", "tgy-portion-modal-net"), ingredient, "net", "每人可食净量");
+				return {ingredient, gross, net, total:node($row, "td", "")};
+			});
+			$netToggle.on("click", () => {
+				$table.toggleClass("is-showing-net");
+				const visible = $table.hasClass("is-showing-net");
+				$netToggle.attr("aria-expanded", String(visible)).text(visible ? "收起可食净量" : "显示可食净量");
+			});
+			if (!data.rows.length) node($body, "p", "tgy-portion-modal-note", "暂无可查看的食材用量。");
+			else if (!data.adjustable) node($body, "p", "tgy-portion-modal-note", "此配方的用量请在标准配方中修订。");
+			const $preview = node($body, "section", "tgy-portion-modal-preview");
+			const $previewTitle = node($preview, "header", "tgy-portion-modal-section-head");
+			node($previewTitle, "h4", "", "本次营养数据预览（每人份）");
+			$metricValues = [["energy","能量","flame"], ["protein","蛋白质","activity"],
+				["fat","脂肪","droplet"], ["carbohydrate","碳水化合物","wheat"]].map(([key, label, symbol]) => {
+				const $metric = node($preview, "div", "tgy-portion-modal-metric");
+				icon($metric, symbol);
+				const $value = node($metric, "div", "");
+				node($value, "span", "", label);
+				return [node($value, "strong", "").attr("data-nutrient", key), key];
+			});
+			initial = serialize();
+			refreshValues();
+		}
+		return dialog;
+	}
+
+	window.tjyMealPortions = { stylesheet, load, render, openEditor };
 })();

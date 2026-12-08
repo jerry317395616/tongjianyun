@@ -421,7 +421,7 @@
 				}, icon);
 				if (writable) option("编辑食材带量", "pencil", () => {
 					selectMeal(index);
-					actions.open(index, {portionBom:dish.bom});
+					actions.editPortions(index, dish);
 				});
 				option("查看标准配方", "book-open", () => {
 					frappe.route_options = {layout:"标准菜品"};

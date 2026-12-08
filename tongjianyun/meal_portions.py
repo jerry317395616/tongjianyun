@@ -55,6 +55,10 @@ def details(week_name: str, meal_date: str, meal_type: str, bom_name: str):
     if meal_type not in planning.SLOTS or getdate(meal_date) not in planning._dates(week):
         frappe.throw("请选择本周的有效餐次。")
     current, standard = _recipes(bom_name, week.company, meal_scope(week_name, meal_date, meal_type))
+    return _portion_details(current, standard)
+
+
+def _portion_details(current, standard):
     adjustable = bool(standard.is_active and _supports_inline_ingredients(standard))
     current.apply_fieldlevel_read_permissions()
     if standard is not current:
@@ -62,11 +66,38 @@ def details(week_name: str, meal_date: str, meal_type: str, bom_name: str):
     if not current.get("items") or not standard.get("items"):
         return {"adjustable": False, "rows": []}
     return {"adjustable": adjustable, "rows": [
-        dict(row=base.name, name=row.get("item_name") or row.get("item_code"), uom=row.get("uom"),
+        dict(row=base.name, item=row.get("item_code"), name=row.get("item_name") or row.get("item_code"), uom=row.get("uom"),
              standard_gross=base.get("qty"), standard_net=base.get(NET_QTY) or None,
-             gross=row.get("qty"), net=row.get(NET_QTY) or None)
+             gross=row.get("qty"), net=row.get(NET_QTY) or None,
+             gross_precision=base.precision("qty"), net_precision=base.precision(NET_QTY))
         for base, row in zip(standard.get("items") or [], current.get("items") or [], strict=True)
     ]}
+
+
+def preview(week, date, slot, name, requested=None):
+    from tongjianyun import recipe_nutrition
+
+    current, standard = _recipes(name, week.company, meal_scope(week.name, date, slot))
+    data = _portion_details(current, standard)
+    if not data["rows"]:
+        return {**data, "metrics": []}
+
+    if requested is None:
+        lines = recipe_nutrition.recipe_values([current.name]).get(current.name, [])
+        return {**data, "standard_recipe": standard.name, "metrics": recipe_nutrition._metrics(lines)}
+
+    _check_recipe(standard, week.company)
+    changes = _changes(standard, requested)
+    if not changes:
+        lines = recipe_nutrition.recipe_values([standard.name]).get(standard.name, [])
+    else:
+        rows = []
+        for row in standard.items:
+            gross, net = changes.get(row.name, (row.qty, row.get(NET_QTY)))
+            rows.append(frappe._dict(item_code=row.item_code, item_name=row.item_name,
+                                     qty=gross, uom=row.uom, serving=1, **{NET_QTY: net}))
+        lines = recipe_nutrition._calculate({standard.name: rows}).get(standard.name, [])
+    return {"metrics": recipe_nutrition._metrics(lines)}
 
 
 def parse_portions(value):

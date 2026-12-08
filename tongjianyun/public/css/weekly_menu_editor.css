@@ -1428,7 +1428,8 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
 .tgy-wb-option .tgy-wb-option-allergens {
 	margin-top:4px; color:var(--tgy-amber); line-height:1.35;
 }
-.tgy-week-workbench .tgy-wb-food-illustration {
+.tgy-week-workbench .tgy-wb-food-illustration,
+.tgy-portion-modal-photo .tgy-wb-food-illustration {
 	background-color:transparent;
 	background-image:url("/assets/tongjianyun/images/weekly-menu-dish-thumbnails.png");
 	background-repeat:no-repeat;
@@ -1508,4 +1509,124 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
 
 .tgy-wb-day-energy small.is-out-of-range {
     color: #a34113;
+}
+
+.tgy-portion-modal .modal-dialog {
+	width:min(860px, calc(100% - 28px)); max-width:none; margin:14px auto;
+	min-height:calc(100% - 28px);
+}
+.tgy-portion-modal .modal-content {
+	max-height:calc(100dvh - 28px); overflow:hidden;
+	border:1px solid var(--border-color); border-radius:16px; box-shadow:0 14px 45px #172b2440;
+}
+.tgy-portion-modal .modal-header {
+	position:relative; align-items:flex-start; padding:18px 22px 14px 77px; border-bottom:0;
+}
+.tgy-portion-modal .modal-header .title-section { display:block; min-width:0; }
+.tgy-portion-modal .modal-header .modal-title { color:var(--heading-color); font-size:23px; font-weight:750; }
+.tgy-portion-modal-subtitle { margin:4px 0 0; color:var(--text-muted); font-size:13px; }
+.tgy-portion-modal .modal-body { padding:0 22px 18px; overflow:auto; overscroll-behavior:contain; }
+.tgy-portion-modal .modal-body .form-section { border:0; }
+.tgy-portion-modal .modal-body .section-body { padding:0; }
+.tgy-portion-modal .modal-body .form-column { padding:0; }
+.tgy-portion-modal {
+	--portion-green:#217a37;
+	--portion-tint:color-mix(in srgb, var(--portion-green) 9%, var(--card-bg));
+	--portion-line:var(--border-color);
+}
+[data-theme="dark"] .tgy-portion-modal { --portion-green:#a4dcab; }
+.tgy-portion-modal-icon {
+	display:inline-grid; place-items:center; flex:none; color:var(--portion-green);
+}
+.tgy-portion-modal-icon svg { width:18px; height:18px; --icon-stroke:currentColor; }
+.tgy-portion-modal-heading-icon {
+	position:absolute; inset-block-start:19px; inset-inline-start:22px;
+	width:40px; height:40px; border-radius:13px; background:var(--portion-tint);
+}
+.tgy-portion-modal-heading-icon svg { width:22px; height:22px; }
+.tgy-portion-modal-dish {
+	display:grid; grid-template-columns:92px minmax(0, 1fr) auto; align-items:center; gap:14px;
+	padding:13px; border:1px solid var(--portion-line); border-radius:12px;
+}
+.tgy-portion-modal-photo .tgy-picker-art {
+	display:grid; place-items:center; width:92px; height:76px; margin:0; overflow:hidden;
+	border-radius:10px; background-color:var(--portion-tint); font-size:34px;
+}
+.tgy-portion-modal-photo .tgy-picker-thumb { width:100%; height:100%; object-fit:cover; }
+.tgy-portion-modal-dish-copy { min-width:0; }
+.tgy-portion-modal-dish-name { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.tgy-portion-modal-dish-name h3 { margin:0; font-size:20px; font-weight:750; overflow-wrap:anywhere; }
+.tgy-portion-modal-category {
+	padding:2px 8px; border-radius:999px; background:var(--portion-tint); color:var(--portion-green); font-size:12px;
+}
+.tgy-portion-modal-period { margin-top:5px; font-weight:600; }
+.tgy-portion-modal-recipe { display:flex; flex-wrap:wrap; gap:4px 9px; margin-top:5px; color:var(--text-muted); font-size:12px; }
+.tgy-portion-modal-recipe a { color:var(--portion-green); font-weight:700; }
+.tgy-portion-modal-headcount {
+	display:grid; gap:3px; min-width:137px; padding:10px 13px; border-radius:10px;
+	background:var(--portion-tint); text-align:center;
+}
+.tgy-portion-modal-headcount > div { display:flex; align-items:center; justify-content:center; gap:6px; font-size:12px; }
+.tgy-portion-modal-headcount strong { color:var(--portion-green); font-size:25px; font-variant-numeric:tabular-nums; }
+.tgy-portion-modal-section-head {
+	display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:16px 0 9px;
+}
+.tgy-portion-modal-section-head h4 {
+	margin:0; padding-inline-start:8px; border-inline-start:4px solid var(--portion-green);
+	color:var(--heading-color); font-size:16px; font-weight:740;
+}
+.tgy-portion-modal-tools { display:flex; flex-wrap:wrap; gap:7px; }
+.tgy-portion-modal-tools .btn {
+	display:inline-flex; align-items:center; gap:5px; border:1px solid var(--portion-line);
+}
+.tgy-portion-modal-tools .btn:last-child { color:var(--portion-green); }
+.tgy-portion-modal-scroll { overflow-x:auto; border:1px solid var(--portion-line); border-radius:9px; }
+.tgy-portion-modal-table { width:100%; min-width:500px; border-collapse:collapse; }
+.tgy-portion-modal-table :is(td,th) {
+	padding:6px 10px; border-bottom:1px solid var(--portion-line); text-align:center; vertical-align:middle;
+}
+.tgy-portion-modal-table thead th { padding-block:9px; background:var(--portion-tint); font-weight:650; }
+.tgy-portion-modal-table tr > :first-child { text-align:start; }
+.tgy-portion-modal-table tbody tr:last-child > * { border-bottom:0; }
+.tgy-portion-modal-table .tgy-portion-modal-net { display:none; }
+.tgy-portion-modal-table.is-showing-net .tgy-portion-modal-net { display:table-cell; }
+.tgy-portion-modal-ingredient { display:flex; align-items:center; gap:8px; }
+.tgy-portion-modal-ingredient img { width:34px; height:32px; border-radius:7px; object-fit:cover; }
+.tgy-portion-modal-number { display:flex; justify-content:center; align-items:center; gap:7px; font-variant-numeric:tabular-nums; }
+.tgy-portion-modal-number .form-control { width:78px; min-height:31px; padding:4px 6px; }
+.tgy-portion-modal-error { margin-bottom:7px; color:var(--text-danger); }
+.tgy-portion-modal-note { margin:8px 0 0; color:var(--text-muted); }
+.tgy-portion-modal-preview { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
+.tgy-portion-modal-preview > header { grid-column:1/-1; margin-bottom:0; }
+.tgy-portion-modal-metric {
+	display:flex; align-items:center; gap:8px; min-width:0; min-height:64px; padding:8px;
+	border:1px solid var(--portion-line); background:color-mix(in srgb, var(--portion-green) 4%, var(--card-bg));
+	border-radius:9px;
+}
+.tgy-portion-modal-metric .tgy-portion-modal-icon {
+	width:31px; height:31px; border-radius:50%; background:var(--portion-tint);
+}
+.tgy-portion-modal-metric span { font-size:12px; }
+.tgy-portion-modal-metric strong { display:block; color:var(--portion-green); font-size:16px; overflow-wrap:anywhere; }
+.tgy-portion-modal .modal-footer { justify-content:space-between; gap:9px; padding:12px 22px; }
+.tgy-portion-modal .custom-actions { flex:1 1 auto; }
+.tgy-portion-modal-scope {
+	display:flex; align-items:center; gap:7px; width:max-content; max-width:100%; padding:7px 10px;
+	border-radius:8px; background:var(--portion-tint); font-size:12px;
+}
+.tgy-portion-modal .modal-footer .btn { min-height:34px; min-width:66px; border-radius:8px; }
+.tgy-portion-modal .modal-footer .btn-modal-primary { background:#237e36; color:white; }
+body:has(.tgy-portion-modal.show) .modal-backdrop.show { opacity:.33; }
+@media (max-width: 650px) {
+	.tgy-portion-modal .modal-header { padding:14px 13px 12px 63px; }
+	.tgy-portion-modal-heading-icon { inset-block-start:14px; inset-inline-start:13px; }
+	.tgy-portion-modal .modal-body { padding-inline:13px; }
+	.tgy-portion-modal .modal-footer { padding:9px 13px; justify-content:flex-end; }
+	.tgy-portion-modal-scope { width:100%; }
+	.tgy-portion-modal .custom-actions { flex:1 1 100%; }
+	.tgy-portion-modal-dish { grid-template-columns:66px minmax(0,1fr); gap:9px; }
+	.tgy-portion-modal-photo .tgy-picker-art { width:66px; height:66px; }
+	.tgy-portion-modal-headcount { display:flex; justify-content:space-between; grid-column:1/-1; padding:6px 9px; }
+	.tgy-portion-modal-headcount strong { font-size:18px; }
+	.tgy-portion-modal-preview { grid-template-columns:repeat(2, minmax(0,1fr)); }
 }

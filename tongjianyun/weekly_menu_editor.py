@@ -20,7 +20,7 @@ from tongjianyun.meal_adjustments import get_effective_meals
 from tongjianyun.menu_recommendation_engine import AGES
 
 from tongjianyun.dish_library import _preview_ingredients, _visible
-from tongjianyun.meal_portions import SOURCE, parse_portions, resolve
+from tongjianyun.meal_portions import SOURCE, parse_portions, preview, resolve
 from tongjianyun.standard_recipes import ALLERGENS, CATEGORIES, DISH, DISH_CATEGORY, MARKER, PENDING, PUBLISHED, STATE
 
 PAGE_SIZE = 15
@@ -493,9 +493,42 @@ def _draft_meal(week, meal_date, meal_type, *, allow_stopped_day=False):
     return day, row, plan
 
 
+@frappe.whitelist(methods=["GET", "POST"])
+def dish_portions(week_name: str, meal_date: str, meal_type: str, modified: str, bom_name: str, portions: str | None = None):
+    week = _editable_week(week_name)
+    if str(week.modified) != modified:
+        frappe.throw("周食谱已被其他操作更新，请刷新后重试。")
+    day = _check_meal_slot(week, meal_date, meal_type)
+    meal = _meal(week, str(day), meal_type)
+    plan = planning._bound_plan(week, meal)
+    plan.check_permission("read")
+    if meal.service_suspended or not any(row.bom_no == bom_name for row in plan.po_items):
+        frappe.throw("这道菜已不在本餐，请刷新周食谱。")
+    requested = _dish_portion_changes(bom_name, portions) if portions is not None else None
+    result = preview(week, day, meal_type, bom_name, requested)
+    if requested is not None:
+        return result
+    rows = result["rows"]
+    codes = sorted({row["item"] for row in rows if row["item"]})
+    images = {item.name: item.image for item in frappe.get_list("Item", filters={"name": ["in", codes]},
+        or_filters=_catalog_read_scope("Item"), fields=["name", "image"], limit_page_length=0,
+    )} if codes and frappe.has_permission("Item", "read") else {}
+    for row in rows:
+        row["image"] = images.get(row["item"])
+    return {**result, "headcount": cint(meal.planned_headcount)}
+
+
+def _dish_portion_changes(bom_name, portions):
+    changes = parse_portions(portions)
+    if changes.keys() != {bom_name}:
+        frappe.throw("只能修改当前菜品的食材用量。")
+    return changes[bom_name]
+
+
 @frappe.whitelist(methods=["POST"])
-def edit_dish(week_name: str, meal_date: str, meal_type: str, modified: str, bom_name: str, action: str):
-    if action not in ("add", "remove") or not bom_name:
+def edit_dish(week_name: str, meal_date: str, meal_type: str, modified: str, bom_name: str, action: str,
+              portions: str = ""):
+    if action not in ("add", "remove", "portions") or not bom_name:
         frappe.throw("请选择有效的菜品操作。")
     with _meal_lock(week_name):
         week = _editable_week(week_name, lock=True)
@@ -519,6 +552,14 @@ def edit_dish(week_name: str, meal_date: str, meal_type: str, modified: str, bom
             if len(rows) >= 20:
                 frappe.throw("每餐最多选择 20 道菜品。")
             rows.append(candidate)
+        elif action == "portions":
+            dish = next((row for row in rows if row.bom_no == bom_name), None)
+            if not dish:
+                frappe.throw("这道菜已不在本餐，请刷新周食谱。")
+            adjusted = resolve(week, day, meal_type, bom_name, _dish_portion_changes(bom_name, portions))
+            if adjusted == bom_name:
+                return {"changed": False}
+            dish.bom_no = adjusted
         else:
             remaining = [row for row in rows if row.bom_no != bom_name]
             if len(remaining) == len(rows):
