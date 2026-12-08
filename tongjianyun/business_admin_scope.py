@@ -426,7 +426,27 @@ def _business_proof(dt, row, company):
             f"orig.name={f('custom_tjy_meal_recipe_source')} "
             f"AND orig.company={company} AND orig.item={f('item')} AND orig.custom_tjy_standard_recipe=1",
         )
-        ingredients = row.every_row("items", "BOM Item", ("item_code",), _meal_item)
+        from tongjianyun.food_reference_import import REFERENCE_FIELD
+        from tongjianyun.standard_recipes import GUIDE_NOTE
+
+        # Reference items are visible through this recipe draft only. They stay
+        # outside normal food, purchase and inventory permission scopes.
+        reference_draft = (
+            f"{f('docstatus')}=0 AND {standard} AND COALESCE({f(GUIDE_NOTE)},'')<>''"
+            if frappe.db.has_column("BOM", GUIDE_NOTE) and frappe.db.has_column("Item", REFERENCE_FIELD)
+            else None
+        )
+
+        def recipe_ingredient(item):
+            if not reference_draft:
+                return _meal_item(item)
+            reference = _exists(
+                "Item", "guide_food",
+                f"guide_food.name={item} AND guide_food.{REFERENCE_FIELD} LIKE 'tjy-guide:%'",
+            )
+            return f"({_meal_item(item)} OR ({reference_draft} AND {reference}))"
+
+        ingredients = row.every_row("items", "BOM Item", ("item_code",), recipe_ingredient)
         return f"({_meal_item(f('item'), dish_only=True)} AND ({standard} OR {source}) AND {ingredients})"
     if dt == "Production Plan":
         dishes = row.every_row(
