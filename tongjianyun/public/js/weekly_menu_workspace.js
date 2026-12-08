@@ -6,6 +6,9 @@
 	const checks = "tongjianyun.weekly_menu_checks.";
 	const batch = "tongjianyun.weekly_menu_batch.";
 	const dragType = "application/x-tjy-meal-dish";
+	frappe.router?.on?.("change", () => document.body.classList.remove(
+		"tgy-week-reference", "tgy-week-reference-send", "tgy-week-reference-intro"
+	));
 
 	function el(parent, tag, cls, text = "") {
 		return $("<" + tag + ">", {class: cls}).text(text).appendTo(parent);
@@ -47,6 +50,10 @@
 		state.tab ||= editing ? "catalog" : "nutrition";
 		state.age ||= "3～6岁";
 
+		document.body.classList.add("tgy-week-reference");
+		document.body.classList.toggle("tgy-week-reference-intro", Boolean(
+			doc.docstatus === 0 && !doc.review_pending && !doc.review_return_note && frm.__tjy_handoff?.state?.planner
+		));
 		pane.addClass("tgy-week-workbench-pane");
 		frm.layout.wrapper.addClass("tgy-week-workbench-layout").find(".tgy-wb-hero").remove();
 		const basicTab = tabs.find('[data-fieldname="custom_tjy_week_basic_tab"]').text("编排记录").closest("li");
@@ -76,18 +83,25 @@
 			return {card, number: el(card, "strong", "", value)};
 		}
 		const planned = stat("已编排餐次", "utensils", counts.scheduled + " / " + counts.total);
-		if (counts.total) $("<progress>", {value:counts.scheduled, max:counts.total, "aria-label":"已编排餐次"}).appendTo(planned.card);
-		if (counts.stopped) el(planned.card, "small", "", "停餐 " + counts.stopped + " 餐");
+		if (counts.total) {
+			const progress = el(planned.card, "div", "tgy-wb-progress-line");
+			$("<progress>", {value:counts.scheduled, max:counts.total, "aria-label":"已编排餐次"}).appendTo(progress);
+			el(progress, "span", "", Math.round(100 * counts.scheduled / counts.total) + "%");
+		}
+		if (counts.stopped) planned.card.attr("title", "停餐 " + counts.stopped + " 餐");
 		const coverage = stat("营养达标率", "leaf", "待校验");
+		const rateBadge = el(coverage.number.wrap('<div class="tgy-wb-rate-line">').parent(),
+			"span", "tgy-wb-rate-badge").hide();
 		const purchase = stat("预计采购品类", "shopping-basket", "读取中");
 		purchase.card.attr("title", "按本周已编排菜单涉及的食材编码去重统计");
+		const purchaseLink = button(purchase.card, "查看明细", showIngredients, "chevron-right").addClass("tgy-wb-metric-link").hide();
 		const meta = el(hero, "div", "tgy-wb-meta");
-		for (const [symbol, value] of [["building-2", doc.company], ["utensils", data.canteen_title],
-			["calendar-days", (doc.academic_term || doc.academic_year || "").replace(doc.company + " · ", "")],
-			["calendar-range", data.days[0] + " 至 " + data.days.at(-1)]]) {
+		for (const [symbol, label, value] of [["building-2", "园所", doc.company], ["utensils", "食堂", data.canteen_title],
+			["calendar-days", "学期", (doc.academic_term || doc.academic_year || "").replace(doc.company + " · ", "")]]) {
 			if (!value) continue;
 			const row = el(meta, "span", "");
 			mark(row, symbol);
+			el(row, "b", "", label);
 			el(row, "span", "", value);
 		}
 
@@ -98,7 +112,15 @@
 		}
 		button(shortcuts, "营养校验", () => { choose("nutrition"); checkNutrition(); }, "shield-check");
 		const submit = button(shortcuts, "提交审核", actions.send, "send", true);
-		const updateSubmit = () => submit.toggle(Boolean(actions.canSend()));
+		const updateSubmit = () => {
+			const visible = Boolean(actions.canSend());
+			submit.toggle(visible);
+			if (!valid()) return;
+			document.body.classList.toggle("tgy-week-reference-send", visible);
+			document.body.classList.toggle("tgy-week-reference-intro", Boolean(
+				doc.docstatus === 0 && !doc.review_pending && !doc.review_return_note && frm.__tjy_handoff?.state?.planner
+			));
+		};
 		frm.layout.wrapper.off("tgy-week-handoff.workbench").on("tgy-week-handoff.workbench", updateSubmit);
 		updateSubmit();
 
@@ -141,7 +163,7 @@
 		const dishEnergy = new Map();
 		const marked = [];
 		let picker, copy, clear, query, search, catalogResults;
-		const labelFor = row => row.day + " " + weekdays[data.days.indexOf(row.day)] + " · " + row.slot;
+		const labelFor = row => row.day + "（" + weekdays[data.days.indexOf(row.day)] + "） · " + row.slot;
 		const weekdays = ["周一", "周二", "周三", "周四", "周五"];
 		const selection = () => available.find(row => row.index === state.target);
 		const contains = (row, dish) => row?.meal?.dishes?.some(choice =>
@@ -219,24 +241,31 @@
 		}
 
 		if (editing && available.length) {
-			el(targetRow, "label", "", "当前添加位置").attr("for", "tgy-wb-target-meal");
-			picker = $('<select id="tgy-wb-target-meal" class="form-control">').appendTo(targetRow);
+			const location = el(targetRow, "div", "tgy-wb-target-location");
+			const label = el(location, "label", "").attr("for", "tgy-wb-target-meal");
+			mark(label, "map-pin");
+			el(label, "span", "", "当前添加位置");
+			picker = $('<select id="tgy-wb-target-meal" class="form-control">').appendTo(location);
 			available.forEach(row => $("<option>", {value:row.index}).text(labelFor(row)).appendTo(picker));
 			picker.on("change", () => selectMeal(Number(picker.val())));
-			button(targetRow, "编辑本餐", () => actions.open(state.target));
+			button(targetRow, "编辑", () => actions.open(state.target), "pencil").attr("aria-label", "编辑本餐");
 			button(tools, "添加菜品", () => {
 				choose("catalog");
 				search?.trigger("focus");
 			}, "plus", true);
-			query = $('<input type="search" class="form-control tgy-wb-search" placeholder="搜索菜品（如番茄炒蛋、牛奶）" aria-label="周历搜索菜品">').appendTo(tools);
+			const searchBox = el(tools, "div", "tgy-wb-toolbar-search");
+			query = $('<input type="search" class="form-control tgy-wb-search" placeholder="搜索菜品（如：番茄炒蛋、牛奶）" aria-label="周历搜索菜品">').appendTo(searchBox);
+			mark(searchBox, "search");
 			const controls = el(panes.catalog, "div", "tgy-wb-catalog-controls");
-			el(controls, "p", "tgy-wb-pick-hint", "选中左侧餐次后点＋，也可把菜品拖到对应餐次。");
-			search = $('<input type="search" class="form-control" placeholder="搜索菜品" aria-label="菜品库搜索">').appendTo(controls);
+			const filterBox = el(controls, "div", "tgy-wb-catalog-search");
+			mark(filterBox, "search");
+			search = $('<input type="search" class="form-control" placeholder="搜索菜品名称" aria-label="菜品库搜索">').appendTo(filterBox);
 			query.val(state.search || "");
 			search.val(state.search || "");
 			const categories = el(controls, "div", "tgy-wb-categories").attr("aria-label", "菜品分类");
+			const categoryLabels = {"荤菜":"主菜", "素菜":"副菜"};
 			for (const category of ["", ...(data.catalog_categories || data.categories || [])]) {
-				button(categories, category || "全部", () => {
+				button(categories, categoryLabels[category] || category || "全部", () => {
 					state.category = category;
 					categories.find("button").attr("aria-pressed", "false");
 					categories.find('button[data-category="' + category + '"]').attr("aria-pressed", "true");
@@ -254,14 +283,16 @@
 			}
 			searchFrom(query, search);
 			searchFrom(search, query);
-			button(tools, "批量应用", () => frappe.prompt({
-                fieldname:"action", fieldtype:"Select", label:"选择操作", options:"复制餐次或整天\n填入规则推荐", reqd:1,
-            }, ({action}) => batchDialog(action === "填入规则推荐" ? "recommend" : "copy_meal"),
-            "批量应用", "继续"), "layers");
-			copy = button(tools, "复制到整周", () => batchDialog("copy_meal", true), "copy");
+			const batchAction = button(tools, "批量应用", () => frappe.prompt({
+				fieldname:"action", fieldtype:"Select", label:"选择操作", options:"复制餐次或整天\n填入规则推荐", reqd:1,
+			}, ({action}) => batchDialog(action === "填入规则推荐" ? "recommend" : "copy_meal"),
+			"批量应用", "继续"), "layers");
+			copy = button(tools, "复制餐次", () => batchDialog("copy_meal"), "copy");
 			clear = button(tools, "清空", () => batchDialog("clear_meal"), "trash-2");
+			for (const control of [batchAction, copy, clear])
+				mark(control, "chevron-down").addClass("tgy-wb-chevron");
 		}
-		function batchDialog(operation, allDates = false) {
+		function batchDialog(operation) {
 			const source = selection();
 			const copyMode = operation.startsWith("copy");
 			const clearMode = operation.startsWith("clear");
@@ -274,13 +305,13 @@
 			if (copyMode) {
 				fields.push({fieldname:"target_slot", fieldtype:"Select", label:"复制到餐别",
 					options:data.slots.join("\n"), default:source.slot, depends_on:"eval:doc.scope == '当前餐次'"});
-				fields.push({fieldname:"all_dates", fieldtype:"Check", label:"选择整周", default:allDates ? 1 : 0,
+				fields.push({fieldname:"all_dates", fieldtype:"Check", label:"选择整周", default:0,
 					onchange() {
 						const checked = Number(dialog.get_value("all_dates"));
 						data.days.forEach((_day, i) => dialog.set_value("day_" + i, checked));
 					}});
 				data.days.forEach((day, i) => fields.push({fieldname:"day_" + i, fieldtype:"Check",
-					label:day + " " + weekdays[i], default:allDates ? 1 : 0}));
+					label:day + " " + weekdays[i], default:0}));
 			}
 			if (copyMode || operation === "previous") fields.push({fieldname:"overwrite", fieldtype:"Check", label:"覆盖目标餐次已有菜品"});
 			if (operation === "recommend") fields.push({fieldname:"age", fieldtype:"Select", label:"推荐年龄组",
@@ -331,12 +362,12 @@
 			modal.get_primary_btn().prop("disabled", !preview.count);
 		}
 		let filterStatus;
-		button(tools, "筛选过敏原", () => frappe.prompt([
+		button(tools, "过敏原检查", () => frappe.prompt([
 			{fieldname:"query", fieldtype:"Data", label:"配方过敏原标注关键词", default:state.allergens},
 			{fieldname:"avoid", fieldtype:"Check", label:"菜品库仅显示未匹配本园当日限制的菜品", default:state.avoid ? 1 : 0},
 		], values => { state.allergens = normalized(values.query); state.avoid = Boolean(values.avoid); highlight(); choose("catalog"); },
 		"筛选过敏原", "应用"), "filter").toggle(editing || counts.scheduled > 0);
-		button(tools, "查看食材用量", showIngredients, "chart-no-axes-column").prop("disabled", !counts.scheduled);
+		button(tools, "食材用量", showIngredients, "chart-no-axes-column").prop("disabled", !counts.scheduled);
 		filterStatus = el(tools, "span", "tgy-wb-filter-status").attr("role", "status").hide();
 
 		async function showIngredients() {
@@ -375,14 +406,19 @@
 			if (meal.headcount > 0) block.attr("title", "计划供餐 " + meal.headcount + " 人");
 			for (const dish of dishes) {
 				const chip = el(block, "div", "tgy-wb-dish");
+				if (dish.bom) {
+					const thumbnail = el(chip, "button", "tgy-wb-photo").attr({
+						type:"button", "aria-label":"查看 " + dish.name + " 营养与图片", title:"菜品详情",
+					}).on("click", () => dishDetails(dish, meal));
+					dishArt(thumbnail, dish, true);
+				} else {
+					dishArt(chip, dish, true);
+				}
 				const detail = el(chip, writable ? "button" : "div", "tgy-wb-dish-detail");
 				if (writable) detail.attr({type:"button", "aria-label":"选中餐次 · " + dish.name}).on("click", () => selectMeal(index, true));
-				dishArt(detail, dish);
 				const copy = el(detail, "div", "tgy-wb-dish-copy");
 				el(copy, "span", "tgy-wb-dish-name", dish.name).attr("title", dish.name);
 				dishEnergy.set([meal.date,meal.slot,dish.bom].join("|"), el(copy, "small", "tgy-wb-kcal", "营养待核对"));
-				if (dish.bom) button(chip, "详情", () => dishDetails(dish, meal), "info").addClass("tgy-wb-dish-info")
-					.attr({"aria-label":"查看 " + dish.name + " 营养与图片", title:"菜品详情"});
 				if (writable && dish.bom) el(chip, "button", "tgy-wb-remove", "×")
 					.attr({type:"button", "aria-label":"移除 " + dish.name}).on("click", () => changeDish(index, dish, "remove"));
 				marked.push([chip,dish]);
@@ -394,10 +430,12 @@
 			for (const dish of dishes) {
 				const row = el(panel, "div", "tgy-wb-option");
 				const photo = el(row, "button", "tgy-wb-photo").attr({type:"button", "aria-label":"查看 " + dish.name + " 详情"});
-				dishArt(photo, dish);
+				dishArt(photo, dish, true);
 				photo.on("click", () => dishDetails(dish));
 				const copy = el(row, "div", "");
-				el(copy, "strong", "", dish.name);
+				const optionName = el(copy, "div", "tgy-wb-option-name");
+				el(optionName, "strong", "", dish.name);
+				if (dish.category) el(optionName, "span", "tgy-wb-option-category", dish.category);
 				const kcal = dish.nutrition?.energy;
 				const protein = dish.nutrition?.protein;
 				const values = [dish.category, kcal == null ? "热量资料待补" : Math.round(kcal) + " kcal / 份"].filter(Boolean);
@@ -610,23 +648,26 @@
 			const passed = result.compliance.week;
 			coverage.number.text(passed.rate != null ? passed.rate + "%" : !result.standard.rows.length ? "待配置" : "待校验");
 			coverage.card.attr("title", "已核对 " + passed.checked + " / " + passed.expected + " 项配置指标");
+			rateBadge.text(passed.rate === 100 ? "达标" : "需关注")
+				.toggleClass("is-attention", passed.rate !== 100).toggle(passed.rate != null);
 			purchase.number.text(result.ingredient_count + " 种");
+			purchaseLink.toggle(result.ingredient_count > 0);
 			for (const day of result.days) {
 				const value = metricFor(day, "energy");
 				const badge = days.get(day.date)?.empty();
 				if (!badge || !value?.total) continue;
 				const covered = complete(value);
 				const rate = result.compliance.days[day.date]?.rate;
-				badge.toggleClass("is-incomplete", !covered || (rate != null && rate < 100));
-				mark(badge, covered ? "flame" : "triangle-alert");
-				el(badge, "span", "", covered ? Math.round(value.value).toLocaleString("zh-CN") + " kcal / 人" : "资料待补");
-				if (rate != null) el(badge, "small", rate === 100 ? "" : "is-out-of-range",
-                    rate === 100 ? "营养达标" : "达标 " + rate + "%");
-                else if (result.compliance.days[day.date]?.expected) el(badge, "small", "is-out-of-range", "待核对");
+				const attention = !covered || (rate != null && rate < 100);
+				badge.toggleClass("is-incomplete", attention);
+				mark(badge, attention ? "triangle-alert" : "flame");
+				el(badge, "span", "", covered ? Math.round(value.value).toLocaleString("zh-CN") + " kcal" : "资料待补");
+				if (rate != null) el(badge, "small", "", rate === 100 ? "达标" : "需关注");
+				else if (result.compliance.days[day.date]?.expected) el(badge, "small", "", "待核对");
 			}
 			for (const dish of result.dishes) {
 				dishEnergy.get([dish.date,dish.meal,dish.bom].join("|"))?.text(dish.energy == null
-					? "营养资料待补" : Math.round(dish.energy) + " kcal / 人");
+					? "营养资料待补" : Math.round(dish.energy) + " kcal");
 			}
 			if (!result.standard.rows.length) el(panel, "p", "tgy-wb-pick-hint", "本食堂尚未配置营养标准。配置后可核对每日和整周达标率。");
 			else el(panel, "p", "tgy-wb-pick-hint", "核对依据 · " + result.standard.source);

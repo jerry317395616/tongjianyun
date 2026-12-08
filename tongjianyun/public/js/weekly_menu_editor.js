@@ -101,7 +101,7 @@
 		return $control;
 	}
 
-	function dishArt($parent, dish) {
+	function dishArt($parent, dish, illustrated = false) {
 		const $art = $("<span>", { class: "tgy-picker-art", "aria-hidden": "true" }).appendTo($parent);
 		const name = dish.name;
 		const symbols = [
@@ -109,12 +109,27 @@
 			[/红薯|紫薯|地瓜/, "🍠"], [/奶/, "🥛"], [/苹果|水果|蔬果/, "🍎"], [/面|粉/, "🍜"],
 			[/米饭|炒饭|主食/, "🍚"], [/鱼/, "🐟"], [/肉|鸡/, "🍗"], [/菜|蔬/, "🥬"],
 		];
-		const fallback = symbols.find(([pattern]) => pattern.test(name) || pattern.test(dish.category))?.[1] || "🍲";
+		const fallback = () => {
+			if (!illustrated) {
+				$art.text(symbols.find(([pattern]) => pattern.test(name) || pattern.test(dish.category))?.[1] || "🍲");
+				return;
+			}
+			const types = [
+				[/蒸包|包子|馒头|花卷|饺|包$/, 0], [/米饭|炒饭|焖饭|盖饭|烩饭|饭$/, 1], [/粥|羹|汤/, 2],
+				[/面条|面$|粉$/, 3], [/红薯|紫薯|地瓜|甘薯/, 7], [/鱼|虾/, 6],
+				[/奶|饮品/, 9], [/鸡蛋|鸭蛋|蒸蛋|煮蛋|蛋$/, 11], [/饼|酥|点心|吐司|面包/, 10],
+				[/水果|苹果|梨$|橙|香蕉|桃$|瓜$|葡萄/, 8], [/素菜|青菜|蔬菜/, 5], [/荤菜|肉|鸡|鸭|牛|猪/, 4],
+			];
+			const index = types.find(([pattern]) => pattern.test(name))?.[1]
+				?? types.find(([pattern]) => pattern.test(dish.category))?.[1] ?? 1;
+			$art.empty().addClass("tgy-wb-food-illustration").attr("title", "分类示意图")
+				.css("background-position", (index % 4) / 3 * 100 + "% " + Math.floor(index / 4) * 50 + "%");
+		};
 		if (typeof dish.image === "string" && /^\/(?:files|private\/files|assets)\/[^/]/.test(dish.image)) {
 			$("<img>", { src: dish.image, alt: "", loading: "lazy", class: "tgy-picker-thumb" })
-				.on("error", () => $art.text(fallback)).appendTo($art);
+				.on("error", fallback).appendTo($art);
 		} else {
-			$art.text(fallback);
+			fallback();
 		}
 	}
 
