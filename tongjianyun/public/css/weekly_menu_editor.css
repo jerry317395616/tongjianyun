@@ -1054,16 +1054,6 @@ body:has(.tgy-week-picker.show) .modal-backdrop.show { opacity: .44; }
 	}
 }
 
-/* Desk navigation remains native. These dimensions apply only on the supply calendar. */
-@media (min-width: 1250px) {
-	body.tgy-week-reference:has(.tgy-week-workbench-pane.active) {
-		--sidebar-width: 164px;
-		--dock-width: 42px;
-	}
-	body.tgy-week-reference:has(.tgy-week-workbench-pane.active) .body-sidebar-container {
-		--sidebar-width: 164px;
-	}
-}
 @media (min-width: 1000px) {
 	body.tgy-week-reference .layout-main-section:has(.tgy-week-workbench-pane.active) {
 		padding-top: 7px;
