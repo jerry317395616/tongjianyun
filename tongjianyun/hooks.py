@@ -82,7 +82,8 @@ doctype_js = {
                                       "public/js/meal_term_project.js"],
 }
 doctype_list_js = {"Purchase Order": "public/js/meal_purchase_order_list.js",
-                   "BOM": "public/js/standard_recipe_list.js", "Item": "public/js/standard_dish_list.js",
+                    "BOM": "public/js/standard_recipe_list.js",
+                    "Item": ["public/js/standard_dish_list.js", "public/js/standard_ingredient_list.js"],
                    "Tongjianyun Canteen Receiving": "public/js/canteen_receiving_list.js",
                    "Tongjianyun Food Sample": "public/js/canteen_sample_list.js"}
 extend_doctype_class = {
