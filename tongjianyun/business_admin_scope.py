@@ -442,7 +442,7 @@ def _business_proof(dt, row, company):
                 return _meal_item(item)
             reference = _exists(
                 "Item", "guide_food",
-                f"guide_food.name={item} AND guide_food.{REFERENCE_FIELD} LIKE 'tjy-guide:%'",
+                f"guide_food.name={item} AND LEFT(guide_food.{REFERENCE_FIELD}, 10) = 'tjy-guide:'",
             )
             return f"({_meal_item(item)} OR ({reference_draft} AND {reference}))"
 
