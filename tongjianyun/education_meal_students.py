@@ -1,7 +1,7 @@
 """Maintain school meal rosters through the native Student form."""
 
 import frappe
-from frappe.utils import cint
+from frappe.utils import cint, cstr
 
 from tongjianyun.business_admin import can_manage, is_business_admin
 from tongjianyun.canteen_ops import common
@@ -47,7 +47,7 @@ class MealRosterStudent:
         common.permission(bool(school) and can_manage(school), "请选择本账号管理园所的在读班级。")
 
     def validate_user(self):
-        if not cint(self.get(ROSTER_ONLY)):
+        if not cint(self.get(ROSTER_ONLY)) and cstr(self.get("email_address")).strip():
             return super().validate_user()
 
     def set_missing_customer_details(self):
@@ -56,6 +56,6 @@ class MealRosterStudent:
 
     def _get_missing_mandatory_fields(self):
         missing = super()._get_missing_mandatory_fields()
-        if cint(self.get(ROSTER_ONLY)):
+        if not self.student_applicant or cint(self.get(ROSTER_ONLY)):
             return [field for field in missing if field[0] != "email_address"]
         return missing
