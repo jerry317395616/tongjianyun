@@ -4,6 +4,8 @@
 	const endpoint = "tongjianyun.standard_ingredient_list.";
 	const api = "/api/method/" + endpoint;
 	const integer = new Intl.NumberFormat("zh-CN");
+	const unitNames = {kg:"千克", g:"克", l:"升", ml:"毫升"};
+	const displayUnit = unit => unit ? unitNames[unit.toLowerCase()] || unit : "—";
 	const fieldLabels = {status:"全部状态", group:"食材分类", uom:"计量单位", policy:"采购方式"};
 	const labels = {enable:"启用", disable:"停用", policy:"修改采购方式", delete:"删除"};
 
@@ -89,6 +91,8 @@
 		const original = list.refresh.bind(list);
 		const root = element(list.$frappe_list, "section", "tjy-il").attr("aria-label", "标准食材库").hide();
 		const actions = element(list.page.page_actions, "div", "tjy-il-page-actions").hide();
+		const trail = [{label:"基础设置"}, {label:"标准食材库"}];
+		let nativeTrail;
 		const query = {};
 		const selected = new Set();
 		let info, start = 0, size = 20, request = 0, loading = false, busy = false;
@@ -100,7 +104,7 @@
 		element(heading, "p", "", "维护食材名称、分类、计量单位和采购方式，供菜品配方与采购核算引用。");
 		const stats = element(hero, "div", "tjy-il-stats");
 		const metrics = [
-			["total","食材总数","条","layers"], ["enabled","启用食材","条","check-circle"], ["groups","食材分类","个","grid"],
+			["total","食材总数","条","layers"], ["enabled","启用食材","条","circle-check"], ["groups","食材分类","个","layout-grid"],
 		].map(([key, title, unit, symbol]) => {
 			const card = element(stats, "div", "tjy-il-stat is-" + key);
 			icon(card, symbol);
@@ -140,7 +144,7 @@
 		const batchSelect = check(bulk, "选择本页食材");
 		const selectionLabel = element(bulk, "strong", "", "已选 0 项").attr("aria-live", "polite");
 		const bulkButtons = [
-			["enable","批量启用","is-primary","check"], ["disable","批量停用","","pause-circle"],
+			["enable","批量启用","is-primary","check"], ["disable","批量停用","","circle-pause"],
 			["policy","修改采购方式","","repeat"], ["delete","删除","is-danger","trash-2"],
 		].map(([operation, label, css, symbol]) =>
 			[operation, button(bulk, label, () => changeItems(operation, [...selected]), css, symbol)]);
@@ -232,7 +236,7 @@
 			const colors = info.options.group;
 			const color = Math.max(0, colors.indexOf(row.item_group)) % 6;
 			element(element(tr, "td", ""), "span", "tjy-il-chip category-" + color, row.item_group || "—");
-			element(tr, "td", "", row.stock_uom || "—");
+			element(tr, "td", "", displayUnit(row.stock_uom));
 			element(element(tr, "td", ""), "span", "tjy-il-chip", row[policyField] || "—");
 			element(element(tr, "td", ""), "span", "tjy-il-chip tjy-il-status" + (row.disabled ? " is-disabled" : ""),
 				row.disabled ? "停用" : "启用");
@@ -240,7 +244,7 @@
 			element(updated, "time", "", row.modified ? String(row.modified).slice(0,16) : "—");
 			if (row.modified_by_name) element(updated, "span", "", row.modified_by_name);
 			const rowActions = element(element(tr, "td", ""), "div", "tjy-il-row-actions");
-			link(rowActions, row, info.rights.write ? "编辑" : "查看", "tjy-il-edit", info.rights.write ? "edit" : "eye");
+			link(rowActions, row, info.rights.write ? "编辑" : "查看", "tjy-il-edit", info.rights.write ? "pencil" : "eye");
 			if (!info.rights.write && !info.rights.delete) return;
 			const menuId = "tjy-il-more-" + tr.index();
 			button(rowActions, "⋯", null, "tjy-il-more")
@@ -312,7 +316,7 @@
 					} else {
 						const values = new Set(data.options[key]);
 						if (query[key]) values.add(query[key]);
-						for (const value of values) option(select, value, value);
+						for (const value of values) option(select, key === "uom" ? displayUnit(value) : value, value);
 					}
 					select.val(query[key] || "");
 				}
@@ -346,12 +350,17 @@
 			list.page.page_form?.toggleClass("tjy-il-native-search", enabled);
 			list.$frappe_list.toggleClass("tjy-il-active", enabled);
 			if (!enabled) {
+				if (list.page.get_breadcrumbs() === trail) list.page.set_breadcrumbs(nativeTrail);
 				request++;
 				return original(...args);
 			}
+			if (list.page.get_breadcrumbs() !== trail) {
+				nativeTrail = list.page.get_breadcrumbs();
+				list.page.set_breadcrumbs(trail);
+			}
 			if (!document.getElementById("tjy-il-style")) {
 				$("<link>", {id:"tjy-il-style", rel:"stylesheet",
-					href:"/assets/tongjianyun/css/standard_ingredient_list.css?v=20261208.1"}).appendTo(document.head);
+					href:"/assets/tongjianyun/css/standard_ingredient_list.css?v=20261208.2"}).appendTo(document.head);
 			}
 			return refresh();
 		};

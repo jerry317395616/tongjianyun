@@ -74,8 +74,9 @@
 .tjy-il-stat > .tjy-il-icon { width: 38px; height: 40px; border-radius: 10px; background: var(--il-tint); }
 .tjy-il-stat .icon { width: 21px; height: 21px; }
 .tjy-il-metric-label { display: block; font-weight: 650; white-space: nowrap; }
+.tjy-il-stat > div > div { display: flex; align-items: baseline; gap: 4px; }
 .tjy-il-stat strong { font-size: clamp(23px, 2vw, 31px); line-height: 1.22; font-variant-numeric: tabular-nums; }
-.tjy-il-stat small { margin-inline-start: 5px; font-weight: 650; }
+.tjy-il-stat small { font-weight: 650; white-space: nowrap; }
 .tjy-il-stat.is-enabled strong, .tjy-il-stat.is-enabled small { color: var(--il-deep); }
 
 .tjy-il-page-actions { display: flex; align-items: center; gap: 8px; }
@@ -127,10 +128,20 @@
 .tjy-il-panel { padding: 13px 16px 10px; }
 .tjy-il-bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 38px; margin-bottom: 11px; }
 .tjy-il-bulk strong { margin-inline: 2px 12px; }
-.tjy-il input[type="checkbox"] { width: 17px; height: 17px; margin: 0; accent-color: var(--il-deep); vertical-align: middle; }
-.tjy-il-scroll { overflow: auto; border-radius: 9px 9px 0 0; }
+.tjy-il input[type="checkbox"] {
+	appearance: auto;
+	width: 17px;
+	height: 17px;
+	margin: 0;
+	accent-color: var(--il-deep);
+	vertical-align: middle;
+}
+.tjy-il-scroll { overflow: auto; max-height: clamp(245px, calc(100dvh - 475px), 720px); border-radius: 9px 9px 0 0; }
 .tjy-il-table { width: 100%; min-width: 820px; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .tjy-il-table th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
 	padding: 10px 8px;
 	background: var(--il-tint);
 	font-weight: 700;
