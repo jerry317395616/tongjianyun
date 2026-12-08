@@ -110,7 +110,7 @@
 			[/米饭|炒饭|主食/, "🍚"], [/鱼/, "🐟"], [/肉|鸡/, "🍗"], [/菜|蔬/, "🥬"],
 		];
 		const fallback = symbols.find(([pattern]) => pattern.test(name) || pattern.test(dish.category))?.[1] || "🍲";
-		if (typeof dish.image === "string" && /^\/(?:files|private\/files)\/[^/]/.test(dish.image)) {
+		if (typeof dish.image === "string" && /^\/(?:files|private\/files|assets)\/[^/]/.test(dish.image)) {
 			$("<img>", { src: dish.image, alt: "", loading: "lazy", class: "tgy-picker-thumb" })
 				.on("error", () => $art.text(fallback)).appendTo($art);
 		} else {
@@ -168,7 +168,7 @@
 
 	function renderCalendar(frm, $panel, data, previousCalendar) {
 		const { days, slots, initialized } = data;
-		const canEdit = editable(frm);
+		const canEdit = editable(frm) && !frm.doc.review_pending;
 		const entries = weekEntries(data);
 		const total = entries.filter(({state}) => state !== "history").length;
 		const stopped = entries.filter(({state}) => state === "stopped").length;
@@ -179,31 +179,47 @@
 		const cells = [];
 		const scrollLeft = previousCalendar?.name === name ? previousCalendar.scroll.scrollLeft() : 0;
 		$panel.empty();
-		const $headBand = $("<div>", { class: "tgy-week-overview" }).appendTo($panel);
-		const $heading = $("<div>").appendTo($headBand);
-		const start = days[0];
-		const end = days.at(-1);
-		const period = `${dateLabel(start, true)} – ${dateLabel(end, start.slice(0, 4) !== end.slice(0, 4))}`;
-		$("<div>", { class: "tgy-week-period" }).text(frm.doc.company || "供餐周历").appendTo($heading);
-		$("<h3>", { class: "tgy-week-title" }).text(period).appendTo($heading);
-		if (canEdit && !frm.doc.review_pending) {
-			const $actions = $("<div>", { class: "tgy-week-actions" }).appendTo($headBand);
-			button($actions, "按规则推荐", () => {
-                if (canAct(frm)) frappe.set_route("meal-menu-rules", frm.doc.name);
-            });
-            if (!initialized) button($actions, "复制上周", () => copyPreviousWeek(frm));
-		}
-		if (initialized) {
-			const $progress = $("<div>", { class: "tgy-week-progress" }).appendTo($headBand);
-			const $summary = $("<div>", { class: "tgy-week-summary", role: "status" }).appendTo($progress);
-			for (const [label, count, state] of [["已编排", scheduled, "scheduled"], ["停餐", stopped, "stopped"], ["待编排", pending, "pending"]]) {
-				const $stat = $("<span>", { class: `tgy-week-stat tgy-${state}` }).appendTo($summary);
-				$("<strong>").text(count).appendTo($stat);
-				$("<span>").text(label).appendTo($stat);
+		const open = (index, edit) => openMeal(frm, data, index, name, edit);
+		const recommend = () => {
+			if (canAct(frm)) frappe.set_route("meal-menu-rules", name);
+		};
+		const handoff = () => {
+			const entry = frm.__tjy_handoff;
+			return entry?.name === name && entry.modified === frm.doc.modified ? entry.send : null;
+		};
+		const workspace = frappe.tjyWeeklyMenuWorkspace?.mount(frm, $panel, data, entries, {total, scheduled, stopped}, {
+			editing: canEdit, recommend, open, call,
+			copyPrevious: () => copyPreviousWeek(frm),
+			canSend: () => Boolean(handoff() || canSubmit(frm)),
+			send: () => { if (canAct(frm)) (handoff() || (() => openReview(frm)))(); },
+		}, dishArt);
+		if (!workspace) {
+			const $headBand = $("<div>", { class: "tgy-week-overview" }).appendTo($panel);
+			const $heading = $("<div>").appendTo($headBand);
+			const start = days[0];
+			const end = days.at(-1);
+			const period = `${dateLabel(start, true)} – ${dateLabel(end, start.slice(0, 4) !== end.slice(0, 4))}`;
+			$("<div>", { class: "tgy-week-period" }).text(frm.doc.company || "供餐周历").appendTo($heading);
+			$("<h3>", { class: "tgy-week-title" }).text(period).appendTo($heading);
+			if (canEdit && !frm.doc.review_pending) {
+				const $actions = $("<div>", { class: "tgy-week-actions" }).appendTo($headBand);
+				button($actions, "按规则推荐", () => {
+	                if (canAct(frm)) frappe.set_route("meal-menu-rules", frm.doc.name);
+	            });
+	            if (!initialized) button($actions, "复制上周", () => copyPreviousWeek(frm));
 			}
-			$("<progress>", { value: total - pending, max: total, "aria-label": "餐次编排进度" }).appendTo($progress);
+			if (initialized) {
+				const $progress = $("<div>", { class: "tgy-week-progress" }).appendTo($headBand);
+				const $summary = $("<div>", { class: "tgy-week-summary", role: "status" }).appendTo($progress);
+				for (const [label, count, state] of [["已编排", scheduled, "scheduled"], ["停餐", stopped, "stopped"], ["待编排", pending, "pending"]]) {
+					const $stat = $("<span>", { class: `tgy-week-stat tgy-${state}` }).appendTo($summary);
+					$("<strong>").text(count).appendTo($stat);
+					$("<span>").text(label).appendTo($stat);
+				}
+				$("<progress>", { value: total - pending, max: total, "aria-label": "餐次编排进度" }).appendTo($progress);
+			}
 		}
-		const $scroll = $("<div>", { class: "tgy-week-scroll table-responsive", role: "region", tabindex: 0, "aria-label": "供餐周历" }).appendTo($panel);
+		const $scroll = $("<div>", { class: "tgy-week-scroll table-responsive", role: "region", tabindex: 0, "aria-label": "供餐周历" }).appendTo(workspace?.board || $panel);
 		const $table = $("<table>", { class: "tgy-week-table", "aria-label": "五天五餐周食谱" }).appendTo($scroll);
 		const $head = $("<tr>").appendTo($("<thead>").appendTo($table));
 		$("<th>", { scope: "col" }).text("餐次").appendTo($head);
@@ -211,6 +227,7 @@
 			const $day = $("<th>", { scope: "col", "aria-current": day === today ? "date" : undefined }).appendTo($head);
 			$("<strong>").text(weekdays[index]).appendTo($day);
 			$("<time>", { datetime: day }).text(dateLabel(day)).appendTo($day);
+			workspace?.dayHeader($day, day);
 		}
 		const $body = $("<tbody>").appendTo($table);
 		for (const [slotIndex, slot] of slots.entries()) {
@@ -222,6 +239,10 @@
 				const { meal, state } = entries[index];
 				const label = meal?.stopped ? "整餐停供" : state === "history" ? (meal?.menu || "历史待核实") : meal?.menu || "未编排";
 				const $cell = $("<td>").appendTo($row);
+				if (workspace && state === "scheduled") {
+					cells[index] = workspace.paintDishes($cell, meal, index, canEdit);
+					continue;
+				}
 				const cellClass = `tgy-meal-cell tgy-${state}`;
 				let $card;
 				if (canEdit && state !== "history") {
@@ -249,6 +270,7 @@
 			}
 		}
 		frm.__tgy_calendar = { name, data, cells, scroll: $scroll };
+		workspace?.finish();
 		$scroll.scrollLeft(scrollLeft);
 		if (frm.__tgy_meal_focus?.name === name) {
 			focusMeal(frm, name, frm.__tgy_meal_focus.index);
@@ -441,8 +463,8 @@
 		return frm.doc.name === name && (!route || (route[0] === "Form" && route[1] === doctype && route[2] === name));
 	}
 
-	async function openMeal(frm, schedule, index, name = frm.doc.name) {
-		if (!isCurrentWeek(frm, name) || !editable(frm) || frm.__meal_opening || activeDrawer || !canAct(frm)) return;
+	async function openMeal(frm, schedule, index, name = frm.doc.name, edit) {
+		if (!Number.isInteger(index) || !isCurrentWeek(frm, name) || !editable(frm) || frm.doc.review_pending || frm.__meal_opening || activeDrawer || !canAct(frm)) return;
 		const { days, slots } = schedule;
 		const dayIndex = Math.floor(index / slots.length);
 		const args = { week_name: name, meal_date: days[dayIndex], meal_type: slots[index % slots.length] };
@@ -450,7 +472,7 @@
 		try {
 			const meal = await call("get_meal", args);
 			if (isCurrentWeek(frm, name) && editable(frm) && canAct(frm)) {
-				mealDialog(frm, schedule, index, args, weekdays[dayIndex], meal);
+				mealDialog(frm, schedule, index, args, weekdays[dayIndex], meal, edit);
 			}
 		} catch {
 			// Frappe displays the permission or validation error returned by the server.
@@ -459,12 +481,16 @@
 		}
 	}
 
-	function mealDialog(frm, schedule, index, args, weekday, meal) {
+	function mealDialog(frm, schedule, index, args, weekday, meal, edit) {
 		const { days, slots, categories } = schedule;
 		const dayStart = index - (index % slots.length);
 		const dayEntries = weekEntries(schedule).slice(dayStart, dayStart + slots.length);
 		const hasNext = index < days.length * slots.length - 1;
-		const selected = [...meal.dishes];
+		const selected = edit?.clear ? [] : meal.dishes.filter(dish => dish.bom !== edit?.remove);
+		if (edit?.add && !selected.some(dish => dish.bom === edit.add.bom)) {
+			if (selected.length < 20) selected.push(edit.add);
+			else frappe.show_alert({message: "每餐最多选择 20 道菜品。", indicator: "orange"});
+		}
 		const portions = new Map();
 		const previews = new Map();
 		const base = meal.base_headcount == null ? null : Number(meal.base_headcount);

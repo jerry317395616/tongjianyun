@@ -104,11 +104,13 @@
         frm.set_intro(escape(hint), s.pending ? "blue" : "orange");
         const method = "tongjianyun.canteen_ops.menu_handoff.handoff";
         if (s.can_send) {
-            frm.page.set_primary_action("送交食谱审核", () => runAction(frm, null, method,
-                {name, modified, action:"send"}, () => frm.reload_doc()), "check");
+            const send = () => runAction(frm, null, method, {name, modified, action:"send"}, () => frm.reload_doc());
+            frm.__tjy_handoff.send = send;
+            frm.page.set_primary_action("送交食谱审核", send, "check");
         } else if (!s.can_review && frm.toolbar.get_action_status() === "Submit") {
             frm.page.clear_primary_action();
         }
+        frm.layout.wrapper.trigger("tgy-week-handoff");
         if (s.can_review) frm.add_custom_button("退回编排", () => frappe.prompt(
             {fieldname:"reason",fieldtype:"Small Text",label:"退回原因",reqd:1},
             ({reason}) => runAction(frm, null, method, {name, modified:frm.doc.modified, action:"return", reason}, () => frm.reload_doc()), "退回编排", "确认退回"));
@@ -160,6 +162,8 @@
 		const canRequest = frm.doc.docstatus === 1 && (frm.doc.material_request
 			? frappe.model.can_read("Material Request")
 			: canCreateRequest() && preview.request_scope?.eligible_count > 0 && !preview.blockers?.length);
+		frm.__tgy_week_purchase = {key: frm.doc.name + "/" + frm.doc.modified, preview};
+		frm.layout.wrapper.trigger("tgy-week-purchase", [preview]);
 		window.tjyProcurementPreview.render(wrapper, preview, canReview ? (button) => reviewStock(frm, button) : null,
 			canRequest ? (button) => requestAction(frm, button) : null);
 		const card = wrapper.closest(".tgy-basic-procurement")[0] || wrapper.find(".tjy-proc-shell")[0];

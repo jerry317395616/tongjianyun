@@ -1,5 +1,6 @@
 """Calendar editing for the existing I-ONE Core meal planning week."""
 
+from collections import defaultdict
 from datetime import timedelta
 
 import frappe
@@ -16,10 +17,11 @@ from frappe.utils import cint, getdate, now_datetime
 from tongjianyun import meal_planning as planning
 from tongjianyun.canteen_ops.service_calendar import scheduled_dates
 from tongjianyun.meal_adjustments import get_effective_meals
+from tongjianyun.menu_recommendation_engine import AGES
 
 from tongjianyun.dish_library import _preview_ingredients, _visible
 from tongjianyun.meal_portions import SOURCE, parse_portions, resolve
-from tongjianyun.standard_recipes import CATEGORIES, DISH, DISH_CATEGORY, MARKER, PENDING, STATE
+from tongjianyun.standard_recipes import ALLERGENS, CATEGORIES, DISH, DISH_CATEGORY, MARKER, PENDING, STATE
 
 PAGE_SIZE = 15
 UNCLASSIFIED = "未分类"
@@ -134,12 +136,44 @@ def delete_draft_meal_plans(week, method=None):
         frappe.delete_doc(plan_type, plan.name, ignore_permissions=True, ignore_missing=False)
 
 
+def _calendar_dishes(week, meals):
+    plans = {row.production_plan: (str(row.meal_date), row.meal_type) for row in meals
+             if row.production_plan and row.menu and not row.get("service_suspended")}
+    if not plans or not frappe.has_permission("Production Plan", "read"):
+        return {}
+    visible = {plan.name for plan in frappe.get_list("Production Plan", filters={
+        "name": ["in", list(plans)], "company": week.company, "custom_meal_week": week.name,
+        "custom_is_meal_plan": 1, "docstatus": ["<", 2],
+    }, fields=["name", "custom_meal_date", "custom_meal_type"], limit_page_length=0)
+        if plans[plan.name] == (str(plan.custom_meal_date), plan.custom_meal_type)}
+    if not visible:
+        return {}
+    lines = frappe.get_all("Production Plan Item", filters={
+        "parent": ["in", sorted(visible)], "parenttype": "Production Plan", "parentfield": "po_items",
+    }, fields=["parent", "item_code", "bom_no", "custom_dish_name"], order_by="idx", limit_page_length=0)
+    images = {item.name: item.image for item in frappe.get_list("Item",
+        filters={"name": ["in", sorted({line.item_code for line in lines if line.item_code})]},
+        or_filters=_catalog_read_scope("Item"), fields=["name", "image"], limit_page_length=0,
+    )} if lines and frappe.has_permission("Item", "read") else {}
+    allergens = {bom.name: bom.get(ALLERGENS) for bom in frappe.get_list("BOM",
+        filters={"name": ["in", sorted({line.bom_no for line in lines if line.bom_no})], "company": week.company},
+        or_filters=_catalog_read_scope("BOM"), fields=["name", ALLERGENS], limit_page_length=0,
+    )} if lines and frappe.has_permission("BOM", "read") else {}
+    dishes = defaultdict(list)
+    for line in lines:
+        dishes[line.parent].append(dict(name=line.custom_dish_name or line.item_code, bom=line.bom_no,
+                                        image=images.get(line.item_code), allergens=allergens.get(line.bom_no)))
+    return dishes
+
+
 @frappe.whitelist(methods=["GET"])
 def calendar(week_name: str):
     week = _visible("Meal Planning Week", week_name)
     days = planning._dates(week)
     rows = get_effective_meals(week) if week.docstatus == 1 else week.meals
+    dishes_by_plan = _calendar_dishes(week, rows)
     meals = [dict(
+        dishes=dishes_by_plan.get(row.production_plan, []),
         date=str(row.meal_date), slot=row.meal_type, menu=row.menu, headcount=row.planned_headcount,
         stopped=bool(row.get("service_suspended")), reason=row.get("suspension_reason"),
         recommendation=row.get("custom_tjy_recommendation"),
@@ -152,8 +186,11 @@ def calendar(week_name: str):
         ]
     return {
         "days": [str(day) for day in days], "slots": list(planning.SLOTS), "categories": list(CATEGORIES),
+        "recommendation_ages": list(AGES),
         "initialized": bool(week.meals), "modified": str(week.modified), "online_start": str(planning.draft_start(week)),
         "meals": meals,
+        "canteen_title": frappe.db.get_value("Tongjianyun Canteen", week.custom_tjy_canteen, "canteen_name")
+        if week.get("custom_tjy_canteen") else None,
     }
 
 

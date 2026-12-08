@@ -181,6 +181,7 @@ def weekly_totals(details, dates, recipes, by_plan=None):
         used[key] = row
     day_lines = defaultdict(list)
     meal_lines = defaultdict(list)
+    dish_lines = defaultdict(list)
     for key, gross in grouped.items():
         day, meal, plan, bom, ingredient, uom = key
         selected = (by_plan or {}).get(plan, {}).get(bom, recipes.get(bom, []))
@@ -197,6 +198,7 @@ def weekly_totals(details, dates, recipes, by_plan=None):
             line = {**line, "date": day, "meal": meal, "recipe": bom}
             day_lines[day].append(line)
             meal_lines[day, meal].append(line)
+            dish_lines[day, meal, bom].append(line)
     all_lines = [line for lines in day_lines.values() for line in lines]
     profiles = {}
     for line in all_lines:
@@ -204,8 +206,15 @@ def weekly_totals(details, dates, recipes, by_plan=None):
             reference = line.get("source_reference") or " · ".join(
                 line[key] for key in ("source", "source_code", "source_version") if line.get(key))
             profiles.setdefault(profile, {"profile": profile, "food": line["food"], "source_reference": reference})
+    dishes = [
+        {"date": day, "meal": meal, "bom": bom,
+         "energy": float(sum(number(line["amounts"]["energy"]) for line in lines))}
+        for (day, meal, bom), lines in dish_lines.items()
+        if bom and all("energy" in line["amounts"] for line in lines)
+    ]
     return {
         "metrics": _metrics(all_lines),
+        "dishes": dishes,
         "days": [{"date": day, "metrics": _metrics(day_lines[day])} for day in dates],
         "meals": [{"date": day, "meal": meal, "metrics": _metrics(lines)}
                   for (day, meal), lines in meal_lines.items()],
