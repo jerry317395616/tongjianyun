@@ -207,10 +207,10 @@ def weekly_totals(details, dates, recipes, by_plan=None):
                 line[key] for key in ("source", "source_code", "source_version") if line.get(key))
             profiles.setdefault(profile, {"profile": profile, "food": line["food"], "source_reference": reference})
     dishes = [
-        {"date": day, "meal": meal, "bom": bom,
-         "energy": float(sum(number(line["amounts"]["energy"]) for line in lines))}
-        for (day, meal, bom), lines in dish_lines.items()
-        if bom and all("energy" in line["amounts"] for line in lines)
+        {"date": day, "meal": meal, "bom": bom, "metrics": _metrics(lines),
+         "energy": float(sum(number(line["amounts"]["energy"]) for line in lines))
+         if all("energy" in line["amounts"] for line in lines) else None}
+        for (day, meal, bom), lines in dish_lines.items() if bom
     ]
     return {
         "metrics": _metrics(all_lines),

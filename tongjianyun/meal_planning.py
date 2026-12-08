@@ -730,6 +730,8 @@ def submit_week(doc):
 	if not doc.meals or not doc.stock_reviewed:
 		frappe.throw(_("请先完整编排25餐并核对采购需求与账面库存。"))
 	verify_purchase_weight_basis(doc)
+	from tongjianyun.weekly_menu_checks import check_submission
+	check_submission(doc)
 	execution_start = online_start(doc)
 	current = _population(doc)
 	snapshot = _json(doc.population_snapshot)
@@ -872,20 +874,20 @@ def _report_week(filters):
 	return _week(name)
 
 
-def _details(doc):
-	data = []
+def _details(doc, *, meals=None, check_frozen=None):
 	from tongjianyun.meal_adjustments import get_effective_meals
 
-	for meal in sorted(
-		get_effective_meals(doc), key=lambda x: (getdate(x.meal_date), SLOTS.index(x.meal_type))
-	):
+	data = []
+	meals = get_effective_meals(doc) if meals is None else meals
+	check_frozen = doc.docstatus == 1 if check_frozen is None else check_frozen
+	for meal in sorted(meals, key=lambda x: (getdate(x.meal_date), SLOTS.index(x.meal_type))):
 		if meal.get("service_suspended") or not meal.planned_headcount:
 			continue
 		plan = _bound_plan(doc, meal)
-		if doc.docstatus == 1 and _recipe_signature(plan) != meal.get("recipe_hash"):
+		if check_frozen and _recipe_signature(plan) != meal.get("recipe_hash"):
 			frappe.throw(_("已审核菜品配方发生变化，请先修订周计划。"))
 		for dish in plan.po_items:
-			bom = frappe.get_doc("BOM", dish.bom_no)
+			bom = frappe.get_cached_doc("BOM", dish.bom_no)
 			for ingredient in bom.items:
 				per_child = Decimal(str(ingredient.qty)) / Decimal(str(bom.quantity))
 				data.append(

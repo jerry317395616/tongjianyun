@@ -59,8 +59,12 @@ def handoff(name, modified, action, reason=None):
     if action == "send":
         permission(state["can_send"], "请由本周编排责任人送审。")
         require(state["reviewer"] not in (doc.owner, state["planner"]), "请选择独立于编排人及创建人的审核人。")
-        require(len(doc.meals) == 25 and doc.stock_reviewed, "请先编排完整餐次并完成账面库存核对。")
         from tongjianyun.meal_planning import verify_purchase_weight_basis
+        from tongjianyun.weekly_menu_checks import check_required_meals, check_submission
+
+        check_required_meals(doc)
+        check_submission(doc)
+        require(len(doc.meals) == 25 and doc.stock_reviewed, "请先编排完整餐次并完成账面库存核对。")
         verify_purchase_weight_basis(doc)
         values = {"review_pending": 1, "review_return_note": None}
         message = "编排完成，已送交食谱审核。"

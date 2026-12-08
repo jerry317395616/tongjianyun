@@ -62,7 +62,7 @@
 	}
 
 	const call = async (method, args, write = false) => {
-		const response = await frappe.call({ method: api + method, args, type: write ? "POST" : "GET", freeze: write });
+		const response = await frappe.call({ method: api + method, args, type: write ? "POST" : "GET", freeze: write && method !== "edit_dish" });
 		if (response.exc) throw new Error("周食谱操作未完成。");
 		return response.message;
 	};
@@ -131,9 +131,11 @@
 		if (!canAct(frm)) return;
 		frm.__meal_action_running = true;
 		try {
-			const result = await call(method, { week_name: frm.doc.name, ...args }, true);
+			const result = method.includes(".")
+                ? (await frappe.call({method, args, type:"POST", freeze:true})).message
+                : await call(method, { week_name: frm.doc.name, ...args }, true);
 			onSuccess?.(result);
-			await frm.reload_doc();
+			if (result?.changed !== false) await frm.reload_doc();
 		} finally {
 			frm.__meal_action_running = false;
 		}
@@ -192,11 +194,7 @@
 			editDish: (row, bom, action, applied) => mutate(frm, "edit_dish", {
 				meal_date: row.day, meal_type: row.slot, bom_name: bom, action, modified: data.modified,
 			}, applied),
-			copyPrevious: () => copyPreviousWeek(frm),
-			copyMeal: (source, target) => mutate(frm, "copy_meal", {
-				source_date: source.day, source_slot: source.slot,
-				target_date: target.day, target_slot: target.slot, modified: data.modified,
-			}, result => frappe.show_alert({message: "已复制 " + result.count + " 道菜品。", indicator: "green"})).catch(() => {}),
+			applyBatch: (args, applied) => mutate(frm, "tongjianyun.weekly_menu_batch.apply", args, applied),
 			canSend: () => Boolean(handoff() || canSubmit(frm)),
 			send: () => { if (canAct(frm)) (handoff() || (() => openReview(frm)))(); },
 		}, dishArt);

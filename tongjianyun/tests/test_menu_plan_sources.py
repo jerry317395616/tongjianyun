@@ -96,6 +96,7 @@ class TestMealPlanSources(TestCase):
             patch.object(editor, "_editable_week", return_value=week),
             patch.object(editor, "_draft_meal", return_value=(day, meal, plan)) as draft,
             patch.object(editor, "_dish_rows", return_value=[dish]) as validate,
+            patch("tongjianyun.weekly_menu_checks.exclude_restricted", return_value={}),
             patch.object(editor, "_write_menu") as write,
         ):
             args = (week.name, str(day), "午餐")

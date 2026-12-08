@@ -1164,7 +1164,7 @@ body:has(.tgy-week-picker.show) .modal-backdrop.show { opacity: .44; }
 .tgy-week-workbench-layout .tgy-wb-tabbar .nav-link.active { color:var(--wb-green); border-bottom-color:var(--wb-green); }
 .tgy-wb-shortcuts { display:none; flex-wrap:wrap; justify-content:flex-end; gap:7px; align-items:center; padding-block:5px; }
 .tgy-week-workbench-layout:has(.tgy-week-workbench-pane.active) .tgy-wb-shortcuts { display:flex; }
-.tgy-wb-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(226px,23%); align-items:start; gap:11px; padding-top:10px; }
+.tgy-wb-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(245px,27%); align-items:start; gap:11px; padding-top:10px; }
 .tgy-wb-aside { display:grid; gap:10px; min-width:0; position:sticky; top:12px; }
 .tgy-wb-board, .tgy-wb-side-card {
 	min-width:0; overflow:hidden; border:1px solid var(--tgy-line); border-radius:12px; background:var(--tgy-paper);
@@ -1282,4 +1282,73 @@ body:has(.tgy-week-picker.show) .modal-backdrop.show { opacity: .44; }
 	.tgy-wb-shortcuts { justify-content:flex-start; }
 	.tgy-wb-aside { grid-template-columns:minmax(0,1fr); }
 	.tgy-wb-leaves { opacity:.55; }
+}
+
+.tgy-wb-photo {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+}
+.tgy-wb-photo-preview {
+    display: block;
+    width: min(100%, 340px);
+    max-height: 260px;
+    object-fit: contain;
+    object-position: left;
+    margin: 10px 0;
+    border-radius: 8px;
+}
+.tgy-wb-dish .tgy-wb-dish-info {
+    flex: none;
+    padding: 2px;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+}
+.tgy-wb-dish-info > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.tgy-wb-batch-list, .tgy-wb-issues {
+    max-height: 390px;
+    overflow: auto;
+    scrollbar-gutter: stable;
+}
+.tgy-wb-batch-row {
+    display: grid;
+    gap: 3px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+.tgy-wb-nutrition-detail {
+    margin: 7px 0;
+}
+.tgy-wb-nutrition-detail summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.tgy-wb-issues {
+    max-height: 240px;
+    margin-top: 6px;
+}
+.tgy-wb-issues .tgy-wb-button {
+    width: 100%;
+    margin-bottom: 4px;
+    justify-content: flex-start;
+    white-space: normal;
+    text-align: left;
+}
+
+.tgy-wb-target .form-control {
+    background-color: var(--wb-tint);
+    border-color: var(--wb-border);
+}
+.tgy-wb-day-energy small.is-out-of-range {
+    color: #a34113;
 }

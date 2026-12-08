@@ -196,12 +196,25 @@ def _trial(company, age, config, week, overrides, supplement=None):
         current[supplement]["items"] = [line.item_code for line in plan.po_items]
     catalog_access = all(frappe.has_permission(dt, "read") for dt in ("BOM", "Item"))
     pool = _pool(company, age) if catalog_access else []
+    eligible, priority = _ranking(week, pool, days, supplement) if week and pool else (None, None)
     choices = frappe.parse_json(overrides) if overrides else {}
     require(isinstance(choices, dict) and len(choices) <= 300 and all(isinstance(v, str) for v in choices.values()), "换菜格式有误。")
     try:
-        cells = engine.arrange(config, days, serving - historical, current, pool, choices, supplement=supplement)
+        cells = engine.arrange(config, days, serving - historical, current, pool, choices, supplement=supplement,
+                               eligible=eligible, priority=priority)
     except ValueError as err:
         frappe.throw(str(err))
+    if supplement and priority:
+        day, slot = supplement.split("|")
+        cell = next((entry for entry in cells if entry["key"] == supplement), None)
+        if cell and cell["status"] == "可填入" and not cell["dishes"]:
+            existing = set(current.get(supplement, {}).get("items", []))
+            choices = [dish for dish in pool if slot in dish["slots"] and dish["item"] not in existing
+                       and eligible(day, dish) and priority(day, slot, dish, []) < 0]
+            choices.sort(key=lambda dish: (priority(day, slot, dish, []), dish["label"]))
+            cell["nutrition_candidates"] = [
+                {key: dish[key] for key in ("bom", "item", "label", "image", "category")}
+                | {"reason": "有助于补足已配置的营养指标"} for dish in choices[:8]]
     for cell in cells:
         if cell["day"] in historical:
             cell.update(status="历史待核实", menu=current.get(cell["key"], {}).get("menu"))
@@ -210,6 +223,69 @@ def _trial(company, age, config, week, overrides, supplement=None):
                 modified=str(week.modified) if week else "", known_site=known_site,
                 can_fill=bool(week and week.has_permission("write") and not week.get("review_pending")
                               and set(frappe.get_roles()).intersection({"System Manager", "保健与食品安全员", "园务负责人"})))
+
+
+def _ranking(week, pool, days, supplement):
+    from tongjianyun import weekly_menu_checks as checks
+    from tongjianyun.recipe_nutrition import recipe_values
+    from tongjianyun.nutrition_math import summarize
+
+    canteen = checks._canteen(week)
+    excluded = checks.exclude_restricted(week, {dish["bom"] for dish in pool}, days)
+
+    def eligible(day, dish):
+        return dish["bom"] not in excluded.get(day, ())
+
+    standard = checks._standard(canteen)
+    if not standard["rows"]:
+        return eligible, None
+    targets = defaultdict(list)
+    for row in standard["rows"]:
+        targets[row["scope"]].append(row)
+    by_recipe = {}
+    for name, lines in recipe_values(dish["bom"] for dish in pool).items():
+        by_recipe[name] = {key: float(metric["value"]) for key, metric in summarize(lines).items()
+                           if lines and metric["covered"] == len(lines)}
+    baseline = {}
+    if supplement:
+        day, slot = supplement.split("|")
+        rows = [row for row in week.meals if str(row.meal_date) == day and not row.service_suspended]
+        details = planning._details(week, meals=rows)
+        totals = checks.recipe_nutrition.for_week({"details": details, "dates": [day], "source": {}})
+        for scope, metrics in [(checks.DAILY, totals["days"][0]["metrics"]),
+                               *((entry["meal"], entry["metrics"]) for entry in totals["meals"])]:
+            baseline[scope] = {r["key"]: r["value"] for r in metrics if r["total"] and r["covered"] == r["total"]}
+
+    def priority(day, slot, dish, chosen):
+        if supplement and supplement != f"{day}|{slot}":
+            return 0
+        amounts = by_recipe.get(dish["bom"], {})
+        # Only use measured nutrients. Once a meal already contains dishes, use its
+        # calculated meal portions as the basis for how much remains to add.
+        result = 0
+        scopes = [slot]
+        if supplement and baseline.get(checks.DAILY):
+            scopes.append(checks.DAILY)
+        for scope in scopes:
+            for target in targets[scope]:
+                key = target["key"]
+                if key not in amounts:
+                    continue
+                measured = baseline.get(scope, {}).get(key)
+                if measured is None and supplement and any(row.menu for row in rows if scope == checks.DAILY or row.meal_type == slot):
+                    continue
+                current = measured or 0
+                if not supplement:
+                    current += sum(by_recipe.get(item.get("bom"), {}).get(key, 0) for item in chosen)
+                gap = max(0, target.get("min", 0) - current)
+                maximum = target.get("max")
+                if gap:
+                    result -= min(amounts[key], gap) / max(target["min"], 1)
+                if maximum is not None and current + amounts[key] > maximum:
+                    result += (current + amounts[key] - max(current, maximum)) / max(maximum, 1)
+        return result
+
+    return eligible, priority
 
 
 @frappe.whitelist(methods=["POST"])
@@ -234,7 +310,7 @@ def meal_options(week_name: str, meal_date: str, meal_type: str, age: str):
     trial = _trial(week.company, age, _chosen_config(rule, None), week, None, supplement=key)
     cell = next(c for c in trial["cells"] if c["key"] == key)
     options = [option for part in cell["dishes"] for option in [part["selected"], *part["choices"]] if option]
-    editor._with_card_nutrition(options)
+    editor._with_card_nutrition([*options, *cell.get("nutrition_candidates", [])])
     return {"active": True, "cell": cell}
 
 

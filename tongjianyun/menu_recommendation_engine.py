@@ -80,7 +80,7 @@ def describe_recipe(label, method, category, ingredients):
     return parts, protein
 
 
-def arrange(rule, days, serving, current, pool, overrides=None, supplement=None):
+def arrange(rule, days, serving, current, pool, overrides=None, supplement=None, *, eligible=None, priority=None):
     overrides = overrides or {}
     accepted_overrides = set()
     cells, previous, use = [], {}, Counter()
@@ -132,11 +132,13 @@ def arrange(rule, days, serving, current, pool, overrides=None, supplement=None)
                 for seq in range(quantity):
                     part = f"{key}|{category}|{seq}"
                     options = [r for r in pool if slot in r["slots"] and category in r["parts"]
+                               and (eligible is None or eligible(day, r))
                                and all(r["item"] != old.get("item") and r["label"] != old.get("label") for old in chosen)]
                     def score(r):
                         repeat = rule["no_repeat"] and r["label"] in prior_names
                         same = rule["protein_rotation"] and category == "荤菜" and r["protein"] and r["protein"] in proteins
-                        return (int(repeat), int(bool(same)), use[r["label"]],
+                        return (priority(day, slot, r, chosen) if priority else 0,
+                                int(repeat), int(bool(same)), use[r["label"]],
                                 sha256(f"{part}:{r['item']}".encode()).hexdigest())
                     options.sort(key=score)
                     selected = next((r for r in options if r["bom"] == overrides.get(part)), None)
@@ -151,6 +153,8 @@ def arrange(rule, days, serving, current, pool, overrides=None, supplement=None)
                         cell["status"] = "待补充"
                     def option(r):
                         reason = [f"符合{slot}的{category}搭配"]
+                        if priority and priority(day, slot, r, current_dishes) < 0:
+                            reason.append("有助于补足已配置的营养指标")
                         if prior and rule["no_repeat"] and r["label"] not in prior_names:
                             reason.append("上个供餐日同餐未选")
                         if proteins and rule["protein_rotation"] and category == "荤菜" and r["protein"] and r["protein"] not in proteins:

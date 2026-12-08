@@ -25,8 +25,18 @@ def install_recommendation_source():
 
 def install_recommendation_pages():
     # These Desk routes need Page records in addition to the packaged scripts.
-    if not frappe.db.exists("Page", "meal-menu-rules"):
-        frappe.reload_doc("tongjianyun", "page", "meal_menu_rules")
+    from tongjianyun.menu_recommendations import MANAGE
+
+    name = "meal-menu-rules"
+    page = frappe.db.get_value("Page", name, ["module", "standard"], as_dict=True)
+    if page and (page.module != "Tongjianyun" or page.standard != "Yes"):
+        frappe.throw("配餐推荐规则与现有自定义页面同名，请先核对页面配置。")
+    roles = set(frappe.get_all("Has Role", filters={
+        "parent": name, "parenttype": "Page", "parentfield": "roles",
+    }, pluck="role"))
+    if not page or roles != MANAGE:
+        frappe.reload_doc("tongjianyun", "page", "meal_menu_rules", force=True)
+        frappe.clear_cache()
     install_recipe_review_page()
 
 
@@ -48,8 +58,22 @@ def install_recipe_review_page():
     frappe.clear_cache()
 
 
+def install_nutrition_standard_fields():
+    from tongjianyun.weekly_menu_checks import CANTEEN, CRITICAL, DIET, STANDARD
+
+    create_custom_fields({
+        CANTEEN: [{"fieldname": STANDARD, "fieldtype": "Code", "label": "供餐营养标准",
+                   "options": "JSON", "insert_after": "opening_credential_types", "module": "Tongjianyun",
+                   "hidden": 1, "no_copy": 1}],
+        DIET: [{"fieldname": CRITICAL, "fieldtype": "Small Text", "label": "禁止共餐的过敏原",
+                "insert_after": "avoid", "module": "Tongjianyun",
+                "description": "仅填经确认必须从公共食谱中排除的食材或过敏原，用顿号分隔。可单独供应替代餐的其他限制填在忌口中。"}],
+    })
+
+
 def install():
     install_week_canteen()
+    install_nutrition_standard_fields()
     install_recommendation_source()
     install_recommendation_pages()
     saved_only = "eval:!doc.__islocal"
