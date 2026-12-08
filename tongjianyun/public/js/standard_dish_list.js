@@ -192,7 +192,7 @@
 		const $org = $("<select>", {class:"form-control input-sm w-auto mr-auto", "aria-label":"配方所属园所"}).appendTo($head);
 		const $all = $("<button>", {type:"button",class:"btn btn-default btn-sm mr-2"}).text("选择全部筛选结果").appendTo($head);
 		const $send = $("<button>", {type:"button",class:"btn btn-primary btn-sm"}).text("批量提交审核").appendTo($head);
-		const mayReview = frappe.session.user === "Administrator" || ["园务负责人",
+		const mayReview = frappe.session.user === "Administrator" || ["园务负责人", "童健云管理员",
 			"Manufacturing Manager", "System Manager"].some((role) => frappe.user_roles.includes(role));
 		const review = (rows) => {
 			frappe.tjy_recipe_review_selection = { company, names: rows.flatMap((r) =>

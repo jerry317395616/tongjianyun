@@ -25,9 +25,27 @@ def install_recommendation_source():
 
 def install_recommendation_pages():
     # These Desk routes need Page records in addition to the packaged scripts.
-    for page in ("meal-menu-rules", "dish-recipe-review"):
-        if not frappe.db.exists("Page", page):
-            frappe.reload_doc("tongjianyun", "page", frappe.scrub(page))
+    if not frappe.db.exists("Page", "meal-menu-rules"):
+        frappe.reload_doc("tongjianyun", "page", "meal_menu_rules")
+    install_recipe_review_page()
+
+
+def install_recipe_review_page():
+    from tongjianyun.business_roles import ADMIN_ROLES
+    from tongjianyun.standard_recipes import APPROVERS
+
+    name = "dish-recipe-review"
+    page = frappe.db.get_value("Page", name, ["module", "standard"], as_dict=True)
+    if page:
+        if page.module != "Tongjianyun" or page.standard != "Yes":
+            frappe.throw("配方审核页面与现有自定义页面同名，请先核对页面配置。")
+        roles = set(frappe.get_all("Has Role", filters={
+            "parent": name, "parenttype": "Page", "parentfield": "roles",
+        }, pluck="role", limit_page_length=0))
+        if roles == APPROVERS.union(ADMIN_ROLES):
+            return
+    frappe.reload_doc("tongjianyun", "page", "dish_recipe_review", force=True)
+    frappe.clear_cache()
 
 
 def install():

@@ -1,8 +1,11 @@
+import json
+from pathlib import Path
 import unittest
 from unittest.mock import MagicMock, patch
 
 from tongjianyun import recipe_publication as publication
-from tongjianyun.standard_recipes import DISH, MARKER, CATEGORY, PENDING, STATE, _authorized_publication
+from tongjianyun.business_roles import ADMIN_ROLES
+from tongjianyun.standard_recipes import APPROVERS, DISH, MARKER, CATEGORY, PENDING, STATE, _authorized_publication
 
 
 class TestRecipePublication(unittest.TestCase):
@@ -19,6 +22,12 @@ class TestRecipePublication(unittest.TestCase):
         with patch.object(publication, "frappe") as api:
             api.get_doc.side_effect = [self.item, self.bom]
             return publication._publish_one("甲园", self.choice | changes, scoped)
+
+    def test_review_page_exports_current_reviewer_roles(self):
+        folder = Path(__file__).resolve().parents[1] / "tongjianyun" / "page" / "dish_recipe_review"
+        page = json.loads((folder / "dish_recipe_review.json").read_text(encoding="utf-8"))
+        self.assertEqual({entry["role"] for entry in page["roles"]}, APPROVERS.union(ADMIN_ROLES))
+        self.assertTrue((folder / "dish_recipe_review.js").is_file())
 
     def test_business_admin_with_native_roles_still_requires_explicit_schools(self):
         with (patch.object(publication, "frappe") as api,
