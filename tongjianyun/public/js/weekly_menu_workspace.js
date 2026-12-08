@@ -163,6 +163,7 @@
 		const dishEnergy = new Map();
 		const marked = [];
 		let picker, copy, clear, query, search, catalogResults;
+		let catalogReady = false;
 		const labelFor = row => row.day + "（" + weekdays[data.days.indexOf(row.day)] + "） · " + row.slot;
 		const weekdays = ["周一", "周二", "周三", "周四", "周五"];
 		const selection = () => available.find(row => row.index === state.target);
@@ -269,11 +270,19 @@
 					state.category = category;
 					categories.find("button").attr("aria-pressed", "false");
 					categories.find('button[data-category="' + category + '"]').attr("aria-pressed", "true");
-					catalog();
+					catalog(0, 0);
 				}).attr({"data-category":category, "aria-pressed":String(category === (state.category || ""))});
 			}
-			catalogResults = el(panes.catalog, "div", "tgy-wb-catalog-results");
-			const runSearch = frappe.utils.debounce(() => choose("catalog"), 250);
+			catalogResults = el(panes.catalog, "div", "tgy-wb-catalog-results")
+				.attr({role:"region", "aria-label":"菜品搜索结果", tabindex:0})
+				.on("scroll", () => {
+					if (catalogReady) state.catalogScroll = catalogResults.scrollTop();
+				});
+			const runSearch = frappe.utils.debounce(() => {
+				state.catalogStart = 0;
+				state.catalogScroll = 0;
+				choose("catalog");
+			}, 250);
 			function searchFrom(input, other) {
 				input.on("input", () => {
 					state.search = input.val();
@@ -428,11 +437,12 @@
 		}
 		function showOptions(panel, dishes) {
 			for (const dish of dishes) {
-				const row = el(panel, "div", "tgy-wb-option");
+				const added = contains(selection(), dish);
+				const row = el(panel, "div", "tgy-wb-option").toggleClass("is-added", Boolean(added));
 				const photo = el(row, "button", "tgy-wb-photo").attr({type:"button", "aria-label":"查看 " + dish.name + " 详情"});
 				dishArt(photo, dish, true);
 				photo.on("click", () => dishDetails(dish));
-				const copy = el(row, "div", "");
+				const copy = el(row, "div", "tgy-wb-option-copy");
 				const optionName = el(copy, "div", "tgy-wb-option-name");
 				el(optionName, "strong", "", dish.name);
 				if (dish.category) el(optionName, "span", "tgy-wb-option-category", dish.category);
@@ -442,13 +452,20 @@
 				if (protein != null) values.push("蛋白质 " + Number(protein).toFixed(1) + " g");
 				el(copy, "small", "tgy-wb-option-energy", values.join(" · "));
 				if (dish.reason) el(copy, "small", "", dish.reason);
-				if (dish.allergens) el(copy, "small", "", "过敏原标注 · " + dish.allergens);
+				const allergens = dish.allergens?.trim();
+				if (allergens) el(copy, "small", "tgy-wb-option-allergens", "过敏原 · " + allergens);
 				if (dish.flags?.critical?.length) el(copy, "small", "tgy-wb-warning", "禁止共餐 · " + dish.flags.critical.join("、"));
-				const added = contains(selection(), dish);
-				el(row, "button", "tgy-wb-option-add", added ? "✓" : "+")
-					.attr({type:"button", "aria-label":(added ? "本餐已选 " : "添加 ") + dish.name})
-					.prop("disabled", added || Boolean(dish.flags?.critical?.length))
-					.on("click", () => changeDish(state.target, dish, "add"));
+				if (added) {
+					const status = el(row, "span", "tgy-wb-option-added");
+					mark(status, "check");
+					el(status, "span", "", "已添加");
+				} else {
+					const add = el(row, "button", "tgy-wb-option-add")
+						.attr({type:"button", "aria-label":"添加 " + dish.name})
+						.prop("disabled", Boolean(dish.flags?.critical?.length))
+						.on("click", () => changeDish(state.target, dish, "add"));
+					mark(add, "plus");
+				}
 				row.attr("draggable", "true").on("dragstart", event => {
 					if (saving || (dish.flags?.critical?.length && selection()?.day)) { event.preventDefault(); return; }
 					dragged = dish;
@@ -459,11 +476,14 @@
 				}).on("dragend", resetDrag);
 			}
 		}
-		async function catalog(start = 0) {
+		async function catalog(start = state.catalogStart || 0, scrollTop = state.catalogScroll || 0) {
 			const panel = catalogResults;
 			const row = selection();
 			if (!panel || !row) return;
 			const own = ++ticket;
+			state.catalogStart = start;
+			state.catalogScroll = scrollTop;
+			catalogReady = false;
 			el(panel.empty(), "p", "", "正在查找菜品…");
 			try {
 				const args = {week_name:name, meal_type:row.slot, search:state.search || "",
@@ -483,8 +503,11 @@
 				if (!items.length) el(panel, "p", "", list.message || (state.avoid ? "当前页没有符合本园当日限制的菜品。" :
 					state.search || state.category ? "没有符合搜索或分类的菜品。" : "本园暂无可选菜品，标准配方发布后会显示在这里。"));
 				showOptions(panel, items);
-				if (start) button(panel, "上一页", () => catalog(Math.max(0, start - list.page_size)));
-				if (list.has_more) button(panel, "下一页", () => catalog(start + list.page_size));
+				if (start) button(panel, "上一页", () => catalog(Math.max(0, start - list.page_size), 0));
+				if (list.has_more) button(panel, "下一页", () => catalog(start + list.page_size, 0));
+				panel.scrollTop(scrollTop);
+				state.catalogScroll = panel.scrollTop();
+				catalogReady = true;
 			} catch {
 				if (valid() && own === ticket) el(panel.empty(), "p", "", "菜品库读取失败。");
 			}

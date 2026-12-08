@@ -1271,10 +1271,10 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
 .tgy-wb-dish-copy { min-width:0; line-height:1.2; }
 .tgy-wb-dish-name { display:block; font-size:13px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tgy-wb-kcal:not(:empty) { display:block; font-size:11px; color:var(--tgy-muted); margin-top:1px; }
-.tgy-wb-remove, .tgy-wb-option-add {
+.tgy-wb-remove {
 	flex:none; border:0; border-radius:50%; width:23px; height:23px; background:var(--wb-field); color:var(--text-color); line-height:1;
 }
-.tgy-wb-remove:hover, .tgy-wb-option-add:hover { background:var(--wb-tint); }
+.tgy-wb-remove:hover { background:var(--wb-tint); }
 .tgy-wb-dish .tgy-picker-art, .tgy-wb-option .tgy-picker-art { width:35px; height:35px; flex:none; margin:0; font-size:17px; border-radius:7px; }
 .tgy-wb-dish .tgy-picker-thumb, .tgy-wb-option .tgy-picker-thumb { width:100%; height:100%; object-fit:cover; }
 
@@ -1316,7 +1316,18 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
 .tgy-wb-categories .tgy-wb-button { flex:none; }
 .tgy-wb-categories .tgy-wb-button { min-height:28px; padding:3px 6px; border:none; background:var(--wb-field); font-size:12px; }
 .tgy-wb-categories .tgy-wb-button[aria-pressed="true"] { color:white; background:#34782d; }
-.tgy-wb-catalog-results, .tgy-wb-side-pane:has(.tgy-wb-recommend-head) { max-height:348px; overflow:auto; }
+.tgy-wb-catalog-results, .tgy-wb-side-pane:has(.tgy-wb-recommend-head) {
+	max-height:348px;
+	overflow:auto;
+	overscroll-behavior-y:contain;
+}
+.tgy-wb-catalog-results {
+	border:1px solid var(--wb-border);
+	border-radius:9px;
+	scrollbar-gutter:stable;
+}
+.tgy-wb-catalog-results > :is(p, button) { margin:8px; }
+.tgy-wb-catalog-results:focus-visible { outline:2px solid var(--wb-green); }
 .tgy-wb-meal-summary { display:block; margin:2px 0 7px; }
 .tgy-wb-nutrient-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-bottom:8px; }
 .tgy-wb-nutrient-metrics > div { display:grid; padding:7px; border-radius:7px; background:var(--wb-tint); }
@@ -1333,18 +1344,34 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
 .tgy-wb-warning .tgy-wb-icon { color:inherit; margin-top:1px; }
 .tgy-wb-option {
 	display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
-	gap:10px; min-height:68px; padding:6px 5px; border-bottom:1px solid var(--wb-field);
+	gap:9px; min-height:70px; padding:8px; border-bottom:1px solid var(--wb-field);
 }
+.tgy-wb-option:last-child { border-bottom:0; }
+.tgy-wb-option.is-added { background:var(--wb-tint); }
+.tgy-wb-option-copy { min-width:0; }
 .tgy-wb-option strong, .tgy-wb-option small { display:block; overflow-wrap:anywhere; }
 .tgy-wb-option strong { font-size:14px; }
 .tgy-wb-option small { color:var(--tgy-muted); font-size:12px; }
 .tgy-wb-option-name { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .tgy-wb-option-category { padding:1px 5px; border-radius:5px; background:var(--wb-field); color:var(--wb-muted); font-size:11px; }
 .tgy-wb-option[draggable="true"] { cursor:grab; }
-.tgy-wb-option .tgy-picker-art { border-radius:8px; height:55px; width:55px; }
+.tgy-wb-option .tgy-picker-art { border-radius:50%; height:46px; width:52px; }
+.tgy-wb-option-add, .tgy-wb-option-added {
+	display:inline-flex; align-items:center; justify-content:center; gap:4px;
+	min-height:32px; border-radius:8px; color:var(--wb-green);
+}
 .tgy-wb-option-add {
-	width:32px; height:32px; border-radius:8px; border:1px solid #6eb06d;
-	background:var(--wb-tint); color:var(--wb-green); font-size:21px; cursor:pointer;
+	width:32px; padding:0; border:1px solid var(--wb-green); background:var(--wb-paper); cursor:pointer;
+}
+.tgy-wb-option-add:hover:enabled { background:var(--wb-tint); }
+.tgy-wb-option-added {
+	padding:0 6px; border:1px solid color-mix(in srgb, var(--wb-green) 16%, transparent);
+	background:color-mix(in srgb, var(--wb-green) 9%, var(--wb-paper));
+	font-size:12px; font-weight:650; white-space:nowrap;
+}
+.tgy-wb-option-added .tgy-wb-icon svg { width:13px; height:13px; }
+.tgy-wb-option .tgy-wb-option-allergens {
+	margin-top:4px; color:var(--tgy-amber); line-height:1.35;
 }
 .tgy-week-workbench .tgy-wb-food-illustration {
 	background-color:transparent;
