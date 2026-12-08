@@ -182,7 +182,7 @@
 }
 .tjy-dish-advanced {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(120px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
 	gap: 8px 12px;
 	padding: 8px;
 	border-radius: 8px;

@@ -297,6 +297,8 @@
 			advanced.empty();
 			filter("菜品分类","category",[["","全部分类"],["none","未分类"],...data.categories.map(v => [v,v])]);
 			filter("适用年龄","age",[["","全部年龄"],["none","未设置"],...data.ages.map(v => [v,v])]);
+			filter("配方状态","state",[...filters,["draft","草稿（含待完善）"]]);
+			if (!data.recipes_visible) advanced.find('[aria-label="配方状态"]').prop("disabled",true);
 			filter("配方建立情况","recipe",[["","全部"],["yes","已建立"],["no","未建立"]]);
 			filter("排序","sort",[["","最近更新"],["creation","创建时间"],["name","菜品名称"],["state","配方状态"]]);
 			const hint = data.canteen ? "同一园所的食堂共用本园标准配方。" : !data.company
@@ -385,7 +387,7 @@
 			if (!data.rows.length) {
 				const filtered = query.search || query.category || query.age || query.enabled || query.state !== "all" || query.recipe;
 				el(results,"p","tjy-dish-empty",filtered ? "没有符合筛选条件的菜品。" : data.can_create
-					? "暂无标准菜品，可以点击右上角「新建标准菜品库」。" : "暂无可查看的标准菜品。");
+					? "暂无标准菜品，可以用右上角的添加按钮建档。" : "暂无可查看的标准菜品。");
 				if (filtered) button(results,"清除筛选",() => {search.val("");setFilters({search:"",category:"",age:"",enabled:"",state:"all",recipe:""});});
 				return;
 			}
@@ -515,7 +517,7 @@
 			root.toggle(active);
 			list.$frappe_list.toggleClass("tjy-dish-active",active);
 			if (!active) { request++; return original(...args); }
-			frappe.require("/assets/tongjianyun/css/standard_dish_workbench.css?v=20261208.1");
+			frappe.require("/assets/tongjianyun/css/standard_dish_workbench.css?v=20261208.2");
 			return refresh();
 		};
 	}
