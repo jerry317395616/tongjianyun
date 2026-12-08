@@ -18,7 +18,7 @@ from tongjianyun.food_reference_import import REFERENCE_FIELD
 from tongjianyun.standard_recipes import AGE, CATEGORY, DISH, DISH_CATEGORY, DISH_DEFAULT_AGE, DRAFT, MARKER, PENDING, PUBLISHED, STATE
 
 SIZES = (20, 50, 100)
-STATES = ("all", "ready", "pending", "published", "missing")
+STATES = ("all", "ready", "pending", "published", "missing", "draft")
 CANTEEN = "Tongjianyun Canteen"
 CHUNK = 20
 
@@ -141,7 +141,8 @@ def _items(args, company, *, recipes):
         rollup = _rollup(company)
         base = base.left_join(rollup).on(rollup.item == dish.name)
         states = dict(ready=(rollup.ready == 1) & (dish.disabled == 0) & (dish.is_purchase_item == 0),
-                      pending=rollup.pending == 1, published=rollup.published == 1, missing=rollup.item.isnull())
+                      pending=rollup.pending == 1, published=rollup.published == 1,
+                      missing=rollup.item.isnull(), draft=rollup.draft == 1)
         status = Case().when(states["pending"], 0).when(states["ready"], 1).when(rollup.draft == 1, 2).when(
             states["published"], 3).when(states["missing"], 4).else_(5)
         if args.recipe:
