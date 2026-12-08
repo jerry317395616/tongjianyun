@@ -7,6 +7,19 @@ from tongjianyun import standard_dish_workbench as workbench
 
 
 class TestStandardDishWorkbench(TestCase):
+    def test_quick_preview_prefers_the_default_published_version(self):
+        def version(name, state, default=False):
+            return {"name": name, "state": state, "default": default}
+
+        draft = version("draft", workbench.DRAFT)
+        pending = version("pending", workbench.PENDING)
+        published = version("published", workbench.PUBLISHED)
+        default = version("default", workbench.PUBLISHED, default=True)
+        self.assertEqual(workbench._quick_version([draft, pending, published, default]), default)
+        self.assertEqual(workbench._quick_version([draft, pending, published]), published)
+        self.assertEqual(workbench._quick_version([draft, pending]), pending)
+        self.assertIsNone(workbench._quick_version([version("inactive", "无在用配方", default=True)]))
+
     def test_filters_reject_invalid_sort_and_preserve_dish_search(self):
         args = workbench._request({"search": "  菜名%_  ", "state": "pending", "age": "none"})
         self.assertEqual((args.search, args.state, args.age), ("菜名%_", "pending", "none"))

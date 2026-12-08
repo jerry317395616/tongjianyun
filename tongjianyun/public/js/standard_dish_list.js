@@ -175,45 +175,65 @@
 			});
 		}
 		const root = $("<section>", {class:"tjy-dish-workbench", "aria-label":"标准菜品库"}).hide().prependTo(list.$frappe_list);
+		const crumbs = [{label:"基础设置"}, {label:"标准菜品库"}];
+		let nativeCrumbs;
+		const tools = el(list.page.page_actions,"div","tjy-dish-page-actions").hide();
+		const number = new Intl.NumberFormat("zh-CN", {maximumFractionDigits:3});
+		const format = value => value == null ? "—" : number.format(value);
 		const query = {state:"all"};
 		let data, request = 0, start = 0, size = 20, loading = false, busy = false, token, tokenCount;
+		let cards = false;
+		const view = button(tools,"卡片视图",() => {
+			cards = !cards;
+			view.find(".tjy-dish-button-text").text(cards ? "列表视图" : "卡片视图");
+			view.attr("aria-pressed",String(cards));
+			if (data) paintRows();
+		},"","layout-grid").attr("aria-pressed","false");
+		const importButton = button(tools,"导入",() => list.open_import_dialog(),"","upload").hide();
+		const exportButton = button(tools,"导出",() => {
+			window.location.href = "/api/method/tongjianyun.standard_dish_workbench.export_csv?"
+				+ new URLSearchParams({filters:JSON.stringify(query)});
+		},"","download").hide();
 		const selected = new Set(), excluded = new Set();
 		const hero = el(root, "header", "tjy-dish-hero");
-		const heading = el(hero, "div", "");
+		const intro = el(hero, "div", "tjy-dish-intro");
+		$("<img>", {src:"/assets/tongjianyun/images/dish-recipe-bowl.webp", alt:"", class:"tjy-dish-hero-art"}).appendTo(intro);
+		const heading = el(intro, "div", "");
 		const title = el(heading, "h2", "");
-		icon(title, "book-open");
 		el(title, "span", "", "标准菜品库");
-		el(heading, "p", "", "查找标准菜品，维护适用餐次、配方与食材，供周食谱选菜。");
-		$("<img>", {src:"/assets/tongjianyun/images/dish-recipe-bowl.webp", alt:"", class:"tjy-dish-hero-art"}).appendTo(hero);
+		el(heading, "p", "", "维护菜品、标准配方、营养数据和适用餐次，供周食谱编排使用。");
 		const numbers = el(hero, "div", "tjy-dish-metrics");
-		const metrics = [["已加载记录","list","条"], ["菜品分类","layout-grid","类"], ["待审核菜品","shield-check","道"]]
-			.map(([label, symbol, unit]) => {
-				const card = el(numbers, "div", "tjy-dish-metric");
+		const metrics = [["total","菜品总数","layers","道"], ["enabled","启用菜品","circle-check","道"],
+			["categories","菜品分类","layout-grid","类"], ["pending","待审核配方","clipboard-list","份"]]
+			.map(([key, label, symbol, unit]) => {
+				const card = el(numbers, "div", "tjy-dish-metric is-" + key);
 				icon(card, symbol);
 				const text = el(card, "div", "");
 				el(text, "small", "", label);
 				const value = el(text, "strong", "", "—");
 				el(text, "span", "", unit);
-				return value;
+				return [key, value];
 			});
 		const filterCard = el(root, "section", "tjy-dish-filters");
 		const top = el(filterCard, "div", "tjy-dish-filter-row");
 		const searchBox = el(top, "div", "tjy-dish-search");
 		icon(searchBox, "search");
-		const search = $("<input>", {type:"search", placeholder:"搜索菜名、分类、适用年龄", "aria-label":"搜索标准菜品"}).appendTo(searchBox);
+		const search = $("<input>", {type:"search", maxlength:120, placeholder:"搜索菜品名称、食材名称（如：三鲜包、猪肉）",
+			"aria-label":"搜索标准菜品或食材"}).appendTo(searchBox);
 		search.on("input", frappe.utils.debounce(() => setFilters({search:search.val()}), 270)).on("keydown", event => {
 			if (event.key === "Enter") { event.preventDefault(); setFilters({search:search.val()}); }
 		});
-		const enabled = el(top, "div", "tjy-dish-segments").attr("aria-label", "启用状态");
-		for (const [key, label] of [["","全部"],["enabled","启用"],["disabled","停用"]])
-			button(enabled, label, () => setFilters({enabled:key})).attr("data-enabled",key);
-		const toggle = button(top, "筛选与排序", () => {
+		button(top, "搜索", () => setFilters({search:search.val()}), "tjy-dish-primary", "search");
+		const primaryFilters = el(top, "div", "tjy-dish-primary-filters");
+		button(top,"重置筛选",clearFilters,"","rotate-ccw");
+		const toggle = button(top, "范围与排序", () => {
 			const open = toggle.attr("aria-expanded") !== "true";
 			toggle.attr("aria-expanded", String(open));
 			advanced.toggle(open);
+			bottom.toggle(open);
 		}, "tjy-dish-filter-toggle", "list-filter").attr({"aria-expanded":"false", "aria-controls":"tjy-dish-filters-panel"});
 		const advanced = el(filterCard, "div", "tjy-dish-advanced").attr("id","tjy-dish-filters-panel").hide();
-		const bottom = el(filterCard, "div", "tjy-dish-filter-row tjy-dish-scoped");
+		const bottom = el(filterCard, "div", "tjy-dish-filter-row tjy-dish-scoped").hide();
 		const scope = el(bottom, "div", "tjy-dish-scope");
 		el(scope, "strong", "", "园所 / 食堂");
 		const org = $("<select>", {"aria-label":"园所"}).appendTo(scope).on("change", () => setFilters({company:org.val(),canteen:""}));
@@ -251,8 +271,13 @@
 			.on("change", () => {size = Number(pageSize.val()); start = 0; refresh();});
 		for (const value of [20,50,100]) $("<option>", {value}).text("每页 " + value + " 条").appendTo(pageSize);
 		const previous = button(paging, "上一页", () => {start -= size; refresh();});
+		const pageNumbers = el(paging, "nav", "tjy-dish-page-numbers").attr("aria-label", "标准菜品分页");
 		const next = button(paging, "下一页", () => {start += size; refresh();});
 
+		function clearFilters() {
+			search.val("");
+			setFilters({search:"",category:"",age:"",enabled:"",state:"all",recipe:"",meal:"",sort:"",canteen:""});
+		}
 		function reset() { token = null; tokenCount = 0; selected.clear(); excluded.clear(); }
 		function setFilters(changes) {
 			if (busy || Object.entries(changes).every(([key,value]) => query[key] === value)) return;
@@ -279,7 +304,6 @@
 			input.val(chosen || "");
 		}
 		function paintFilters() {
-			enabled.find("button").each(function () { $(this).attr("aria-pressed", String(this.dataset.enabled === (query.enabled || ""))); });
 			options(org, [["","选择园所"], ...data.companies.map(name => [name,name])], data.company);
 			options(canteen, [["","全部食堂"], ...data.canteens.map(v => [v.name,v.canteen_name || v.name])], data.canteen);
 			canteen.prop("disabled", !data.canteens.length);
@@ -288,19 +312,22 @@
 				button(states, label + (data.recipes_visible || key === "all" ? " " + data.counts[key] : ""), () => setFilters({state:key}))
 					.attr({"data-state":key, "aria-pressed":String(query.state === key)}).prop("disabled", !data.recipes_visible && key !== "all");
 			}
-			const filter = (label,key,values) => {
-				const container = el(advanced, "label", "", label);
-				const input = $("<select>", {"aria-label":label}).appendTo(container);
+			const filter = (parent,label,key,values) => {
+				const input = $("<select>", {"aria-label":label}).appendTo(parent);
 				options(input, values, query[key]);
 				input.on("change", () => setFilters({[key]:input.val()}));
+				return input;
 			};
+			primaryFilters.empty();
+			filter(primaryFilters,"启用状态","enabled",[["","全部状态"],["enabled","启用"],["disabled","停用"]]);
+			filter(primaryFilters,"菜品分类","category",[["","菜品分类"],["none","未分类"],...data.categories.map(v => [v,v])]);
+			filter(primaryFilters,"适用餐次","meal",[["","适用餐次"],...data.meals.map(v => [v,v])]);
+			filter(primaryFilters,"配方状态","state",[["all","配方状态"],...filters.slice(1),["draft","草稿"]])
+				.prop("disabled",!data.recipes_visible);
+			filter(primaryFilters,"适用年龄","age",[["","适用年龄"],["none","未设置"],...data.ages.map(v => [v,v])]);
 			advanced.empty();
-			filter("菜品分类","category",[["","全部分类"],["none","未分类"],...data.categories.map(v => [v,v])]);
-			filter("适用年龄","age",[["","全部年龄"],["none","未设置"],...data.ages.map(v => [v,v])]);
-			filter("配方状态","state",[...filters,["draft","草稿（含待完善）"]]);
-			if (!data.recipes_visible) advanced.find('[aria-label="配方状态"]').prop("disabled",true);
-			filter("配方建立情况","recipe",[["","全部"],["yes","已建立"],["no","未建立"]]);
-			filter("排序","sort",[["","最近更新"],["creation","创建时间"],["name","菜品名称"],["state","配方状态"]]);
+			filter(advanced,"配方建立情况","recipe",[["","配方建立情况"],["yes","已建立"],["no","未建立"]]);
+			filter(advanced,"排序","sort",[["","最近更新"],["creation","创建时间"],["name","菜品名称"],["state","配方状态"]]);
 			const hint = data.canteen ? "同一园所的食堂共用本园标准配方。" : !data.company
 				? "选择园所后可查看配方审核状态。" : !data.recipes_visible ? "查看配方状态需要配方读取权限。" : "";
 			note.text(hint).toggle(Boolean(hint));
@@ -318,10 +345,10 @@
 				el(cell, "span", "tjy-dish-badge missing", row.versions.length ? "无在用配方" : "未建配方");
 			if (pending.length && data.can_review && (mayReview() || !ready)) button(cell, "审核", () => openReview(pending), "tjy-dish-text");
 			else if (ready && query.state !== "published") button(cell, "送审", () => recipeAction([row.name]), "tjy-dish-text");
-			else if (published.length || drafts.length || pending.length) {
+			else if (!row.quick_recipe && (published.length || drafts.length || pending.length)) {
 				const version = published.find(v => v.default) || published[0] || drafts[0] || pending[0];
 				link(cell, "查看", recipeLink(version), "tjy-dish-text");
-			} else if (row.actions.recipe) button(cell, "创建配方", () => newRecipe(row), "tjy-dish-text");
+			} else if (!row.versions.length && row.actions.recipe) button(cell, "创建配方", () => newRecipe(row), "tjy-dish-text");
 		}
 		function newRecipe(row) {
 			return frappe.model.with_doctype("BOM", () => {
@@ -331,6 +358,58 @@
 				if (data.company) bom.company = data.company;
 				frappe.route_options = {layout:"标准菜品"};
 				return frappe.set_route("Form","BOM",bom.name);
+			});
+		}
+		function quickView(cell, row, index) {
+			const version = row.quick_recipe;
+			if (!version) return el(cell,"span","tjy-dish-neutral","—");
+			const id = "tjy-dish-quick-" + index;
+			const count = button(cell, format(version.ingredient_count) + " 种", null, "tjy-dish-count", "chevron-down")
+				.attr({popovertarget:id, "aria-label":"快速查看 " + row.item_name + " 的配方，" + version.ingredient_count + " 种食材"});
+			const popup = el(cell,"section","tjy-dish-quick").attr({
+				id, popover:"auto", role:"dialog", "aria-labelledby":id + "-title",
+			});
+			const title = el(popup,"header","tjy-dish-quick-header");
+			el(title,"strong","",row.item_name + " · 标准配方").attr("id",id + "-title");
+			const state = el(title,"span","tjy-dish-badge","");
+			button(title,"",() => { popup[0].hidePopover(); count.trigger("focus"); }, "tjy-dish-quick-close","x")
+				.attr({"aria-label":"关闭配方预览",autofocus:true});
+			const content = el(popup,"div","tjy-dish-quick-content").attr("aria-live","polite");
+			const full = link(popup,"查看完整配方 ›",recipeLink(version),"tjy-dish-quick-link");
+			let read = 0;
+			popup.on("toggle", async () => {
+				const ticket = ++read;
+				if (!popup[0].matches(":popover-open")) return;
+				content.text("正在读取配方…");
+				full.hide();
+				try {
+					const data = await call("quick_recipe", {dish:row.name, recipe:version.name, company:query.company}, "GET");
+					if (ticket !== read || !popup[0].matches(":popover-open")) return;
+					state.removeClass("published pending draft").addClass({"已发布":"published","待审核":"pending","草稿":"draft"}[data.state])
+						.text(data.state);
+					content.empty();
+					if (data.age) el(content,"p","tjy-dish-quick-age","适用年龄 " + data.age);
+					if (!data.ingredients.length) el(content,"p","tjy-dish-quick-empty","配方暂无可查看的食材。");
+					else {
+						const table = el(content,"table","tjy-dish-quick-table");
+						const headers = el(el(table,"thead",""),"tr","");
+						for (const label of ["食材名称","标准用量（每份）"]) el(headers,"th","",label).attr("scope","col");
+						const ingredients = el(table,"tbody","");
+						for (const item of data.ingredients) {
+							const line = el(ingredients,"tr","");
+							const name = el(el(line,"td",""),"div","tjy-dish-quick-ingredient");
+							if (/^\/(?:files|private\/files|assets)\/[^/]/.test(item.image || "")) {
+								$("<img>", {src:item.image, alt:"", loading:"lazy"}).appendTo(name)
+									.on("error",function () { this.remove(); });
+							}
+							el(name,"span","",item.name);
+							el(line,"td","",item.amount == null ? "—" : format(item.amount) + (item.uom ? " " + item.uom : ""));
+						}
+					}
+					full.show();
+				} catch {
+					if (ticket === read && popup[0].matches(":popover-open")) content.text("配方读取失败，关闭后可重试。");
+				}
 			});
 		}
 		async function duplicate(row) {
@@ -352,49 +431,48 @@
 				return frappe.set_route("Form","Item",item.name);
 			});
 		}
-		function more(parent,row) {
-			const menu = $("<details>", {class:"tjy-dish-row-menu"}).appendTo(parent);
-			$("<summary>", {"aria-label":"更多操作 · " + row.item_name}).text("•••").appendTo(menu);
-			const actions = el(menu, "div", "tjy-dish-row-options");
-			menu.on("toggle", () => {
-				if (!menu.prop("open")) return;
-				results.find("details[open]").not(menu).prop("open", false);
-				const anchor = menu[0].getBoundingClientRect();
-				const bounds = actions[0].getBoundingClientRect();
-				actions.css({left:Math.max(8,anchor.right - bounds.width),top:anchor.bottom + bounds.height < innerHeight
-					? anchor.bottom : Math.max(8,anchor.top - bounds.height)});
-			});
-			actions.on("click", () => menu.prop("open", false));
+		function more(parent,row,index) {
+			const id = "tjy-dish-more-" + index;
+			button(parent,"⋯",null,"tjy-dish-more").attr({popovertarget:id,"aria-label":"更多操作 · " + row.item_name});
+			const actions = el(parent,"div","tjy-dish-row-options").attr({id,popover:"auto"});
+			actions.on("click","button,a",() => actions[0].hidePopover());
 			link(actions,"查看详情",dishLink(row));
-			if (row.actions.edit) link(actions,"编辑菜品",dishLink(row));
-			if (row.versions.length) link(actions,"查看配方",recipeLink(row.versions.find(v => v.default) || row.versions[0]));
+			if (row.versions.length) link(actions,"查看配方",recipeLink(row.quick_recipe || row.versions[0]));
+			link(actions,"评论（" + row.comments + "）",dishLink(row));
+			button(actions,row.liked ? "取消收藏" : "收藏",async () => {
+				await frappe.call({method:"frappe.desk.like.toggle_like",
+					args:{doctype:"Item",name:row.name,add:row.liked ? "No" : "Yes"}});
+				refresh();
+			},"","heart");
 			if (data.can_create) button(actions,"复制菜品",() => duplicate(row));
 			if (row.actions.edit) button(actions,row.disabled ? "启用" : "停用",() => changeItems(row.disabled ? "enable" : "disable",[row.name]));
 			if (row.actions.delete) button(actions,"删除",() => changeItems("delete",[row.name]),"tjy-dish-danger");
 		}
 		function paintSelection() {
-			bar.toggle(count() > 0);
+			bar.toggle(Boolean(data.rows.length));
 			selectionLabel.text("已选择 " + count() + " 项" + (token ? " · 全部筛选结果" : ""));
 			const show = data.recipes_visible && (query.state !== "pending" || data.can_review);
 			for (const node of [send,sendSelected]) node.toggle(show).prop("disabled", !count()).find(".tjy-dish-button-text")
 				.text(mayReview() ? "批量审核发布" : "批量提交审核");
-			enable.toggle(data.can_edit); disable.toggle(data.can_edit); remove.toggle(data.can_delete);
+			enable.toggle(data.can_edit).prop("disabled",!count());
+			disable.toggle(data.can_edit).prop("disabled",!count());
+			remove.toggle(data.can_delete).prop("disabled",!count());
 		}
 		function paintRows() {
 			paintSelection();
 			results.empty();
 			paging.toggle(data.total > 0);
 			if (!data.rows.length) {
-				const filtered = query.search || query.category || query.age || query.enabled || query.state !== "all" || query.recipe;
+				const filtered = query.search || query.category || query.age || query.enabled || query.meal || query.state !== "all" || query.recipe;
 				el(results,"p","tjy-dish-empty",filtered ? "没有符合筛选条件的菜品。" : data.can_create
 					? "暂无标准菜品，可以用右上角的添加按钮建档。" : "暂无可查看的标准菜品。");
-				if (filtered) button(results,"清除筛选",() => {search.val("");setFilters({search:"",category:"",age:"",enabled:"",state:"all",recipe:""});});
+				if (filtered) button(results,"清除筛选",clearFilters);
 				return;
 			}
-			const table = el(results,"table","tjy-dish-table").attr("aria-label","标准菜品");
+			const table = el(results,"table","tjy-dish-table").attr("aria-label","标准菜品").toggleClass("is-card-view",cards);
 			const head = el(el(table,"thead",""),"tr","");
 			const checkAll = $("<input>", {type:"checkbox","aria-label":"选择当前页"}).appendTo(el(head,"th",""));
-			for (const label of ["名称","菜品分类","单位","默认适用年龄","配方状态","操作与动态"])
+			for (const label of ["菜品名称","菜品分类","食材数","适用餐次","营养（每份）","配方状态","启用状态","最近更新","操作"])
 				el(head,"th","",label).attr("scope","col");
 			const body = el(table,"tbody","");
 			const update = () => {
@@ -403,38 +481,53 @@
 				paintSelection();
 			};
 			checkAll.on("change", () => {data.rows.forEach(row => check(row.name,checkAll.prop("checked"))); paintRows();});
-			for (const row of data.rows) {
+			for (const [index,row] of data.rows.entries()) {
 				const line = el(body,"tr","").toggleClass("is-selected",checked(row.name));
-				const checkbox = $("<input>", {type:"checkbox","aria-label":"选择 " + row.item_name}).prop("checked",checked(row.name)).appendTo(el(line,"td",""));
+				const checkbox = $("<input>", {type:"checkbox","aria-label":"选择 " + row.item_name}).prop("checked",checked(row.name))
+					.appendTo(el(line,"td","tjy-dish-check-cell"));
 				checkbox.on("change", () => {check(row.name,checkbox.prop("checked"));line.toggleClass("is-selected",checked(row.name));update();});
-				const name = el(el(line,"td",""),"div","tjy-dish-subject");
+				const name = el(el(line,"td","tjy-dish-name-cell"),"div","tjy-dish-subject");
 				if (row.image && /^(https?:\/\/|\/(?!\/))/.test(row.image))
 					$("<img>", {src:row.image, alt:"", loading:"lazy"}).appendTo(name).on("error", function () { $(this).remove(); });
-				link(name,row.item_name || row.name,dishLink(row),"tjy-dish-name");
-				if (row.disabled) el(name,"small","tjy-dish-neutral","停用");
-				el(el(line,"td",""),"span","tjy-dish-category",row.category || "未分类");
-				el(line,"td","",row.stock_uom || "—");
-				el(line,"td","",row.age || "未设置");
+				const dishText = el(name,"div","");
+				link(dishText,row.item_name || row.name,dishLink(row),"tjy-dish-name");
+				const nutrition = row.quick_recipe?.nutrition || {};
+				if (nutrition.energy != null) el(dishText,"small","tjy-dish-dish-kcal",format(nutrition.energy) + " kcal / 份");
+				const color = Math.max(0,data.categories.indexOf(row.category)) % 6;
+				el(el(line,"td",""),"span","tjy-dish-category category-" + color,row.category || "未分类");
+				quickView(el(line,"td","tjy-dish-count-cell"),row,index);
+				const meals = el(el(line,"td",""),"div","tjy-dish-meals");
+				for (const meal of row.meals.length ? row.meals : ["不限餐次"]) el(meals,"span","",meal);
+				const values = el(el(line,"td",""),"div","tjy-dish-nutrition");
+				if (nutrition.energy != null) el(values,"span","tjy-dish-energy","能量 " + format(nutrition.energy) + " kcal");
+				if (nutrition.protein != null) el(values,"span","","蛋白质 " + format(nutrition.protein) + " g");
+				if (!values.children().length) el(values,"span","tjy-dish-neutral",row.quick_recipe ? "资料待补" : "—");
 				rowStatus(el(el(line,"td",""),"div","tjy-dish-row-status"),row);
-				const activity = el(el(line,"td",""),"div","tjy-dish-activity");
-				const clock = el(activity,"span","tjy-dish-updated").attr("title",row.modified);
-				icon(clock,"clock");
-				const date = frappe.datetime?.pretty_date?.(row.modified,true);
-				el(clock,"span","",date ? $("<span>").html(date).text() : String(row.modified || "").slice(0,10));
-				const comments = link(activity,String(row.comments),dishLink(row),"tjy-dish-comments").attr({"aria-label":row.comments + " 条评论",title:"评论"});
-				icon(comments,"message-circle").prependTo(comments);
-				const like = button(activity,"",async () => {
-					like.prop("disabled",true);
-					try {
-						await frappe.call({method:"frappe.desk.like.toggle_like",args:{doctype:"Item",name:row.name,add:row.liked ? "No" : "Yes"}});
-						row.liked = !row.liked;
-						like.attr("aria-pressed",String(row.liked));
-					} finally { like.prop("disabled",false); }
-				},"tjy-dish-like","heart").attr({"aria-label":"收藏 " + row.item_name,"aria-pressed":String(row.liked),title:"收藏"});
-				more(activity,row);
+				const status = el(line,"td","tjy-dish-enabled-cell");
+				const statusText = row.disabled ? "停用" : "启用";
+				if (row.actions.edit) button(status,statusText,() => changeItems(row.disabled ? "enable" : "disable",[row.name]),
+					"tjy-dish-enabled" + (row.disabled ? " is-disabled" : "")).attr("aria-label",statusText + "状态 · " + row.item_name);
+				else el(status,"span","tjy-dish-enabled" + (row.disabled ? " is-disabled" : ""),statusText);
+				const updated = el(line,"td","tjy-dish-updated");
+				el(updated,"time","",String(row.modified || "").slice(0,16) || "—");
+				if (row.modified_by_name) el(updated,"span","",row.modified_by_name);
+				const activity = el(el(line,"td","tjy-dish-action-cell"),"div","tjy-dish-activity");
+				if (row.actions.edit) link(activity,"编辑",dishLink(row),"tjy-dish-edit");
+				more(activity,row,index);
 			}
 			update();
-			footer.text("第 " + (Math.floor(data.start / data.page_size) + 1) + " / " + Math.ceil(data.total / data.page_size) + " 页 · 共 " + data.total + " 条");
+			footer.text("共 " + format(data.total) + " 道菜品");
+			const current = Math.floor(data.start / data.page_size) + 1;
+			const end = Math.ceil(data.total / data.page_size);
+			pageNumbers.empty();
+			let last = 0;
+			for (const page of [...new Set([1,current - 2,current - 1,current,current + 1,current + 2,end])]
+				.filter(n => n >= 1 && n <= end).sort((a,b) => a - b)) {
+				if (last && page > last + 1) el(pageNumbers,"span","","…");
+				const control = button(pageNumbers,String(page),() => {start = (page - 1) * size; refresh();});
+				if (page === current) control.addClass("tjy-dish-primary").attr("aria-current","page");
+				last = page;
+			}
 			previous.prop("disabled",data.start <= 0);
 			next.prop("disabled",data.start + data.page_size >= data.total);
 		}
@@ -499,9 +592,9 @@
 				data = info;
 				query.company = info.company || "";
 				start = data.start;
-				metrics[0].text(info.rows.length);
-				metrics[1].text(info.categories.length);
-				metrics[2].text(info.recipes_visible ? info.counts.pending : "—");
+				exportButton.toggle(Boolean(info.can_export));
+				importButton.toggle(Boolean(list.open_import_dialog && frappe.model.can_import?.("Item",null,list.meta)));
+				for (const [key, value] of metrics) value.text(format(info.catalog[key]));
 				paintFilters(); paintRows();
 			} catch {
 				if (id !== request || !isDish()) return;
@@ -515,12 +608,21 @@
 		list.refresh = async (...args) => {
 			const active = isDish();
 			root.toggle(active);
+			tools.toggle(active);
 			list.$frappe_list.toggleClass("tjy-dish-active",active);
 			list.page.page_form?.toggleClass("tjy-dish-native-search",active);
-			if (!active) { request++; return original(...args); }
+			if (!active) {
+				if (list.page.get_breadcrumbs() === crumbs) list.page.set_breadcrumbs(nativeCrumbs);
+				request++;
+				return original(...args);
+			}
+			if (list.page.get_breadcrumbs() !== crumbs) {
+				nativeCrumbs = list.page.get_breadcrumbs();
+				list.page.set_breadcrumbs(crumbs);
+			}
 			if (!document.getElementById("tjy-dish-workbench-style")) {
 				$("<link>", {id:"tjy-dish-workbench-style", rel:"stylesheet",
-					href:"/assets/tongjianyun/css/standard_dish_workbench.css?v=20261208.4"}).appendTo(document.head);
+					href:"/assets/tongjianyun/css/standard_dish_workbench.css?v=20261208.5"}).appendTo(document.head);
 			}
 			return refresh();
 		};

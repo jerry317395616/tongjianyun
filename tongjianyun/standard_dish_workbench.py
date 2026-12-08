@@ -7,15 +7,21 @@ from uuid import uuid4
 import frappe
 from erpnext import get_default_company
 from frappe.database.query import Engine
+from frappe.model import get_permitted_fields
 from frappe.permissions import get_role_permissions
 from frappe.query_builder import Order
 from frappe.query_builder.functions import Coalesce, Count, Max, Sum
-from frappe.utils import cint
+from frappe.utils import cint, flt
+from frappe.utils.csvutils import to_csv
 from pypika.terms import Case, Criterion
 
 from tongjianyun.dish_library import _require, _visible, _valid_production_item
 from tongjianyun.food_reference_import import REFERENCE_FIELD
-from tongjianyun.standard_recipes import AGE, CATEGORY, DISH, DISH_CATEGORY, DISH_DEFAULT_AGE, DRAFT, MARKER, PENDING, PUBLISHED, STATE
+from tongjianyun.meal_planning import SLOT_FIELDS
+from tongjianyun.recipe_nutrition import recipe_values, summarize
+from tongjianyun.standard_recipes import (
+    AGE, CATEGORY, DISH, DISH_CATEGORY, DISH_DEFAULT_AGE, DRAFT, MARKER, NET_QTY, PENDING, PUBLISHED, STATE,
+)
 
 SIZES = (20, 50, 100)
 STATES = ("all", "ready", "pending", "published", "missing", "draft")
@@ -49,13 +55,14 @@ def _request(filters):
     args = frappe.parse_json(filters) if filters else {}
     if not isinstance(args, dict):
         frappe.throw("请核对筛选条件。")
-    fields = ("company", "canteen", "search", "category", "age", "enabled", "state", "recipe", "sort")
+    fields = ("company", "canteen", "search", "category", "age", "enabled", "state", "recipe", "sort", "meal")
     if any(args.get(key) is not None and not isinstance(args[key], str) for key in fields):
         frappe.throw("请核对筛选条件。")
     args = frappe._dict({key: args.get(key) or "" for key in fields})
     args.search = args.search.strip()[:120]
     enums = {"enabled": ("", "enabled", "disabled"), "state": ("", *STATES),
-             "recipe": ("", "yes", "no"), "sort": ("", "modified", "creation", "name", "state")}
+             "recipe": ("", "yes", "no"), "sort": ("", "modified", "creation", "name", "state"),
+             "meal": ("", *SLOT_FIELDS)}
     if any(args[key] not in values for key, values in enums.items()):
         frappe.throw("请核对筛选与排序设置。")
     return args
@@ -95,6 +102,23 @@ def _ready_recipes(recipes):
             & present & valid & _write_predicate(recipes))
 
 
+def _can_read_ingredient_fields(*fields):
+    if frappe.session.user == "Administrator":
+        return True
+    table = frappe.get_meta("BOM").get_field("items")
+    permitted = get_permitted_fields("BOM Item", parenttype="BOM", permission_type="read")
+    return not table.permlevel and set(fields).issubset(permitted)
+
+
+def _ingredient_matches(company, term):
+    recipes = _recipe_query(company).as_("search_recipes")
+    line = frappe.qb.DocType("BOM Item")
+    return (frappe.qb.from_(recipes).join(line).on(line.parent == recipes.name).select(recipes.item)
+            .where((recipes.docstatus < 2) & ((recipes.docstatus == 0) | (recipes.is_active == 1))
+                   & (line.parenttype == "BOM") & (line.parentfield == "items")
+                   & (line.item_name.like(term) | line.item_code.like(term))))
+
+
 def _recipe_query(company, names=None):
     filters = {MARKER: 1, "company": company}
     if names is not None:
@@ -120,18 +144,23 @@ def _rollup(company):
 def _items(args, company, *, recipes):
     item = frappe.qb.DocType("Item")
     query = Engine().get_query(item, fields=["name", "item_name", DISH_CATEGORY, DISH_DEFAULT_AGE, "stock_uom",
-        "disabled", "is_purchase_item", "image", "modified", "creation", "_liked_by"],
+        "disabled", "is_purchase_item", "image", "modified", "modified_by", "creation", "_liked_by", *SLOT_FIELDS.values()],
         filters={DISH: 1}, ignore_permissions=False, order_by=None)
     if args.search:
         term = "%" + args.search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        query = query.where(Criterion.any(getattr(item, f).like(term)
-            for f in ("name", "item_name", DISH_CATEGORY, DISH_DEFAULT_AGE)))
+        matches = Criterion.any(getattr(item, f).like(term) for f in ("name", "item_name", DISH_CATEGORY, DISH_DEFAULT_AGE))
+        if recipes and _can_read_ingredient_fields("item_code", "item_name"):
+            matches |= item.name.isin(_ingredient_matches(company, term))
+        query = query.where(matches)
     if args.category:
         query = query.where(Coalesce(getattr(item, DISH_CATEGORY), "") == ("" if args.category == "none" else args.category))
     if args.age:
         query = query.where(Coalesce(getattr(item, DISH_DEFAULT_AGE), "") == ("" if args.age == "none" else args.age))
     if args.enabled:
         query = query.where(item.disabled == int(args.enabled == "disabled"))
+    if args.meal:
+        unrestricted = Criterion.all(Coalesce(getattr(item, field), 0) == 0 for field in SLOT_FIELDS.values())
+        query = query.where((getattr(item, SLOT_FIELDS[args.meal]) == 1) | unrestricted)
     dish = query.as_("visible_dishes")
     base = frappe.qb.from_(dish)
     false = dish.name.isnull()
@@ -186,6 +215,58 @@ def _versions(company, names):
     return candidates
 
 
+def _quick_version(versions):
+    for state, default_only in ((PUBLISHED, True), (PUBLISHED, False), (PENDING, False), (DRAFT, False)):
+        if version := next((row for row in versions if row["state"] == state
+                            and (row["default"] or not default_only)), None):
+            return version
+
+
+def _recipe_summaries(versions):
+    names = [version["name"] for records in versions.values() if (version := _quick_version(records))]
+    if not names or not _can_read_ingredient_fields("item_code"):
+        return {}
+    line = frappe.qb.DocType("BOM Item")
+    counts = dict(frappe.qb.from_(line).select(line.parent, Count(line.item_code).distinct()).where(
+        line.parent.isin(names) & (line.parenttype == "BOM") & (line.parentfield == "items")
+    ).groupby(line.parent).run())
+    details = {name: {"ingredient_count": counts.get(name, 0), "nutrition": {}} for name in names}
+    if _can_read_ingredient_fields("qty", "uom", NET_QTY):
+        for name, lines in recipe_values(names).items():
+            metrics = summarize(lines)
+            details[name]["nutrition"] = {
+                key: float(metric["value"]) for key in ("energy", "protein") if
+                (metric := metrics[key])["value"] is not None and metric["covered"] == len(lines) and lines
+            }
+    return details
+
+
+@frappe.whitelist(methods=["GET"])
+def quick_recipe(dish: str, recipe: str, company: str):
+    company, _, _ = _scope(company)
+    item = _visible("Item", dish)
+    bom = _visible("BOM", recipe)
+    state = (bom.get(STATE) or DRAFT) if bom.docstatus == 0 else bom.get(STATE)
+    if (not company or not item.get(DISH) or not bom.get(MARKER) or bom.item != dish or bom.company != company
+            or not ((bom.docstatus == 0 and state in (DRAFT, PENDING))
+                    or (bom.docstatus == 1 and bom.is_active and state == PUBLISHED))):
+        frappe.throw("请重新选择当前园所的标准菜品配方。", frappe.PermissionError)
+    bom.apply_fieldlevel_read_permissions()
+    lines = bom.get("items") or []
+    images = {}
+    if codes := sorted({row.get("item_code") for row in lines if row.get("item_code")}):
+        if frappe.has_permission("Item", "read"):
+            images = dict(frappe.get_list("Item", filters={"name": ["in", codes]}, fields=["name", "image"],
+                                         as_list=True, limit_page_length=0))
+    serving = flt(bom.get("quantity"))
+    return dict(name=bom.name, state=state, age=bom.get(AGE), ingredients=[
+        dict(name=row.get("item_name") or row.get("item_code"), uom=row.get("uom"),
+             amount=flt(row.qty) / serving if serving > 0 and row.get("qty") is not None else None,
+             image=images.get(row.get("item_code")))
+        for row in lines if row.get("item_name") or row.get("item_code")
+    ])
+
+
 def _review_allowed(company):
     if not company:
         return False
@@ -229,6 +310,8 @@ def page(filters=None, start: int = 0, page_size: int = 20):
         ).offset(start).limit(size).run(as_dict=True)
     names = [row.name for row in rows]
     versions = _versions(company, names) if recipes else {}
+    summaries = _recipe_summaries(versions)
+    catalog = _base_catalog(company)
     comment = frappe.qb.DocType("Comment")
     comments = dict(frappe.qb.from_(comment).select(comment.reference_name, Count(comment.name)).where(
         (comment.reference_doctype == "Item") & (comment.comment_type == "Comment") &
@@ -238,6 +321,11 @@ def page(filters=None, start: int = 0, page_size: int = 20):
     can_recipe = frappe.has_permission("BOM", "create")
     for row in rows:
         row.versions = versions.get(row.name, [])
+        quick = _quick_version(row.versions)
+        row.quick_recipe = {**quick, **summaries[quick["name"]]} if quick and quick["name"] in summaries else None
+        row.meals = [meal for meal, field in SLOT_FIELDS.items() if row.pop(field, 0)]
+        editor = row.pop("modified_by", None)
+        row.modified_by_name = (frappe.get_cached_value("User", editor, "full_name") or "") if editor else ""
         row.actions = dict(edit=can_edit, delete=can_delete and not row.versions,
                            recipe=bool(can_recipe and _valid_production_item(row)))
         row.comments = comments.get(row.name, 0)
@@ -250,8 +338,41 @@ def page(filters=None, start: int = 0, page_size: int = 20):
         row.age = row.pop(DISH_DEFAULT_AGE)
     return dict(rows=rows, counts=counts, total=total, start=start, page_size=size, company=company, companies=companies,
         canteens=canteens, canteen=args.canteen, categories=_options("Item", DISH_CATEGORY), ages=_options("Item", DISH_DEFAULT_AGE),
-        recipes_visible=recipes, can_review=_review_allowed(company), can_create=frappe.has_permission("Item", "create"),
+        meals=list(SLOT_FIELDS), catalog=catalog, recipes_visible=recipes,
+        can_export=frappe.has_permission("Item", "export"),
+        can_review=_review_allowed(company), can_create=frappe.has_permission("Item", "create"),
         can_edit=can_edit, can_delete=can_delete)
+
+
+def _base_catalog(company):
+    base, dish, _, _ = _items(_request(None), company, recipes=False)
+    totals = base.select(Count(dish.name).as_("total"),
+                         Coalesce(Sum(Case().when(dish.disabled == 0, 1).else_(0)), 0).as_("enabled"),
+                         Count(getattr(dish, DISH_CATEGORY)).distinct().as_("categories")).run(as_dict=True)[0]
+    totals.pending = None
+    if company and frappe.has_permission("BOM", "read"):
+        recipes = _recipe_query(company).as_("pending_versions")
+        totals.pending = frappe.qb.from_(recipes).select(Count(recipes.name)).where(
+            (recipes.docstatus == 0) & (getattr(recipes, STATE) == PENDING)
+        ).run(pluck=True)[0]
+    return totals
+
+
+@frappe.whitelist(methods=["GET"])
+def export_csv(filters=None):
+    _require("Item", "export")
+    args = _request(filters)
+    company, _, _ = _scope(args.company, args.canteen)
+    query, _, dish, _, _, _ = _matched(args, company)
+    fields = [dish.name, dish.item_name, getattr(dish, DISH_CATEGORY), getattr(dish, DISH_DEFAULT_AGE),
+              dish.stock_uom, dish.disabled, *(getattr(dish, field) for field in SLOT_FIELDS.values())]
+    rows = query.select(*fields).orderby(dish.item_name).orderby(dish.name).run()
+    records = [("菜品编码", "菜品名称", "菜品分类", "适用年龄", "单位", "启用状态", "适用餐次")]
+    records.extend([*row[:5], "停用" if row[5] else "启用",
+                    "、".join(meal for meal, on in zip(SLOT_FIELDS, row[6:], strict=True) if on) or "不限餐次"]
+                   for row in rows)
+    frappe.response.update(type="download", filename="标准菜品库.csv",
+                           filecontent=("\ufeff" + to_csv(records)).encode("utf-8"), display_content_as="attachment")
 
 
 def _key(token):
