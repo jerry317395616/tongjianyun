@@ -180,6 +180,7 @@
 		const tools = el(list.page.page_actions,"div","tjy-dish-page-actions").hide();
 		const number = new Intl.NumberFormat("zh-CN", {maximumFractionDigits:3});
 		const format = value => value == null ? "—" : number.format(value);
+		const dishArt = {主食:1, 荤菜:4, 素菜:5, 汤羹:2, 点心:10, 水果:8, 饮品:9};
 		const query = {state:"all"};
 		let data, request = 0, start = 0, size = 20, loading = false, busy = false, token, tokenCount;
 		let cards = false;
@@ -197,7 +198,7 @@
 		const selected = new Set(), excluded = new Set();
 		const hero = el(root, "header", "tjy-dish-hero");
 		const intro = el(hero, "div", "tjy-dish-intro");
-		$("<img>", {src:"/assets/tongjianyun/images/dish-recipe-bowl.webp", alt:"", class:"tjy-dish-hero-art"}).appendTo(intro);
+		el(intro,"span","tjy-dish-hero-art").attr("aria-hidden","true");
 		const heading = el(intro, "div", "");
 		const title = el(heading, "h2", "");
 		el(title, "span", "", "标准菜品库");
@@ -398,12 +399,15 @@
 						for (const item of data.ingredients) {
 							const line = el(ingredients,"tr","");
 							const name = el(el(line,"td",""),"div","tjy-dish-quick-ingredient");
+							const art = el(name,"span","tjy-dish-quick-art").attr("aria-hidden","true");
+							icon(art,"package");
 							if (/^\/(?:files|private\/files|assets)\/[^/]/.test(item.image || "")) {
-								$("<img>", {src:item.image, alt:"", loading:"lazy"}).appendTo(name)
+								$("<img>", {src:item.image, alt:"", loading:"lazy"}).appendTo(art)
 									.on("error",function () { this.remove(); });
 							}
 							el(name,"span","",item.name);
-							el(line,"td","",item.amount == null ? "—" : format(item.amount) + (item.uom ? " " + item.uom : ""));
+							const unit = /^grams?$/i.test(item.uom) ? "g" : item.uom;
+							el(line,"td","",item.amount == null ? "—" : format(item.amount) + (unit ? " " + unit : ""));
 						}
 					}
 					full.show();
@@ -487,8 +491,11 @@
 					.appendTo(el(line,"td","tjy-dish-check-cell"));
 				checkbox.on("change", () => {check(row.name,checkbox.prop("checked"));line.toggleClass("is-selected",checked(row.name));update();});
 				const name = el(el(line,"td","tjy-dish-name-cell"),"div","tjy-dish-subject");
+				const illustration = Object.hasOwn(dishArt,row.category) ? dishArt[row.category] : 5;
+				const thumb = el(name,"span","tjy-dish-thumb").attr("aria-hidden","true")
+					.css("background-position",(illustration % 4) / 3 * 100 + "% " + Math.floor(illustration / 4) * 50 + "%");
 				if (row.image && /^(https?:\/\/|\/(?!\/))/.test(row.image))
-					$("<img>", {src:row.image, alt:"", loading:"lazy"}).appendTo(name).on("error", function () { $(this).remove(); });
+					$("<img>", {src:row.image, alt:"", loading:"lazy"}).appendTo(thumb).on("error", function () { this.remove(); });
 				const dishText = el(name,"div","");
 				link(dishText,row.item_name || row.name,dishLink(row),"tjy-dish-name");
 				const nutrition = row.quick_recipe?.nutrition || {};
@@ -622,7 +629,7 @@
 			}
 			if (!document.getElementById("tjy-dish-workbench-style")) {
 				$("<link>", {id:"tjy-dish-workbench-style", rel:"stylesheet",
-					href:"/assets/tongjianyun/css/standard_dish_workbench.css?v=20261208.5"}).appendTo(document.head);
+					href:"/assets/tongjianyun/css/standard_dish_workbench.css?v=20261208.6"}).appendTo(document.head);
 			}
 			return refresh();
 		};

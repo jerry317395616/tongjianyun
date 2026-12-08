@@ -63,11 +63,12 @@
 }
 .tjy-dish-hero-art {
 	display: block;
-	width: 90px;
+	flex: 0 0 90px;
 	height: 76px;
 	border-radius: 10px;
-	object-fit: cover;
+	background-position: 33.333% 50%;
 }
+.tjy-dish-hero-art, .tjy-dish-thumb { background-image: url("/assets/tongjianyun/images/weekly-menu-dish-thumbnails.png"); background-size: 400% 300%; }
 .tjy-dish-metrics {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -213,7 +214,7 @@
 }
 .tjy-dish-selection strong { margin-inline-end: 7px; }
 .tjy-dish-button.tjy-dish-danger { color: #a83337; }
-.tjy-dish-results { overflow: auto; max-height: clamp(245px, calc(100dvh - 358px), 740px); position: relative; }
+.tjy-dish-results { overflow: auto; max-height: clamp(245px, calc(100dvh - 414px), 740px); position: relative; }
 .tjy-dish-table {
 	width: 100%;
 	min-width: 1030px;
@@ -240,7 +241,8 @@
 .tjy-dish-table > tbody > tr:hover, .tjy-dish-table > tbody > .is-selected { background: var(--dish-tint); }
 .tjy-dish-table input[type="checkbox"] { appearance: auto; accent-color: var(--dish-dark); width: 16px; height: 16px; cursor: pointer; }
 .tjy-dish-subject { display: flex; align-items: center; gap: 6px; min-width: 110px; }
-.tjy-dish-subject img { width: 29px; height: 29px; object-fit: cover; border-radius: 6px; }
+.tjy-dish-thumb { position: relative; flex: 0 0 36px; height: 34px; border-radius: 7px; overflow: hidden; }
+.tjy-dish-thumb img, .tjy-dish-quick-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tjy-dish-name { font-weight: 660; color: var(--dish-text); }
 .tjy-dish-category, .tjy-dish-badge {
 	display: inline-flex;
@@ -320,6 +322,7 @@
 	background: var(--dish-card);
 	box-shadow: 0 8px 24px rgb(24 62 38 / 17%);
 }
+:is(.tjy-dish-quick,.tjy-dish-row-options):not(:popover-open) { display: none; }
 .tjy-dish-quick { padding: 11px; width: min(320px, calc(100vw - 24px)); max-height: calc(100dvh - 30px); }
 .tjy-dish-quick-header {
 	display: flex;
@@ -335,7 +338,7 @@
 .tjy-dish-quick-table th { background: var(--dish-tint); text-align: start; }
 .tjy-dish-quick-table :is(th,td):last-child { text-align: end; white-space: nowrap; }
 .tjy-dish-quick-ingredient { display:flex; align-items:center; gap: 7px; }
-.tjy-dish-quick-ingredient img { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; }
+.tjy-dish-quick-art { position: relative; flex: 0 0 26px; height: 26px; display: grid; place-items: center; background: var(--dish-tint); border-radius: 6px; overflow: hidden; }
 .tjy-dish-quick-link {
 	display: block;
 	margin-top: 8px;
@@ -389,7 +392,7 @@
 .tjy-dish-table.is-card-view > tbody > tr > .tjy-dish-check-cell { grid-column: 2; grid-row: 1; text-align: end; }
 .tjy-dish-table.is-card-view > tbody > tr > .tjy-dish-name-cell { grid-column: 1; grid-row: 1; }
 .tjy-dish-table.is-card-view :is(.tjy-dish-subject,.tjy-dish-updated) { min-width: 0; white-space: normal; }
-.tjy-dish-table.is-card-view .tjy-dish-subject img { width: 38px; height: 38px; }
+.tjy-dish-table.is-card-view .tjy-dish-thumb { flex-basis: 38px; height: 38px; }
 
 @media (max-width: 1240px) {
 	.tjy-dish-hero { grid-template-columns: 1fr; }
