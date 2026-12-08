@@ -673,7 +673,7 @@
 		let checkingRequest;
 		function checkNutrition() {
 			if (checkingRequest) return checkingRequest;
-			checkingRequest = frappe.call({method:checks + "diagnostics", args:{week_name:name}, type:"GET"})
+			checkingRequest = Promise.resolve(frappe.call({method:checks + "diagnostics", args:{week_name:name}, type:"GET"}))
 				.then(({message}) => {
 					if (!valid()) return;
 					state.nutrition = message;
