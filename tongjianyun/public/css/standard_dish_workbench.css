@@ -1,3 +1,4 @@
+.tjy-dish-native-search,
 .tjy-dish-active > :not(.tjy-dish-workbench) {
 	display: none !important;
 }

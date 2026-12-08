@@ -516,10 +516,11 @@
 			const active = isDish();
 			root.toggle(active);
 			list.$frappe_list.toggleClass("tjy-dish-active",active);
+			list.page.page_form?.toggleClass("tjy-dish-native-search",active);
 			if (!active) { request++; return original(...args); }
 			if (!document.getElementById("tjy-dish-workbench-style")) {
 				$("<link>", {id:"tjy-dish-workbench-style", rel:"stylesheet",
-					href:"/assets/tongjianyun/css/standard_dish_workbench.css?v=20261208.3"}).appendTo(document.head);
+					href:"/assets/tongjianyun/css/standard_dish_workbench.css?v=20261208.4"}).appendTo(document.head);
 			}
 			return refresh();
 		};
