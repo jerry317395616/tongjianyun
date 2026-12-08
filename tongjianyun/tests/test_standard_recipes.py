@@ -33,7 +33,7 @@ class StandardRecipeTests(unittest.TestCase):
         self.frappe.session = SimpleNamespace(user="reviewer")
         self.frappe.get_roles = Mock(return_value=["Manufacturing Manager"])
         self.frappe.has_permission = Mock(return_value=True)
-        self.frappe.db = SimpleNamespace(get_value=Mock(return_value=SimpleNamespace(disabled=0, is_purchase_item=0)))
+        self.frappe.db = SimpleNamespace(get_value=Mock(return_value=SimpleNamespace(disabled=0, is_purchase_item=0)), exists=Mock(return_value=False))
         utils = ModuleType("frappe.utils")
         utils.flt = lambda value: float(value or 0)
         utils.cint = lambda value: int(value or 0)
