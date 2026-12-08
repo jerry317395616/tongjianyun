@@ -1073,6 +1073,8 @@ body:has(.tgy-week-picker.show) .modal-backdrop.show { opacity: .44; }
 	color: var(--heading-color);
 }
 .tgy-week-workbench-layout:has(.tgy-week-workbench-pane.active) .tgy-wb-hero { display: block; }
+.tgy-week-workbench-layout:has(.tgy-week-workbench-pane.active) .tgy-basic-hero,
+.layout-main:has(> .layout-main-section-wrapper .tgy-week-workbench-pane.active) > .layout-side-section.right { display: none; }
 [data-theme="light"] .tgy-wb-hero, :root:not([data-theme="dark"]) .tgy-wb-hero {
 	background: linear-gradient(90deg, #f2f7ee 37%, rgb(242 247 238 / 94%) 56%, rgb(242 247 238 / 22%) 90%),
 		#eff5eb url("/assets/tongjianyun/images/weekly-menu-banner.webp") no-repeat right center / auto 136%;

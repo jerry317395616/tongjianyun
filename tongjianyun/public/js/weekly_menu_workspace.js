@@ -66,7 +66,7 @@
 		const purchase = stat("预计采购品类", "shopping-basket", "待核对");
 		const meta = el(hero, "div", "tgy-wb-meta");
 		for (const [symbol, value] of [["building-2", doc.company], ["utensils", data.canteen_title],
-			["calendar-days", [doc.academic_year, doc.academic_term].filter(Boolean).join(" · ")],
+			["calendar-days", (doc.academic_term || doc.academic_year || "").replace(doc.company + " · ", "")],
 			["calendar-range", data.days[0] + " 至 " + data.days.at(-1)]]) {
 			if (!value) continue;
 			const row = el(meta, "span", "");
@@ -178,7 +178,8 @@
 				dishArt(row, dish);
 				const copy = el(row, "div", "");
 				el(copy, "strong", "", dish.name);
-				if (dish.reason || dish.category || dish.status) el(copy, "small", "", dish.reason || dish.category || dish.status);
+				const subtitle = dish.reason || (dish.bom ? dish.category : dish.status);
+				if (subtitle) el(copy, "small", "", subtitle);
 				if (dish.bom) el(row, "button", "tgy-wb-option-add", "+").attr({type:"button", "aria-label":"添加 " + dish.name})
 					.on("click", () => actions.open(state.target, {add:dish}));
 			}
