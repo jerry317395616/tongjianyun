@@ -508,7 +508,7 @@ def dish_portions(week_name: str, meal_date: str, meal_type: str, modified: str,
     result = preview(week, day, meal_type, bom_name, requested)
     if requested is not None:
         return result
-    rows = result["rows"]
+    rows = result["rows"] + result.get("standard_rows", [])
     codes = sorted({row["item"] for row in rows if row["item"]})
     images = {item.name: item.image for item in frappe.get_list("Item", filters={"name": ["in", codes]},
         or_filters=_catalog_read_scope("Item"), fields=["name", "image"], limit_page_length=0,
@@ -519,7 +519,7 @@ def dish_portions(week_name: str, meal_date: str, meal_type: str, modified: str,
 
 
 def _dish_portion_changes(bom_name, portions):
-    changes = parse_portions(portions)
+    changes = parse_portions(portions, allow_composition=True)
     if changes.keys() != {bom_name}:
         frappe.throw("只能修改当前菜品的食材用量。")
     return changes[bom_name]
@@ -556,9 +556,14 @@ def edit_dish(week_name: str, meal_date: str, meal_type: str, modified: str, bom
             dish = next((row for row in rows if row.bom_no == bom_name), None)
             if not dish:
                 frappe.throw("这道菜已不在本餐，请刷新周食谱。")
-            adjusted = resolve(week, day, meal_type, bom_name, _dish_portion_changes(bom_name, portions))
+            requested = _dish_portion_changes(bom_name, portions)
+            adjusted = resolve(week, day, meal_type, bom_name, requested)
             if adjusted == bom_name:
                 return {"changed": False}
+            from tongjianyun.weekly_menu_checks import exclude_restricted
+
+            if adjusted in exclude_restricted(week, {adjusted}, [str(day)]).get(str(day), ()):
+                frappe.throw(f"{day} {meal_type}：调整后的菜品含本园配置的禁止共餐过敏原。")
             dish.bom_no = adjusted
         else:
             remaining = [row for row in rows if row.bom_no != bom_name]

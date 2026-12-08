@@ -1,4 +1,4 @@
-"""Build single-meal recipes from the original recipe's ingredient rows."""
+"""Build meal-scoped portions and ingredient lists without changing the standard recipe."""
 
 from contextvars import ContextVar
 from decimal import Decimal, InvalidOperation
@@ -14,6 +14,8 @@ from tongjianyun.standard_recipes import MARKER, NET_QTY, REPLACES, STATE
 SOURCE = "custom_tjy_meal_recipe_source"
 SCOPE = "custom_tjy_meal_recipe_scope"
 PENDING = "custom_tjy_meal_portions"
+INGREDIENT_KEYS = "custom_tjy_portion_ingredient_keys"
+_ADDED = "item:"
 _BUILDING = ContextVar("tjy_meal_recipe_building", default=False)
 
 
@@ -44,9 +46,30 @@ def _recipes(name, company, scope):
     if (standard.get(SOURCE) or standard.item != current.item or standard.company != company
             or standard.docstatus != 1 or standard.quantity != 1):
         frappe.throw("本餐带量缺少有效的标准配方来源。")
-    if [(row.item_code, row.uom) for row in current.items] != [(row.item_code, row.uom) for row in standard.items]:
-        frappe.throw("本餐带量与来源配方的食材明细不一致。")
+    _ingredient_rows(current, standard)
     return current, standard
+
+
+def _ingredient_rows(current, standard):
+    bases = {row.name: row for row in standard.items}
+    saved = current.get(INGREDIENT_KEYS) if current is not standard else None
+    keys = frappe.parse_json(saved) if saved else list(bases)
+    if (not isinstance(keys, list) or len(keys) != len(current.items)
+            or not all(isinstance(key, str) for key in keys) or len(set(keys)) != len(keys)):
+        frappe.throw("本餐带量的食材明细无效。")
+    rows = []
+    for key, row in zip(keys, current.items, strict=True):
+        base = bases.get(key)
+        if not (base and (base.item_code, base.uom) == (row.item_code, row.uom)
+                or not base and saved and key == _ADDED + row.item_code):
+            frappe.throw("本餐带量与来源配方的食材明细不一致。")
+        rows.append((key, base, row))
+    return rows
+
+
+def _can_compose(standard):
+    return (_supports_inline_ingredients(standard) and not standard.get("with_operations")
+            and not any(row.get("bom_no") for row in standard.items))
 
 
 @frappe.whitelist(methods=["GET"])
@@ -65,13 +88,55 @@ def _portion_details(current, standard):
         standard.apply_fieldlevel_read_permissions()
     if not current.get("items") or not standard.get("items"):
         return {"adjustable": False, "rows": []}
-    return {"adjustable": adjustable, "rows": [
-        dict(row=base.name, item=row.get("item_code"), name=row.get("item_name") or row.get("item_code"), uom=row.get("uom"),
-             standard_gross=base.get("qty"), standard_net=base.get(NET_QTY) or None,
-             gross=row.get("qty"), net=row.get(NET_QTY) or None,
-             gross_precision=base.precision("qty"), net_precision=base.precision(NET_QTY))
-        for base, row in zip(standard.get("items") or [], current.get("items") or [], strict=True)
-    ]}
+    return {
+        "adjustable": adjustable, "composable": adjustable and _can_compose(standard),
+        "composed": bool(current.get(INGREDIENT_KEYS)),
+        "rows": [_portion_row(key, base, row) for key, base, row in _ingredient_rows(current, standard)],
+        "standard_rows": [_portion_row(row.name, row, row) for row in standard.items],
+    }
+
+
+def _portion_row(key, base, row):
+    return dict(row=key, item=row.item_code, name=row.get("item_name") or row.item_code, uom=row.uom,
+                standard_gross=base.qty if base else None, standard_net=(base.get(NET_QTY) or None) if base else None,
+                gross=row.qty, net=row.get(NET_QTY) or None,
+                gross_precision=row.precision("qty"), net_precision=row.precision(NET_QTY))
+
+
+def _ingredient_filters():
+    from tongjianyun.ingredient_library import MARKER as INGREDIENT
+
+    return {INGREDIENT: 1, "disabled": 0, "is_fixed_asset": 0, "has_variants": 0,
+            "include_item_in_manufacturing": 1}
+
+
+@frappe.whitelist(methods=["GET"])
+def ingredient_options(search: str = "", start: int = 0):
+    from frappe.database.query import Engine
+    from tongjianyun.food_reference_import import REFERENCE_FIELD
+    from tongjianyun.ingredient_library import ALIASES
+    from tongjianyun.weekly_menu_editor import _catalog_read_scope
+
+    if not frappe.has_permission("Item", "read"):
+        return {"rows": [], "has_more": False, "page_size": 20}
+
+    query = Engine().get_query("Item", filters=_ingredient_filters(), or_filters=_catalog_read_scope("Item"),
+                               fields=["name", "item_name", "image", "stock_uom"], ignore_permissions=False,
+                               order_by="item_name asc, name asc")
+    item = frappe.qb.DocType("Item")
+    reference = getattr(item, REFERENCE_FIELD)
+    query = query.where(reference.isnull() | ~reference.like("tjy-guide:%"))
+    if term := search.strip()[:100]:
+        term = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        query = query.where(item.name.like(term) | item.item_name.like(term) | getattr(item, ALIASES).like(term))
+    options = query.offset(max(0, start)).limit(21).run(as_dict=True)
+    row = frappe.new_doc("BOM Item")
+    precision = dict(gross_precision=row.precision("qty"), net_precision=row.precision(NET_QTY))
+    return {
+        "rows": [dict(row=_ADDED + item.name, item=item.name, name=item.item_name, image=item.image,
+                      uom=item.stock_uom, **precision) for item in options[:20]],
+        "has_more": len(options) > 20, "page_size": 20,
+    }
 
 
 def preview(week, date, slot, name, requested=None):
@@ -87,20 +152,18 @@ def preview(week, date, slot, name, requested=None):
         return {**data, "standard_recipe": standard.name, "metrics": recipe_nutrition._metrics(lines)}
 
     _check_recipe(standard, week.company)
-    changes = _changes(standard, requested)
+    planned = _planned_rows(current, standard, requested)
+    _, changes = _recipe_changes(standard, planned)
     if not changes:
         lines = recipe_nutrition.recipe_values([standard.name]).get(standard.name, [])
     else:
-        rows = []
-        for row in standard.items:
-            gross, net = changes.get(row.name, (row.qty, row.get(NET_QTY)))
-            rows.append(frappe._dict(item_code=row.item_code, item_name=row.item_name,
-                                     qty=gross, uom=row.uom, serving=1, **{NET_QTY: net}))
+        rows = [frappe._dict(item_code=row.item_code, item_name=row.get("item_name"), qty=gross, uom=row.uom,
+                             serving=1, **{NET_QTY: net}) for _, row, gross, net in planned]
         lines = recipe_nutrition._calculate({standard.name: rows}).get(standard.name, [])
     return {"metrics": recipe_nutrition._metrics(lines)}
 
 
-def parse_portions(value):
+def parse_portions(value, *, allow_composition=False):
     if not value:
         return {}
     try:
@@ -108,7 +171,10 @@ def parse_portions(value):
     except (TypeError, ValueError):
         frappe.throw("本餐带量格式有误，请重新打开餐次。")
     if not isinstance(portions, dict) or any(
-        not isinstance(name, str) or not isinstance(rows, list) for name, rows in portions.items()
+        not isinstance(name, str)
+        or not (isinstance(rows, list) or allow_composition and isinstance(rows, dict) and set(rows) == {"ingredients"}
+                and isinstance(rows["ingredients"], list))
+        for name, rows in portions.items()
     ):
         frappe.throw("本餐带量格式有误，请重新打开餐次。")
     return portions
@@ -127,7 +193,10 @@ def _amount(value, row, field, label):
 def _changes(standard, requested):
     if requested and not _supports_inline_ingredients(standard):
         frappe.throw("按比例或工序计算的配方请通过标准配方修订。")
-    existing = {row.name: row for row in standard.items}
+    return _row_changes({row.name: row for row in standard.items}, requested)
+
+
+def _row_changes(existing, requested):
     changes = {}
     seen = set()
     for entry in requested:
@@ -136,25 +205,85 @@ def _changes(standard, requested):
             frappe.throw("食材行已变更或重复，请重新打开带量明细。")
         seen.add(key)
         row = existing[key]
-        gross = _amount(entry.get("gross"), row, "qty", "采购毛用量")
-        raw_net = entry.get("net")
-        net = None if raw_net in (None, "") else _amount(raw_net, row, NET_QTY, "可食净量")
-        if gross <= 0 or (net is not None and not 0 <= net <= gross):
-            frappe.throw(f"第 {row.idx} 行采购毛用量须大于 0，可食净量须在 0 与毛用量之间。")
-        net = net or None
+        gross, net = _weights(row, entry)
         if gross != row.qty or net != (row.get(NET_QTY) or None):
             changes[key] = (gross, net)
     return changes
 
 
+def _weights(row, entry):
+    gross = _amount(entry.get("gross"), row, "qty", "采购毛用量")
+    raw_net = entry.get("net")
+    net = None if raw_net in (None, "") else _amount(raw_net, row, NET_QTY, "可食净量")
+    if gross <= 0 or (net is not None and not 0 <= net <= gross):
+        frappe.throw(f"第 {row.idx} 行采购毛用量须大于 0，可食净量须在 0 与毛用量之间。")
+    return gross, net or None
+
+
+def _planned_rows(current, standard, requested):
+    if isinstance(requested, list):
+        if not current.get(INGREDIENT_KEYS):
+            changes = _changes(standard, requested)
+            return [(row.name, row, *changes.get(row.name, (row.qty, row.get(NET_QTY) or None)))
+                    for row in standard.items]
+        existing = {key: row for key, _, row in _ingredient_rows(current, standard)}
+        changes = _row_changes(existing, requested)
+        return [(key, row, *changes.get(key, (row.qty, row.get(NET_QTY) or None))) for key, row in existing.items()]
+
+    entries = requested["ingredients"]
+    if not entries or any(not isinstance(entry, dict) or not isinstance(entry.get("row"), str) for entry in entries):
+        frappe.throw("请为菜品保留至少一种有效食材。")
+    keys = [entry["row"] for entry in entries]
+    if len(set(keys)) != len(keys):
+        frappe.throw("食材行重复，请核对后重试。")
+
+    existing = {row.name: row for row in standard.items}
+    if keys != list(existing) and not _can_compose(standard):
+        frappe.throw("含工序、子配方或按比例计算的菜品，请通过标准配方调整食材。")
+    if keys == list(existing) and not _supports_inline_ingredients(standard):
+        frappe.throw("按比例或工序计算的配方请通过标准配方修订。")
+    added = [key for key in keys if key not in existing]
+    if added:
+        _add_ingredient_rows(existing, keys, added)
+    return [(key, existing[key], *_weights(existing[key], entry)) for key, entry in zip(keys, entries, strict=True)]
+
+
+def _add_ingredient_rows(existing, keys, added):
+    from tongjianyun.food_reference_import import REFERENCE_FIELD
+
+    if any(not key.startswith(_ADDED) or len(key) <= len(_ADDED) for key in added):
+        frappe.throw("只能选择原配方或标准食材库中的食材。")
+    codes = {key.removeprefix(_ADDED) for key in added}
+    if codes & {existing[key].item_code for key in keys if key in existing}:
+        frappe.throw("同一食材已在本菜品中。")
+    for key in added:
+        item = _visible("Item", key.removeprefix(_ADDED))
+        if (not item.stock_uom or (item.get(REFERENCE_FIELD) or "").startswith("tjy-guide:")
+                or any(int(item.get(field) or 0) != value for field, value in _ingredient_filters().items())):
+            frappe.throw("请选择启用且已核对的标准食材。")
+        row = frappe.new_doc("BOM Item")
+        row.update(dict(idx=keys.index(key) + 1, item_code=item.name, item_name=item.item_name, uom=item.stock_uom,
+                        stock_uom=item.stock_uom, conversion_factor=1, include_item_in_manufacturing=1))
+        existing[key] = row
+
+
+def _recipe_changes(standard, planned):
+    composed = [key for key, *_ in planned] != [row.name for row in standard.items]
+    if composed:
+        return True, [(key, gross, net) for key, _, gross, net in planned]
+    return False, sorted((key, (gross, net)) for key, row, gross, net in planned
+                         if (gross, net) != (row.qty, row.get(NET_QTY) or None))
+
+
 def resolve(week, date, slot, name, requested):
     scope = meal_scope(week.name, date, slot)
-    _, standard = _recipes(name, week.company, scope)
+    current, standard = _recipes(name, week.company, scope)
     _check_recipe(standard, week.company)
-    changes = _changes(standard, requested)
+    planned = _planned_rows(current, standard, requested)
+    composed, changes = _recipe_changes(standard, planned)
     if not changes:
         return standard.name
-    digest = planning._digest([scope, standard.name, sorted(changes.items())])
+    digest = planning._digest([scope, standard.name, changes])
     name = f"BOM-MEAL-V{digest[:32].upper()}"
     if frappe.db.exists("BOM", name):
         recipe = frappe.get_doc("BOM", name)
@@ -166,10 +295,13 @@ def resolve(week, date, slot, name, requested):
     recipe = frappe.copy_doc(standard)
     recipe.update({SOURCE: standard.name, SCOPE: scope, MARKER: 0, STATE: None, REPLACES: None, SNAPSHOT: None,
                    "amended_from": None, "bom_creator": None, "bom_creator_item": None, "is_default": 0, "is_active": 1})
-    for base, line in zip(standard.items, recipe.items, strict=True):
-        if base.name in changes:
-            gross, net = changes[base.name]
-            line.update({"qty": gross, "stock_qty": gross * flt(line.conversion_factor), NET_QTY: net})
+    copied = {base.name: line for base, line in zip(standard.items, recipe.items, strict=True)}
+    if composed:
+        recipe.set(INGREDIENT_KEYS, frappe.as_json([key for key, *_ in planned]))
+    recipe.set("items", [])
+    for idx, (key, row, gross, net) in enumerate(planned, 1):
+        line = recipe.append("items", copied.get(key) or row)
+        line.update({"idx": idx, "qty": gross, "stock_qty": gross * flt(line.conversion_factor), NET_QTY: net})
     token = _BUILDING.set(True)
     try:
         recipe.insert(ignore_permissions=True, set_name=name)
@@ -187,7 +319,7 @@ def protect_recipe(doc, method=None):
     if not (current_scoped or previous_scoped) or _BUILDING.get():
         return
     if method == "before_update_after_submit" and previous and all(
-        doc.get(field) == previous.get(field) for field in (SOURCE, SCOPE, MARKER, "is_active", "is_default")
+        doc.get(field) == previous.get(field) for field in (SOURCE, SCOPE, INGREDIENT_KEYS, MARKER, "is_active", "is_default")
     ):
         return
     frappe.throw("请在对应餐次的周食谱或单餐变更中调整带量。")
@@ -229,9 +361,9 @@ def validate_adjustment(doc, method=None):
     if pending and not doc.service_suspended:
         company = frappe.db.get_value("Meal Planning Week", doc.meal_week, "company")
         for name, rows in pending.items():
-            _, standard = _recipes(name, company, scope)
+            current, standard = _recipes(name, company, scope)
             _check_recipe(standard, company)
-            _changes(standard, rows)
+            _planned_rows(current, standard, rows)
     doc.set(PENDING, frappe.as_json(pending) if pending else None)
 
 

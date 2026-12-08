@@ -1,5 +1,5 @@
 (() => {
-	const stylesheet = "/assets/tongjianyun/css/weekly_menu_editor.css?v=meal-week-workbench-20261208.17.css";
+	const stylesheet = "/assets/tongjianyun/css/weekly_menu_editor.css?v=meal-week-workbench-20261208.19.css";
 	const decimal = new Intl.NumberFormat("zh-CN", { useGrouping: false, maximumFractionDigits: 9 });
 	const amount = (value) => value == null || value === "" || !Number.isFinite(Number(value))
 		? "—" : decimal.format(Number(value));
@@ -20,9 +20,10 @@
 			return;
 		}
 		const editable = data.adjustable && Boolean(onChange);
+		const useCurrent = pending === undefined || data.composed;
 		const values = new Map(rows.map((row) => [row.row, {
-			gross: pending === undefined ? row.gross : row.standard_gross,
-			net: pending === undefined ? row.net : row.standard_net,
+			gross: useCurrent ? row.gross : row.standard_gross,
+			net: useCurrent ? row.net : row.standard_net,
 		}]));
 		for (const change of pending || []) values.set(change.row, { gross: change.gross, net: change.net });
 		const units = new Set(rows.map((row) => row.uom === "g" ? "克" : row.uom));
@@ -34,7 +35,8 @@
 		function changes() {
 			return rows.flatMap((row) => {
 				const { gross, net } = values.get(row.row);
-				return Number(gross) === Number(row.standard_gross) && normalizedNet(net) === normalizedNet(row.standard_net)
+				const baseline = data.composed ? row : {gross:row.standard_gross, net:row.standard_net};
+				return Number(gross) === Number(baseline.gross) && normalizedNet(net) === normalizedNet(baseline.net)
 					? [] : [{ row: row.row, gross, net }];
 			});
 		}
@@ -97,8 +99,11 @@
 			let $restore;
 			if (editable) {
 				$restore = $("<button>", { type: "button", class: "tgy-portion-link" }).text("恢复标准用量").on("click", () => {
-					for (const row of rows) values.set(row.row, { gross: row.standard_gross, net: row.standard_net });
-					onChange([]);
+					for (const row of rows) values.set(row.row, {
+						gross: row.standard_gross ?? row.gross,
+						net: row.standard_gross == null ? row.net : row.standard_net,
+					});
+					onChange(changes());
 					draw().restore.trigger("focus");
 				}).appendTo($actions);
 			}
@@ -143,7 +148,8 @@
 		const $save = dialog.get_primary_btn();
 		const $cancel = dialog.get_secondary_btn();
 		const $close = dialog.get_close_btn().show();
-		let data, rows = [], initial, $feedback, $restore, $metricValues;
+		const draftRows = () => rows.map(({ingredient, gross, net}) => ({...ingredient, gross:gross.val(), net:net.val()}));
+		let data, rows = [], initial, $feedback, $restore, $metricValues, $ingredients, $addIngredient;
 		let closed = false;
 		let saving = false;
 		let request = 0;
@@ -153,7 +159,7 @@
 			.html(frappe.utils.icon(name, "sm")).appendTo($parent);
 
 		dialog.$wrapper.addClass("tgy-portion-modal").one("hide.bs.modal", () => { closed = true; });
-		node(dialog.header.find(".title-section"), "p", "tgy-portion-modal-subtitle", "调整菜品在本餐的食材用量。");
+		node(dialog.header.find(".title-section"), "p", "tgy-portion-modal-subtitle", "调整菜品在本餐的食材和用量。");
 		icon(dialog.header, "utensils").addClass("tgy-portion-modal-heading-icon");
 		const $scope = node(dialog.custom_actions, "div", "tgy-portion-modal-scope");
 		icon($scope, "shield-check");
@@ -175,10 +181,15 @@
 				row.net.prop("disabled", active);
 			}
 			$restore?.prop("disabled", active || !data?.adjustable);
+			$addIngredient?.prop("disabled", active);
+			$ingredients?.find("button").prop("disabled", active);
 			$save.prop("disabled", active || !canSave());
 		}
 
 		function serialize() {
+			if (data?.composable) return JSON.stringify({[dish.bom]:{ingredients:draftRows().map(row => ({
+				row:row.row, gross:Number(row.gross), net:normalizedNet(row.net),
+			}))}});
 			const changes = rows.flatMap(({ingredient, gross, net}) => {
 				const weight = Number(gross.val());
 				const edible = normalizedNet(net.val());
@@ -189,6 +200,7 @@
 		}
 
 		function issue() {
+			if (!rows.length) return "请为菜品保留至少一种食材。";
 			for (const {ingredient, gross, net} of rows) {
 				const weight = Number(gross.val());
 				const edible = normalizedNet(net.val());
@@ -259,6 +271,103 @@
 			return $input;
 		}
 
+		function drawRows(ingredients) {
+			if ($addIngredient?.attr("aria-expanded") === "true") $addIngredient.trigger("click");
+			$ingredients.empty();
+			rows = ingredients.map(ingredient => {
+				const $row = node($ingredients, "tr", "");
+				const $ingredient = node($row, "th", "", "").attr("scope", "row");
+				const $item = node($ingredient, "div", "tgy-portion-modal-ingredient");
+				if (/^\/(?:files|private\/files|assets)\/[^/]/.test(ingredient.image || "")) {
+					const $image = $("<img>", {src:ingredient.image, alt:""}).appendTo($item);
+					$image.on("error", () => $image.remove());
+				}
+				node($item, "span", "", ingredient.name);
+				const standard = ingredient.standard_gross == null ? "—" : amount(ingredient.standard_gross) + " " + displayUnit(ingredient.uom);
+				node($row, "td", "", standard);
+				const gross = makeInput(node($row, "td", ""), ingredient, "gross", "本次每人毛重");
+				const net = makeInput(node($row, "td", "tgy-portion-modal-net"), ingredient, "net", "每人可食净量");
+				const total = node($row, "td", "");
+				if (data.composable) {
+					const $remove = $("<button>", {type:"button", class:"tgy-portion-modal-remove",
+						title:"删除食材", "aria-label":"删除食材 " + ingredient.name})
+						.appendTo(node($row, "td", "tgy-portion-modal-action"));
+					icon($remove, "trash-2");
+					$remove.on("click", () => {
+						const index = $row.index();
+						drawRows(draftRows().filter(row => row.row !== ingredient.row));
+						refreshValues();
+						const $next = $ingredients.find(".tgy-portion-modal-remove").eq(Math.min(index, rows.length - 1));
+						($next.length ? $next : $addIngredient).trigger("focus");
+					});
+				}
+				return {ingredient, gross, net, total};
+			});
+		}
+
+		function createIngredientPicker() {
+			$addIngredient = $("<button>", {type:"button", class:"btn btn-default tgy-portion-modal-add",
+				"aria-expanded":"false"}).appendTo($body);
+			icon($addIngredient, "plus");
+			node($addIngredient, "span", "", "添加食材");
+			const $picker = node($body, "section", "tgy-portion-ingredient-picker").hide();
+			const $search = $("<input>", {type:"search", class:"form-control", placeholder:"搜索标准食材库",
+				"aria-label":"搜索标准食材库"}).appendTo($picker);
+			const $result = node($picker, "div", "tgy-portion-ingredient-results").attr("aria-live", "polite");
+			let ticket = 0;
+			const update = frappe.utils.debounce(() => {
+				if (!closed && $addIngredient.attr("aria-expanded") === "true") search();
+			}, 250);
+			$search.on("input", () => {
+				ticket += 1;
+				$result.text("正在查找…");
+				update();
+			});
+			$addIngredient.on("click", () => {
+				const open = $addIngredient.attr("aria-expanded") !== "true";
+				$addIngredient.attr("aria-expanded", String(open));
+				$picker.toggle(open);
+				if (open) {
+					$search.trigger("focus");
+					search();
+				} else {
+					ticket += 1;
+				}
+			});
+
+			async function search(start = 0) {
+				const own = ++ticket;
+				$result.text("正在查找…");
+				try {
+					const {message} = await frappe.call({method:"tongjianyun.meal_portions.ingredient_options",
+						type:"GET", args:{search:$search.val(), start}});
+					if (closed || own !== ticket) return;
+					$result.empty();
+					if (!message.rows.length) node($result, "p", "", "没有找到符合条件的标准食材。");
+					const selected = new Set(rows.map(row => row.ingredient.item));
+					for (const ingredient of message.rows) {
+						const $choice = $("<button>", {type:"button", class:"btn btn-default tgy-portion-ingredient-choice"})
+							.text(ingredient.name + " · " + displayUnit(ingredient.uom) + (selected.has(ingredient.item) ? " · 已添加" : ""))
+							.prop("disabled", selected.has(ingredient.item)).appendTo($result);
+						$choice.on("click", () => {
+							const current = draftRows();
+							if (saving || current.some(row => row.item === ingredient.item)) return;
+							const original = data.standard_rows.find(row => row.item === ingredient.item);
+							drawRows([...current, original || {...ingredient, gross:"", net:""}]);
+							refreshValues();
+							rows.at(-1).gross.trigger("focus");
+						});
+					}
+					if (start) $("<button>", {type:"button", class:"btn btn-default"}).text("上一页").appendTo($result)
+						.on("click", () => search(Math.max(0, start - message.page_size)));
+					if (message.has_more) $("<button>", {type:"button", class:"btn btn-default"}).text("下一页").appendTo($result)
+						.on("click", () => search(start + message.page_size));
+				} catch {
+					if (!closed && own === ticket) $result.text("标准食材库读取失败。");
+				}
+			}
+		}
+
 		function draw(result) {
 			data = result;
 			$body.empty();
@@ -288,8 +397,12 @@
 				.text("显示可食净量").appendTo($tools);
 			$restore = $("<button>", {type:"button", class:"btn btn-default"}).appendTo($tools);
 			icon($restore, "rotate-ccw");
-			node($restore, "span", "", "恢复标准用量");
+			node($restore, "span", "", data.composable ? "恢复标准食材和用量" : "恢复标准用量");
 			$restore.prop("disabled", !data.adjustable).on("click", () => {
+				if (data.composable) {
+					drawRows(data.standard_rows);
+					return refreshValues();
+				}
 				for (const {ingredient, gross, net} of rows) {
 					gross.val(ingredient.standard_gross);
 					net.val(ingredient.standard_net ?? "");
@@ -301,24 +414,13 @@
 				.appendTo(node($body, "div", "tgy-portion-modal-scroll"));
 			const $head = node(node($table, "thead", ""), "tr", "");
 			for (const [label, cls] of [["食材名称",""], ["标准用量（每人）",""], ["本次用量（每人）",""],
-				["可食净量（每人）","tgy-portion-modal-net"], ["预计总量（" + data.headcount + " 人）",""]]) {
+				["可食净量（每人）","tgy-portion-modal-net"], ["预计总量（" + data.headcount + " 人）",""],
+				...(data.composable ? [["操作","tgy-portion-modal-action"]] : [])]) {
 				node($head, "th", cls, label).attr("scope", "col");
 			}
-			const $ingredients = node($table, "tbody", "");
-			rows = data.rows.map(ingredient => {
-				const $row = node($ingredients, "tr", "");
-				const $ingredient = node($row, "th", "", "").attr("scope", "row");
-				const $item = node($ingredient, "div", "tgy-portion-modal-ingredient");
-				if (/^\/(?:files|private\/files|assets)\/[^/]/.test(ingredient.image || "")) {
-					const $image = $("<img>", {src:ingredient.image, alt:""}).appendTo($item);
-					$image.on("error", () => $image.remove());
-				}
-				node($item, "span", "", ingredient.name);
-				node($row, "td", "", amount(ingredient.standard_gross) + " " + displayUnit(ingredient.uom));
-				const gross = makeInput(node($row, "td", ""), ingredient, "gross", "本次每人毛重");
-				const net = makeInput(node($row, "td", "tgy-portion-modal-net"), ingredient, "net", "每人可食净量");
-				return {ingredient, gross, net, total:node($row, "td", "")};
-			});
+			$ingredients = node($table, "tbody", "");
+			drawRows(data.rows);
+			if (data.composable) createIngredientPicker();
 			$netToggle.on("click", () => {
 				$table.toggleClass("is-showing-net");
 				const visible = $table.hasClass("is-showing-net");

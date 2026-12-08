@@ -62,6 +62,21 @@ class MealPortionTests(unittest.TestCase):
     def test_restoring_existing_adjustment_returns_the_standard_recipe(self):
         week = SimpleNamespace(name="WEEK", company="School")
         with patch.object(self.portions, "meal_scope", return_value="scope"), patch.object(
-            self.portions, "_recipes", return_value=(Mock(), self.recipe),
+            self.portions, "_recipes", return_value=(Mock(get=Mock(return_value=None)), self.recipe),
         ):
             self.assertEqual(self.portions.resolve(week, "2026-11-24", "早餐", "BOM-ADJUSTED", []), self.recipe.name)
+
+    def test_composition_payload_is_only_accepted_by_the_opted_in_editor(self):
+        requested = {"BOM-1": {"ingredients": [{"row": "row-b", "gross": 20}]}}
+        payload = json.dumps(requested)
+        self.assertEqual(self.portions.parse_portions(payload, allow_composition=True), requested)
+        with self.assertRaises(Rejected):
+            self.portions.parse_portions(payload)
+
+    def test_legacy_quantity_updates_preserve_a_customized_ingredient_list(self):
+        remaining = Row(name="new-row", item_code="NEW", qty=30, net=None, idx=1)
+        current = Mock(items=[remaining], get=Mock(return_value='["item:NEW"]'))
+        with patch.object(self.portions, "_ingredient_rows", return_value=[("item:NEW", None, remaining)]):
+            planned = self.portions._planned_rows(current, self.recipe, [{"row": "item:NEW", "gross": 45}])
+        self.assertEqual(planned, [("item:NEW", remaining, 45, None)])
+        self.assertEqual(self.portions._recipe_changes(self.recipe, planned), (True, [("item:NEW", 45, None)]))

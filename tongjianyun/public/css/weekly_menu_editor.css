@@ -1630,3 +1630,20 @@ body:has(.tgy-portion-modal.show) .modal-backdrop.show { opacity:.33; }
 	.tgy-portion-modal-headcount strong { font-size:18px; }
 	.tgy-portion-modal-preview { grid-template-columns:repeat(2, minmax(0,1fr)); }
 }
+
+.tgy-portion-modal-action { width:60px; }
+.tgy-portion-modal-remove {
+	display:inline-grid; place-items:center; width:30px; height:30px; padding:0;
+	border:0; border-radius:6px; background:none; color:var(--text-muted);
+}
+.tgy-portion-modal-remove .tgy-portion-modal-icon { color:inherit; }
+.tgy-portion-modal-remove:hover { color:var(--text-danger); background:var(--portion-tint); }
+.tgy-portion-modal-add {
+	display:inline-flex; align-items:center; gap:6px; margin-top:9px;
+	border:1px solid var(--portion-green); color:var(--portion-green);
+}
+.tgy-portion-ingredient-picker {
+	display:grid; gap:7px; margin-top:7px; padding:9px; border:1px solid var(--portion-line); border-radius:8px;
+}
+.tgy-portion-ingredient-results { display:flex; flex-wrap:wrap; align-items:center; gap:5px; max-height:135px; overflow:auto; }
+.tgy-portion-ingredient-choice { text-align:start; }

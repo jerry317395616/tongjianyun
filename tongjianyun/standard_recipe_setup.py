@@ -11,6 +11,7 @@ from tongjianyun.canteen_ops.navigation import install_navigation
 from tongjianyun.dish_library import enroll_dish
 from tongjianyun.dish_guide_catalog import GUIDE_FIELD
 from tongjianyun.menu_recommendation_engine import AGES
+from tongjianyun.meal_portions import INGREDIENT_KEYS
 from tongjianyun.standard_recipes import (
     AGE, ALLERGENS, CATEGORIES, CATEGORY, DISH, DISH_CATEGORY, DISH_DEFAULT_AGE, DRAFT, MARKER, METHOD, NET_QTY,
     GUIDE_NOTE, PENDING, PUBLISHED, REPLACES, STATE,
@@ -51,6 +52,8 @@ FIELDS = {
          "description": "新建配方时自动带入，可按配方调整。"},
     ],
     "BOM": [
+        {"fieldname": INGREDIENT_KEYS, "label": "单餐配方食材行", "fieldtype": "Small Text",
+         "insert_after": "items", "read_only": 1, "hidden": 1, "no_copy": 1},
         {"fieldname": GUIDE_NOTE, "label": "指南来源与食材核对", "fieldtype": "Text Editor",
          "insert_after": METHOD, "read_only": 1, "no_copy": 1,
          "depends_on": f"eval:doc.{MARKER} && doc.{GUIDE_NOTE}"},
