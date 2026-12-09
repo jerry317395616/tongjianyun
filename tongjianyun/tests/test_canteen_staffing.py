@@ -18,7 +18,7 @@ class CanteenStaffingTests(unittest.TestCase):
         utils.getdate = lambda value: value if isinstance(value, date) else date.fromisoformat(value)
         utils.now_datetime = datetime.now
         app = ModuleType("tongjianyun")
-        app.meal_ledger = SimpleNamespace()
+        app.meal_ledger = SimpleNamespace(meal_kitchen=SimpleNamespace(SLOTS=("早餐", "早点", "午餐", "午点", "晚餐")))
         common = ModuleType("tongjianyun.canteen_ops.common")
         common.lock_company = lambda _: None
         path = Path(__file__).parents[1] / "canteen_staffing.py"
@@ -45,3 +45,23 @@ class CanteenStaffingTests(unittest.TestCase):
         self.assertEqual(self.staffing._attendance([SimpleNamespace(status="Absent")], window, True), ("absent", None))
         half_day = SimpleNamespace(status="Half Day", in_time=None, out_time=None)
         self.assertEqual(self.staffing._attendance([half_day], window, True), ("pending", None))
+
+
+    def test_meal_load_counts_each_selected_meal_once(self):
+        day = date(2026, 12, 9)
+        def member(meals):
+            return self.staffing.StaffLine(dict(date=str(day), canteen="中心食堂", shift_type="早班",
+                shift_location=None, kitchen_warehouse="厨房", meal_type=meals, status="", actual_gap=0))
+        context = SimpleNamespace(date=str(day), day=SimpleNamespace(name="日结", kitchen_warehouse="厨房"),
+            proof={"actual_meals":[dict(meal_type=slot, actual_headcount=n) for slot,n in
+                                   [("早餐",10), ("午餐",20), ("晚餐",40)]]})
+        ledger = self.staffing.meal_ledger
+        ledger.WEEK, ledger.DAY = "week", "day"
+        ledger._weeks = lambda filters, start, end: [(None,[context])]
+        self.staffing.frappe._dict = dict
+        self.staffing.frappe.has_permission = lambda *a: True
+        result = self.staffing._meal_load("园所", day, day, [member("早餐、午餐"),member("午餐")])
+        self.assertEqual(result[0]["served"], 30)
+        self.assertEqual(result[0]["meal_type"], "早餐、午餐")
+        self.assertEqual(self.staffing._covered_meals("全天五餐"), set(ledger.meal_kitchen.SLOTS))
+        self.assertEqual(self.staffing._covered_meals(""), set())

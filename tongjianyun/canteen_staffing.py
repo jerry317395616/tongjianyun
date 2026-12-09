@@ -47,6 +47,15 @@ def validate_rule(doc):
         start, end = time_window(getdate(doc.start_date), shift.start_time, shift.end_time)
         if scope[0] < start or scope[1] > end:
             frappe.throw("岗位覆盖时段须落在班次的开始与结束时间内。")
+    slots = meal_ledger.meal_kitchen.SLOTS
+    meals = _covered_meals(doc.meal_type)
+    if not meals.issubset(slots):
+        frappe.throw("请选择有效的覆盖餐次。")
+    doc.meal_type = ALL_MEALS if len(meals) == len(slots) else "、".join(slot for slot in slots if slot in meals)
+    if len(doc.remarks or "") > 200:
+        previous = doc.get_doc_before_save()
+        if not previous or doc.remarks != previous.remarks:
+            frappe.throw("备注最多可填写 200 字。")
     if bool(doc.meal_type) != bool(doc.kitchen_warehouse):
         frappe.throw("统计供餐负荷时须同时选择厨房仓和覆盖餐次。")
 
@@ -456,4 +465,6 @@ def _meal_load(company, start, end, lines):
 
 
 def _covered_meals(value):
-    return set(meal_ledger.meal_kitchen.SLOTS) if value == ALL_MEALS else {value}
+    if value == ALL_MEALS:
+        return set(meal_ledger.meal_kitchen.SLOTS)
+    return set(value.split("、")) if value else set()

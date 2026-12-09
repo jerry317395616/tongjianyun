@@ -11,23 +11,19 @@
   "company",
   "canteen_name",
   "department",
-  "organisation_column",
   "designation",
   "shift_type",
   "minimum_staff",
   "days_section",
   "start_date",
-  "days_column",
   "end_date",
-  "weekday_column",
   "day_scope",
   "optional_section",
   "shift_location",
-  "coverage_start",
-  "coverage_end",
-  "scope_column",
   "kitchen_warehouse",
   "meal_type",
+  "coverage_start",
+  "coverage_end",
   "remarks",
   "amended_from"
  ],
@@ -61,11 +57,6 @@
    "reqd": 1,
    "in_standard_filter": 1,
    "in_list_view": 0
-  },
-  {
-   "fieldname": "organisation_column",
-   "label": "",
-   "fieldtype": "Column Break"
   },
   {
    "fieldname": "designation",
@@ -106,20 +97,10 @@
    "default": "Today"
   },
   {
-   "fieldname": "days_column",
-   "label": "",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "end_date",
    "label": "结束日期",
    "fieldtype": "Date",
    "reqd": 1
-  },
-  {
-   "fieldname": "weekday_column",
-   "fieldtype": "Column Break",
-   "label": ""
   },
   {
    "fieldname": "day_scope",
@@ -132,31 +113,13 @@
   {
    "fieldname": "optional_section",
    "fieldtype": "Section Break",
-   "label": "更多设置",
-   "collapsible": 1
+   "label": "更多设置"
   },
   {
    "fieldname": "shift_location",
    "label": "值勤地点",
    "fieldtype": "Link",
-   "options": "Shift Location",
-   "description": "同一岗位分地点排班时填写。"
-  },
-  {
-   "fieldname": "coverage_start",
-   "label": "覆盖开始时间",
-   "fieldtype": "Time"
-  },
-  {
-   "fieldname": "coverage_end",
-   "label": "覆盖结束时间",
-   "fieldtype": "Time",
-   "description": "两个时间均留空时，按整个班次核对。"
-  },
-  {
-   "fieldname": "scope_column",
-   "fieldtype": "Column Break",
-   "label": ""
+   "options": "Shift Location"
   },
   {
    "fieldname": "kitchen_warehouse",
@@ -167,9 +130,17 @@
   {
    "fieldname": "meal_type",
    "label": "覆盖餐次",
-   "fieldtype": "Select",
-   "options": "\n全天五餐\n早餐\n早点\n午餐\n午点\n晚餐",
-   "description": "统计供餐负荷时，同时选择厨房仓和餐次。"
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "coverage_start",
+   "label": "覆盖开始时间",
+   "fieldtype": "Time"
+  },
+  {
+   "fieldname": "coverage_end",
+   "label": "覆盖结束时间",
+   "fieldtype": "Time"
   },
   {
    "fieldname": "remarks",
