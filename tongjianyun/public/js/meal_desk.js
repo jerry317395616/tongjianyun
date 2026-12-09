@@ -130,7 +130,7 @@
 		}
 		if (list.doctype === "Material Request") {
 			const path = "/assets/tongjianyun/js/meal_request_board.js";
-			await frappe.assets.load_asset(path, path + "?v=20261209.request");
+			await frappe.assets.load_asset(path, path + "?v=20261209.request2");
 			return frappe.tjyRequestBoard.refresh(list);
 		}
 		frappe.tjyMealOverview.list(list,label);

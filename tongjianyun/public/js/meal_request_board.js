@@ -11,7 +11,7 @@
 	const section = (title, body) => `<details open class="db-section"><summary>${title}</summary><div>${body}</div></details>`;
 	const stages = ["全部","待审核","已通过","已下单","部分到货","已完成","已驳回"];
 	const cards = [["待审核","clipboard","等待采购审核"],["待转采购订单","shopping-cart","已通过，尚未下单"],
-		["采购执行中","truck","已下单，跟踪到货"],["异常待处理","warning","需求逾期或配送验收异常"]];
+		["采购执行中","truck","已下单，跟踪到货"],["异常待处理","triangle-alert","逾期、配送或验收异常"]];
 	const colors = {"待审核":"amber","已通过":"green","已下单":"blue","部分到货":"amber","已完成":"green","已驳回":"red","食谱计划":"green","单餐变更":"purple"};
 	const pill = x => `<span class="db-badge ${colors[x] || ""}">${esc(x)}</span>`;
 	const title = r => (r.title || r.name).replace(/^Meal procurement (\d{4}-\d{2}-\d{2}) - (\d{4}-\d{2}-\d{2})$/, "$1 至 $2 食材采购申请")
@@ -34,7 +34,7 @@
 			<select name="canteen" aria-label="园所 / 食堂"></select><select name="applicant" aria-label="申请人"></select>
 			<select name="source" aria-label="申请来源"><option value="">申请来源</option><option>食谱计划</option><option>单餐变更</option></select>
 			<label class="po-dates">需要日期 <input type="date" name="start" aria-label="需要日期起"><span>至</span><input type="date" name="end" aria-label="需要日期止"></label>
-			${btn("more",icon("filter")+" 高级筛选","","aria-expanded=false")}<div class="po-more" hidden><label><input type="checkbox" name="issues_only" value="1"> 仅显示异常申请</label>${btn("clear","重置筛选","db-link")}</div>
+			${btn("more",icon("funnel")+" 高级筛选","","aria-expanded=false")}<div class="po-more" hidden><label><input type="checkbox" name="issues_only" value="1"> 仅显示异常申请</label>${btn("clear","重置筛选","db-link")}</div>
 			</form><nav class="db-tabs" aria-label="申请状态"></nav></div><div class="db-list"><div class="db-tools po-bulk"></div><div class="db-table-wrap" aria-live="polite"></div><footer class="db-pager"></footer></div>
 			<aside class="db-drawer po-drawer" tabindex="-1" aria-label="采购申请详情" hidden></aside>`;
 		v.tools = v.$.find("[data-tools]");
@@ -156,7 +156,7 @@
 		const steps=["提交申请","审核通过","生成采购订单","供应商配送","验收入库"];
 		const p=d.progress, hist=[...d.history].reverse();
 		v.$.find(".po-drawer").html(head()+`<div class="db-drawer-body"><h2>${esc(title(d))}</h2><div class="rq-sub">${esc(d.name)}　${pill(d.stage)}</div>
-			${section("申请流程",`<ol class="db-steps">${steps.map((s,i)=>`<li class="${i<=d.phase?"done":""}" ${i===d.phase?'aria-current="step"':""}><i>${i<=d.phase?"✓":""}</i>${s}</li>`).join("")}</ol>${p && !["已完成","已下单","部分到货"].includes(d.stage)?`<small class="db-calm">${esc(p.stage)}　${esc(p.role)}</small>`:""}`)}
+			${section("申请流程",`<ol class="db-steps">${steps.map((s,i)=>`<li class="${i<=d.phase?"done":""}" ${i===d.phase?'aria-current="step"':""}><i>${i<=d.phase?"✓":""}</i>${s}<time>${esc((d.times?.[i]||"").slice(5,16))}</time></li>`).join("")}</ol>${p && !["已完成","已下单","部分到货"].includes(d.stage)?`<small class="db-calm">${esc(p.stage)}　${esc(p.role)}</small>`:""}`)}
 			${section("基本信息",`<dl>${facts.map(([k,x])=>`<div><dt>${k}</dt><dd>${esc(x||"—")}</dd></div>`).join("")}</dl>${d.source_note?`<p class="rq-note"><small>来源说明</small>${esc(d.source_note)}</p>`:""}`)}
 			${section(`食材明细 <small>（共 ${d.total} 项）</small>`,`<table class="db-lines"><thead><tr><th>食材名称</th><th>单位</th><th>申请数量</th><th>预估单价</th><th>预估金额</th></tr></thead><tbody>${d.lines.slice(0,3).map(line).join("")}</tbody><tbody data-extra hidden>${d.lines.slice(3).map(line).join("")}</tbody></table>${d.total>3?btn("lines","查看全部 "+d.total+" 项 ›","db-link","aria-expanded=false"):""}`)}
 			${section("关联单据",docs||'<small class="db-calm">尚无关联单据</small>')}
@@ -276,7 +276,7 @@
 	async function refresh(list) {
 		if(!active()) return;
 		await Promise.all(["delivery_board","meal_purchase_order_list","meal_request_board"].map(name=>{
-			const path="/assets/tongjianyun/css/"+name+".css"; return frappe.assets.load_asset(path,path+"?v=20261209.request");
+			const path="/assets/tongjianyun/css/"+name+".css"; return frappe.assets.load_asset(path,path+"?v=20261209.request2");
 		}));
 		if(!active()) return;
 		const v=views.get(list)||setup(list);

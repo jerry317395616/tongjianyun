@@ -24,3 +24,15 @@
 @media(max-width:700px){.rq-board .po-cards .db-card{min-height:65px}.rq-board .db-filters select{max-width:100%}.rq-board .po-drawer{width:100vw}.rq-board .db-table{min-width:1020px}}
 
 .rq-note {margin:12px 0 0;overflow-wrap:anywhere}.rq-note small {color:var(--db-muted);margin-inline-end:8px}
+
+.rq-board .db-steps time {font-size:10px;line-height:1.3;color:var(--db-muted)}
+.rq-board .db-section dl>div {display:flex;align-items:baseline;gap:9px}.rq-board .db-section dt {flex:none}.rq-board .db-section dd {margin:0;min-width:0}
+.rq-board .po-cards .db-card:last-child i {--icon-stroke:#b93935;color:#b93935}
+.rq-board .db-table td:nth-child(6) {min-width:79px;max-width:none}
+@media(min-width:1400px){
+ .rq-list-page .layout-main-section-wrapper {min-width:0}
+ .rq-board .db-filters {display:grid;grid-template-columns:minmax(150px,1fr) minmax(78px,110px) minmax(66px,80px) 85px auto auto;gap:6px}
+ .rq-board .db-filters select {width:100%;min-width:0}.rq-board .db-filters .po-dates {font-size:11px;gap:3px}.rq-board .po-dates input {width:97px;max-width:100%}
+ .rq-board .po-more {grid-column:1/-1}.rq-board .db-filters .db-btn {white-space:nowrap}
+}
+@media(max-width:600px){.rq-board .db-section dl>div{display:block}}

@@ -227,6 +227,18 @@ def detail(name):
                               actor=frappe.utils.get_fullname(c.owner), at=c.creation, note=note if sep else ""))
     if doc.docstatus == 1 and not any(h["label"] == "审核通过" for h in r.history):
         r.history.append(dict(label="审核通过", actor="", at=None, note="原申请已提交，未记录审核人和审核时间。"))
+    draft = (r.progress or {}).get("links", {}).get("order")
+    if draft and draft not in r.documents.get(PO, []):
+        r.documents.setdefault(PO, []).append(draft)
+    def first_date(dt):
+        if not r.documents.get(dt):
+            return None
+        return min((v.creation for v in by_name(dt, r.documents[dt], ["name", "creation"]).values()), default=None)
+    approval = next((h["at"] for h in r.history if h["label"] == "审核通过" and h["at"]), None)
+    # Use only recorded events. A prepared batch has no dispatch timestamp yet.
+    stock_dates = by_name("Purchase Receipt", r.documents.get("Purchase Receipt", []), ["name", "posting_date"])
+    stocked = max((v.posting_date for v in stock_dates.values()), default=None) if r.stage == "已完成" else None
+    r.times = [doc.creation, approval, first_date(PO), None, stocked]
     return r
 
 
