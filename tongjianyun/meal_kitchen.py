@@ -1001,7 +1001,7 @@ def _service_menus(day):
 		lines = frappe.get_all(
 			"Production Plan Item",
 			filters={"parent": ("in", visible), "parenttype": "Production Plan", "parentfield": "po_items"},
-			fields=["parent", "item_code", "custom_dish_name"], order_by="parent, idx",
+			fields=["parent", "item_code", "custom_dish_name", "planned_qty", "stock_uom", "bom_no"], order_by="parent, idx",
 		)
 
 	codes = {line.item_code for line in lines if line.item_code}
@@ -1014,7 +1014,13 @@ def _service_menus(day):
 
 	dishes = defaultdict(list)
 	for line in lines:
-		dishes[line.parent].append({"name": line.custom_dish_name or line.item_code, "image": images.get(line.item_code)})
+		dishes[line.parent].append({
+			"name": line.custom_dish_name or line.item_code,
+			"image": images.get(line.item_code),
+			"planned_qty": line.planned_qty,
+			"unit": line.stock_uom,
+			"recipe": line.bom_no,
+		})
 	menus = {}
 	for meal in meals:
 		menus[meal.meal_type] = {
