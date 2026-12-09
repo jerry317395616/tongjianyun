@@ -18,6 +18,7 @@
 		return saved && !["已核对","票证齐全，待人工核实"].includes(saved) ? [saved] : [];
 	}
 	function recorded(row) {
+		if (row.custom_tjy_pending_quantity != null && row.custom_tjy_pending_quantity !== "") return false;
 		const accepted = Number(row.accepted_qty || 0), rejected = Number(row.rejected_qty || 0);
 		if (accepted < 0 || rejected < 0 || accepted + rejected > Number(row.expected_qty) + 1e-9) return false;
 		return Math.abs(accepted - Number(row.expected_qty)) < 1e-9 || hasReason(row.reason);
@@ -28,6 +29,7 @@
 	}
 	function ticket(frm, row) {
 		const problems = issues(frm,row);
+		if (row.custom_tjy_inspection_hold) return [row.custom_tjy_inspection_hold+" · 请在扫码验收工作台处理", "warn"];
 		if (problems.length) return [problems.join("、"), "warn"];
 		if (checkedByNote(frm,row)) return ["送货单已核对","ok"];
 		if (row.evidence_verified || (frm.doc.docstatus && row.evidence_status === "已核对")) return ["票证已核对","ok"];
@@ -133,7 +135,7 @@
 	}
 
 	function canBulk(frm, row) {
-		if (recorded(row) || [row.accepted_qty, row.rejected_qty, row.record_weight, row.gross_weight, row.tare_weight]
+		if (row.custom_tjy_inspection_hold || row.custom_tjy_pending_quantity || recorded(row) || [row.accepted_qty, row.rejected_qty, row.record_weight, row.gross_weight, row.tare_weight]
 			.some(value => Number(value)) || hasReason(row.reason) || row.delivery_note_exception) return false;
 		const arrival = (frm.doc.arrived_at || "").slice(0, 10);
 		const made = line(frm, row).made;
@@ -395,7 +397,7 @@
 			applying = true;
 			try {
 				await frappe.model.set_value(row.doctype,row.name,{
-					accepted_qty:accepted, rejected_qty:rejected, reason, evidence_verified:Number(field("verified").prop("checked")),
+					custom_tjy_pending_quantity:"", accepted_qty:accepted, rejected_qty:rejected, reason, evidence_verified:Number(field("verified").prop("checked")),
 					record_weight:Number(weigh), gross_weight:gross, tare_weight:tare
 				});
 				render(frm);

@@ -39,6 +39,8 @@ def _receipts(names):
 
 
 def _recorded(line):
+    if line.get("custom_tjy_pending_quantity") not in (None, ""):
+        return False
     return (flt(line.accepted_qty) == flt(line.expected_qty)
             or (line.reason or "").strip() not in ("", "待现场核对"))
 
@@ -76,7 +78,7 @@ def _summaries(rows, query):
     manifests = _children(DELIVERY, names, ["name", "order_item", "item_code"])
     receipts = _receipts(names)
     checks = _children(RECEIVING, [r.name for r in receipts.values()],
-                       ["delivery_item", "expected_qty", "accepted_qty", "rejected_qty", "reason"])
+                       ["delivery_item", "expected_qty", "accepted_qty", "rejected_qty", "reason", "custom_tjy_pending_quantity"])
     titles = lookup_labels({"Supplier": {r.supplier for r in rows}, CANTEEN: {r.canteen for r in rows}})
     order_items = {i.order_item for lines in manifests.values() for i in lines if i.order_item}
     item_names = {}
@@ -254,6 +256,7 @@ def inspect_item(name, receipt, modified, line, accepted, rejected, reason=None,
     doc = _locked_receipt(name, receipt, modified, "write")
     row = next((r for r in doc.items if r.delivery_item == line), None)
     require(row, "请选择本批次中的食材。")
+    row.custom_tjy_pending_quantity = ""
     row.accepted_qty, row.rejected_qty = purchasing.decimal(accepted), purchasing.decimal(rejected)
     row.reason = str(reason or "").strip()
     row.evidence_verified = cint(verified) == 1

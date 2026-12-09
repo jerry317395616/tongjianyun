@@ -720,6 +720,7 @@ def _mapped_receipt(doc, delivery, site, order, lines):
 
 class Receiving(Handler):
     def validate(self):
+        from tongjianyun.canteen_ops.receiving_board import validate_line
         doc = self.doc
         delivery = submitted(company_doc(doc, DELIVERY, doc.delivery))
         require(delivery.canteen == doc.canteen and delivery.progress in ("配送", "到货"), "请选择本食堂已发货配送。")
@@ -738,6 +739,7 @@ class Receiving(Handler):
         rules = {code: evidence_rules(policy, code) for code in {lot.item_code for lot in lots.values()}}
         for row in doc.items:
             lot = lots[row.delivery_item]
+            validate_line(doc,row)
             row.item_code = lot.item_code
             row.expected_qty = lot.quantity
             row.uom = lot.uom
@@ -776,6 +778,8 @@ class Receiving(Handler):
     def before_submit(self):
         doc = self.doc
         lock_company(doc.company)
+        from tongjianyun.canteen_ops.receiving_board import require_decisions
+        require_decisions(doc)
         delivery = submitted(linked(DELIVERY, doc.delivery, lock=True))
         policy = active_policy(doc.canteen, getdate(doc.arrived_at))
         unique_active(doc, {"delivery": doc.delivery}, "此配送已建立有效验收记录。")

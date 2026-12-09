@@ -128,6 +128,9 @@
 		if (list.doctype === "Tongjianyun Canteen Delivery" && frappe.tjyDeliveryBoard) {
 			return frappe.tjyDeliveryBoard.refresh(list);
 		}
+		if (list.doctype === "Tongjianyun Canteen Receiving" && frappe.tjyReceivingBoard) {
+			return frappe.tjyReceivingBoard.refresh(list);
+		}
 		if (list.doctype === "Material Request") {
 			const path = "/assets/tongjianyun/js/meal_request_board.js";
 			await frappe.assets.load_asset(path, path + "?v=20261209.request2");

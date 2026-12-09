@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const script = fs.readFileSync(path.join(__dirname, "../public/js/meal_desk.js"), "utf8");
 function desk() {
 	const frappe = {
-		router:{on() {}, current_shell:"膳食与食堂"}, get_route:() => ["List","Material Request"],
+		boot:{}, router:{on() {}, current_shell:"膳食与食堂"}, get_route:() => ["List","Material Request"],
 		query_reports:{}, listview_settings:{}, meta:{get_docfield:() => ({})},
 		utils:{escape_html:s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll('"',"&quot;"),
 			get_form_link:(dt,id) => "/desk/" + dt + "/" + encodeURIComponent(id)},
