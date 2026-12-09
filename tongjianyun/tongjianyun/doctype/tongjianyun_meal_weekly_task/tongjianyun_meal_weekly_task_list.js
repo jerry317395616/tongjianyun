@@ -237,11 +237,11 @@
 		const siteRow=v.data.rows.find(r=>r.canteen===site);
 		if(siteRow)f.company=siteRow.company;
 		if(site&&[WEEK,"Tongjianyun Canteen Receiving","Tongjianyun Meal Class Feedback","Tongjianyun Meal Companion"].includes(dt))f[dt===WEEK?"custom_tjy_canteen":"canteen"]=site;
-		const dates=[v.week,v.data.end];
+		const dates=JSON.stringify([[">=",v.week],["<=",v.data.end]]);
 		if(dt===WEEK)f.week_start=v.week;
-		if(dt==="Meal Kitchen Day"||dt==="Tongjianyun Meal Companion")f.meal_date=["between",dates];
-		if(dt==="Tongjianyun Meal Class Feedback")f.service_date=["between",dates];
-		if(dt==="Material Request")f.schedule_date=["between",dates];
+		if(dt==="Meal Kitchen Day"||dt==="Tongjianyun Meal Companion")f.meal_date=dates;
+		if(dt==="Tongjianyun Meal Class Feedback")f.service_date=dates;
+		if(dt==="Material Request")f.schedule_date=dates;
 		return frappe.set_route("List",dt,f);
 	}
 	async function run(v,el){
