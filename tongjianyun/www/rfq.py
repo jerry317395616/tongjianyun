@@ -28,6 +28,9 @@ def get_context(context):
     for group in groups.values():
         group["quantity"] = flt(group["quantity"], doc.items[0].precision("qty"))
     context.meal_groups = list(groups.values())
+    from tongjianyun.canteen_ops.inquiry_board import accepting
+    context.meal_accepting = accepting(frappe.get_doc(purchasing.RFQ, doc.name))
+    context.meal_deadline = doc.get("custom_tjy_quote_deadline")
     context.meal_inquiry = True
     context.parents = [{"route": "/rfq", "title": "我的询价"}]
     context.meal_today = str(getdate())

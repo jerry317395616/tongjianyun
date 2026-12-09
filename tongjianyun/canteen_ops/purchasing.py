@@ -167,7 +167,12 @@ def valid_quote_date(value):
 
 def validate_meal_quote_submission(doc, method=None):
     inquiries = {row.request_for_quotation for row in doc.items if row.request_for_quotation}
-    if any(has_meal_inquiry([doc.supplier], name) for name in inquiries):
+    meal_inquiries = sorted(name for name in inquiries if has_meal_inquiry([doc.supplier], name))
+    if meal_inquiries:
+        for name in meal_inquiries:
+            rfq = frappe.get_doc(RFQ, name, for_update=True)
+            require(not rfq.get("custom_tjy_inquiry_closed") and not rfq.get("custom_tjy_awarded_quote"),
+                    "询价已关闭或已确定评审结果。")
         valid_quote_date(doc.valid_till)
 
 

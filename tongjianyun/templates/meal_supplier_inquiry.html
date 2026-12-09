@@ -9,14 +9,16 @@
 <main class="meal-inquiry" data-inquiry="{{ doc.name | e }}" data-supplier="{{ doc.supplier | e }}" data-currency="{{ doc.currency | e }}" data-price-list="{{ (doc.buying_price_list or '') | e }}">
   <header class="mi-header">
     <div><p>{{ doc.company | e }} · {{ doc.name | e }}</p><h1>食材询价</h1><p>{{ doc.supplier | e }}</p></div>
-    <span class="mi-status">{{ "已登记报价" if doc.rfq_links else "待报价" }}</span>
+    <span class="mi-status">{{ "已登记报价" if doc.rfq_links else "待报价" if meal_accepting else "询价已结束" }}</span>
   </header>
+  {% if meal_deadline %}<p>报价截止时间 {{ meal_deadline | e }}</p>{% endif %}
   {% if doc.rfq_links %}
   <section class="mi-card"><h2>本单报价</h2>
     {% for quote in doc.rfq_links %}
     <a class="mi-receipt" href="/supplier-quotations/{{ quote.name | urlencode }}">{{ quote.name | e }} · {{ "待园方审核" if quote.status == "Draft" else _(quote.status) | e }} →</a>
     {% endfor %}
   </section>
+  {% elif not meal_accepting %}<p>本次询价已结束，不能再提交报价。</p>
   {% else %}
   <form class="mi-card">
     <h2>填写食材单价</h2>

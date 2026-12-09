@@ -77,7 +77,8 @@ def _invitations(supplier):
                            pluck="parent", distinct=True)
     if not names:
         return []
-    fields = ["name", "company", "transaction_date", "schedule_date"]
+    fields = ["name", "company", "transaction_date", "schedule_date", "custom_tjy_quote_deadline",
+              "custom_tjy_inquiry_closed", "custom_tjy_awarded_quote"]
     if frappe.get_meta(RFQ).has_field(ORDER_FIELD):
         fields.append(ORDER_FIELD)
     rfqs = frappe.get_all(RFQ, filters={"name": ["in", names], "docstatus": 1}, fields=fields)
@@ -129,6 +130,7 @@ def _pending_orders(supplier):
 
 
 def dashboard(supplier, tab):
+    from tongjianyun.canteen_ops.inquiry_board import accepting
     invitations = _invitations(supplier)
     names = [row.name for row in invitations]
     quotations = _quotations(supplier, names)
@@ -136,13 +138,16 @@ def dashboard(supplier, tab):
                                 pluck="request_for_quotation")) if names else set()
     pending, sent = [], []
     for row in sorted(invitations, key=lambda row: (str(row.due_date or "9999-12-31"), row.name)):
+        open_for_bids = accepting(row)
+        row.pop("custom_tjy_awarded_quote", None)
+        row.pop("custom_tjy_inquiry_closed", None)
         row.url = _address(supplier, rfq=row.name)
         if existing := quotations.get(row.name):
             row.state = "园方已确认" if existing.docstatus == 1 else "已报送"
             row.quote = existing.name
             row.updated = existing.modified
             sent.append(row)
-        else:
+        elif open_for_bids:
             row.state = "报价草稿" if row.name in drafts else "待报价"
             pending.append(row)
     sent.sort(key=lambda row: row.updated, reverse=True)
@@ -207,6 +212,7 @@ def _can_supply_validity(quote, rfq_name):
 
 
 def quote_details(name, supplier):
+    from tongjianyun.canteen_ops.inquiry_board import accepting
     rfq = _rfq(name, supplier)
     currency, precision = _currency_and_precision(rfq, supplier)
     existing = _quotations(supplier, [name]).get(name)
@@ -231,9 +237,10 @@ def quote_details(name, supplier):
             "currency": currency, "precision": precision, "rows": rows, "notes": notes or "",
             "revision": cint(draft.revision) if draft else 0, "quote": existing,
             "valid_till": str(validity or ""), "min_valid_till": str(min_validity),
-            "can_supply_validity": can_supply_validity,
+            "can_supply_validity": can_supply_validity and not rfq.get("custom_tjy_inquiry_closed"),
+            "ended": not accepting(rfq), "deadline": rfq.get("custom_tjy_quote_deadline"),
             "state": "园方已确认" if existing and existing.docstatus else "已报送" if existing
-                     else "报价草稿" if draft else "待报价",
+                     else "询价已结束" if not accepting(rfq) else "报价草稿" if draft else "待报价",
             "overdue": sum(1 for row in rows if row["schedule"] and row["schedule"] < str(rfq.transaction_date))}
 
 
@@ -245,6 +252,9 @@ def save_quote(name, supplier, prices, revision=0, notes="", send=0, valid_till=
     if existing:
         return {"quote": existing.name}
     draft = _read_draft(name, supplier, lock=True)
+    from tongjianyun.canteen_ops.inquiry_board import accepting
+    if not accepting(rfq):
+        frappe.throw("询价已结束，无法继续填报。")
     version = cint(draft.revision) if draft else 0
     if version != cint(revision):
         frappe.throw("这份草稿已在另一个页面更新。请刷新页面后再试。")
@@ -293,7 +303,9 @@ def save_quote(name, supplier, prices, revision=0, notes="", send=0, valid_till=
 @frappe.whitelist(methods=["POST"])
 def supply_validity(name, supplier, valid_till):
     _records, supplier = _supplier_scope(supplier)
-    _rfq(name, supplier, lock=True)
+    rfq = _rfq(name, supplier, lock=True)
+    if rfq.get("custom_tjy_inquiry_closed"):
+        frappe.throw("询价已关闭。")
     existing = _quotations(supplier, [name], lock=True).get(name)
     if not existing:
         frappe.throw("请先提交报价。")

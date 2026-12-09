@@ -1,0 +1,392 @@
+"""Buyer-facing meal RFQs and comparable supplier offers."""
+from collections import Counter, defaultdict
+from datetime import timedelta
+
+import frappe
+from frappe.model import get_permitted_fields
+from frappe.utils import add_months, cint, flt, get_datetime, getdate, now_datetime
+
+from tongjianyun import meal_purchasing
+from tongjianyun.canteen_ops import purchasing, request_progress
+from tongjianyun.canteen_ops.common import CANTEEN, DISPATCH, WEEK, linked, permission, require
+from tongjianyun.canteen_ops.purchase_order_board import visible
+
+RFQ, QUOTE, PO = purchasing.RFQ, purchasing.QUOTE, purchasing.ORDER
+CUTOFF, CLOSED, RULE = "custom_tjy_quote_deadline", "custom_tjy_inquiry_closed", "custom_tjy_comparison_rule"
+AWARD = "custom_tjy_awarded_quote"
+RULES = ("同量低价优先", "有效期优先")
+EPS = 1e-8
+
+
+def install():
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+    fields = [dict(fieldname=CUTOFF, label="报价截止时间", fieldtype="Datetime", insert_after="schedule_date"),
+              dict(fieldname=CLOSED, label="询价已关闭", fieldtype="Check", hidden=1, read_only=1),
+              dict(fieldname=AWARD, label="选定供应商报价", fieldtype="Link", options=QUOTE, read_only=1, hidden=1),
+              dict(fieldname=RULE, label="比价规则", fieldtype="Select", options="\n".join(RULES), read_only=1, hidden=1)]
+    missing = [dict(f, no_copy=1, module="Tongjianyun") for f in fields if not frappe.get_meta(RFQ).has_field(f["fieldname"])]
+    if missing:
+        create_custom_fields({RFQ: missing}, update=False)
+
+
+def accepting(doc):
+    return not doc.get(CLOSED) and not doc.get(AWARD) and (not doc.get(CUTOFF) or get_datetime(doc.get(CUTOFF)) >= now_datetime())
+
+
+def guard_new_quote(doc, method=None):
+    for name in sorted({l.request_for_quotation for l in doc.items if l.request_for_quotation}):
+        rfq = frappe.get_doc(RFQ, name, for_update=True)
+        require(accepting(rfq), "询价已关闭或已过报价截止时间。")
+
+
+def validate_rfq(doc, method=None):
+    old = doc.get_doc_before_save()
+    for field in (CLOSED, RULE, AWARD):
+        previous = old.get(field) if old else None
+        default = RULES[0] if field == RULE else 0 if field == CLOSED else ""
+        require((doc.get(field) or default) == (previous or default), "请在食材询价详情中办理关闭或调整比价规则。")
+    if doc.get(CUTOFF) and doc.transaction_date:
+        require(getdate(doc.get(CUTOFF)) >= getdate(doc.transaction_date), "报价截止时间不能早于询价日期。")
+
+
+def source_info(doc):
+    requests = sorted({l.material_request for l in doc.items if l.material_request})
+    handoffs = (visible(DISPATCH, {"material_request": ["in", requests], "company": doc.company, "docstatus": 1},
+                        ["name", "canteen", "material_request", "meal_adjustment"]) if requests else [])
+    sites = {d.canteen for d in handoffs if d.canteen}
+    source = "单餐变更" if any(d.meal_adjustment for d in handoffs) else "食谱计划"
+    source_order = doc.custom_tjy_source_order
+    if source_order:
+        orders = visible(PO, {"name": source_order, "company": doc.company, "custom_meal_week": ["is", "set"]},
+                         ["name", "custom_meal_week"])
+        if orders:
+            source = "采购订单"
+            if not sites:
+                weeks = visible(WEEK, {"name": orders[0].custom_meal_week, "company": doc.company}, ["custom_tjy_canteen"])
+                sites.update(w.custom_tjy_canteen for w in weeks if w.custom_tjy_canteen)
+        elif not handoffs:
+            return None
+    elif not handoffs:
+        return None
+    canteens = visible(CANTEEN, {"name": ["in", sorted(sites)], "company": doc.company}, ["name", "canteen_name"]) if sites else []
+    site = canteens[0] if len(canteens) == 1 else None
+    return frappe._dict(source=source, canteen=site.name if site else None, site=site.canteen_name if site else doc.company,
+                        requests=sorted({d.material_request for d in handoffs if frappe.has_permission(purchasing.REQUEST,"read",doc=d.material_request)}))
+
+
+def inquiry(name, write=False, lock=False):
+    doc = linked(RFQ, name, "write" if write else "read", lock=lock)
+    info = source_info(doc)
+    require(info, "请选择本园可访问的膳食询价。")
+    return doc, info
+
+
+def basket(items, offered):
+    """A quote is comparable only when a single price covers each requested line."""
+    by_id = {x.name: x for x in items}
+    by_source = defaultdict(list)
+    for x in items:
+        if x.material_request_item:
+            by_source[x.material_request_item].append(x)
+    rates, duplicated = {}, set()
+    for x in offered:
+        target = by_id.get(x.request_for_quotation_item)
+        if not target and not x.request_for_quotation_item and len(by_source[x.material_request_item]) == 1:
+            target = by_source[x.material_request_item][0]
+        if not target or target.item_code != x.item_code or target.stock_uom != x.stock_uom:
+            continue
+        rate = purchasing.comparable_rate(x)
+        if rate is None or flt(rate) < 0 or flt(x.stock_qty) + EPS < flt(target.stock_qty) or flt(target.stock_qty) <= 0:
+            continue
+        if target.name in rates:
+            duplicated.add(target.name)
+        rates[target.name] = float(rate)
+    for key in duplicated:
+        rates.pop(key, None)
+    total = sum(rates[x.name] * flt(x.stock_qty) for x in items) if items and len(rates) == len(items) else None
+    return rates, total
+
+
+def market_history(doc):
+    end = getdate(doc.transaction_date)
+    start = getdate(add_months(end, -3))
+    codes = list({x.item_code for x in doc.items})
+    filters = [[PO, "company", "=", doc.company], [PO, "docstatus", "=", 1], [PO, "custom_meal_week", "is", "set"],
+               [PO, "transaction_date", "between", [start, end - timedelta(days=1)]], [PO+" Item","item_code","in",codes]]
+    parents = (frappe.get_list(PO, filters=filters, fields=["name","transaction_date"], distinct=True, limit_page_length=0)
+               if codes and frappe.has_permission(PO,"read") else [])
+    dates = {p.name: str(p.transaction_date)[:7] for p in parents if p.name != doc.custom_tjy_source_order}
+    sums = defaultdict(lambda: [0., 0.])
+    if dates:
+        for l in frappe.get_all(PO+" Item", filters={"parenttype":PO,"parent":["in",list(dates)],"item_code":["in",codes]},
+                                fields=["parent","item_code","stock_uom","stock_qty","conversion_factor","base_net_rate"]):
+            price = purchasing.comparable_rate(l)
+            if price is None or price < 0 or flt(l.stock_qty) <= 0:
+                continue
+            for bucket in (dates[l.parent], "mean"):
+                totals = sums[(l.item_code,l.stock_uom,bucket)]
+                totals[0] += float(price) * flt(l.stock_qty)
+                totals[1] += flt(l.stock_qty)
+    return {key: amount / qty for key, (amount, qty) in sums.items()}
+
+
+def offers(doc):
+    rows = (frappe.get_list(QUOTE, filters=[[QUOTE+" Item","request_for_quotation","=",doc.name],
+             [QUOTE,"company","=",doc.company],[QUOTE,"docstatus","<",2]], fields=["name","supplier","supplier_name",
+             "valid_till","docstatus","transaction_date","creation","status"], distinct=True, limit_page_length=0)
+             if frappe.has_permission(QUOTE,"read") else [])
+    invited = {s.supplier for s in doc.suppliers}
+    rows = [r for r in rows if r.supplier in invited]
+    grouped = defaultdict(list)
+    if rows:
+        for l in frappe.get_all(QUOTE+" Item", filters={"parenttype":QUOTE,"parent":["in",[r.name for r in rows]],
+                "request_for_quotation":doc.name}, fields=["name","parent","item_code","stock_uom","stock_qty","conversion_factor",
+                "base_net_rate","material_request_item","request_for_quotation_item"]):
+            grouped[l.parent].append(l)
+    return rows, grouped
+
+
+def project(doc, info, detailed=False):
+    quotes, grouped = offers(doc)
+    quote_items = {l.name for lines in grouped.values() for l in lines}
+    po_links = frappe.get_list(PO, filters=[[PO+" Item","supplier_quotation_item","in",sorted(quote_items)],
+                           [PO,"company","=",doc.company],[PO,"docstatus","<",2]], fields=["name","docstatus","transaction_date"], distinct=True, limit_page_length=0) if quote_items and frappe.has_permission(PO,"read") else []
+    today = getdate()
+    pricing_day = min((getdate(p.transaction_date) for p in po_links), default=today)
+    selected = []
+    submitted_rates = defaultdict(list)
+    for q in quotes:
+        rates, total = basket(doc.items, grouped[q.name])
+        q.amount, q.covered = total, len(rates)
+        q.approved = q.docstatus == 1
+        q.current = bool(q.valid_till and getdate(q.valid_till) >= today and getdate(q.transaction_date) <= today
+                         and q.status not in ("Expired", "Stopped"))
+        comparable = q.approved and (q.current or (bool(po_links) and q.valid_till and
+                     getdate(q.transaction_date) <= pricing_day <= getdate(q.valid_till)) or q.name == doc.get(AWARD))
+        if comparable:
+            for key, price in rates.items():
+                submitted_rates[key].append(price)
+        if comparable and total is not None:
+            selected.append(q)
+        q.reviewable = bool(detailed and not doc.get(CLOSED) and not q.docstatus and frappe.has_permission(QUOTE,"submit",doc=q.name))
+    selected.sort(key=lambda q:(q.amount,q.name))
+    low, high = (selected[0].amount, selected[-1].amount) if selected else (None, None)
+    rule = doc.get(RULE) or RULES[0]
+    if rule == RULES[1]:
+        selected.sort(key=lambda q: -getdate(q.valid_till).toordinal())
+    for q in quotes:
+        q.score = round(100*low/q.amount,1) if q in selected and q.amount else (100 if q in selected else None)
+    hist = market_history(doc)
+    materials, reference, full = {}, 0., bool(doc.items)
+    for l in doc.items:
+        key = (l.item_code,l.stock_uom)
+        avg = hist.get((*key,"mean"))
+        full = full and avg is not None
+        reference += (avg or 0) * flt(l.stock_qty)
+        if key not in materials:
+            materials[key] = frappe._dict(code=l.item_code,title=l.item_name or l.item_code,unit=l.stock_uom,
+                mean=avg, months=sorted([[m,v] for (code,u,m),v in hist.items() if (code,u)==key and m!="mean"]), low=None)
+        rates = submitted_rates[l.name]
+        if rates:
+            prev = materials[key].low
+            materials[key].low = min(rates) if prev is None else min(prev,min(rates))
+    delta = reference-low if full and low is not None else None
+    count = len({s.supplier for s in doc.suppliers if s.supplier})
+    received = len({q.supplier for q in quotes})
+    closed = doc.docstatus==2 or bool(doc.get(CLOSED))
+    stage = ("已关闭" if closed else "已转采购订单" if po_links else "草稿" if not doc.docstatus else
+             "已完成" if doc.get(AWARD) else "待评审" if quotes and (received==count or not accepting(doc)) else
+             "已截止" if not accepting(doc) else "进行中")
+    r = frappe._dict(name=doc.name,title=doc.subject or doc.title or "食材询价",company=doc.company,source=info.source,
+        site=info.site,canteen=info.canteen,date=doc.transaction_date,need=min((x.schedule_date for x in doc.items if x.schedule_date),default=doc.schedule_date),
+        deadline=doc.get(CUTOFF), overdue=not accepting(doc),stage=stage,docstatus=doc.docstatus,
+        currency=frappe.get_cached_value("Company",doc.company,"default_currency"),count=count,received=received,total=len(doc.items),
+        low=low,high=high,reference=reference if full else None,saving=delta,pct=100*delta/reference if delta is not None and reference else None,
+        materials=list(materials.values()),suppliers=[s.supplier_name or s.supplier for s in doc.suppliers],rule=rule)
+    if detailed:
+        recommended = selected[0].name if selected else None
+        for q in quotes:
+            q.recommended = q.name == recommended
+        r.update(dict(quotes=sorted(quotes,key=lambda q:(not q.recommended,q.amount is None,q.amount or 0,q.name)),
+            lines=[dict(code=l.item_code,title=l.item_name or l.item_code,qty=l.qty,unit=l.uom,date=l.schedule_date) for l in doc.items],
+            orders=[p.name for p in po_links], requests=info.requests, source_order=doc.custom_tjy_source_order,
+            invited=[dict(name=s.supplier,title=s.supplier_name or s.supplier,emailed=bool(s.email_sent),
+                          mail_enabled=bool(s.email_id and s.send_email)) for s in doc.suppliers],closed=bool(doc.get(CLOSED)), award=next((q.name for q in quotes if q.name==doc.get(AWARD)),None),
+            writable=doc.has_permission("write"), manage=doc.has_permission("write") and meal_purchasing._can_review(doc.company),
+            can_submit=doc.docstatus==0 and doc.has_permission("submit"),can_order=frappe.has_permission(PO,"create"),
+            phase=4 if po_links or stage=="已完成" else 3 if quotes and any(q.approved for q in quotes) else 2 if doc.docstatus==1 else 0))
+        r.history=[dict(label="创建询价",at=doc.creation,ref=doc.name)]
+        r.history.extend(dict(label="收到供应商报价",at=q.creation,ref=q.name) for q in quotes)
+        r.history.extend(dict(label="采购订单创建",at=frappe.get_cached_value(PO,p.name,"creation"),ref=p.name) for p in po_links)
+        for c in frappe.get_all("Comment",filters={"reference_doctype":RFQ,"reference_name":doc.name,"comment_type":"Workflow"},
+                                fields=["content","creation"]):
+            r.history.append(dict(label=frappe.utils.strip_html(c.content),at=c.creation,ref=doc.name))
+        r.history.sort(key=lambda h:str(h["at"]),reverse=True)
+    return r
+
+@frappe.whitelist()
+def board(filters=None, search="", canteen=None, source=None, start=None, end=None,
+          due_start=None, due_end=None, stage=None, rising=0, offset=0, limit=20):
+    filters = frappe.parse_json(filters) if filters else []
+    allowed = set(get_permitted_fields(RFQ)) | {"name","owner","creation","modified","docstatus"}
+    require(isinstance(filters,list) and all(isinstance(f,list) and len(f)==4 and f[0]==RFQ and f[1] in allowed
+                                            for f in filters), "请使用询价单的筛选字段。")
+    scope = list(filters)
+    for field, a, b in [("transaction_date",start,end),(CUTOFF,due_start,due_end)]:
+        require(not a or not b or getdate(a)<=getdate(b), "结束日期不能早于开始日期。")
+        if a:
+            scope.append([RFQ,field,">=",getdate(a)])
+        if b:
+            scope.append([RFQ,field,"<",getdate(b)+timedelta(days=1)])
+    search = str(search or "").strip().casefold()
+    offset, limit = max(0,cint(offset)), cint(limit) if cint(limit) in (10,20,50,100) else 20
+    rows, sites, counts, trends, alerts = [], {}, Counter(), {}, {}
+    total = cursor = 0
+    while True:
+        page = frappe.get_list(RFQ, filters=scope, fields=["name"], order_by="transaction_date desc, creation desc, name desc",
+                               limit_start=cursor, limit_page_length=80)
+        for entry in page:
+            doc = frappe.get_doc(RFQ,entry.name)
+            info = source_info(doc)
+            if not info:
+                continue
+            site = info.canteen or doc.company
+            sites[site] = info.site
+            if canteen and site!=canteen or source and source!=info.source:
+                continue
+            if search and not any(search in str(value or "").casefold() for value in (
+                    doc.name, doc.title, doc.subject, *(x.item_name for x in doc.items), *(x.item_code for x in doc.items),
+                    *(x.supplier for x in doc.suppliers), *(x.supplier_name for x in doc.suppliers))):
+                continue
+            r = project(doc,info)
+            up = False
+            for item in r.pop("materials"):
+                key = (doc.company,item.code,item.unit)
+                if item.low is None:
+                    continue
+                if item.mean and item.low>item.mean+EPS:
+                    up = True
+                    alerts.setdefault(key,dict(name=r.name,title=item.title,pct=(item.low/item.mean-1)*100))
+                if key not in trends:
+                    trends[key]=dict(item,company=doc.company,currency=r.currency)
+            if cint(rising) and not up:
+                continue
+            counts.update(["全部",r.stage])
+            if stage and stage not in ("全部",r.stage):
+                continue
+            if offset<=total<offset+limit:
+                rows.append(r)
+            total+=1
+        if len(page)<80:
+            break
+        cursor+=len(page)
+    trend = max(trends.values(),key=lambda x:len(x["months"]),default=None)
+    return dict(rows=rows,total=total,counts=dict(counts),sites=sites,trend=trend,
+                alerts=sorted(alerts.values(),key=lambda x:-x["pct"]),create=frappe.has_permission(RFQ,"create"),
+                export=frappe.has_permission(RFQ,"export"))
+
+
+@frappe.whitelist()
+def detail(name):
+    return project(*inquiry(name), detailed=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def decide(name, action, quotation=None, rule=None):
+    doc, info = inquiry(name,write=True,lock=True)
+    require(doc.docstatus==1,"请先提交询价。")
+    meal_purchasing._manager(doc.company)
+    d = project(doc,info,detailed=True)
+    require(not d.orders,"已有采购订单的询价不能再变更评审结果。")
+    if action=="reopen":
+        require(d.closed,"当前询价未关闭。")
+        doc.db_set(CLOSED,0)
+        note = "重新开启询价"
+    else:
+        require(not d.closed,"询价已关闭。")
+        if action=="close":
+            doc.db_set(CLOSED,1)
+            note = "关闭询价"
+        elif action=="rule":
+            require(rule in RULES and not doc.get(AWARD),"请在定标前选择有效比价规则。")
+            if d.rule==rule:
+                return doc.name
+            doc.db_set(RULE,rule)
+            note = "调整比价规则 · "+rule
+        elif action=="award":
+            q = next((q for q in d.quotes if q.name==quotation),None)
+            require(q and q.approved and q.current and q.amount is not None,"请选择已审核、有效且覆盖全部需求的报价。")
+            if doc.get(AWARD)==q.name:
+                return doc.name
+            doc.db_set(AWARD,q.name)
+            note = "确定评审结果 · "+q.name
+        else:
+            frappe.throw("请选择有效的评审动作。")
+    doc.add_comment("Workflow",frappe.utils.escape_html(note))
+    return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def review_quote(name, quotation):
+    rfq, _ = inquiry(name, lock=True)
+    require(rfq.docstatus==1 and not rfq.get(CLOSED) and not rfq.get(AWARD),"仅可评审尚未结束的询价。")
+    q = linked(QUOTE,quotation,"submit",lock=True)
+    require(q.company==rfq.company and q.supplier in {x.supplier for x in rfq.suppliers}
+            and {x.request_for_quotation for x in q.items}=={rfq.name},"报价与当前询价不一致。")
+    if not q.docstatus:
+        q.submit()
+        rfq.add_comment("Workflow","审核供应商报价 · "+frappe.utils.escape_html(q.name))
+    require(q.docstatus==1,"这份报价已撤销。")
+    return q.name
+
+
+@frappe.whitelist(methods=["POST"])
+def invite(name):
+    doc, info = inquiry(name,write=True,lock=True)
+    require(doc.docstatus==1 and accepting(doc) and not doc.get(AWARD),"请在报价期内办理邀请。")
+    quotes, _ = offers(doc)
+    answered = {q.supplier for q in quotes}
+    # Native sending also creates the supplier's portal contact. Only include unsent, configured recipients.
+    pending = [s for s in doc.suppliers if s.send_email and s.email_id and not s.email_sent and s.supplier not in answered]
+    require(pending,"没有待发送的邮件邀请。已提交的询价可由受邀供应商在门户查看。")
+    pending_names = {row.name for row in pending}
+    for row in doc.suppliers:
+        if row.name not in pending_names:
+            row.send_email = 0
+    doc.send_to_supplier()
+    doc.add_comment("Workflow",f"发送报价邀请 · {len(pending)} 家")
+    return len(pending)
+
+
+@frappe.whitelist(methods=["POST"])
+def convert(name, arrival_date=None):
+    doc, info = inquiry(name,lock=True)
+    require(doc.docstatus==1 and not doc.get(CLOSED),"请选择已提交且开放的询价。")
+    d = project(doc,info,detailed=True)
+    if d.orders:
+        return d.orders
+    winner = next((q for q in d.quotes if q.name==doc.get(AWARD)), None)
+    require(winner and winner.approved and winner.current and winner.amount is not None,"请先确定仍有效的评审结果。")
+    if doc.custom_tjy_source_order:
+        meal_purchasing.apply_supplier_quotation(doc.custom_tjy_source_order,winner.name)
+        return [doc.custom_tjy_source_order]
+    result = []
+    for req in info.requests:
+        state = request_progress.detail(req)
+        if state and any(q["name"]==winner.name for q in state["quotes"]):
+            result.append(request_progress.make_order(req,winner.name,arrival_date)["purchase_order"])
+    require(result,"此报价没有可转单的剩余申请明细，请核对采购申请和已生成的订单。")
+    return result
+
+@frappe.whitelist(methods=["POST"])
+def set_deadline(name, deadline):
+    doc, info = inquiry(name,write=True,lock=True)
+    meal_purchasing._manager(doc.company)
+    require(doc.docstatus==1 and not doc.get(CLOSED) and not doc.get(AWARD),"请选择尚未结束的询价。")
+    d = project(doc,info,detailed=True)
+    require(not d.orders,"已关联采购订单的询价不能调整报价截止时间。")
+    require(deadline and get_datetime(deadline)>now_datetime() and getdate(deadline)>=getdate(doc.transaction_date),
+            "请选择询价日期之后的未来截止时间。")
+    doc.db_set(CUTOFF,get_datetime(deadline))
+    doc.add_comment("Workflow","设置报价截止 · "+str(get_datetime(deadline)))
+    return doc.name

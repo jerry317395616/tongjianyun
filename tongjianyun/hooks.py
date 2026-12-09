@@ -35,6 +35,7 @@ after_migrate = [
     "tongjianyun.canteen_ops.setup.install_public_notice_field",
     "tongjianyun.meal_order_quotation.install",
     "tongjianyun.meal_inquiry_layout.install",
+    "tongjianyun.canteen_ops.inquiry_board.install",
     _weekly_workflow_seed,
     "tongjianyun.business_admin.install",
     "tongjianyun.canteen_ops.credential_opening.record_all_openings",
@@ -84,6 +85,7 @@ doctype_js = {
 }
 doctype_list_js = {"Tongjianyun Canteen Delivery": "public/js/delivery_board.js",
                    "Purchase Order": "public/js/meal_purchase_order_list.js",
+                   "Request for Quotation": "public/js/meal_inquiry_board.js",
                     "BOM": "public/js/standard_recipe_list.js",
                     "Item": ["public/js/standard_dish_list.js", "public/js/standard_ingredient_list.js"],
                    "Tongjianyun Canteen Receiving": "public/js/canteen_receiving_list.js",
@@ -115,7 +117,8 @@ doc_events = {
             "tongjianyun.education_course_billing.validate_exempt_fee_term",
         ],
     },
-    "Supplier Quotation": {"before_submit": "tongjianyun.canteen_ops.purchasing.validate_meal_quote_submission"},
+    "Request for Quotation": {"validate": "tongjianyun.canteen_ops.inquiry_board.validate_rfq"},
+    "Supplier Quotation": {"before_insert": "tongjianyun.canteen_ops.inquiry_board.guard_new_quote", "before_submit": "tongjianyun.canteen_ops.purchasing.validate_meal_quote_submission"},
     "Company": {"on_update": [
         "tongjianyun.dish_guide_catalog.on_company_created",
         "tongjianyun.canteen_ops.warehouse_setup.on_company_created",

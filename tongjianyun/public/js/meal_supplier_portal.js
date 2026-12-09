@@ -145,7 +145,7 @@ function boardView() {
 }
 
 function validityView() {
-  const editable = !quote.quote || quote.can_supply_validity;
+  const editable = (!quote.quote && !quote.ended) || quote.can_supply_validity;
   const hint = quote.can_supply_validity
     ? "补填有效期后，园方可继续核对这份已报送报价。"
     : "价格有效至所选日期（含当日），提交报价时必填。";
@@ -166,7 +166,7 @@ function validityView() {
 
 function quoteView() {
   const dates = [...new Set(quote.rows.map(row => row.schedule).filter(Boolean))].sort();
-  const sent = Boolean(quote.quote);
+  const sent = Boolean(quote.quote || quote.ended);
   return `<div class="content quote-content">
     <div class="quote-title"><h1>${sent ? "食材报价" : "填写食材报价"}</h1><span class="badge draft" id="quote-state">${safe(quote.state)}</span></div>
     <div class="quote-meta">
@@ -174,8 +174,9 @@ function quoteView() {
       <span>${icon("calendar")} 询价日期 <strong>${safe(quote.date)}</strong></span>
       <span>${icon("list")} 食材明细 <strong>${quote.rows.length} 行</strong></span>
     </div>
-    ${sent ? `<p class="quote-receipt"><strong>${quote.quote.docstatus ? "园方已确认报价" : "报价已报送，等待园方确认"}</strong>
+    ${quote.quote ? `<p class="quote-receipt"><strong>${quote.quote.docstatus ? "园方已确认报价" : "报价已报送，等待园方确认"}</strong>
       <a class="quiet" href="/supplier-quotations/${encodeURIComponent(quote.quote.name)}">${safe(quote.quote.name)} ${icon("arrow")}</a></p>` : ""}
+    ${quote.deadline ? `<p class="subtle">报价截止时间 ${safe(String(quote.deadline).slice(0,16))}</p>` : ""}
     ${validityView()}
     <div class="quote-grid">
       <section class="panel table-card">
@@ -241,7 +242,7 @@ function runQuote() {
   const prices = new Map(quote.rows.map(row => [row.id, String(row.rate ?? "")]));
   const entriesByNumber = new Map(quote.rows.map(row => [row.number, row]));
   const limit = 15;
-  const readonly = Boolean(quote.quote);
+  const readonly = Boolean(quote.quote || quote.ended);
   const amountFormatter = new Intl.NumberFormat("zh-CN", {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const quantityFormatter = new Intl.NumberFormat("zh-CN", {maximumFractionDigits: 6});
   const search = $field("search-items");
