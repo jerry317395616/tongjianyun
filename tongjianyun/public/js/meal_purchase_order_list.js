@@ -38,6 +38,13 @@
 		<label><input name="issues_only" type="checkbox" value="1"> 仅显示异常</label>${button("clear","重置筛选","db-link")}</div></form><div class="db-tabs"></div></div>
 		<div class="db-list"><div class="db-tools po-bulk"></div><div class="db-table-wrap" aria-live="polite"></div><footer class="db-pager"></footer></div>
 		<aside class="db-drawer po-drawer" aria-label="采购订单详情" tabindex="-1" hidden></aside>`;
+		v.tools=v.$.find("[data-tools]");
+		const header=list.page.wrapper?.find(".page-head"), actions=header?.find(".page-actions").first(), title=header?.find(".page-title").first();
+		if(actions?.length && title?.length){
+			v.tools.addClass("po-head-tools").prependTo(actions).on("click","[data-cmd]",e=>{e.preventDefault();act(v,e.currentTarget).catch(console.error);});
+			v.$.find(".po-path").addClass("po-head-path").appendTo(title);
+			v.$.find(".po-top").remove();
+		}
 		const form=root.querySelector("form");
 		form.addEventListener("submit",e=>{e.preventDefault();apply(v);});
 		v.$.on("input","[name=search]",()=>{clearTimeout(v.timer);v.timer=setTimeout(()=>apply(v),260);})
@@ -85,7 +92,7 @@
 
 	function render(v) {
 		const {rows,total,counts}=v.data, n=v.selected.size, size=v.query.limit, page=Math.floor(v.query.offset/size)+1;
-		v.$.find("[data-tools]").html((v.data.export?button("export",icon("download")+" 导出"):"")+(v.data.create&&writable()?button("new","＋ 添加膳食采购订单","primary"):""));
+		v.tools.html((v.data.export?button("export",icon("download")+" 导出"):"")+(v.data.create&&writable()?button("new","＋ 添加膳食采购订单","primary"):""));
 		v.$.find(".po-cards").html(cards.map(([s,i,sub])=>button("stage",`<i>${icon(i)}</i><span>${s}<strong>${counts[s]||0}<small> 笔</small></strong><em>${sub}</em></span><b>›</b>`,"db-card",`data-stage="${s}" aria-pressed="${v.query.stage===s}"`)).join(""));
 		const tabs=[...stages,...["已暂停","已关闭","已取消"].filter(s=>counts[s]||v.query.stage===s)];
 		v.$.find(".db-tabs").html(tabs.map(s=>button("stage",`${s} <b>${counts[s]||0}</b>`,v.query.stage===s?"po-active":"",`data-stage="${s}" aria-pressed="${v.query.stage===s}"`)).join(""));
@@ -110,9 +117,9 @@
 	function dirty(v){try{return !!v.root.querySelector("iframe")?.contentWindow?.cur_frm?.is_dirty?.();}catch{return false;}}
 	function close(v,force=false) {
 		if(!force&&dirty(v))return frappe.confirm("退出会放弃单据中尚未保存的修改，继续退出？",()=>close(v,true));
-		v.auto=false;v.detailSeq++;const id=v.id;v.id=null;v.detail=null;v.queue=[];
+		const edited=!!v.root.querySelector("iframe");v.auto=false;v.detailSeq++;const id=v.id;v.id=null;v.detail=null;v.queue=[];
 		v.$.removeClass("db-open").find(".po-drawer").prop("hidden",true).empty();
-		if(v.data)render(v);
+		if(v.data)render(v);if(edited)load(v);
 		v.$.find("[data-cmd=open]").filter((_,b)=>b.dataset.id===id).first()[0]?.focus({preventScroll:true});
 	}
 	async function open(v,id,focus=true,force=false) {
@@ -267,7 +274,7 @@
 	async function refresh(list){
 		if(!active()){detach();return;}
 		await Promise.all(["delivery_board","meal_purchase_order_list"].map(name=>{
-			const path="/assets/tongjianyun/css/"+name+".css";return frappe.assets.load_asset(path,path+"?v=20261209.po1");
+			const path="/assets/tongjianyun/css/"+name+".css";return frappe.assets.load_asset(path,path+"?v=20261209.po2");
 		}));
 		if(!active())return;
 		const v=views.get(list)||setup(list);

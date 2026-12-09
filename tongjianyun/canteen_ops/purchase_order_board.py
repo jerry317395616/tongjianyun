@@ -221,16 +221,27 @@ def remind(name):
             "订单状态已更新，请刷新后重试。")
     requests = list({i.material_request for i in doc.items if i.material_request})
     dispatches = visible(DISPATCH, {"company": doc.company, "material_request": ["in", requests], "docstatus": 1},
-                         ["assigned_to"]) if requests else []
-    buyers = {d.assigned_to for d in dispatches if d.assigned_to}
-    require(buyers, "请先在采购下发记录中确定受理人。")
-    for buyer in sorted(buyers):
-        permission(frappe.db.get_value("User", buyer, "enabled") and doc.has_permission("read", user=buyer),
-                   "采购受理人须可读取该订单。")
-        values = dict(reference_type=ORDER, reference_name=name, allocated_to=buyer, status="Open",
-                      description=f"采购催办：请核对订单 {name} 的预计到货时间并跟进配送。")
+                         ["name", "assigned_to"]) if requests else []
+    buyers = set()
+    for dispatch in dispatches:
+        buyer = dispatch.assigned_to
+        if not buyer:
+            continue
+        permission(frappe.db.get_value("User", buyer, "enabled"), "采购受理人已停用。")
+        if doc.has_permission("read", user=buyer):
+            ref_type, ref_name = ORDER, name
+            message = f"采购催办：请核对订单 {name} 的预计到货时间并跟进配送。"
+        else:
+            permission(frappe.has_permission(DISPATCH, "read", doc=dispatch.name, user=buyer),
+                       "采购受理人须能读取本次采购下发记录。")
+            ref_type, ref_name = DISPATCH, dispatch.name
+            message = f"到货催办：请通过下发记录 {ref_name} 核对采购进度，并跟进尚未到货的食材。"
+        values = dict(reference_type=ref_type, reference_name=ref_name, allocated_to=buyer,
+                      status="Open", description=message)
         if not frappe.db.exists("ToDo", values):
             frappe.get_doc(dict(doctype="ToDo", **values)).insert()
+        buyers.add(buyer)
+    require(buyers, "请先在采购下发记录中确定受理人。")
     return len(buyers)
 
 
