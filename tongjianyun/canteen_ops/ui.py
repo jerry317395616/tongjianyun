@@ -44,6 +44,7 @@ def get_labels(doctype, names, food_lots=0):
             info = [site.canteen_name, doc.package_reference, str(doc.expected_on), doc.purchase_order]
             title = "随货标签"
         else:
+            doc.check_permission("print")
             value = get_url_to_form(SAMPLE, doc.name)
             dish = linked("BOM", doc.dish) if doc.dish else None
             title = (dish.get("item_name") or dish.item) if dish else doc.external_dish

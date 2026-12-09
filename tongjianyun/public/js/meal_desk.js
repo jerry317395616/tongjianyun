@@ -128,6 +128,7 @@
 		if (list.doctype === "Tongjianyun Canteen Delivery" && frappe.tjyDeliveryBoard) {
 			return frappe.tjyDeliveryBoard.refresh(list);
 		}
+		if (list.doctype === "Tongjianyun Food Sample" && frappe.tjySampleBoard) return frappe.tjySampleBoard.refresh(list);
 		if (list.doctype === "Meal Kitchen Day" && frappe.tjyKitchenBoard) return frappe.tjyKitchenBoard.refresh(list);
 		if (list.doctype === "Tongjianyun Meal Weekly Task" && frappe.tjyWeeklyTaskBoard) {
 			return frappe.tjyWeeklyTaskBoard.refresh(list);
