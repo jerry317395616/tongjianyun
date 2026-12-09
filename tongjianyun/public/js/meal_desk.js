@@ -116,7 +116,7 @@
 
 	const requestProgress = async () => {
 		const path = "/assets/tongjianyun/js/meal_request_progress.js";
-		await frappe.assets.load_asset(path, path + "?v=20261202.native1");
+		await frappe.assets.load_asset(path, path + "?v=20261209.request");
 		return frappe.tjyRequestProgress;
 	};
 
@@ -127,6 +127,11 @@
 		list.page.set_title(label);
 		if (list.doctype === "Tongjianyun Canteen Delivery" && frappe.tjyDeliveryBoard) {
 			return frappe.tjyDeliveryBoard.refresh(list);
+		}
+		if (list.doctype === "Material Request") {
+			const path = "/assets/tongjianyun/js/meal_request_board.js";
+			await frappe.assets.load_asset(path, path + "?v=20261209.request");
+			return frappe.tjyRequestBoard.refresh(list);
 		}
 		frappe.tjyMealOverview.list(list,label);
 		frappe.tjyMealFilters.render(list,label);
@@ -166,7 +171,6 @@
 				if (target && raw) cells.push({node, target, raw, doc, primary});
 			}
 		}
-		if (list.doctype === "Material Request") void requestProgress().then(progress => progress.list(list));
 		const labels = await namesFor(cells.map(c => [c.target,c.raw]));
 		for (const {node,target,raw,doc,primary} of cells) {
 			const value = labels[target]?.[raw];

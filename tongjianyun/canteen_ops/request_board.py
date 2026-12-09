@@ -1,0 +1,264 @@
+"""Meal purchase requests, with fulfilment traced to individual request lines."""
+from collections import Counter, defaultdict
+
+import frappe
+from frappe.model import get_permitted_fields
+from frappe.utils import cint, escape_html, flt, getdate, strip_html
+
+from tongjianyun import meal_purchasing
+from tongjianyun.canteen_ops import request_progress
+from tongjianyun.canteen_ops.common import CANTEEN, DELIVERY, RECEIVING, WEEK, linked, permission, require
+from tongjianyun.canteen_ops.delivery_board import _children
+from tongjianyun.canteen_ops.purchase_order_board import visible
+
+MR = "Material Request"
+PO = "Purchase Order"
+REVIEW = "custom_tjy_request_review"
+FIELDS = [*request_progress.REQUEST_FIELDS, "creation", "custom_meal_adjustment"]
+EPS = 1e-8
+
+
+def install():
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+    if not frappe.get_meta(MR).has_field(REVIEW):
+        create_custom_fields({MR: [dict(fieldname=REVIEW, label="膳食申请审核状态", fieldtype="Data",
+                                        read_only=1, hidden=1, no_copy=1, module="Tongjianyun",
+                                        insert_after="custom_meal_adjustment")]}, update=False)
+
+
+def by_name(dt, names, fields):
+    return {r.name: r for r in visible(dt, {"name": ["in", list(names)]}, fields)} if names else {}
+
+
+def stage(row, ordered, touched, done, count):
+    if row.docstatus == 2:
+        return "已取消"
+    if row.custom_meal_superseded_by:
+        return "已替代"
+    if row.status == "Stopped":
+        return "已停止"
+    if row.docstatus == 0:
+        return row.get(REVIEW) or "待审核"
+    if count and done == count:
+        return "已完成"
+    if touched:
+        return "部分到货"
+    return "已下单" if ordered else "已通过"
+
+
+def fulfilment(names):
+    order_lines = request_progress._children("Purchase Order Item", "material_request", names,
+        ["name", "parent", "material_request", "material_request_item", "received_qty", "conversion_factor"],
+        parenttype=PO, docstatus=1)
+    orders = by_name(PO, {x.parent for x in order_lines}, ["name", "company", "docstatus"])
+    order_lines = [x for x in order_lines if x.parent in orders and orders[x.parent].docstatus == 1]
+    batches = visible(DELIVERY, {"purchase_order": ["in", list(orders)], "docstatus": ["<", 2]},
+                      ["name", "purchase_order", "progress", "resolved_issue_key"]) if orders else []
+    batches = {b.name: b for b in batches}
+    manifests = _children(DELIVERY, batches, ["name", "order_item", "quantity"])
+    receipts = visible(RECEIVING, {"delivery": ["in", list(batches)], "docstatus": 1},
+                       ["name", "delivery", "purchase_receipt"]) if batches else []
+    checks = _children(RECEIVING, [r.name for r in receipts], ["delivery_item", "accepted_qty", "rejected_qty"])
+    checked = {c.delivery_item: c for group in checks.values() for c in group}
+    receipt_by_batch = {r.delivery: r for r in receipts}
+    stock_docs = by_name("Purchase Receipt", {r.purchase_receipt for r in receipts if r.purchase_receipt},
+                         ["name", "docstatus"])
+    shipped = defaultdict(list)
+    for batch, rows in manifests.items():
+        for line in rows:
+            shipped[line.order_item].append((batches[batch], line))
+    received, arrived = Counter(), Counter()
+    issues, docs = defaultdict(set), defaultdict(lambda: defaultdict(set))
+    for item in order_lines:
+        key, req = item.material_request_item, item.material_request
+        factor = flt(item.conversion_factor) or 1
+        docs[req][PO].add(item.parent)
+        onsite = 0
+        for batch, line in shipped[item.name]:
+            if batch.purchase_order != item.parent:
+                continue
+            docs[req][DELIVERY].add(batch.name)
+            if batch.progress == "拒接" and not batch.resolved_issue_key:
+                issues[req].add("供应商拒接")
+            receipt = receipt_by_batch.get(batch.name)
+            if receipt:
+                docs[req][RECEIVING].add(receipt.name)
+                stock = stock_docs.get(receipt.purchase_receipt)
+                if stock and stock.docstatus == 1:
+                    docs[req]["Purchase Receipt"].add(stock.name)
+            if receipt and line.name in checked:
+                check = checked[line.name]
+                actual = flt(check.accepted_qty) + flt(check.rejected_qty)
+                if actual + EPS < flt(line.quantity) or flt(check.rejected_qty):
+                    issues[req].add("验收异常")
+                onsite += actual
+            elif batch.progress == "到货":
+                onsite += flt(line.quantity)
+        received[key] += flt(item.received_qty) * factor
+        arrived[key] += max(onsite, flt(item.received_qty)) * factor
+    return received, arrived, issues, docs
+
+
+def project(rows, detailed=False):
+    names = [r.name for r in rows]
+    lines = _children(MR, names, ["name", "production_plan", "item_code", "item_name", "qty", "uom",
+                                  "rate", "amount", "stock_qty", "ordered_qty", "received_qty", "schedule_date"])
+    plans = request_progress._parents("Production Plan", {l.production_plan for group in lines.values()
+                                      for l in group if l.production_plan}, ["name", "custom_meal_week", "company"])
+    weeks = by_name(WEEK, {p.custom_meal_week for p in plans.values() if p.custom_meal_week},
+                    ["name", "custom_tjy_canteen", "company", "title", "notes"])
+    canteens = by_name(CANTEEN, {w.custom_tjy_canteen for w in weeks.values() if w.custom_tjy_canteen},
+                       ["name", "canteen_name", "company"])
+    received, arrived, exceptions, docs = fulfilment(names)
+    today = getdate()
+    for r in rows:
+        items = lines[r.name]
+        sources = {plans[l.production_plan].custom_meal_week for l in items if l.production_plan in plans
+                   and plans[l.production_plan].company == r.company and plans[l.production_plan].custom_meal_week}
+        if len(sources) != 1:
+            continue
+        week = weeks.get(next(iter(sources)))
+        site = canteens.get(week.custom_tjy_canteen) if week and week.company == r.company else None
+        r.canteen = site.name if site and site.company == r.company else None
+        r.canteen_title = site.canteen_name if r.canteen else None
+        r.source = "单餐变更" if r.custom_meal_adjustment else "食谱计划"
+        r.applicant = frappe.utils.get_fullname(r.owner)
+        r.currency = frappe.get_cached_value("Company", r.company, "default_currency")
+        r.total = len(items)
+        r.estimate = sum(flt(l.amount) or flt(l.rate) * flt(l.qty) for l in items) if items and all(
+            flt(l.rate) > 0 for l in items) else None
+        qty_received = {l.name: max(received[l.name], flt(l.received_qty)) for l in items}
+        qty_arrived = {l.name: max(arrived[l.name], qty_received[l.name]) for l in items}
+        r.done = sum(flt(l.stock_qty) > 0 and qty_arrived[l.name] + EPS >= flt(l.stock_qty) for l in items)
+        stocked = sum(flt(l.stock_qty) > 0 and qty_received[l.name] + EPS >= flt(l.stock_qty) for l in items)
+        ordered = any(flt(l.ordered_qty) > 0 for l in items) or bool(docs[r.name][PO])
+        r.stage = stage(r, ordered, any(x > 0 for x in qty_arrived.values()), stocked, r.total)
+        issues = exceptions[r.name]
+        if r.stage in {"待审核", "已通过", "已下单", "部分到货"} and any(
+                l.schedule_date and getdate(l.schedule_date) < today and qty_arrived[l.name] + EPS < flt(l.stock_qty)
+                for l in items):
+            issues.add("需求逾期" if not ordered else "到货逾期")
+        r.issues = sorted(issues)
+        r.ingredients = [l.item_name or l.item_code for l in items]
+        r.reviewable = bool(r.stage == "待审核" and r.owner != frappe.session.user and
+                            meal_purchasing._can_review(r.company) and frappe.has_permission(MR, "submit", doc=r.name))
+        if detailed:
+            if r.custom_meal_adjustment:
+                source = by_name("Meal Plan Adjustment", {r.custom_meal_adjustment}, ["name", "reason"]).get(r.custom_meal_adjustment)
+                r.source_note = source.reason if source else None
+            elif week:
+                r.source_note = week.notes
+            r.lines = [dict(title=l.item_name or l.item_code, unit=l.uom, qty=l.qty, rate=l.rate,
+                            amount=flt(l.amount) or flt(l.rate) * flt(l.qty)) for l in items]
+            r.documents = {dt: sorted(ids) for dt, ids in docs[r.name].items() if ids}
+            r.phase = 4 if r.stage == "已完成" else 3 if r.documents.get(DELIVERY) or r.done else (
+                2 if ordered else 1 if r.docstatus == 1 else 0)
+        yield r
+
+
+@frappe.whitelist()
+def board(filters=None, search="", canteen=None, applicant=None, source=None, start=None, end=None,
+          stage=None, issues_only=0, offset=0, limit=20):
+    filters = frappe.parse_json(filters) if filters else []
+    allowed = set(get_permitted_fields(MR)) | {"name", "creation", "modified", "owner", "docstatus"}
+    require(isinstance(filters, list) and all(isinstance(f, list) and len(f) == 4 and f[0] == MR
+            and f[1] in allowed for f in filters), "请使用采购申请筛选条件。")
+    scope = [*filters, [MR, "material_request_type", "=", "Purchase"]]
+    require(not (start and end) or getdate(start) <= getdate(end), "结束日期不能早于开始日期。")
+    for op, value in [(">=", start), ("<=", end)]:
+        if value:
+            scope.append([MR, "schedule_date", op, getdate(value)])
+    offset, limit = max(0, cint(offset)), cint(limit) if cint(limit) in (10, 20, 50, 100) else 20
+    search = (search or "").strip().casefold()
+    rows, counts, sites, people = [], Counter(), {}, {}
+    total = cursor = 0
+    while True:
+        page = frappe.get_list(MR, filters=scope, fields=FIELDS, order_by="creation desc, name desc",
+                               limit_start=cursor, limit_page_length=100)
+        if not page:
+            break
+        for r in project(page):
+            ingredients = r.pop("ingredients")
+            site = r.canteen or r.company
+            sites[site] = r.company + (" / " + r.canteen_title if r.canteen_title else "")
+            people[r.owner] = r.applicant
+            if canteen and site != canteen or applicant and r.owner != applicant or source and source != r.source:
+                continue
+            if search and not any(search in str(x or "").casefold() for x in [r.name, r.title, *ingredients]):
+                continue
+            if cint(issues_only) and not r.issues:
+                continue
+            tags = {"全部", r.stage}
+            if r.stage == "已通过":
+                tags.add("待转采购订单")
+            if r.stage in {"已下单", "部分到货"}:
+                tags.add("采购执行中")
+            if r.issues:
+                tags.add("异常待处理")
+            counts.update(tags)
+            if stage and stage not in tags:
+                continue
+            if offset <= total < offset + limit:
+                rows.append(r)
+            total += 1
+        if len(page) < 100:
+            break
+        cursor += len(page)
+    return dict(rows=rows, total=total, counts=counts, canteens=sites, applicants=people,
+                export=frappe.has_permission(MR, "export"), create=frappe.has_permission(MR, "create"))
+
+
+@frappe.whitelist()
+def detail(name):
+    doc = linked(MR, name)
+    r = next(project([frappe._dict({k: doc.get(k) for k in FIELDS})], detailed=True), None)
+    require(r and doc.material_request_type == "Purchase", "请选择膳食采购申请。")
+    r.pop("ingredients")
+    r.progress = request_progress.detail(name)
+    r.can_withdraw = r.stage == "待审核" and doc.owner == frappe.session.user and doc.has_permission("write")
+    r.can_send = r.stage in {"已驳回", "已撤回"} and doc.owner == frappe.session.user and doc.has_permission("write")
+    r.history = [dict(label="创建申请", actor=r.applicant, at=doc.creation, note="")]
+    for c in frappe.get_all("Comment", filters={"reference_doctype": MR, "reference_name": name,
+            "comment_type": ["in", ["Workflow", "Submitted", "Cancelled"]]}, fields=["content", "comment_type",
+            "owner", "creation"], order_by="creation asc, name asc"):
+        text = strip_html(c.content or "")
+        label, sep, note = text.partition("｜")
+        r.history.append(dict(label={"Submitted": "审核通过", "Cancelled": "取消申请"}.get(c.comment_type, label),
+                              actor=frappe.utils.get_fullname(c.owner), at=c.creation, note=note if sep else ""))
+    if doc.docstatus == 1 and not any(h["label"] == "审核通过" for h in r.history):
+        r.history.append(dict(label="审核通过", actor="", at=None, note="原申请已提交，未记录审核人和审核时间。"))
+    return r
+
+
+@frappe.whitelist(methods=["POST"])
+def review(name, decision, reason=None):
+    require(decision in ("approve", "return", "withdraw", "send"), "请选择有效的审核动作。")
+    doc = linked(MR, name, lock=True)
+    require(doc.material_request_type == "Purchase" and doc.docstatus == 0 and not doc.custom_meal_superseded_by,
+            "当前采购申请已处理，请刷新。")
+    week, _ = meal_purchasing._request_scope(doc)
+    require(week and week.company == doc.company, "请选择膳食采购申请。")
+    state = doc.get(REVIEW) or "待审核"
+    if decision in ("approve", "return"):
+        doc.check_permission("submit")
+        meal_purchasing._manager(doc.company)
+        permission(doc.owner != frappe.session.user, "须由另一位采购审核人办理。")
+        require(state == "待审核", "当前申请未在待审核队列。")
+        if decision == "approve":
+            doc.submit()
+            return doc.name
+        reason = (reason or "").strip()
+        require(0 < len(reason) <= 500, "请填写驳回原因（最多 500 字）。")
+        value, event = "已驳回", "审核驳回｜" + escape_html(reason)
+    else:
+        doc.check_permission("write")
+        permission(doc.owner == frappe.session.user, "仅申请人可以撤回或重新送审。")
+        if decision == "withdraw":
+            require(state == "待审核", "仅待审核的申请可撤回。")
+            value, event = "已撤回", "撤回申请"
+        else:
+            require(state in ("已驳回", "已撤回"), "申请已送审。")
+            value, event = "", "重新送审"
+    doc.db_set(REVIEW, value)
+    doc.add_comment("Workflow", event)
+    return doc.name

@@ -1,0 +1,26 @@
+.rq-board {--po-panel:clamp(365px,28vw,490px)}
+.rq-board .rq-tag {vertical-align:middle;font-size:12px;color:#fff;background:#278735;border-radius:7px;padding:4px 10px;letter-spacing:0;white-space:nowrap}
+.rq-board .po-cards .db-card {min-height:100px}
+.rq-board .po-cards .db-card:nth-child(1) strong {color:#bb590a}
+.rq-board .po-cards .db-card:nth-child(3) strong {color:#22436c}
+.rq-board .po-cards .db-card:nth-child(4) strong {color:#bc3337}
+.rq-board .po-cards .db-card:nth-child(1) i {background:#fff2e6}
+.rq-board .po-cards .db-card:nth-child(3) i {background:#eef4fa}
+.rq-board .po-cards .db-card:nth-child(4) i {background:#fff0f0}
+.rq-board .db-table {font-size:12px;width:100%}
+.rq-board .db-table td {height:53px}
+.rq-board td.rq-name {min-width:140px;max-width:200px;white-space:normal}
+.rq-board .rq-name button {font-weight:650;text-align:left;padding:0;color:var(--text-color);line-height:1.3;white-space:normal}
+.rq-name small,.rq-site small {display:block;color:var(--db-muted);font-size:11px}
+.rq-board .rq-site {min-width:86px}
+.rq-board .db-table progress {width:70px}
+.rq-board .po-drawer h2 {font-size:20px;line-height:1.4}.rq-sub {color:var(--db-muted);font-size:12px}
+.rq-board .db-steps {margin:14px 0 8px}.rq-doc-group {display:flex;align-items:center;gap:5px;flex-wrap:wrap}.rq-doc-group small {min-width:50px;color:var(--db-muted)}
+.rq-board .db-lines th,.rq-board .db-lines td {white-space:normal}
+.rq-history {list-style:none;padding-left:14px;margin:0}.rq-history li {position:relative;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;border-left:1px solid var(--db-line);padding:0 0 12px 13px}
+.rq-history li::before {content:"";position:absolute;left:-4px;top:6px;width:7px;height:7px;border-radius:50%;background:var(--db-green)}
+.rq-history time,.rq-history span {font-size:11px;color:var(--db-muted)}.rq-history p {width:100%;margin:0;padding:6px 8px;background:var(--db-tint);overflow-wrap:anywhere}
+.rq-board .db-filters select {max-width:145px}.rq-board .po-dates input {max-width:115px}
+@media(max-width:700px){.rq-board .po-cards .db-card{min-height:65px}.rq-board .db-filters select{max-width:100%}.rq-board .po-drawer{width:100vw}.rq-board .db-table{min-width:1020px}}
+
+.rq-note {margin:12px 0 0;overflow-wrap:anywhere}.rq-note small {color:var(--db-muted);margin-inline-end:8px}

@@ -185,6 +185,7 @@ def buying_tasks(q, site, weeks):
                 "docstatus": 0,
                 "material_request_type": "Purchase",
                 "custom_meal_superseded_by": ("is", "not set"),
+                "custom_tjy_request_review": ("is", "not set"),
             },
             ["name", "owner", "schedule_date"],
         )

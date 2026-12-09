@@ -2,7 +2,6 @@
 	const ROOT = "/desk/膳食与食堂/";
 	const endpoint = "tongjianyun.canteen_ops.request_progress.";
 	const steps = ["申请审核", "下发采购", "食材询价", "报价确认", "采购下单"];
-	let listObserver;
 	const detailForms = new WeakMap();
 	const txt = value => frappe.utils.escape_html(String(value ?? ""));
 	const href = (type, name) => ROOT + type + "/" + encodeURIComponent(name);
@@ -111,79 +110,6 @@
 		};
 	}
 
-	function renderStatus(root, states) {
-		for (const row of root.querySelectorAll(".list-row")) {
-			const name = row.querySelector(".list-subject a[data-name]")?.dataset.name;
-			const state = states[name];
-			for (const column of row.querySelectorAll('[data-fieldname="status_field"], .level-right > .visible-xs')) {
-				if (column.querySelector(".tjy-rp-business-status") || !state) continue;
-				const summary = document.createElement("div");
-				summary.className = "tjy-rp-business-status";
-				summary.title = state.stage;
-				const next = [state.role, state.next_step].filter(Boolean).join(" · ");
-				const lineCount = state.group === "done" ? state.total_rows + " 行已下单"
-					: state.group === "closed" || !state.total_rows ? "" : state.pending_rows + " 行待下单";
-				summary.innerHTML = `${stage(state)}
-					<small class="tjy-rp-row-next" title="${txt(next)}">${txt(next)}</small>
-					${lineCount ? `<small class="tjy-rp-row-count">${lineCount}</small>` : ""}`;
-				column.append(summary);
-			}
-		}
-	}
-
-	function removeList() {
-		listObserver?.disconnect();
-		listObserver = null;
-		for (const root of document.querySelectorAll(".tjy-rp-native")) {
-			root.classList.remove("tjy-rp-native");
-			for (const node of root.querySelectorAll(".tjy-rp-business-status")) node.remove();
-			const caption = root.querySelector('.list-row-head [data-fieldname="status_field"] > span');
-			if (caption?.dataset.tjyOriginalStatus !== undefined) {
-				caption.textContent = caption.dataset.tjyOriginalStatus;
-				delete caption.dataset.tjyOriginalStatus;
-			}
-		}
-	}
-
-	async function list(native) {
-		await style();
-		const root = native.$result?.[0];
-		if (!root || !mealRequest("List")) return;
-		removeList();
-		root.classList.add("tjy-rp-native");
-		const names = (native.data || []).map(doc => doc.name);
-		if (!names.length) return;
-
-		const states = Object.create(null);
-		const observeRows = () => {
-			const caption = root.querySelector('.list-row-head [data-fieldname="status_field"] > span');
-			if (caption && caption.dataset.tjyOriginalStatus === undefined) {
-				caption.dataset.tjyOriginalStatus = caption.textContent;
-				caption.textContent = "采购进度";
-			}
-			renderStatus(root, states);
-		};
-		const observer = new MutationObserver(records => {
-			if (records.some(record => [...record.addedNodes].some(node =>
-				node.nodeType === Node.ELEMENT_NODE &&
-				(node.matches(".list-row-container") || node.querySelector(".list-row-container"))))) observeRows();
-		});
-		observer.observe(root, {childList: true, subtree: true});
-		listObserver = observer;
-		observeRows();
-
-		try {
-			for (let start = 0; start < names.length; start += 80) {
-				const page = await api("list_status", {names: names.slice(start, start + 80)}, "POST");
-				if (listObserver !== observer || !mealRequest("List")) return;
-				Object.assign(states, page);
-				observeRows();
-			}
-		} catch (error) {
-			console.error("Could not load meal purchase request progress", error);
-		}
-	}
-
 	function removeDetail(card) {
 		if (!card) return;
 		const frm = detailForms.get(card);
@@ -252,8 +178,7 @@
 	}
 
 	frappe.router.on("change", () => {
-		if (!mealRequest("List")) removeList();
 		if (!mealRequest("Form")) document.querySelectorAll(".tjy-rp-detail").forEach(removeDetail);
 	});
-	frappe.tjyRequestProgress = {list, form};
+	frappe.tjyRequestProgress = {form, execute};
 })();

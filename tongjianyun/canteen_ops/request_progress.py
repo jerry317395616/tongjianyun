@@ -103,6 +103,9 @@ def _select(request, lines, week, dispatches, inquiries, quotes, quote_lines, or
     if closed:
         stage = "已停止" if request.status == "Stopped" else "已取消"
         step, group, next_step, role, action = 0, "closed", "查看记录", "", None
+    elif request.docstatus == 0 and (request.get("custom_tjy_request_review") or request.get("custom_meal_superseded_by")):
+        stage = request.get("custom_tjy_request_review") or "已替代"
+        step, group, next_step, role, action = 0, "closed", "查看申请记录", "", None
     elif request.docstatus == 0:
         stage = "申请草稿 · 待提交"
         step, group, next_step, role, action = 0, "active", "提交采购申请", "采购审核员", "request" if can_submit else None
@@ -202,7 +205,8 @@ def _progress(requests):
     caps = {"order": frappe.has_permission(PO, "create"),
             "dispatch": frappe.has_permission(DISPATCH, "create") and frappe.has_permission(WEEK, "read"),
             "inquiry": frappe.has_permission(RFQ, "create"),
-            "submit": capable(MR, (row.name for row in requests if row.docstatus == 0), "submit"),
+            "submit": capable(MR, (row.name for row in requests if row.docstatus == 0 and row.owner != frappe.session.user
+                                  and meal_purchasing._can_review(row.company)), "submit"),
             "review": capable(QUOTE, (row.name for row in quote_docs.values() if row.docstatus == 0 and row.name in visible[QUOTE]), "submit"),
             "orders_edit": capable(PO, (row.name for row in draft_orders if operator or row.company in companies), "write"),
             "orders_review": capable(PO, (row.name for row in draft_orders
@@ -239,7 +243,8 @@ def _progress(requests):
     return result
 
 
-REQUEST_FIELDS = ["name", "title", "company", "docstatus", "status", "transaction_date", "schedule_date"]
+REQUEST_FIELDS = ["name", "title", "company", "docstatus", "status", "transaction_date", "schedule_date",
+                  "owner", "custom_tjy_request_review", "custom_meal_superseded_by"]
 
 
 @frappe.whitelist(methods=["GET"])

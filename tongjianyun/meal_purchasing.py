@@ -827,6 +827,8 @@ def _same_source_value(field, left, right):
 def validate_material_request(doc, method=None):
 	"""Register on native MR validate/before_update_after_submit; enforce frozen caps."""
 	old = doc.get_doc_before_save()
+	if (doc.get("custom_tjy_request_review") or "") != (old.get("custom_tjy_request_review") or "" if old else ""):
+		frappe.throw(_("请通过采购申请审核操作更新审核状态。"))
 	if old and (
 		doc.get("custom_meal_replaces")
 		or doc.get("custom_meal_superseded_by")
@@ -956,6 +958,8 @@ def check_meal_request_submit_access(doc, method=None):
 
 
 def before_submit_material_request(doc, method=None):
+	if doc.get("custom_tjy_request_review"):
+		frappe.throw(_("请申请人重新送审后再审核该采购申请。"))
 	if doc.get("custom_meal_superseded_by"):
 		frappe.throw(_("A superseded meal material request cannot be submitted."))
 	week, _sources = _request_scope(doc, for_update=True)
@@ -970,6 +974,7 @@ def before_submit_material_request(doc, method=None):
 			)
 		)
 	validate_material_request(doc, method)
+	doc.add_comment("Workflow", "审核通过")
 
 
 @frappe.whitelist(methods=["POST"])
