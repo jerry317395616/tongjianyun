@@ -28664,3 +28664,5 @@ At least one row is required in {0},请在「{0}」中至少添加一行。
 Row {0}: {1} {2} is duplicated in {3},第 {0} 行：「{3}」内的{1} {2} 已重复添加。
 "Total Weightage of all {0} must be 100%, currently {1}%.",「{0}」的权重合计须为 100%，当前为 {1}%。
 Choose a grading template for this school. Use the dropdown to create one if needed.,选择本园评分模板。首次设置时，可从下拉菜单新建。
+Tongjianyun Canteen Staffing Rule,食堂岗位配置
+Tongjianyun Canteen Staffing Analysis,人员配置分析

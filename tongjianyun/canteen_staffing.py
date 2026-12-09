@@ -29,14 +29,16 @@ def validate_rule(doc):
     doc.canteen_name = doc.canteen_name.strip()
     frappe.get_doc("Company", doc.company).check_permission("read")
     department = frappe.get_doc("Department", doc.department)
-    department.check_permission("read")
+    if not department.has_permission("read"):
+        department.check_permission("select")
     if department.disabled or (department.company and department.company != doc.company):
         frappe.throw("请选择本园所启用的部门。")
     for fieldname, doctype in (("designation", "Designation"), ("shift_type", "Shift Type"),
                                ("shift_location", "Shift Location"), ("kitchen_warehouse", "Warehouse")):
         if doc.get(fieldname):
             record = frappe.get_doc(doctype, doc.get(fieldname))
-            record.check_permission("read")
+            if fieldname == "kitchen_warehouse" or not record.has_permission("select"):
+                record.check_permission("read")
             if fieldname == "kitchen_warehouse" and (record.company != doc.company or record.is_group or record.disabled):
                 frappe.throw("请选择本园所启用的明细厨房仓。")
     scope = linked_window(doc, getdate(doc.start_date)) if _has_time(doc.coverage_start) or _has_time(doc.coverage_end) else None

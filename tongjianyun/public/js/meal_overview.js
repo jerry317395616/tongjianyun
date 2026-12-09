@@ -19,7 +19,7 @@
 		"食品安全检查":["period","canteen"],"监管整改":["progress","assigned_to"],"家长膳食意见":["category","canteen"],
 		"食材批次流转":["item_code","supplier"],"标准菜品库":["custom_tjy_dish_category"],"标准食材库":["item_group","stock_uom"],
 		"学期膳食项目":["canteen","responsible_user"],"食堂资质与场所档案":["service_mode","manager"],
-		"食堂证照与健康证":["subject_kind","credential_type"],"食堂岗位配置":["designation","shift_type"],
+		"食堂证照与健康证":["subject_kind","credential_type"],"食堂岗位配置":["designation","shift_type","start_date","end_date"],
 		"从业人员培训记录":["topic","employee"],"地方采购与财务流程":["procurement_mode","canteen"],
 		"特殊膳食安排":["student_group","student"],"供应商对账单":["supplier","canteen"],"食堂会计凭证申请":["operation","canteen"],
 	};
@@ -197,6 +197,28 @@
 		const main=list.page.main?.[0],rows=list.data || [];
 		const filter=list.get_filters_for_args?.().find(f=>f[0]===list.doctype && f[1]==="company" && f[2]==="=");
 		const scope=scopeName(rows,filter?.[3]);
+		if (list.doctype === "Tongjianyun Canteen Staffing Rule") {
+			const today = frappe.datetime.get_today();
+			const active = rows.filter(r => r.docstatus === 1 && r.start_date <= today && r.end_date >= today);
+			draw(main, title, "list", "食堂岗位配置", "为每个岗位设置班次和最低人数。提交后，可在人员配置分析中核对排班缺口。", [
+				metric("本页配置", rows.length, "条"), metric("执行中", active.length, "条"),
+				metric("草稿", rows.filter(r => r.docstatus === 0).length, "条")
+			]);
+			const panel = main?.querySelector(":scope > .tjy-overview");
+			if (panel) {
+				panel.classList.add("tjy-staff-list");
+				const report = "Tongjianyun Canteen Staffing Analysis";
+				if (frappe.boot.allowed_reports?.[report]) {
+					const link = panel.querySelector(".tjy-staff-analysis") || el("a", "tjy-staff-analysis", "查看排班缺口 →");
+					const url = new URL("/desk/query-report/" + encodeURIComponent(report), location.origin);
+					url.searchParams.set("only_anomalies", "1");
+					if (filter) url.searchParams.set("company", filter[3]);
+					link.href = url.pathname + url.search;
+					if (!link.isConnected) panel.append(link);
+				}
+			}
+			return;
+		}
 		const facts=listFacts(title,rows);
 		if (frappe.tjyMealWorkflows?.showList(list,title,byTitle.get(title)?.[0],facts,scope)) return;
 		if (list.doctype === "Tongjianyun Canteen Policy") {
@@ -230,7 +252,7 @@
 			.filter(head=>head.offsetWidth && head.textContent.trim() && !head.closest(".grid-row"));
 	}
 	function form(frm,title,labels) {
-		if (["Tongjianyun Canteen", "Tongjianyun Canteen Credential", "Tongjianyun Canteen Policy", "Tongjianyun Canteen Delivery",
+		if (["Tongjianyun Canteen Staffing Rule", "Tongjianyun Canteen", "Tongjianyun Canteen Credential", "Tongjianyun Canteen Policy", "Tongjianyun Canteen Delivery",
 			"Tongjianyun Canteen Receiving", "Tongjianyun Meal Term Project", "Meal Kitchen Day"].includes(frm.doctype)) return;
 		const main=frm.page.main?.[0];
 		if (!main) return;

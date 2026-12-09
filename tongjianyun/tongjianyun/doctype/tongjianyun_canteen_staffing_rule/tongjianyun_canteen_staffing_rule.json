@@ -7,31 +7,36 @@
  "autoname": "format:MEAL-STAFF-{#####}",
  "track_changes": 1,
  "field_order": [
+  "assignment_section",
   "company",
   "canteen_name",
-  "shift_location",
-  "organisation_column",
   "department",
+  "organisation_column",
   "designation",
   "shift_type",
+  "minimum_staff",
   "days_section",
   "start_date",
-  "end_date",
   "days_column",
+  "end_date",
+  "weekday_column",
   "day_scope",
-  "minimum_staff",
-  "coverage_section",
+  "optional_section",
+  "shift_location",
   "coverage_start",
-  "coverage_column",
   "coverage_end",
-  "load_section",
+  "scope_column",
   "kitchen_warehouse",
-  "load_column",
   "meal_type",
   "remarks",
   "amended_from"
  ],
  "fields": [
+  {
+   "fieldname": "assignment_section",
+   "fieldtype": "Section Break",
+   "label": "岗位与班次"
+  },
   {
    "fieldname": "company",
    "label": "园所",
@@ -49,11 +54,13 @@
    "in_standard_filter": 1
   },
   {
-   "fieldname": "shift_location",
-   "label": "值勤地点",
+   "fieldname": "department",
+   "label": "部门",
    "fieldtype": "Link",
-   "options": "Shift Location",
-   "description": "多食堂时使用 HRMS 排班上的值勤地点。"
+   "options": "Department",
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "in_list_view": 0
   },
   {
    "fieldname": "organisation_column",
@@ -61,20 +68,13 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "department",
-   "label": "部门",
-   "fieldtype": "Link",
-   "options": "Department",
-   "reqd": 1,
-   "in_standard_filter": 1
-  },
-  {
    "fieldname": "designation",
    "label": "岗位",
    "fieldtype": "Link",
    "options": "Designation",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "shift_type",
@@ -82,24 +82,28 @@
    "fieldtype": "Link",
    "options": "Shift Type",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "minimum_staff",
+   "label": "每班最低人数",
+   "fieldtype": "Int",
+   "reqd": 1,
+   "in_list_view": 1,
+   "default": "1"
   },
   {
    "fieldname": "days_section",
-   "label": "生效范围",
+   "label": "执行日期",
    "fieldtype": "Section Break"
   },
   {
    "fieldname": "start_date",
    "label": "生效日期",
    "fieldtype": "Date",
-   "reqd": 1
-  },
-  {
-   "fieldname": "end_date",
-   "label": "截止日期",
-   "fieldtype": "Date",
-   "reqd": 1
+   "reqd": 1,
+   "default": "Today"
   },
   {
    "fieldname": "days_column",
@@ -107,46 +111,52 @@
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "end_date",
+   "label": "结束日期",
+   "fieldtype": "Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "weekday_column",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
    "fieldname": "day_scope",
-   "label": "配置日期",
+   "label": "适用日",
    "fieldtype": "Select",
    "options": "周一至周五\n每天",
    "default": "周一至周五",
    "reqd": 1
   },
   {
-   "fieldname": "minimum_staff",
-   "label": "最低配置人数",
-   "fieldtype": "Int",
-   "reqd": 1,
-   "in_list_view": 1
+   "fieldname": "optional_section",
+   "fieldtype": "Section Break",
+   "label": "更多设置",
+   "collapsible": 1
   },
   {
-   "fieldname": "coverage_section",
-   "label": "岗位覆盖时段",
-   "fieldtype": "Section Break",
-   "description": "留空时按整个班次核对；设置后按实际覆盖该时段统计。"
+   "fieldname": "shift_location",
+   "label": "值勤地点",
+   "fieldtype": "Link",
+   "options": "Shift Location",
+   "description": "同一岗位分地点排班时填写。"
   },
   {
    "fieldname": "coverage_start",
-   "label": "覆盖开始",
+   "label": "覆盖开始时间",
    "fieldtype": "Time"
-  },
-  {
-   "fieldname": "coverage_column",
-   "label": "",
-   "fieldtype": "Column Break"
   },
   {
    "fieldname": "coverage_end",
-   "label": "覆盖结束",
-   "fieldtype": "Time"
+   "label": "覆盖结束时间",
+   "fieldtype": "Time",
+   "description": "两个时间均留空时，按整个班次核对。"
   },
   {
-   "fieldname": "load_section",
-   "label": "供餐负荷",
-   "fieldtype": "Section Break",
-   "description": "选定厨房仓和餐次后，可关联膳食台账已确认人次。"
+   "fieldname": "scope_column",
+   "fieldtype": "Column Break",
+   "label": ""
   },
   {
    "fieldname": "kitchen_warehouse",
@@ -155,19 +165,15 @@
    "options": "Warehouse"
   },
   {
-   "fieldname": "load_column",
-   "label": "",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "meal_type",
    "label": "覆盖餐次",
    "fieldtype": "Select",
-   "options": "\n全天五餐\n早餐\n早点\n午餐\n午点\n晚餐"
+   "options": "\n全天五餐\n早餐\n早点\n午餐\n午点\n晚餐",
+   "description": "统计供餐负荷时，同时选择厨房仓和餐次。"
   },
   {
    "fieldname": "remarks",
-   "label": "配置依据",
+   "label": "备注",
    "fieldtype": "Small Text"
   },
   {

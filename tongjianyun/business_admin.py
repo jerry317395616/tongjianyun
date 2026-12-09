@@ -160,6 +160,7 @@ def install():
         "Tongjianyun Menu Recommendation Rule": "read",
         "Tongjianyun Food Nutrition Profile": "read write create submit report",
         "UOM": "read", "Item Group": "read", "Price List": "read",
+        "Designation": "select", "Shift Type": "select", "Shift Location": "select",
         "Currency": "read", "Supplier Group": "read", "Fiscal Year": "read", "Mode of Payment": "read",
         "Payment Terms Template": "read", "Party Type": "read", "Tax Category": "read",
         "Academic Year": "read", "Academic Term": "read", "Student Batch Name": "select", "Assignment Type": "read",

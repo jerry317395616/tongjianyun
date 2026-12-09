@@ -31,6 +31,7 @@ NATIVE_GRANTS = {
     "Task": "read write",
     "Company": "read",
     "Warehouse": "read",
+    "Department": "select",
     "Bin": "read",
     "Stock Ledger Entry": "read",
     "Supplier": EDIT,
@@ -415,7 +416,7 @@ def _local(rule, row, companies, *, writable=False):
 
 def _business_proof(dt, row, company):
     f = row.field
-    if dt in ("Account", "Cost Center", "Warehouse", "Fee Term", "Grade Template", "Course", "Student Batch Name",
+    if dt in ("Account", "Cost Center", "Warehouse", "Department", "Fee Term", "Grade Template", "Course", "Student Batch Name",
               "Academic Year", "Academic Term"):
         return "1=1"
     if dt == "BOM":
