@@ -24,7 +24,7 @@
 	function graph(item,compact=false) {
 		if(!item) return '<p class="db-calm">暂无可比价格</p>';
 		const pts=[...item.months,...(item.low!=null?[["本次",item.low]]:[])];
-		if(pts.length<2) return `<div class="iq-single"><strong>${item.low==null?"—":Number(item.low).toFixed(2)}</strong> / ${esc(__(item.unit||""))}<small>暂无历史采购价</small></div>`;
+		if(pts.length<2) return `<div class="iq-single"><strong>${pts.length?Number(pts[0][1]).toFixed(2):"—"}</strong> / ${esc(__(item.unit||""))}<small>${item.months.length?esc(item.months[0][0])+" 采购均价":"暂无历史采购价"}</small></div>`;
 		const values=pts.map(x=>x[1]),lo=Math.min(...values),hi=Math.max(...values),w=230,h=compact?40:76;
 		const points=values.map((v,i)=>[10+(w-20)*i/(values.length-1),hi===lo?h/2:8+(h-16)*(hi-v)/(hi-lo)]);
 		return `<svg class="iq-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="价格趋势"> <path d="M 10 ${h} L ${points.map(p=>p.join(" ")).join(" L ")} L ${w-10} ${h} Z" fill="currentColor" opacity=".08"/><polyline points="${points.map(p=>p.join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-width="2"/>${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="2.8" fill="currentColor"><title>${esc(pts[i][0])} · ${Number(values[i]).toFixed(2)}</title></circle>`).join("")}</svg>
@@ -169,7 +169,7 @@
 			(write && live && d.can_order && d.award?btn("convert","生成采购订单","primary"):""))+
 			(d.docstatus===0?btn("form","编辑询价","primary"):"")+btn("more-actions","更多操作 ⌄");
 		v.$.find("aside").html(drawerHead()+`<div class="db-drawer-body"><h2>${esc(d.name)} ${badge(d.stage)}</h2><p class="iq-title">${esc(d.title)}</p>
-			<ol class="db-steps">${steps.map((s,i)=>`<li class="${i<=d.phase?"done":""}" ${i===d.phase?'aria-current="step"':""}><i>${i<=d.phase?"✓":""}</i>${s}</li>`).join("")}</ol>
+			<ol class="db-steps">${steps.map((s,i)=>`<li class="${i<=d.phase?"done":""}" ${i===d.phase?'aria-current="step"':""}><i>${i<=d.phase?"✓":""}</i>${s}<time>${esc(String(d.step_dates?.[i]||"").slice(5,16))}</time></li>`).join("")}</ol>
 			<nav class="iq-panes" aria-label="详情内容">${paneNames.map(p=>btn("pane",p+(p==="流程记录"?" ("+d.history.length+")":""),p===v.pane?"iq-current":"",`data-pane="${p}" aria-pressed="${p===v.pane}"`)).join("")}</nav>${body}</div>
 			<footer class="db-drawer-actions">${actions}</footer>`);
 	}
@@ -317,7 +317,7 @@
 	async function refresh(list){
 		if(!active()){detach();return;}
 		await Promise.all(["delivery_board","meal_purchase_order_list","meal_inquiry_board"].map(name=>{
-			const p="/assets/tongjianyun/css/"+name+".css";return frappe.assets.load_asset(p,p+"?v=20261209.inquiry");
+			const p="/assets/tongjianyun/css/"+name+".css";return frappe.assets.load_asset(p,p+"?v=20261209.inquiry2");
 		}));
 		if(!active())return;
 		const v=views.get(list)||mount(list);

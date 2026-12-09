@@ -74,7 +74,14 @@ def source_info(doc):
                         requests=sorted({d.material_request for d in handoffs if frappe.has_permission(purchasing.REQUEST,"read",doc=d.material_request)}))
 
 
+def buyer_access():
+    permission(frappe.session.user != "Guest" and
+               frappe.get_cached_value("User", frappe.session.user, "user_type") == "System User",
+               "供应商请在供应商门户办理自己的询价。")
+
+
 def inquiry(name, write=False, lock=False):
+    buyer_access()
     doc = linked(RFQ, name, "write" if write else "read", lock=lock)
     info = source_info(doc)
     require(info, "请选择本园可访问的膳食询价。")
@@ -215,18 +222,24 @@ def project(doc, info, detailed=False):
             writable=doc.has_permission("write"), manage=doc.has_permission("write") and meal_purchasing._can_review(doc.company),
             can_submit=doc.docstatus==0 and doc.has_permission("submit"),can_order=frappe.has_permission(PO,"create"),
             phase=4 if po_links or stage=="已完成" else 3 if quotes and any(q.approved for q in quotes) else 2 if doc.docstatus==1 else 0))
+        r.step_dates = [doc.creation, None, min((q.creation for q in quotes), default=None), None, None]
         r.history=[dict(label="创建询价",at=doc.creation,ref=doc.name)]
         r.history.extend(dict(label="收到供应商报价",at=q.creation,ref=q.name) for q in quotes)
         r.history.extend(dict(label="采购订单创建",at=frappe.get_cached_value(PO,p.name,"creation"),ref=p.name) for p in po_links)
         for c in frappe.get_all("Comment",filters={"reference_doctype":RFQ,"reference_name":doc.name,"comment_type":"Workflow"},
                                 fields=["content","creation"]):
-            r.history.append(dict(label=frappe.utils.strip_html(c.content),at=c.creation,ref=doc.name))
+            label = frappe.utils.strip_html(c.content)
+            r.history.append(dict(label=label,at=c.creation,ref=doc.name))
+            for idx, prefix in [(1,"发送报价邀请"),(3,"审核供应商报价"),(4,"确定评审结果")]:
+                if label.startswith(prefix):
+                    r.step_dates[idx] = max(c.creation, r.step_dates[idx] or c.creation)
         r.history.sort(key=lambda h:str(h["at"]),reverse=True)
     return r
 
 @frappe.whitelist()
 def board(filters=None, search="", canteen=None, source=None, start=None, end=None,
           due_start=None, due_end=None, stage=None, rising=0, offset=0, limit=20):
+    buyer_access()
     filters = frappe.parse_json(filters) if filters else []
     allowed = set(get_permitted_fields(RFQ)) | {"name","owner","creation","modified","docstatus"}
     require(isinstance(filters,list) and all(isinstance(f,list) and len(f)==4 and f[0]==RFQ and f[1] in allowed
@@ -344,6 +357,7 @@ def review_quote(name, quotation):
 def invite(name):
     doc, info = inquiry(name,write=True,lock=True)
     require(doc.docstatus==1 and accepting(doc) and not doc.get(AWARD),"请在报价期内办理邀请。")
+    require(not project(doc,info,detailed=True).orders, "已转采购订单的询价不能再次邀请报价。")
     quotes, _ = offers(doc)
     answered = {q.supplier for q in quotes}
     # Native sending also creates the supplier's portal contact. Only include unsent, configured recipients.

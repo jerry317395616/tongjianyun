@@ -22,3 +22,5 @@
 @media(max-width:1550px){.iq-board .po-cards .db-card i{display:none}.iq-overview{grid-template-columns:minmax(0,4fr) 110px 118px}}
 @media(max-width:1050px){.iq-overview{grid-template-columns:2fr 1fr 1fr}.iq-board .iq-overview .po-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.iq-board .po-cards .db-card{min-height:56px;padding:6px}.iq-board .db-card em{display:none}}
 @media(max-width:700px){.iq-overview{grid-template-columns:1fr 1fr}.iq-board .iq-overview .po-cards{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}.iq-board .po-drawer{width:100vw}.iq-board .db-search{flex-basis:100%}.iq-dates[open]>div{inset-inline-start:0;inset-inline-end:auto}.iq-board .db-table{min-width:870px}.iq-board .iq-price-grid{gap:6px}.iq-panes{top:-14px}.iq-panes button{padding:7px}.iq-facts{grid-template-columns:1fr}.iq-board .iq-metrics{flex-wrap:wrap}}
+
+.iq-board .db-steps time{font-size:10px;color:var(--db-muted);line-height:1.2;min-height:12px}
