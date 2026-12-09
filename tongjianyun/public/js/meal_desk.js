@@ -125,6 +125,9 @@
 		if (!label || frappe.get_route()[0] !== "List" || frappe.get_route()[1] !== list.doctype) return;
 		syncScope();
 		list.page.set_title(label);
+		if (list.doctype === "Tongjianyun Canteen Delivery" && frappe.tjyDeliveryBoard) {
+			return frappe.tjyDeliveryBoard.refresh(list);
+		}
 		frappe.tjyMealOverview.list(list,label);
 		frappe.tjyMealFilters.render(list,label);
 		const action = list.page.btn_primary?.find(".es-button__label").first();
@@ -190,11 +193,12 @@
 					const canArrange = () => list.can_create && !frappe.boot.read_only && frappe.model.can_read("Purchase Order")
 						&& (!frappe.user_roles.includes("供应商门户") || frappe.user_roles.includes("System Manager"));
 					settings.primary_action = () => {
+						if (canArrange() && frappe.tjyDeliveryBoard) return frappe.tjyDeliveryBoard.create(list);
 						if (canArrange()) return frappe.set_route(purchaseOrderLink());
 						frappe.msgprint("请在园方已建立的配送批次中接单。");
 					};
 					list.set_primary_action = function () {
-						if (canArrange()) this.page.set_primary_action("从采购订单建批", settings.primary_action, "plus");
+						if (canArrange()) this.page.set_primary_action("从采购订单创建批次", settings.primary_action, "plus");
 						else this.page.clear_primary_action();
 					};
 					list.set_primary_action();
