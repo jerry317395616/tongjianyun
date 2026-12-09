@@ -48,7 +48,7 @@
 		views.set(list,v);
 		root.innerHTML=`<div class="po-top"><div class="po-path">今日供餐 <span>/</span> <strong>逐餐供餐与日结</strong></div><div data-tools></div></div>
 			<header class="wt-hero kd-hero"><div><h2>${icon("utensils")} 逐餐供餐与日结</h2><p>逐餐核对就餐人数、菜品与留样，处理供餐异常并完成日结。</p></div><img alt="" src="/assets/tongjianyun/images/kitchen-service-tray.webp"></header>
-			<div class="wt-metrics kd-metrics"></div><section class="kd-quick"><h3>常用工作</h3><div></div></section>
+			<div class="wt-metrics kd-metrics"></div><section class="kd-quick"><h3>常用<br>工作</h3><div></div></section>
 			<div class="wt-switch"><nav aria-label="供餐视图"></nav></div><div class="kd-bar"><div class="wt-chips"></div><div class="wt-weeks">${btn("prevmonth","‹","","aria-label=上个月")}<input type="month" data-month aria-label="查看月份">${btn("nextmonth","›","","aria-label=下个月")}</div></div>
 			<div class="wt-filters"><label>${icon("search")}<input type="search" data-f="text" aria-label="搜索供餐记录" placeholder="搜索日期、食堂、异常说明…"></label>
 			<select data-f="service" aria-label="供餐状态"></select><select data-f="issues" aria-label="是否异常"></select><select data-f="stage" aria-label="日结状态"></select>
@@ -269,10 +269,11 @@
 	function createDay(v){
 		const date=v.data.today,visible=v.data.rows.filter(r=>!v.f.site||r.site===v.f.site),existing=visible.filter(r=>r.meal_date===date);
 		const weeks=[...new Set(existing.map(r=>r.meal_week))];
-		const dlg=new frappe.ui.Dialog({title:"填写当日供餐",fields:[
+		let dlg;
+		dlg=new frappe.ui.Dialog({title:"填写当日供餐",fields:[
 			{fieldname:"day",fieldtype:"Date",label:"供餐日期",default:date,reqd:1},
 			{fieldname:"week",fieldtype:"Link",options:WEEK,label:"已审核周食谱",default:weeks.length===1?weeks[0]:null,reqd:1,
-				get_query:()=>{const day=dlg.get_value("day")||date;return {filters:{docstatus:1,week_start:["<=",day],week_end:[">=",day]}};}},
+				get_query:()=>{const day=dlg?.get_value("day")||date;return {filters:{docstatus:1,week_start:["<=",day],week_end:[">=",day]}};}},
 			{fieldname:"hint",fieldtype:"HTML",options:"<small>已有供餐记录会直接打开。</small>"}],primary_action_label:"打开供餐记录",async primary_action(x){
 				const known=v.data.rows.find(r=>r.meal_week===x.week&&r.meal_date===x.day);
 				const res=known||await frappe.xcall("tongjianyun.meal_kitchen.get_kitchen_day",{week_name:x.week,meal_date:x.day},"POST");
@@ -340,7 +341,7 @@
 	}
 	async function refresh(list){
 		await Promise.all(["delivery_board","meal_purchase_order_list","weekly_task_board","kitchen_day_board"].map(n=>{
-			const path="/assets/tongjianyun/css/"+n+".css";return frappe.assets.load_asset(path,path+"?v=20261209.kd1");
+			const path="/assets/tongjianyun/css/"+n+".css";return frappe.assets.load_asset(path,path+"?v=20261209.kd2");
 		}));
 		if(!active())return;
 		list.page.main.addClass("po-list-host");list.page.wrapper?.addClass("po-list-page kd-list-page");return load(views.get(list)||setup(list));
