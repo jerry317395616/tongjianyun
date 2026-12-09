@@ -188,7 +188,9 @@
 	}
 	function drawDetail(v,r,d){
 		const c=d.context,check=workItems(r,c),checked=check.filter(x=>x.done).length,ed=d.write&&!frappe.boot.read_only,finished=r.docstatus===1;
-		const m=c.menu,steps=[["创建任务",true,r.creation],["办理业务",checked>0||finished,null],["核对交付",check.length>0&&checked===check.length||finished,null],["任务办结",finished,r.confirmed_at]];
+		const m=c.menu,delivered=check.length>0&&checked===check.length;
+		const steps=[["创建任务","done",r.creation],["办理业务",finished||delivered?"done":checked||r.stage==="进行中"?"current":"",null],
+			["核对交付",finished?"done":delivered?"current":"",null],["任务办结",finished?"done":"",r.confirmed_at]];
 		const facts=[["任务类型",groups[r.task_kind]||r.task_kind],["优先级",r.priority||"未设置"],["负责人",r.person],["所属食堂",r.site],["截止日期",r.due_date],["学期项目",r.term_title]];
 		let deliverable=m.title||({ "编排周食谱":"送审周食谱","食谱审核":"已审核周食谱","准备采购":"已审核采购申请或库存核对记录","逐餐供餐与日结":"逐日厨房日结","周核销":"厨房周核销记录","供餐方菜单公示":"已公示的供餐菜单","到园成品交接":"到园交接记录"})[r.task_kind];
 		if(c.service||c.procurement||r.task_kind==="周核销")deliverable=c.service?"逐日厨房日结":c.procurement?(c.procurement.request||c.procurement.status):"厨房周核销记录";
@@ -196,7 +198,7 @@
 		const hist=d.history.map(h=>`<li><strong>${esc(h.text)}</strong><small>${esc(h.by||"")}　${esc(String(h.at).slice(0,16))}</small></li>`);
 		const files=d.attachments.filter(f=>safeFile(f.file_url)),h=c.handoff;
 		v.$.find(".wt-drawer").html(drawerHead()+`<div class="db-drawer-body"><header class="wt-detail-title"><h2>${esc(title(r))} ${badge(r.stage,stageTone(r.stage))}</h2><p>第 ${v.data.number} 周 · ${esc(r.name)}</p></header>
-			<ol class="wt-steps">${steps.map(([label,yes,at],idx)=>`<li class="${yes?"done":""}"><b>${yes?"✓":idx+1}</b><strong>${label}</strong><small>${at?esc(String(at).slice(5,16)):""}</small></li>`).join("")}</ol>
+			<ol class="wt-steps">${steps.map(([label,state,at],idx)=>`<li class="${state}"><b>${state==="done"?"✓":idx+1}</b><strong>${label}</strong><small>${at?esc(String(at).slice(5,16)):state==="current"?"进行中":""}</small></li>`).join("")}</ol>
 			<section><h3>基本信息</h3><dl class="wt-facts">${facts.map(([k,val])=>`<div><dt>${k}</dt><dd>${esc(val||"—")}</dd></div>`).join("")}</dl></section>
 			<section><h3>任务说明</h3><p class="wt-description">${esc(d.remarks||descriptions[r.task_kind]||r.task_kind)}</p><div class="wt-pair"><div><b>前置条件</b><span>${esc(prerequisite)}</span></div><div><b>任务交付物</b><span>${esc(deliverable||"—")}</span></div></div></section>
 			<section><h3>执行清单 <small>（${checked}/${check.length}）</small></h3><ul class="wt-checklist">${check.map(x=>`<li><b class="${x.done?"ok":""}" aria-label="${x.done?"已完成":"待办理"}">${x.done?"✓":"○"}</b><span>${esc(x.label)}</span>${x.link||""}</li>`).join("")}</ul>
@@ -274,7 +276,7 @@
 	}
 	async function refresh(list){
 		await Promise.all(["delivery_board","meal_purchase_order_list","weekly_task_board"].map(key=>{
-			const path="/assets/tongjianyun/css/"+key+".css";return frappe.assets.load_asset(path,path+"?v=20261209.wt1");
+			const path="/assets/tongjianyun/css/"+key+".css";return frappe.assets.load_asset(path,path+"?v=20261209.wt2");
 		}));
 		if(!active())return;
 		list.page.main.addClass("po-list-host");list.page.wrapper?.addClass("po-list-page wt-list-page");
