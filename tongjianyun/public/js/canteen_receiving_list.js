@@ -30,7 +30,7 @@
 		const v={list,root,$:$(root),q:{tab:"auto",offset:0,limit:20},seq:0,dseq:0,changes:new Set(),picked:new Set(),proof:{},prefs:preferences(),queue:Promise.resolve()};
 		views.set(list,v);
 		root.innerHTML=`<div class="rc-top"><span class="rc-path">采购验收　/　<strong>食材扫码验收</strong></span><div data-tools></div></div>
-		<header class="rc-hero"><div class="rc-hero-title"><img src="/assets/tongjianyun/images/meal-procurement-ingredients.webp" alt=""><div><h2>食材扫码验收</h2><p>扫描随货码，核对实收数量与质量，完成验收并入库。</p></div></div><div class="rc-kpis" aria-label="验收概览"></div></header>
+		<header class="rc-hero"><div class="rc-hero-title"><img src="/assets/tongjianyun/images/receiving-produce-crate.webp" alt=""><div><h2>食材扫码验收</h2><p>扫描随货码，核对实收数量与质量，完成验收并入库。</p></div></div><div class="rc-kpis" aria-label="验收概览"></div></header>
 		<section class="rc-scan"><div class="rc-scan-copy"><i>${icon("scan-line")}</i><div><h3>扫描配送批次码 / 食材条码</h3><p>扫随货码开始验收，连续扫描食材可登记数量。</p></div></div>
 		<form class="rc-scan-form"><label><span class="rc-dot"></span><span data-ready>扫码输入就绪</span></label><input name="scan" aria-label="扫描配送批次码或食材条码" placeholder="请扫描条码，按回车确认" autocomplete="off">
 		${btn("camera",icon("camera"),"rc-camera",'aria-label="使用摄像头扫码" title="使用摄像头扫码"')}${btn("manual",icon("pencil")+" 手动输入")}</form><small role="status" class="rc-feedback" hidden></small></section>
@@ -78,7 +78,7 @@
 	}
 	async function filter(v){
 		const f=v.root.querySelector(".rc-filter").elements;
-		await discard(v,()=>{Object.assign(v.q,{search:f.search.value,canteen:f.canteen.value,issues_only:Number(f.issues.checked),offset:0});return load(v);});
+		await discard(v,()=>{Object.assign(v.q,{search:f.search.value,canteen:f.canteen.value,issues_only:Number(f.issues.checked),offset:0});return load(v,true);});
 	}
 	async function load(v,force=false){
 		if(current!==v||!active())return;
@@ -110,6 +110,7 @@
 		v.$.find(".rc-pages").html(`<span>共 ${d.total} 批</span>${btn("prev","‹","","aria-label=上一页 "+(d.offset?"":"disabled"))}${1+Math.floor(d.offset/v.q.limit)}${btn("next","›","","aria-label=下一页 "+(d.offset+v.q.limit>=d.total?"disabled":""))}`);
 	}
 	async function open(v,row){
+		v.$.find(".rc-feedback").prop("hidden",true);
 		const seq=++v.dseq;v.detail=null;v.picked.clear();v.changes.clear();v.proof={};
 		v.$.find(".rc-inspection").html('<div class="rc-empty">正在读取验收明细…</div>');
 		try{
@@ -353,6 +354,7 @@
 	}
 	async function persist(v,submit=false){
 		const d=v.detail;if(v.saving||!d?.receipt)return;
+		if(!submit&&!dirty(v)){feedback(v,"草稿已是最新。");return;}
 		const edits=d.lines.filter(r=>v.changes.has(r.id)).map(({id,actual,result,rejected,reason,verified,weight,gross,tare,note_exception,hold,photo})=>
 			({id,actual,result,rejected,reason,verified:Number(verified),weight:Number(weight),gross,tare,note_exception,hold,photo}));
 		v.saving=true;v.root.inert=true;
@@ -403,7 +405,7 @@
 	}
 	async function refresh(list){
 		await Promise.all(["delivery_board","meal_purchase_order_list","receiving_board"].map(name=>{
-			const path="/assets/tongjianyun/css/"+name+".css";return frappe.assets.load_asset(path,path+"?v=20261209.rc1");
+			const path="/assets/tongjianyun/css/"+name+".css";return frappe.assets.load_asset(path,path+"?v=20261209.rc2");
 		}));
 		if(!active())return;
 		list.page.main.addClass("po-list-host");list.page.wrapper?.addClass("po-list-page rc-list-page");
