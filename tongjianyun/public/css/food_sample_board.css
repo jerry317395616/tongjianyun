@@ -82,3 +82,12 @@
 	.fs-content table {min-width:680px}.fs-content td {height:52px}.fs-food .fs-thumb {width:34px;height:34px}
 	.fs-drawer {width:min(100vw,465px)}.fs-drawer .db-drawer-body {padding:12px}.fs-list-page .po-head-tools .icon {display:none}
 }
+
+.fs-list-page .po-list-host,.fs-board {background:var(--db-bg,var(--card-bg,#fff))}
+@media(min-width:901px) and (min-height:570px) {
+	.fs-board {height:calc(100dvh - 86px);min-height:0}
+	.fs-content {display:flex;flex:1;flex-direction:column;min-height:0}
+	.fs-content .fs-scroll {overflow:auto;scrollbar-width:thin}
+	.fs-content th {position:sticky;top:0;z-index:1;background:var(--fs-shade)}
+	.fs-foot {flex:none;padding:12px 0 2px;border-top:1px solid var(--db-line)}
+}

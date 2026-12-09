@@ -38,6 +38,8 @@ FIELDS = [
     "sampled_at",
     "dispose_after",
     "disposed_at",
+    "operator",
+    "disposal_note",
 ]
 
 
@@ -162,6 +164,24 @@ def required_dishes(day, filters):
     return result
 
 
+def recipe_cards(dishes):
+    if not dishes or not frappe.has_permission("BOM", "read"):
+        return {}
+    cards = records(
+        "BOM", {"name": ["in", list(dishes)]}, ["name", "item", "item_name", "image"]
+    )
+    missing = {card.item for card in cards if card.item and not card.image}
+    if missing and frappe.has_permission("Item", "read"):
+        items = {
+            i.name: i
+            for i in records("Item", {"name": ["in", list(missing)]}, ["name", "image"])
+        }
+        for card in cards:
+            if not card.image and card.item in items:
+                card.image = items[card.item].image
+    return {card.name: card for card in cards}
+
+
 def sample_key(row):
     return (
         row.meal_day or row.external_handover,
@@ -225,19 +245,16 @@ def board(day=None, scope="date", filters=None):
             match = matched.get(sample_key(r))
             r.record = match.name if match else None
             r.submitted = bool(match and match.docstatus == 1)
+    cards = recipe_cards({r.dish for r in [*rows, *(requirements or [])] if r.dish})
     labels = lookup_labels(
         {
-            "BOM": {r.dish for r in [*rows, *(requirements or [])] if r.dish},
             CANTEEN: {r.canteen for r in [*rows, *(requirements or [])] if r.canteen},
         }
     )
     for row in [*rows, *(requirements or [])]:
-        row.title = (
-            row.external_dish
-            or labels.get("BOM", {}).get(row.dish)
-            or row.dish
-            or row.name
-        )
+        card = cards.get(row.dish) or frappe._dict()
+        row.dish_image = card.image
+        row.title = row.external_dish or card.item_name or row.dish or row.name
         row.site = labels.get(CANTEEN, {}).get(row.canteen) or row.canteen
     for row in rows:
         row.state, row.seconds = retention(row, now)
@@ -259,11 +276,7 @@ def detail(name):
     doc = linked(SAMPLE, name)
     fields = set(get_permitted_fields(SAMPLE))
     data = frappe._dict(
-        {
-            key: doc.get(key)
-            for key in FIELDS + ["operator", "disposal_note", "remarks"]
-            if key in fields
-        }
+        {key: doc.get(key) for key in FIELDS + ["remarks"] if key in fields}
     )
     data.update(
         name=doc.name, creation=doc.creation, owner=doc.owner, docstatus=doc.docstatus
@@ -271,14 +284,15 @@ def detail(name):
     data.state, data.seconds = retention(data, now_datetime())
     labels = lookup_labels(
         {
-            "BOM": [data.dish] if data.dish else [],
             "User": [u for u in [doc.owner, data.operator] if u],
             CANTEEN: [data.canteen] if data.canteen else [],
         }
     )
+    card = recipe_cards({data.dish}).get(data.dish) if data.dish else None
+    data.dish_image = card.image if card else None
     data.title = (
         data.external_dish
-        or labels.get("BOM", {}).get(data.dish)
+        or (card.item_name if card else None)
         or data.dish
         or doc.name
     )

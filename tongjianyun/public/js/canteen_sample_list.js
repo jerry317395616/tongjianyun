@@ -20,7 +20,7 @@
 		} catch { return ""; }
 	}
 	function thumb(row) {
-		const url = photoURL(row.photo);
+		const url = photoURL(row.dish_image) || photoURL(row.photo);
 		return `<span class="fs-thumb">${url ? `<img alt="" src="${esc(url)}" loading="lazy">` : icon("cooking-pot")}</span>`;
 	}
 	function remaining(row) {
@@ -267,8 +267,8 @@
 	function exportLedger(v) {
 		const rows = selection(v).length ? selection(v) : filtered(v);
 		if (!rows.length) return frappe.msgprint("当前没有可导出的留样记录。");
-		const csv = [["留样单号","食品名称","园所","食堂","供餐日期","餐次","留样量（克）","存放位置","留样时间","到期时间","状态","实际处置时间"],
-			...rows.map(r => [r.name,r.title,r.company,r.site,r.meal_date,r.meal_type,r.weight,r.storage_location,r.sampled_at,r.dispose_after,r.state,r.disposed_at])];
+		const csv = [["留样单号","食品名称","园所","食堂","供餐日期","餐次","留样量（克）","存放位置","留样时间","到期时间","状态","留样人","实际处置时间","处置说明"],
+			...rows.map(r => [r.name,r.title,r.company,r.site,r.meal_date,r.meal_type,r.weight,r.storage_location,r.sampled_at,r.dispose_after,r.state,r.operator,r.disposed_at,r.disposal_note])];
 		const cell = val => {let s = String(val ?? ""); if (/^[=+@\-\t\r]/.test(s)) s = "'" + s; return '"' + s.replaceAll('"','""') + '"';};
 		const url = URL.createObjectURL(new Blob(["\uFEFF", csv.map(row => row.map(cell).join(",")).join("\r\n")], {type:"text/csv;charset=utf-8"}));
 		const link = document.createElement("a"); link.href = url; link.download = (v.scope === "date" ? v.day : v.scope === "due" ? "待处置" : "即将到期") + "-食品留样台账.csv";
@@ -303,7 +303,7 @@
 	async function refresh(list) {
 		const assets = ["delivery_board", "meal_purchase_order_list", "food_sample_board"].map(name => {
 			const path = "/assets/tongjianyun/css/" + name + ".css";
-			return frappe.assets.load_asset(path, path + "?v=20261209.fs1");
+			return frappe.assets.load_asset(path, path + "?v=20261209.fs2");
 		});
 		if (!frappe.tgyCanteenPrintLabels) assets.push(frappe.require("/assets/tongjianyun/js/canteen_forms.js"));
 		await Promise.all(assets);
