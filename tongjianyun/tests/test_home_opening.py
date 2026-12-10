@@ -78,7 +78,8 @@ class OpeningTests(TestCase):
 
     def test_menu_and_purchasing_can_start_independently(self):
         site = frappe._dict(name="食堂", service_mode="自主经营", service_supplier=None)
-        with (patch.object(opening, "_first", return_value=None),
+        with (patch.object(frappe.db, "exists", return_value=True),
+              patch.object(opening, "_first", return_value=None),
               patch.object(opening, "_suppliers", return_value=[]),
               patch.object(frappe, "has_permission", return_value=True)):
             new = opening.checklist("甲园", None, "2026-12-03")
@@ -88,6 +89,18 @@ class OpeningTests(TestCase):
             active = opening.checklist("甲园", site, "2026-12-03")
             self.assertEqual(active["menu"]["action"]["doctype"], common.TERM)
             self.assertEqual(active["policy"]["action"]["defaults"], {"company":"甲园", "canteen":"食堂"})
+
+    def test_missing_term_project_prefills_authorized_school_and_semester(self):
+        site = frappe._dict(name="食堂", company="甲园", service_mode="园外供餐")
+        period = frappe._dict(term_name="春季学期", term_start_date=date(2027, 3, 1), term_end_date=date(2027, 7, 1))
+        with (patch.object(frappe.db, "exists", return_value=True),
+              patch.object(frappe, "has_permission", return_value=True),
+              patch.object(opening, "_first", side_effect=[period, None]) as first):
+            step = opening._term_project(site, {"company": site.company, "canteen": site.name}, "2027-02-20")
+        self.assertEqual(step["action"]["defaults"], dict(company="甲园", canteen="食堂", from_date="2027-03-01",
+                                                         to_date="2027-07-01", project_title="春季学期膳食项目"))
+        self.assertEqual(first.call_args.args[1]["from_date"], ["<=", period.term_end_date])
+        self.assertEqual(first.call_args.args[1]["to_date"], [">=", period.term_start_date])
 
     def test_first_opening_shows_completed_supplier_and_blocked_steps(self):
         with (patch.object(opening, "_first", return_value=None),

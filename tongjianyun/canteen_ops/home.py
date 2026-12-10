@@ -137,11 +137,12 @@ def _day_status(rows, date, today, weekend):
     return "供餐中" if date == today else "待确认" if date < today else "已编排"
 
 
-def personal_work(site, today, meals, *, weeks=None, certificates=None):
+def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_project=None):
     q = home_tasks.WorkQueue(today)
     scope = {"company": site.company, "canteen": site.name}
     if weeks is None:
         weeks = home_tasks.scoped_weeks(site)
+    home_opening.term_project_tasks(q, site, opening_project)
     credential_opening.renewal_tasks(q, site, certificates)
     home_tasks.purchasing_setup_tasks(q, site)
     home_tasks.buying_tasks(q, site, weeks)
@@ -309,7 +310,9 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
             current = current_loader(scope, monday_today, [today], today)[0][today]
         weeks_by_site[scope.name] = home_tasks.scoped_weeks(scope)
         scoped_certificates = certificates if scope.name == site.name else credential_opening.snapshot(scope, today)
-        work = personal_work(scope, today, current, weeks=weeks_by_site[scope.name], certificates=scoped_certificates)
+        opening_project = result.get("opening", {}).get("menu") if scope.name == site.name else None
+        work = personal_work(scope, today, current, weeks=weeks_by_site[scope.name], certificates=scoped_certificates,
+                             opening_project=opening_project)
         for bucket, entries in queues.items():
             for row in work[bucket]:
                 row["canteen"] = scope.name

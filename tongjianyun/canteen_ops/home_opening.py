@@ -9,9 +9,9 @@ from tongjianyun.business_admin import can_manage
 from tongjianyun.canteen_ops import common, credential_opening
 
 
-def _first(doctype, filters, fields=("name",), order="modified desc"):
+def _first(doctype, filters, fields=("name",), order="modified desc", **kwargs):
     if frappe.has_permission(doctype, "read"):
-        rows = frappe.get_list(doctype, filters=filters, fields=list(fields), order_by=order, limit_page_length=1)
+        rows = frappe.get_list(doctype, filters=filters, fields=list(fields), order_by=order, limit_page_length=1, **kwargs)
         return next(iter(rows), None)
 
 
@@ -54,19 +54,33 @@ def school_supplier_query(doctype, txt, searchfield, start, page_len, filters):
     return _suppliers(company, search=txt or "", start=start, page_length=min(max(int(page_len), 1), 100))
 
 
-def _menu(site, scope, today):
+def _term_project(site, scope, today, *, link_week=True):
     external = site and site.service_mode == "园外供餐"
-    title = "安排供餐方菜单" if external else "编排周食谱"
+    title = "建立学期膳食项目"
     if not site:
-        return _step(title, "待建食堂", "按学期供餐日历安排供餐周。", waiting_for="等食堂建档")
-    term = _first(common.TERM, {**scope, "docstatus": ["<", 2], "to_date": [">=", today]},
-                  ("name", "docstatus"), "docstatus desc, from_date asc")
+        return _step(title, "待建食堂", "食堂建档后即可安排学期供餐。", waiting_for="等食堂建档")
+    filters = {**scope, "docstatus": ["<", 2], "to_date": [">=", today]}
+    defaults = dict(scope)
+    detail = "设置供餐日期和负责人，提交后生成每周任务。"
+    if frappe.db.exists("DocType", "Academic Term"):
+        period = _first("Academic Term", {"docstatus": ["<", 2], "term_end_date": [">=", today]},
+                        ("term_name", "term_start_date", "term_end_date"), "term_start_date asc",
+                        or_filters=[["company", "=", scope["company"]], ["company", "is", "not set"]])
+        if period:
+            first, last = period.term_start_date, period.term_end_date
+            filters.update(from_date=["<=", last], to_date=[">=", max(getdate(today), getdate(first))])
+            defaults.update(from_date=str(first), to_date=str(last), project_title=f"{period.term_name}膳食项目")
+            detail = f"{period.term_name} · {first} 至 {last}，请确认供餐安排和负责人。"
+    term = _first(common.TERM, filters, ("name", "docstatus", "project_title"), "docstatus desc, from_date asc")
     if not term:
-        return _step(title, "待建项目", "设置学期和供餐日期，再开始第一周的安排。",
-                     _new(common.TERM, "创建学期膳食项目", scope))
+        return _step(title, "待建项目", detail, _new(common.TERM, "创建学期膳食项目", defaults))
     if not term.docstatus:
-        return _step(title, "项目草稿", "继续填写已有的学期项目，提交后进入供餐周。",
-                     _open(common.TERM, term, "继续填写项目"))
+        editable = frappe.has_permission(common.TERM, "write", doc=term.name)
+        return _step("办理学期膳食项目草稿", "项目草稿", term.project_title,
+                     _open(common.TERM, term, "继续填写" if editable else "查看草稿"),
+                     waiting_for="" if editable else "等项目负责人提交")
+    if not link_week:
+        return _step(title, "项目已建立", term.project_title, _open(common.TERM, term, "查看学期项目"), True)
     kind = "供餐方菜单公示" if external else "编排周食谱"
     tasks = {**scope, "term_project": term.name, "docstatus": ["<", 2], "task_kind": kind}
     day = getdate(today)
@@ -75,6 +89,26 @@ def _menu(site, scope, today):
     action = _open(common.TASK, task, "打开供餐周任务") if task else _open(common.TERM, term, "查看学期项目")
     return _step("建立学期膳食项目", "项目已建立",
                  "可从供餐周任务进入菜单公示。" if external else "可从供餐周任务进入周食谱编排。", action, True)
+
+
+def term_project_tasks(queue, site, opening_step=None):
+    if not frappe.has_permission(common.TERM, "read"):
+        return
+    scope = {"company": site.company, "canteen": site.name}
+    if frappe.has_permission(common.TERM, "create"):
+        step = opening_step or _term_project(site, scope, queue.today, link_week=False)
+        if step["action"] and step["action"]["kind"] == "opening-new":
+            queue.add((common.TERM, site.name, "new"), step["title"], step["action"],
+                      detail=step["detail"], priority=10)
+    if not frappe.has_permission(common.TERM, "write"):
+        return
+    drafts = frappe.get_list(common.TERM, filters={**scope, "docstatus": 0, "to_date": [">=", queue.today]},
+                             fields=["name", "project_title", "from_date", "to_date"], limit_page_length=0)
+    for draft in drafts:
+        if frappe.has_permission(common.TERM, "write", doc=draft.name):
+            queue.add((common.TERM, draft.name), "办理学期膳食项目草稿", _open(common.TERM, draft, "继续填写"),
+                      date=draft.from_date, detail=f"{draft.project_title} · {draft.from_date} 至 {draft.to_date}",
+                      priority=10)
 
 
 def _credential(site, suppliers, scope, today):
@@ -143,7 +177,7 @@ def checklist(company, site, today, *, certificates=None):
         if site else _step("建立食堂档案", "待建档", "选择供餐方式，登记场所、仓库或供餐单位。", create)
     )
     return dict(create=create, canteen=canteen, inactive=_open(common.CANTEEN, inactive, "查看停用食堂") if inactive else None,
-                menu=_menu(site, scope, today), supplier=supplier,
+                menu=_term_project(site, scope, today), supplier=supplier,
                 credential=_credential(site, relevant, scope, today), policy=_policy(site, scope, today),
                 **credential_opening.steps(site, certificates))
 

@@ -143,11 +143,21 @@ function queueRow(task, first) {
 }
 function queue(opening) {
   const todos=model.todos || [], pending=model.waiting || [];
-  const queuedForms=[...todos,...pending].map(task=>task.action).filter(action=>action?.kind==="form");
-  const setup=opening.pending.filter(({action})=>action?.kind!=="form" ||
-    !queuedForms.some(queued=>queued.doctype===action.doctype && queued.name===action.name));
-  const mine=[...setup.filter(step=>!step.waiting),...todos];
-  const waiting=[...setup.filter(step=>step.waiting),...pending];
+  const queued=[...todos,...pending], matched=new Set();
+  const setup=opening.pending.map(step=>{
+    const action=step.action;
+    const row=queued.find(({action:other})=>{
+      if (!action || !other || action.doctype!==other.doctype || action.kind!==other.kind) return false;
+      if (action.kind==="form") return action.name===other.name;
+      return action.kind==="opening-new" && action.doctype==="Tongjianyun Meal Term Project"
+        && action.defaults.company===other.defaults.company
+        && action.defaults.canteen===other.defaults.canteen;
+    });
+    if (row) matched.add(row);
+    return row || step;
+  });
+  const mine=[...setup.filter(step=>!step.waiting),...todos.filter(row=>!matched.has(row))];
+  const waiting=[...setup.filter(step=>step.waiting),...pending.filter(row=>!matched.has(row))];
   const all=queueFilter==="mine"?mine:queueFilter==="waiting"?waiting:[...mine,...waiting];
   const shown=expanded?all:all.slice(0,6);
   const filter=(key,label,count)=>`<button type="button" data-cmd="${key}" aria-pressed="${queueFilter===key}" class="mh-queue-tab">${label} <b>${count}</b></button>`;
