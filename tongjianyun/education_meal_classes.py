@@ -1,15 +1,18 @@
 """Keep meal roster setup independent of the school's course setup."""
 
+from hashlib import sha256
+
 import frappe
-from frappe.utils import cint
+from frappe.utils import cint, getdate
 
 from tongjianyun.business_admin import can_manage
 from tongjianyun.canteen_ops import common
+from tongjianyun.setup.education_school_calendar import default_year_dates
 
 
 DOCTYPE = "Student Batch Name"
 MEAL_ONLY = "custom_tjy_meal_only_class"
-DEFAULT_LINTONG_CLASSES = ("小一班", "中一班", "大一班")
+DEFAULT_CLASSES = ("小一班", "中一班", "大一班")
 
 
 def install_fields():
@@ -52,14 +55,61 @@ def create_meal_class(company, batch_name, start_date, end_date, course=None):
     return {"name": doc.name}
 
 
+def install_default_classes(_args=None):
+    if not _roster_available():
+        return
+    companies = frappe.get_all("Company", filters={"is_group": 0}, pluck="name", order_by="name", limit_page_length=0)
+    for company in companies:
+        _provision_company(company)
+
+
+def on_company_created(doc, method=None):
+    if doc.flags.in_insert and not doc.is_group and not frappe.flags.in_setup_wizard and _roster_available():
+        _provision_company(doc.name)
+
+
+def _roster_available():
+    return frappe.db.exists("DocType", DOCTYPE) and frappe.db.has_column(DOCTYPE, MEAL_ONLY)
+
+
+def _provision_company(company):
+    common.lock_company(company)
+    today = getdate()
+    start, end = default_year_dates(today)
+    # An existing school calendar takes precedence over the installation defaults.
+    filters = {"year_start_date": ["<=", today], "year_end_date": [">=", today], "docstatus": ["<", 2]}
+    for owner in (company, ["is", "not set"]):
+        year = frappe.db.get_value("Academic Year", {**filters, "company": owner},
+                                   ["year_start_date", "year_end_date"], order_by="year_start_date desc")
+        if year:
+            start, end = year
+            break
+    for batch_name in DEFAULT_CLASSES:
+        ensure_install_class(company, batch_name, start, end)
+
+
+def _batch_names(company, batch_name):
+    scoped = f"{batch_name} · {company}"
+    if len(scoped) > 140:
+        scoped = f"{scoped[:127]}-{sha256(company.encode()).hexdigest()[:12]}"
+    return (batch_name, scoped)
+
+
+def installed_class(company, batch_name):
+    return frappe.db.get_value(DOCTYPE, {"company": company, "batch_name": ["in", _batch_names(company, batch_name)]},
+                               "name", order_by="creation asc", for_update=True)
+
+
 def ensure_install_class(company, batch_name, start_date, end_date):
-    """Provision a school roster class while the installer holds the company lock."""
-    existing = frappe.db.get_value(DOCTYPE, {"company": company, "batch_name": batch_name}, "name")
-    if existing:
+    # Education requires globally unique batch names, including across companies.
+    frappe.db.get_value("DocType", DOCTYPE, "name", for_update=True)
+    if existing := installed_class(company, batch_name):
         return existing
-    if frappe.db.exists(DOCTYPE, batch_name):
-        frappe.throw(f"同名班级「{batch_name}」已存在，请核对园所归属。")
-    return _new_meal_class(company, batch_name, start_date, end_date).insert(ignore_permissions=True).name
+    for name in _batch_names(company, batch_name):
+        occupied = frappe.db.get_value(DOCTYPE, {"batch_name": name}, "name", for_update=True)
+        if not occupied and not frappe.db.get_value(DOCTYPE, name, "name", for_update=True):
+            return _new_meal_class(company, name, start_date, end_date).insert(ignore_permissions=True).name
+    frappe.throw(f"请核对「{company}」的班级名称：「{batch_name}」及其园所限定名称均已被占用。")
 
 
 def _new_meal_class(company, batch_name, start_date, end_date, course=None):

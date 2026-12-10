@@ -127,7 +127,7 @@ def _install_default_classes(year, result):
     if not frappe.db.exists("DocType", doctype) or not frappe.get_meta(doctype).has_field(education_meal_classes.MEAL_ONLY):
         result["class_pending"]["班级资料"] = ["请先同步童健云的供餐班级字段。"]
         return
-    for batch_name in education_meal_classes.DEFAULT_LINTONG_CLASSES:
+    for batch_name in education_meal_classes.DEFAULT_CLASSES:
         def ensure_class():
             name = education_meal_classes.ensure_install_class(SCHOOL, batch_name, year.start, year.end)
             result["classes"].append(name)

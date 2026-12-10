@@ -4,7 +4,7 @@ import frappe
 from frappe.utils import getdate
 
 from tongjianyun import education_course_billing as billing
-from tongjianyun.education_meal_classes import DOCTYPE as CLASS
+from tongjianyun.education_meal_classes import DOCTYPE as CLASS, installed_class
 
 
 COURSES = (("小班课程", "小一班"), ("中班课程", "中一班"), (billing.EXEMPT_COURSE, "大一班"))
@@ -112,7 +112,7 @@ def _school_doc(doctype, name, company, values):
 
 
 def _link_class(school, name, course):
-    batch = frappe.db.get_value(CLASS, {"company": school, "batch_name": name}, "name", for_update=True)
+    batch = installed_class(school, name)
     if not batch:
         return False
     doc = frappe.get_doc(CLASS, batch)

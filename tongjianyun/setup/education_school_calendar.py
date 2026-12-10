@@ -26,11 +26,15 @@ PUBLISHED_CLOSURES = {
 }
 
 
+def default_year_dates(on_date=None):
+    day = getdate(on_date)
+    start_year = day.year - (day <= date(day.year, 7, 1))
+    return date(start_year, 9, 1), date(start_year + 1, 7, 1)
+
+
 def default_settings(school, installed_on=None):
-    installed_on = getdate(installed_on)
-    start_year = installed_on.year - (installed_on <= date(installed_on.year, 7, 1))
-    following_year = start_year + 1
-    start, end = date(start_year, 9, 1), date(following_year, 7, 1)
+    start, end = default_year_dates(installed_on)
+    start_year, following_year = start.year, end.year
     closures = {getdate(day) for day in holidays_for(school, None, start, end)}
     for year in (start_year, following_year):
         for first, last in PUBLISHED_CLOSURES.get(year, ()):

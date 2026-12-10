@@ -21,6 +21,7 @@ add_to_apps_screen = [{"name": app_name, "title": app_title, "route": app_home, 
 before_install = "tongjianyun.business_roles.ensure_roles"
 before_migrate = before_install
 _weekly_workflow_seed = "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow"
+_default_classes = "tongjianyun.education_meal_classes.install_default_classes"
 _submit_fee_templates = "tongjianyun.setup.education_fee_templates.submit_configured"
 after_migrate = [
     before_install,
@@ -51,12 +52,14 @@ _clean_item_groups = "tongjianyun.item_group_cleanup.remove_unused_presets"
 after_install = [
     "tongjianyun.canteen_ops.weekly_workflow_setup.install_weekly_workflow" if step == _weekly_workflow_seed else step
     for step in after_migrate
-] + [_submit_fee_templates, _clean_item_groups]
+] + [_submit_fee_templates, _default_classes, _clean_item_groups]
+after_migrate.append(_default_classes)
 setup_wizard_success = [
     "tongjianyun.ingredient_library_setup.ensure_food_masters",
     "tongjianyun.canteen_ops.warehouse_setup.install",
     "tongjianyun.setup.education_fee_templates.install",
     _submit_fee_templates,
+    _default_classes,
     _clean_item_groups,
 ]
 scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders",
@@ -127,6 +130,7 @@ doc_events = {
         "tongjianyun.dish_guide_catalog.on_company_created",
         "tongjianyun.canteen_ops.warehouse_setup.on_company_created",
         "tongjianyun.setup.education_fee_templates.on_company_created",
+        "tongjianyun.education_meal_classes.on_company_created",
     ]},
     "Item": {
         "before_insert": [
