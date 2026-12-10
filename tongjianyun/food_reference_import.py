@@ -7,10 +7,8 @@ import frappe
 
 from tongjianyun.food_group_catalog import CATALOG_ROOT, LEAF_PARENTS, catalog_leaf_name
 from tongjianyun.food_nutrition import PROFILE
-from tongjianyun.ingredient_library import MARKER
+from tongjianyun.ingredient_library import MARKER, REFERENCE_FIELD
 from tongjianyun.nutrition_math import NUTRIENTS
-
-REFERENCE_FIELD = "custom_tjy_food_reference"
 
 
 def load_reference_pack():

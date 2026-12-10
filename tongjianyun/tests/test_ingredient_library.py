@@ -120,6 +120,9 @@ class IngredientLibraryTests(unittest.TestCase):
         self.frappe.get_all = Mock(return_value=["RICE"])
         self.frappe.db = Mock()
         self.assertEqual(library.enroll_items(["RICE"]), 1)
+        self.assertEqual(self.frappe.get_all.call_args.kwargs["or_filters"], [
+            [library.REFERENCE_FIELD, "is", "not set"], [library.REFERENCE_FIELD, "not like", "tjy-guide:%"],
+        ])
         self.frappe.db.set_value.assert_called_with(
             "Item", {library.MARKER: 1, library.PROCUREMENT_POLICY: ["is", "not set"],
                      "name": ["in", ["RICE"]]}, library.PROCUREMENT_POLICY, "采购", update_modified=False,

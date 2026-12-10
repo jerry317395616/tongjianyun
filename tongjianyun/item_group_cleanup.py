@@ -15,11 +15,6 @@ def remove_unused_presets(_args=None):
 
 def cleanup_unused_groups(*, include_legacy=False):
     frappe.only_for("System Manager")
-    root = get_root_of("Item Group")
-    result = {"removed": [], "retained": {}}
-    if not root:
-        return result
-    frappe.db.get_value("Item Group", root, "name", for_update=True)
     language = frappe.db.get_single_value("System Settings", "language")
     names = set(ERP_PRESETS)
     names.update(frappe._(label) for label in ERP_PRESETS)
@@ -27,6 +22,16 @@ def cleanup_unused_groups(*, include_legacy=False):
         names.update(frappe._(label, lang=language) for label in ERP_PRESETS)
     if include_legacy:
         names.update(LEGACY_GROUPS)
+    return remove_unused_root_groups(names)
+
+
+def remove_unused_root_groups(names):
+    frappe.only_for("System Manager")
+    result = {"removed": [], "retained": {}}
+    root = get_root_of("Item Group")
+    if not root:
+        return result
+    frappe.db.get_value("Item Group", root, "name", for_update=True)
     candidates = frappe.get_all("Item Group", filters={
         "name": ["in", sorted(names)], "is_group": 0, "parent_item_group": root,
     }, pluck="name", order_by="name")

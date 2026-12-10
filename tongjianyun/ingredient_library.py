@@ -12,6 +12,7 @@ from tongjianyun.meal_procurement import POLICY_PURCHASE
 from tongjianyun.standard_recipes import DISH, MARKER as RECIPE
 
 MARKER = "custom_tjy_standard_ingredient"
+REFERENCE_FIELD = "custom_tjy_food_reference"
 ALIASES = "custom_tjy_ingredient_aliases"
 PROCUREMENT_POLICY = "custom_meal_procurement_policy"
 LAYOUT = "标准食材档案"
@@ -103,7 +104,7 @@ def enroll_items(codes):
     names = frappe.get_all("Item", filters={
         "name": ["in", sorted(set(codes))], "disabled": 0, DISH: 0, "is_fixed_asset": 0,
         "include_item_in_manufacturing": 1, "item_group": ["in", ingredient_groups()], MARKER: 0,
-    }, pluck="name")
+    }, or_filters=[[REFERENCE_FIELD, "is", "not set"], [REFERENCE_FIELD, "not like", "tjy-guide:%"]], pluck="name")
     if names:
         frappe.db.set_value("Item", {"name": ["in", names], MARKER: 0}, MARKER, 1, update_modified=False)
         fill_missing_purchase_policies(names)

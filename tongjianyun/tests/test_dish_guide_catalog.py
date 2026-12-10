@@ -1,13 +1,36 @@
 """Check the redistributable guide snapshot against the bundled food library."""
 import unittest
+from unittest.mock import patch
 
-from tongjianyun.dish_guide_catalog import load_catalog
+from tongjianyun.dish_guide_catalog import REFERENCE_UNITS, _reference_ingredient, load_catalog
+from tongjianyun.food_group_catalog import LEAF_PARENTS
 from tongjianyun.meal_planning import SLOTS
 from tongjianyun.nlc_food_catalog import load_catalog as load_foods
 from tongjianyun.standard_recipes import CATEGORIES
 
 
 class TestDishGuideCatalog(unittest.TestCase):
+    def test_all_guide_materials_create_in_standard_leaf_groups(self):
+        pack = load_catalog()
+        materials = {(line["reference_name"], line["unit"]) for dish in pack["dishes"]
+                     for variant in dish["variants"] for line in variant.get("reference_ingredients", [])
+                     if line.get("reference_name")}
+        groups = pack["reference_groups"]
+        self.assertEqual(set(groups), {label for label, _ in materials})
+        self.assertFalse(set(groups.values()) - set(LEAF_PARENTS))
+        with patch("tongjianyun.dish_guide_catalog.frappe") as db:
+            db.db.get_value.return_value = None
+            db.db.exists.return_value = True
+            for label, unit in sorted(materials):
+                with self.subTest(label=label, unit=unit):
+                    _reference_ingredient({"reference_name": label, "unit": unit}, groups[label])
+                    values = db.get_doc.call_args.kwargs
+                    self.assertEqual(values["doctype"], "Item")
+                    self.assertEqual(values["item_group"], groups[label])
+                    self.assertEqual(values["stock_uom"], REFERENCE_UNITS[unit])
+                    self.assertFalse(values["is_purchase_item"])
+            self.assertEqual(db.get_doc.call_count, len(materials))
+
     def test_standard_dish_defaults_and_source_age_groups(self):
         pack = load_catalog()
         foods = {str(food["id"]) for food in load_foods()["foods"]}

@@ -6,15 +6,16 @@ from importlib.resources import files
 import frappe
 
 from tongjianyun.dish_library import DEFAULT_DISH_GROUP
-from tongjianyun.food_reference_import import REFERENCE_FIELD
-from tongjianyun.ingredient_library import MARKER as INGREDIENT
+from tongjianyun.food_group_catalog import available_catalog_leaves
+from tongjianyun.ingredient_library import MARKER as INGREDIENT, REFERENCE_FIELD
+from tongjianyun.item_group_cleanup import remove_unused_root_groups
 from tongjianyun.meal_planning import SLOT_FIELDS
 from tongjianyun.standard_recipes import (
     AGE, CATEGORY, DISH, DISH_CATEGORY, DISH_DEFAULT_AGE, GUIDE_NOTE, GUIDE_REFERENCE_PREFIX, MARKER, NET_QTY,
 )
 
 GUIDE_FIELD = "custom_tjy_dish_guide_id"
-REVIEW_GROUP = "指南食材待核对"
+LEGACY_REVIEW_GROUP = "指南食材待核对"
 REFERENCE_UNITS = {"g": "Gram", "mL": "Millilitre"}
 
 
@@ -77,32 +78,35 @@ def _materials(unit):
     return result
 
 
-def _reference_ingredient(line):
+def _reference_identity(label, uom):
+    digest = sha256(f"{label}|{uom}".encode()).hexdigest()[:18].upper()
+    return GUIDE_REFERENCE_PREFIX + digest, f"tjy-guide:{digest}"
+
+
+def _reference_ingredient(line, group):
     label = line["reference_name"]
     uom = REFERENCE_UNITS[line["unit"]]
-    digest = sha256(f"{label}|{uom}".encode()).hexdigest()[:18].upper()
-    code = GUIDE_REFERENCE_PREFIX + digest
-    reference = f"tjy-guide:{digest}"
-    existing = frappe.db.get_value("Item", code, [REFERENCE_FIELD, "stock_uom", "disabled"], as_dict=True)
+    code, reference = _reference_identity(label, uom)
+    fields = ["name", REFERENCE_FIELD, "stock_uom", "disabled"]
+    existing = (frappe.db.get_value("Item", code, fields, as_dict=True)
+                or frappe.db.get_value("Item", {REFERENCE_FIELD: reference}, fields, as_dict=True))
     if existing:
         if existing.get(REFERENCE_FIELD) != reference or existing.stock_uom != uom or existing.disabled:
             frappe.throw(f"指南待核对食材「{label}」的档案有冲突或已停用。")
-        return code, uom, 1
+        return existing.name, uom, 1
     if not frappe.db.exists("UOM", uom):
         frappe.get_doc(doctype="UOM", uom_name=uom, enabled=1, must_be_whole_number=0).insert()
     if not frappe.db.exists("UOM", {"name": uom, "enabled": 1, "must_be_whole_number": 0}):
         frappe.throw(f"指南食材需要启用支持小数的计量单位「{uom}」。")
-    if not frappe.db.exists("Item Group", REVIEW_GROUP):
-        parent = frappe.get_cached_value("Item Group", DEFAULT_DISH_GROUP, "parent_item_group")
-        frappe.get_doc(doctype="Item Group", item_group_name=REVIEW_GROUP, parent_item_group=parent).insert()
     item = frappe.get_doc(doctype="Item", item_code=code, item_name=f"待核对 · {label}",
                          description="仅用于录入指南原表净带量。送审前请换成本园实际食材并确认采购毛用量。",
-                         item_group=REVIEW_GROUP, stock_uom=uom, is_stock_item=0, is_purchase_item=0,
+                         item_group=group, stock_uom=uom, is_stock_item=0, is_purchase_item=0,
                          is_sales_item=0, include_item_in_manufacturing=1, **{REFERENCE_FIELD: reference})
     return item.insert(set_name=code).name, uom, 1
 
 
-def _seed_recipes(company, dishes, unit, *, reference_only=False):
+def _seed_recipes(company, dishes, pack, *, reference_only=False):
+    unit = pack["ingredient_uom"]
     existing = set(frappe.get_all("BOM", filters={"company": company, GUIDE_FIELD: ["is", "set"]},
                                   pluck=GUIDE_FIELD, limit_page_length=0))
     materials = _materials(unit)
@@ -139,7 +143,8 @@ def _seed_recipes(company, dishes, unit, *, reference_only=False):
                         "请按实际采购规格替换该食材，填写采购毛用量后送审。</p>")
             for line in lines:
                 if line.get("reference_name"):
-                    food, stock_unit, factor = _reference_ingredient(line)
+                    group = pack["reference_groups"][line["reference_name"]]
+                    food, stock_unit, factor = _reference_ingredient(line, group)
                     qty, line_uom = line["net"], stock_unit
                 else:
                     food, stock_unit, factor = materials[line["food_id"]]
@@ -152,11 +157,34 @@ def _seed_recipes(company, dishes, unit, *, reference_only=False):
     return created
 
 
+def migrate_reference_groups(pack):
+    if not frappe.db.exists("Item Group", LEGACY_REVIEW_GROUP):
+        return
+    groups = pack["reference_groups"]
+    missing = set(groups.values()) - set(available_catalog_leaves())
+    if missing:
+        frappe.throw("标准食材分类缺少明细：" + "、".join(sorted(missing)))
+    targets = {_reference_identity(label, uom)[1]: group for label, group in groups.items()
+               for uom in REFERENCE_UNITS.values()}
+    for row in frappe.get_all("Item", filters={"item_group": LEGACY_REVIEW_GROUP},
+                              fields=["name", REFERENCE_FIELD], order_by="name", limit_page_length=0):
+        group = targets.get(row.get(REFERENCE_FIELD))
+        if group:
+            doc = frappe.get_doc("Item", row.name, for_update=True)
+            if doc.item_group == LEGACY_REVIEW_GROUP and doc.get(REFERENCE_FIELD) == row.get(REFERENCE_FIELD):
+                doc.item_group = group
+                doc.save()
+    result = remove_unused_root_groups([LEGACY_REVIEW_GROUP])
+    if result["retained"]:
+        frappe.logger("tongjianyun", allow_site=True).warning("保留历史指南食材分组：%s", result["retained"])
+
+
 def install_catalog():
     # One lock covers installs, wizard completion, and simultaneous Company inserts.
     if not frappe.db.get_value("Item Group", DEFAULT_DISH_GROUP, "name", for_update=True):
         return
     pack = load_catalog()
+    migrate_reference_groups(pack)
     dishes = []
     for dish in pack["dishes"]:
         item = _dish_item(dish)
@@ -166,7 +194,7 @@ def install_catalog():
             frappe.logger("tongjianyun", allow_site=True).warning("指南菜品 %s 与本站物料冲突或已停用", dish["code"])
     companies = frappe.get_all("Company", filters={"is_group": 0}, pluck="name", limit_page_length=0)
     for name in companies:
-        _seed_recipes(name, dishes, pack["ingredient_uom"])
+        _seed_recipes(name, dishes, pack)
 
 
 def backfill_reference_recipes(company):
@@ -184,7 +212,7 @@ def backfill_reference_recipes(company):
         item = frappe.db.get_value("Item", {GUIDE_FIELD: dish["code"], DISH: 1, "disabled": 0}, "name")
         if item:
             dishes.append((dish, item))
-    created = _seed_recipes(company, dishes, pack["ingredient_uom"], reference_only=True)
+    created = _seed_recipes(company, dishes, pack, reference_only=True)
     return {"company": company, "dishes": len(dishes), "created": created}
 
 
@@ -200,4 +228,4 @@ def on_company_created(doc, method=None):
         if installed:
             pack = load_catalog()
             dishes = [(d, installed[d["code"]]) for d in pack["dishes"] if d["code"] in installed]
-            _seed_recipes(doc.name, dishes, pack["ingredient_uom"])
+            _seed_recipes(doc.name, dishes, pack)
