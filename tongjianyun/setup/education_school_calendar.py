@@ -1,10 +1,11 @@
-"""Read and install the school calendar supplied for the Lintong kindergarten."""
+"""Provision kindergarten academic calendars and read Lintong fee schedules."""
 
 from datetime import date, timedelta
 
 import frappe
 from frappe.utils import add_months, get_first_day, get_last_day, getdate
 
+from tongjianyun.canteen_ops.common import lock_company
 from tongjianyun.canteen_ops.term_schedule import build_weeks, holidays_for
 
 
@@ -32,6 +33,95 @@ def default_year_dates(on_date=None):
     return date(start_year, 9, 1), date(start_year + 1, 7, 1)
 
 
+def default_term_dates(start, end):
+    """Intersect the autumn and spring teaching periods with the actual school year."""
+    for year in range(start.year - 1, end.year + 1):
+        for label, first, last in (
+            ("春季学期", date(year, 3, 1), date(year, 7, 1)),
+            ("秋季学期", date(year, 9, 1), date(year + 1, 1, 31)),
+        ):
+            if first <= end and last >= start:
+                yield label, max(start, first), min(end, last)
+
+
+class SchoolAcademicTerm:
+    def set_fetch_from_value(self, doctype, df, values):
+        # Legacy shared years have no company to supply. Keep the term's own school for Link validation.
+        if (doctype == "Academic Year" and df.fieldname == "company" and df.fetch_from == "academic_year.company"
+                and values.name and not values.get("company") and self.company):
+            return
+        return super().set_fetch_from_value(doctype, df, values)
+
+
+def _calendar_available():
+    return all(frappe.db.exists("DocType", dt) for dt in ("Academic Year", "Academic Term"))
+
+
+def install_default_calendars(_args=None):
+    if _calendar_available():
+        for school in frappe.get_all("Company", filters={"is_group": 0}, pluck="name", order_by="name", limit_page_length=0):
+            ensure_school_calendar(school)
+
+
+def on_company_created(doc, method=None):
+    if doc.flags.in_insert and not doc.is_group and not frappe.flags.in_setup_wizard and _calendar_available():
+        ensure_school_calendar(doc.name)
+
+
+def ensure_school_calendar(school):
+    # Explicit Lintong settings are applied by the fee installer, including custom term dates and names.
+    if school == SCHOOL and frappe.conf.get(CONFIG_KEY) is not None:
+        return
+    lock_company(school)
+    year = _school_year(school, getdate())
+    if year:
+        _install_missing_terms(school, *year)
+
+
+def _school_year(school, today):
+    start, end = default_year_dates(today)
+    scope = [["company", "=", school], ["company", "is", "not set"]]
+    years = frappe.qb.get_query("Academic Year", filters={
+        "year_start_date": ["<=", end], "year_end_date": [">=", start], "docstatus": ["<", 2],
+    }, or_filters=scope, fields=["name", "year_start_date", "year_end_date", "company"],
+        order_by="year_start_date asc", for_update=True).run(as_dict=True)
+    if years:
+        anchor = max(today, start)
+        candidates = [row for row in years if row.year_start_date <= anchor <= row.year_end_date]
+        if not candidates:
+            candidates = [row for row in years if row.year_start_date > anchor]
+        if not candidates:
+            frappe.logger("tongjianyun", allow_site=True).warning("%s 的历史学年与默认校历重叠，请核对本学年日期。", school)
+            return None
+        year = next((row for row in candidates if row.company == school), candidates[0])
+        return year.name, year.year_start_date, year.year_end_date
+    period = frappe._dict(name=f"{start.year}–{end.year} 学年", start=start, end=end)
+    academic_year, _ = ensure_periods(school, period, [])
+    return academic_year, start, end
+
+
+def _install_missing_terms(school, academic_year, start, end):
+    # Schools can share legacy school years. Education makes term names unique within each year.
+    terms = frappe.qb.get_query(
+        "Academic Term", filters={"academic_year": academic_year, "docstatus": ["<", 2]},
+        fields=["term_name", "term_start_date", "term_end_date", "company"], for_update=True,
+    ).run(as_dict=True)
+    names = {row.term_name for row in terms}
+    visible = [row for row in terms if not row.company or row.company == school]
+    for label, first, last in default_term_dates(start, end):
+        scoped = f"{label} · {school}"
+        if any(row.term_name in (label, scoped) or
+               (row.term_start_date and row.term_end_date and row.term_start_date <= last and row.term_end_date >= first)
+               for row in visible):
+            continue
+        term_name = scoped if label in names else label
+        term = frappe.get_doc({"doctype": "Academic Term", "academic_year": academic_year, "company": school,
+                               "term_name": term_name, "term_start_date": first, "term_end_date": last})
+        term.insert(ignore_permissions=True)
+        visible.append(term)
+        names.add(term_name)
+
+
 def default_settings(school, installed_on=None):
     start, end = default_year_dates(installed_on)
     start_year, following_year = start.year, end.year
@@ -45,10 +135,8 @@ def default_settings(school, installed_on=None):
         "calendar_source": "童健云安装规则（本园学年 9 月 1 日至次年 7 月 1 日）",
         "fee_source": "童健云安装规则（保教费按完整自然月，伙食费按预计供餐天数）",
         "year": {"name": f"{start_year}–{following_year} 学年", "start_date": str(start), "end_date": str(end)},
-        "terms": [
-            _default_term("秋季学期", start, date(following_year, 1, 31), 5, closures),
-            _default_term("春季学期", date(following_year, 3, 1), end, 4, closures),
-        ],
+        "terms": [_default_term(label, first, last, 5 if label == "秋季学期" else 4, closures)
+                  for label, first, last in default_term_dates(start, end)],
     }
 
 

@@ -21,6 +21,7 @@ add_to_apps_screen = [{"name": app_name, "title": app_title, "route": app_home, 
 before_install = "tongjianyun.business_roles.ensure_roles"
 before_migrate = before_install
 _weekly_workflow_seed = "tongjianyun.canteen_ops.weekly_workflow_setup.ensure_weekly_workflow"
+_default_calendars = "tongjianyun.setup.education_school_calendar.install_default_calendars"
 _default_classes = "tongjianyun.education_meal_classes.install_default_classes"
 _submit_fee_templates = "tongjianyun.setup.education_fee_templates.submit_configured"
 after_migrate = [
@@ -52,13 +53,14 @@ _clean_item_groups = "tongjianyun.item_group_cleanup.remove_unused_presets"
 after_install = [
     "tongjianyun.canteen_ops.weekly_workflow_setup.install_weekly_workflow" if step == _weekly_workflow_seed else step
     for step in after_migrate
-] + [_submit_fee_templates, _default_classes, _clean_item_groups]
-after_migrate.append(_default_classes)
+] + [_submit_fee_templates, _default_calendars, _default_classes, _clean_item_groups]
+after_migrate.extend([_default_calendars, _default_classes])
 setup_wizard_success = [
     "tongjianyun.ingredient_library_setup.ensure_food_masters",
     "tongjianyun.canteen_ops.warehouse_setup.install",
     "tongjianyun.setup.education_fee_templates.install",
     _submit_fee_templates,
+    _default_calendars,
     _default_classes,
     _clean_item_groups,
 ]
@@ -98,6 +100,7 @@ doctype_list_js = {"Meal Kitchen Day": "public/js/kitchen_day_board.js",
                    "Tongjianyun Canteen Receiving": "public/js/canteen_receiving_list.js",
                    "Tongjianyun Food Sample": "public/js/canteen_sample_list.js"}
 extend_doctype_class = {
+    "Academic Term": ["tongjianyun.setup.education_school_calendar.SchoolAcademicTerm"],
     "Fee Category": ["tongjianyun.education_fees.SchoolFeeCategory"],
     "Admission Register": ["tongjianyun.education_course_billing.TuitionExemptAdmission"],
     "Student Batch Name": ["tongjianyun.education_meal_classes.MealRosterClass"],
@@ -130,6 +133,7 @@ doc_events = {
         "tongjianyun.dish_guide_catalog.on_company_created",
         "tongjianyun.canteen_ops.warehouse_setup.on_company_created",
         "tongjianyun.setup.education_fee_templates.on_company_created",
+        "tongjianyun.setup.education_school_calendar.on_company_created",
         "tongjianyun.education_meal_classes.on_company_created",
     ]},
     "Item": {
