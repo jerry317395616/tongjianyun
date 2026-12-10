@@ -11,7 +11,7 @@ from tongjianyun.dish_library import DEFAULT_DISH_GROUP
 from tongjianyun.food_group_catalog import create_food_groups
 from tongjianyun.food_nutrition import MISSING, STATUS
 from tongjianyun.food_reference_import import REFERENCE_FIELD, install_reference_foods
-from tongjianyun.ingredient_library import ALIASES, CLASSIFIED_GROUPS, LAYOUT, MARKER, fill_missing_purchase_policies
+from tongjianyun.ingredient_library import ALIASES, LAYOUT, MARKER, fill_missing_purchase_policies
 from tongjianyun.standard_recipe_setup import DISH_LAYOUT_FIELDS, DISH_OPTIONS, MODULE, _save_layout
 
 FIELDS = [
@@ -78,10 +78,9 @@ def ensure_food_masters(_args=None):
                 frappe.throw("物料组缺少有效的根分组，请修复物料组树后重新执行站点迁移。")
             return
     create_food_groups(root)
-    for group in sorted(CLASSIFIED_GROUPS | {DEFAULT_DISH_GROUP}):
-        if not frappe.db.exists("Item Group", group):
-            frappe.get_doc({"doctype": "Item Group", "item_group_name": group,
-                            "parent_item_group": root, "is_group": 0}).insert()
+    if not frappe.db.exists("Item Group", DEFAULT_DISH_GROUP):
+        frappe.get_doc({"doctype": "Item Group", "item_group_name": DEFAULT_DISH_GROUP,
+                        "parent_item_group": root, "is_group": 0}).insert()
     if not frappe.db.exists("UOM", "份"):
         frappe.get_doc({"doctype": "UOM", "uom_name": "份",
                         "enabled": 1, "must_be_whole_number": 1}).insert()

@@ -43,9 +43,13 @@ CATALOG_LEAVES = tuple(LEAF_PARENTS)
 def available_supplemental_leaf():
     import frappe
 
-    return frappe.db.get_value("Item Group", {
-        "name": UNCLASSIFIED_LEAF, "parent_item_group": SUPPLEMENTAL_GROUP, "is_group": 0,
-    }, "name")
+    if not frappe.db.exists("Item Group", {"name": SUPPLEMENTAL_GROUP, "parent_item_group": CATALOG_ROOT, "is_group": 1}):
+        return None
+    # Earlier editions installed the supplemental leaf as 干货 under this same branch.
+    for name in ("干货", UNCLASSIFIED_LEAF):
+        if frappe.db.exists("Item Group", {"name": name, "parent_item_group": SUPPLEMENTAL_GROUP, "is_group": 0}):
+            return name
+    return None
 
 
 def available_catalog_leaves():

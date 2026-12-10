@@ -16,10 +16,6 @@ ALIASES = "custom_tjy_ingredient_aliases"
 PROCUREMENT_POLICY = "custom_meal_procurement_policy"
 LAYOUT = "标准食材档案"
 LIBRARY = "标准食材库"
-INGREDIENT_GROUPS = (
-    "粮油及主食", "蔬菜", "水果", "肉禽水产", "蛋奶及豆制品", "干货", "调味品", "食谱样例食材",
-)
-CLASSIFIED_GROUPS = frozenset(INGREDIENT_GROUPS[:-1])
 PACKAGING_UNITS = {
     "box", "carton", "case", "bag", "pack", "packet", "bottle", "can", "jar", "nos", "piece",
     "箱", "盒", "袋", "包", "瓶", "罐", "桶", "件", "个", "只", "支", "片", "条", "份",
@@ -42,9 +38,8 @@ def _new_item_code():
     return f"TJY-AUTO-{uuid4().hex[:20].upper()}"
 
 
-def ingredient_groups(*, include_sample=False):
-    legacy = INGREDIENT_GROUPS if include_sample else INGREDIENT_GROUPS[:-1]
-    groups = dict.fromkeys((*legacy, *available_catalog_leaves()))
+def ingredient_groups():
+    groups = dict.fromkeys(available_catalog_leaves())
     if leaf := available_supplemental_leaf():
         groups[leaf] = None
     return tuple(groups)
@@ -85,8 +80,8 @@ def validate_ingredient(doc, method=None):
         if not name or name == (doc.item_code or "").strip():
             frappe.throw("请填写标准食材名称。")
         doc.item_name = name
-    if doc.is_new() or doc.has_value_changed("item_group"):
-        if doc.item_group not in CLASSIFIED_GROUPS and doc.item_group not in ingredient_groups():
+    if doc.is_new() or doc.has_value_changed("item_group") or doc.has_value_changed(MARKER):
+        if doc.item_group not in ingredient_groups():
             frappe.throw("请在食材分类中选择可用于标准食材的明细分类。")
     aliases = aliases_for(doc.get(ALIASES))
     aliases.pop(name_key(doc.item_name), None)
@@ -107,7 +102,7 @@ def enroll_items(codes):
         return 0
     names = frappe.get_all("Item", filters={
         "name": ["in", sorted(set(codes))], "disabled": 0, DISH: 0, "is_fixed_asset": 0,
-        "include_item_in_manufacturing": 1, "item_group": ["in", ingredient_groups(include_sample=True)], MARKER: 0,
+        "include_item_in_manufacturing": 1, "item_group": ["in", ingredient_groups()], MARKER: 0,
     }, pluck="name")
     if names:
         frappe.db.set_value("Item", {"name": ["in", names], MARKER: 0}, MARKER, 1, update_modified=False)

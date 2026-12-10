@@ -47,15 +47,17 @@ after_migrate = [
     "tongjianyun.canteen_ops.home_setup.install",
     "tongjianyun.canteen_ops.warehouse_setup.install",
 ]
+_clean_item_groups = "tongjianyun.item_group_cleanup.remove_unused_presets"
 after_install = [
     "tongjianyun.canteen_ops.weekly_workflow_setup.install_weekly_workflow" if step == _weekly_workflow_seed else step
     for step in after_migrate
-] + [_submit_fee_templates]
+] + [_submit_fee_templates, _clean_item_groups]
 setup_wizard_success = [
     "tongjianyun.ingredient_library_setup.ensure_food_masters",
     "tongjianyun.canteen_ops.warehouse_setup.install",
     "tongjianyun.setup.education_fee_templates.install",
     _submit_fee_templates,
+    _clean_item_groups,
 ]
 scheduler_events = {"daily": ["tongjianyun.canteen_ops.reminders.send_expiry_reminders",
                               "tongjianyun.canteen_ops.credential_opening.record_all_openings"]}

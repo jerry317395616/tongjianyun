@@ -79,27 +79,39 @@ class IngredientLibraryTests(unittest.TestCase):
                 doc.item_name = name
                 library.validate_ingredient(doc)
         doc.item_name = " 胡萝卜 "
+        doc.item_group = "根菜类"
+        library.available_catalog_leaves.return_value = ("根菜类",)
         library.validate_ingredient(doc)
         self.assertEqual(doc.item_name, "胡萝卜")
         self.assertEqual(doc.item_code, code)
 
-        self.library.available_catalog_leaves.return_value = ("根菜类",)
-        doc.item_group = "根菜类"
-        library.validate_ingredient(doc)
-        for group in ("蔬菜类及制品", "食谱样例食材"):
+        for group in ("蔬菜类及制品", "蔬菜", "食谱样例食材", "Products", "Fee Component"):
             doc.item_group = group
             with self.subTest(group=group), self.assertRaises(ValueError):
                 library.validate_ingredient(doc)
 
+    def test_unchanged_legacy_item_can_be_edited_but_not_newly_marked_in_legacy_group(self):
+        library = self.library
+        self.frappe.throw = Mock(side_effect=ValueError)
+        fields = {library.MARKER: 1}
+        doc = SimpleNamespace(get=fields.get, set=fields.__setitem__, item_name="大米",
+                              is_fixed_asset=False, is_new=lambda: False, item_group="粮油及主食",
+                              has_value_changed=lambda key: False)
+        library.validate_ingredient(doc)
+        doc.has_value_changed = lambda key: key == library.MARKER
+        with self.assertRaises(ValueError):
+            library.validate_ingredient(doc)
+
     def test_only_standard_ingredients_default_to_purchase_and_explicit_policies_survive(self):
         library = self.library
+        library.available_catalog_leaves.return_value = ("稻米",)
         for standard, policy, expected in (
             (1, None, "采购"), (1, "", "采购"), (1, "厨房用水", "厨房用水"), (0, None, None),
         ):
             with self.subTest(standard=standard, policy=policy):
                 fields = {library.MARKER: standard, library.PROCUREMENT_POLICY: policy}
                 doc = SimpleNamespace(get=fields.get, set=fields.__setitem__, item_name="大米",
-                                      is_fixed_asset=False, is_new=lambda: True, item_code="RICE", item_group="粮油及主食")
+                                      is_fixed_asset=False, is_new=lambda: True, item_code="RICE", item_group="稻米")
                 library.validate_ingredient(doc)
                 self.assertEqual(fields[library.PROCUREMENT_POLICY], expected)
 
@@ -113,7 +125,7 @@ class IngredientLibraryTests(unittest.TestCase):
                      "name": ["in", ["RICE"]]}, library.PROCUREMENT_POLICY, "采购", update_modified=False,
         )
 
-    def test_catalog_is_site_scoped_and_recipe_sample_remains_available_only_for_recipes(self):
+    def test_catalog_only_offers_installed_standard_leaves(self):
         library = self.library
         self.assertNotIn("根菜类", library.ingredient_groups())
         supplemental = "未分亚类（官网其它）"
@@ -126,8 +138,7 @@ class IngredientLibraryTests(unittest.TestCase):
         options = self.frappe.get_list.call_args.kwargs
         self.assertEqual(options["filters"]["is_group"], 0)
         groups = set(options["filters"]["name"][1])
-        self.assertEqual(groups, library.CLASSIFIED_GROUPS | {"根菜类", supplemental})
-        self.assertEqual(set(library.ingredient_groups(include_sample=True)), groups | {"食谱样例食材"})
+        self.assertEqual(groups, {"根菜类", supplemental})
         self.assertEqual((options["limit_start"], options["limit_page_length"]), (5, 10))
 
     def test_conversion_uses_explicit_package_factor_and_native_mass_factor(self):

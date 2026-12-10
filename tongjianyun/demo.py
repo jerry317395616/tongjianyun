@@ -20,12 +20,12 @@ OTHER_COMPANY = "青禾林间示范幼儿园"
 PLANNER = "planner@tongjianyun.invalid"
 READER = "canteen-reader@tongjianyun.invalid"
 MENUS = (
-    ("主食", "小米南瓜粥", ("小米", "粮油及主食", 0.022), ("南瓜", "蔬菜", 0.035)),
-    ("饮品", "温牛奶", ("牛奶", "蛋奶及豆制品", 0.150)),
-    ("荤菜", "胡萝卜鸡丁饭", ("鸡胸肉", "肉禽水产", 0.047), ("胡萝卜", "蔬菜", 0.032),
-     ("大米", "粮油及主食", 0.052)),
-    ("水果", "苹果块", ("苹果", "水果", 0.085)),
-    ("汤羹", "番茄蛋花汤", ("番茄", "蔬菜", 0.050), ("鸡蛋", "蛋奶及豆制品", 0.024)),
+    ("主食", "小米南瓜粥", ("小米", "小米、黄米", 0.022), ("南瓜", "茄果、瓜菜类", 0.035)),
+    ("饮品", "温牛奶", ("牛奶", "液态乳", 0.150)),
+    ("荤菜", "胡萝卜鸡丁饭", ("鸡胸肉", "鸡", 0.047), ("胡萝卜", "根菜类", 0.032),
+     ("大米", "稻米", 0.052)),
+    ("水果", "苹果块", ("苹果", "仁果类", 0.085)),
+    ("汤羹", "番茄蛋花汤", ("番茄", "茄果、瓜菜类", 0.050), ("鸡蛋", "鸡蛋", 0.024)),
 )
 
 
@@ -191,8 +191,10 @@ def verify():
     data = _existing_data()
     if not all(data.values()):
         raise RuntimeError("The demo seed did not finish.")
-    food_root = frappe.db.get_value("Item Group", "粮油及主食", "parent_item_group")
-    if not food_root or not frappe.db.get_value("Item Group", food_root, "is_group"):
+    from tongjianyun.ingredient_library import ingredient_groups
+
+    expected_groups = {group for _, _, *rows in MENUS for _, group, _ in rows}
+    if not expected_groups.issubset(ingredient_groups()):
         raise RuntimeError("The standard ingredient categories need a parent group.")
     week = frappe.get_doc(WEEK, data["meal_week"])
     if week.docstatus != 1 or len(week.meals) != 25 or any(row.planned_headcount != 12 for row in week.meals):
