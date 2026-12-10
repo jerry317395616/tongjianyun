@@ -9,6 +9,7 @@ from tongjianyun.canteen_ops.meal_operations import CHECKS, SAFETY
 from tongjianyun.dish_library import DEFAULT_DISH_GROUP
 from tongjianyun.ingredient_library import MARKER as INGREDIENT
 from tongjianyun.ingredient_library_setup import ensure_food_masters
+from tongjianyun.item_group_cleanup import remove_unused_presets
 from tongjianyun.meal_planning import SLOTS, SLOT_FIELDS, confirm_stock_review
 from tongjianyun.meal_procurement import create_material_request
 from tongjianyun.meal_weights import confirm_requirement_weight_basis
@@ -168,6 +169,7 @@ def seed():
     current = getdate(today())
     _setup_erp(current)
     ensure_food_masters()
+    remove_unused_presets()
     site = _site(COMPANY, "QHT")
     _site(OTHER_COMPANY, "QHL")
     _user(PLANNER, "演示保健与食品安全员", "System Manager", "Manufacturing User")
