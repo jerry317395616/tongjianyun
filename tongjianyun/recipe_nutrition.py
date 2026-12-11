@@ -125,7 +125,7 @@ def freeze_adjustment(doc, method=None):
     doc.set(SNAPSHOT, _encode(recipe_values(names, fixed={**week, **(prior or {})})))
 
 
-def for_week(source):
+def for_week(source, *, check_keys=()):
     details = source["details"]
     week = source["source"].get("week_name")
     fixed, changes = {}, {}
@@ -141,7 +141,7 @@ def for_week(source):
                 }, fields=["replacement_plan", SNAPSHOT])
             }
     result = weekly_totals(details, source["dates"], recipe_values((row.get("bom_no") for row in details),
-                                                                  fixed=fixed), changes)
+                                                                  fixed=fixed), changes, check_keys=check_keys)
     result["frozen"] = bool(fixed)
     return result
 
@@ -171,7 +171,7 @@ def for_dish(recipe: str):
             "frozen": bool(doc.docstatus == 1 and doc.get(SNAPSHOT))}
 
 
-def weekly_totals(details, dates, recipes, by_plan=None):
+def weekly_totals(details, dates, recipes, by_plan=None, *, check_keys=()):
     """Match recipe lines by ingredient and UOM, preserving repeated ingredients."""
     grouped, used = {}, {}
     for row in details:
@@ -201,7 +201,12 @@ def weekly_totals(details, dates, recipes, by_plan=None):
             dish_lines[day, meal, bom].append(line)
     all_lines = [line for lines in day_lines.values() for line in lines]
     profiles = {}
+    gaps = defaultdict(set)
     for line in all_lines:
+        if check_keys and not line.get("issue"):
+            missing = set(check_keys).difference(line["amounts"])
+            if missing:
+                gaps[line["date"], line["meal"], line["code"], line["food"]].update(missing)
         if profile := line.get("profile"):
             reference = line.get("source_reference") or " · ".join(
                 line[key] for key in ("source", "source_code", "source_version") if line.get(key))
@@ -220,5 +225,7 @@ def weekly_totals(details, dates, recipes, by_plan=None):
                   for (day, meal), lines in meal_lines.items()],
         "issues": [{key: line[key] for key in ("code", "food", "date", "meal", "issue")}
                    for line in all_lines if "issue" in line],
+        "profile_gaps": [dict(date=day, meal=meal, code=code, food=food, keys=sorted(missing))
+                         for (day, meal, code, food), missing in gaps.items()],
         "profiles": list(profiles.values()),
     }

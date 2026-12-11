@@ -6,7 +6,7 @@ from collections import defaultdict
 import frappe
 from frappe.utils import getdate
 
-from tongjianyun import meal_planning as planning, recipe_nutrition
+from tongjianyun import meal_planning as planning, preschool_nutrition as preschool, recipe_nutrition
 from tongjianyun.canteen_ops.service_calendar import scheduled_dates
 from tongjianyun.dish_library import _visible
 from tongjianyun.meal_adjustments import get_effective_meals
@@ -25,6 +25,10 @@ def parse_standard(value):
     data = frappe.parse_json(value) if value else {}
     if not isinstance(data, dict):
         raise ValueError("营养标准格式无效。")
+    if data.get("template"):
+        if data["template"] != preschool.VERSION:
+            raise ValueError("无法识别营养参考模板版本。")
+        return preschool.standard(data.get("mode"))
     source = str(data.get("source") or "").strip()
     rows = data.get("rows", [])
     if not isinstance(rows, list) or len(rows) > len(KEYS) * len(NUTRIENTS) or len(source) > 250:
@@ -75,7 +79,7 @@ def _standard(canteen):
 
 
 @frappe.whitelist(methods=["POST"])
-def save_standard(week_name: str, source: str, rows):
+def save_standard(week_name: str, source: str, rows, template_mode: str | None = None, expected=None):
     week = _visible("Meal Planning Week", week_name)
     canteen = _canteen(week)
     if not canteen:
@@ -83,7 +87,13 @@ def save_standard(week_name: str, source: str, rows):
     doc = _visible(CANTEEN, canteen, lock=True)
     doc.check_permission("write")
     try:
-        data = parse_standard({"source": source, "rows": frappe.parse_json(rows)})
+        data = (preschool.standard(template_mode) if template_mode is not None
+                else parse_standard({"source": source, "rows": frappe.parse_json(rows)}))
+        current = parse_standard(doc.get(STANDARD))
+        if current == data:
+            return data
+        if expected is not None and current != frappe.parse_json(expected):
+            frappe.throw("食堂的营养标准已变更，请刷新周历后再确认。")
     except (ValueError, TypeError) as exc:
         frappe.throw(str(exc))
     doc.set(STANDARD, frappe.as_json(data))
@@ -184,6 +194,22 @@ def _expected(week, rows):
             for day in sorted(serving) if day >= start}
 
 
+@frappe.whitelist(methods=["GET"])
+def template_setup(week_name: str):
+    week = _visible("Meal Planning Week", week_name)
+    canteen = _canteen(week)
+    if not canteen:
+        frappe.throw("请先选择本园食堂。")
+    site = _visible(CANTEEN, canteen)
+    site.check_permission("write")
+    indexed = {(str(row.meal_date), row.meal_type): row for row in week.meals}
+    dates = [day for day, slots in _expected(week, indexed).items() if slots]
+    roster = preschool.roster_by_day(week.company, dates)
+    return dict(canteen=site.canteen_name, service_mode=site.service_mode,
+                modes=list(preschool.MODES), roster=roster, sources=preschool.SOURCES,
+                standard=parse_standard(site.get(STANDARD)), version=preschool.VERSION)
+
+
 def _report(week, *, for_submission=False):
     approved = week.docstatus == 1 and not for_submission
     rows = get_effective_meals(week) if approved else week.meals
@@ -196,13 +222,25 @@ def _report(week, *, for_submission=False):
     included = [row for row in rows if row.meal_type in expected.get(str(row.meal_date), [])]
     details = planning._details(week, meals=included, check_frozen=approved)
     dates = sorted(expected)
-    totals = recipe_nutrition.for_week({"details": details, "dates": dates, "source": {"week_name": week.name}})
     canteen = _canteen(week)
-    standard = _standard(canteen)
-    totals["compliance"] = _compliance(totals, standard, expected)
+    frozen = (frappe.parse_json(week.population_snapshot) or {}).get(preschool.SNAPSHOT) if approved else None
+    standard = frozen["standard"] if frozen else _standard(canteen)
+    checked_keys = (*preschool.KEYS, "fat", "carbohydrate") if standard.get("template") else ()
+    totals = recipe_nutrition.for_week({"details": details, "dates": dates, "source": {"week_name": week.name}},
+                                       check_keys=checked_keys)
+    if approved and not frozen and standard.get("template"):
+        totals["historical_standard_missing"] = True
+        standard = parse_standard(None)
+    if standard.get("template"):
+        roster = frozen["roster"] if frozen else preschool.roster_by_day(week.company, expected)
+        totals["roster"] = {day: roster[day] if day in roster else preschool.summarize_roster(getdate(day), [])
+                           for day in expected}
+        totals["compliance"] = preschool.evaluate(totals, expected, totals["roster"], standard["mode"])
+    else:
+        totals["compliance"] = _compliance(totals, standard, expected)
     totals["standard"] = standard
     totals["has_canteen"] = bool(canteen)
-    totals["can_configure"] = bool(canteen and frappe.has_permission(CANTEEN, "write", canteen))
+    totals["can_configure"] = bool(not approved and canteen and frappe.has_permission(CANTEEN, "write", canteen))
     restrictions = restriction_dates(week.company, canteen, dates)
     labels = recipe_terms({row["bom_no"] for row in details}, week.company)
     dishes = {(row["meal_date"], row["meal_type"], row["bom_no"]): row["dish_name"] for row in details}
@@ -222,6 +260,18 @@ def _report(week, *, for_submission=False):
 
 
 def _standard_notice(report):
+    if report.get("historical_standard_missing"):
+        return "本周审核时未留存营养标准，无法还原历史达标率。"
+    if report["standard"].get("template"):
+        for day in report["compliance"]["days"]:
+            roster = report["roster"][day]
+            if not roster["ready"]:
+                if not roster["total"]:
+                    return f"{day} 没有有效在册学生。请核对本园班级归属和学生入退园日期后重新校验。"
+                return (f"{day} 在册 {roster['total']} 人，缺有效出生日期 {roster['missing_birth']} 人，"
+                        f"缺可用于分龄计算的性别 {roster['missing_sex']} 人，超出 3–6 周岁 {roster['outside']} 人。"
+                        "请核对学生档案及模板适用年龄，完成后点击「营养校验」。")
+        return ""
     if not report["has_canteen"]:
         return "本周食谱尚未关联食堂。请先在编排记录中确认供餐食堂。"
     if not report["standard"]["rows"]:
@@ -231,7 +281,7 @@ def _standard_notice(report):
     else:
         return ""
     if report["can_configure"]:
-        return reason + "请在「供餐周历 → 营养提醒 → 配置营养标准」填写园方采用的标准来源和适用指标。"
+        return reason + "请在「营养提醒」使用内置模板，也可在「供餐周历 → 营养提醒 → 配置营养标准」填写自定义指标。"
     return reason + "请将本周食谱链接发给有食堂维护权限的园务负责人或童健云管理员，由其在「营养提醒」中配置。"
 
 
@@ -260,17 +310,20 @@ def check_submission(week):
             frappe.throw(frappe.utils.escape_html(
                 f'{conflict["date"]} {conflict["slot"]} · {conflict["dish"]}含本园标记为禁止共餐的过敏原：'
                 + "、".join(conflict["critical"]) + "。请调整菜品，并核对特殊膳食安排。"))
+    snapshot = {"standard": report["standard"], "roster": report.get("roster", {})}
     if not report["meals"]:
-        return
+        return snapshot
     if notice := _standard_notice(report):
-        frappe.throw(notice, title="请先确认供餐营养标准")
+        frappe.throw(notice, title="请先核对学生档案" if report["standard"].get("template") else "请先确认供餐营养标准")
     for meal in report["meals"]:
         required = [metric for metric in meal["metrics"] if metric["key"] in {"energy", "protein", "fat", "carbohydrate"}]
         if missing := [metric["label"] for metric in required if not metric["total"] or metric["covered"] != metric["total"]]:
             frappe.throw(f'{meal["date"]} {meal["meal"]}缺少{"、".join(missing)}资料，请补齐食材营养或配方带量后重试。')
-    for row in report["compliance"]["comparisons"]:
-        if row["status"] != "达标":
-            frappe.throw(f'{row["date"]} {row["scope"]} · {row["label"]}{row["status"]}，请在「营养提醒」查看并调整。')
+    if not report["standard"].get("template"):
+        for row in report["compliance"]["comparisons"]:
+            if row["status"] != "达标":
+                frappe.throw(f'{row["date"]} {row["scope"]} · {row["label"]}{row["status"]}，请在「营养提醒」查看并调整。')
+    return snapshot
 
 
 @frappe.whitelist(methods=["GET"])

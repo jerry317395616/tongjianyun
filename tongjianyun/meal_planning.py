@@ -731,10 +731,14 @@ def submit_week(doc):
 		frappe.throw(_("请先完整编排25餐并核对采购需求与账面库存。"))
 	verify_purchase_weight_basis(doc)
 	from tongjianyun.weekly_menu_checks import check_submission
-	check_submission(doc)
+	from tongjianyun.preschool_nutrition import SNAPSHOT as nutrition_reference
+
+	reference = check_submission(doc)
 	execution_start = online_start(doc)
 	current = _population(doc)
 	snapshot = _json(doc.population_snapshot)
+	snapshot[nutrition_reference] = reference
+	doc.population_snapshot = frappe.as_json(snapshot)
 	for day, population in current.items():
 		if getdate(day) < execution_start:
 			continue

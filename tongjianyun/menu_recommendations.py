@@ -242,10 +242,18 @@ def _ranking(week, pool, days, supplement):
         return dish["bom"] not in excluded.get(day, ())
 
     standard = checks._standard(canteen)
-    if not standard["rows"]:
+    rules = standard["rows"]
+    if supplement and standard.get("template"):
+        from tongjianyun import preschool_nutrition
+
+        day = supplement.split("|")[0]
+        roster = preschool_nutrition.roster_by_day(week.company, [day])[day]
+        rules = [{"scope": checks.DAILY, "key": key, "min": value}
+                 for key, value in preschool_nutrition.targets(roster, standard["mode"]).items()]
+    if not rules:
         return eligible, None
     targets = defaultdict(list)
-    for row in standard["rows"]:
+    for row in rules:
         targets[row["scope"]].append(row)
     by_recipe = {}
     for name, lines in recipe_values(dish["bom"] for dish in pool).items():

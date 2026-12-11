@@ -701,10 +701,62 @@
 		function showStandard(result) {
 			frm.layout.select_tab("custom_tjy_week_calendar_tab");
 			choose("nutrition");
-			if (result?.can_configure) return editStandard(result);
+			if (result?.can_configure && !result.standard.template)
+				return result.standard.rows.length ? editStandard(result) : editTemplate();
 			const notice = nutrition.find("[data-standard-notice]")[0];
 			notice?.focus({preventScroll:true});
 			notice?.scrollIntoView({block:"nearest"});
+		}
+		async function refreshStandard(dialog) {
+			dialog.hide();
+			frappe.show_alert({message:"供餐营养标准已保存", indicator:"green"});
+			await checkingRequest;
+			if (!valid()) return;
+			state.nutrition = null;
+			state.recommendations.clear();
+			await checkNutrition();
+		}
+		function rosterSummary(host, roster) {
+			const dates = Object.keys(roster);
+			if (!dates.length) return el(host, "p", "text-muted", "本周暂无供餐日。");
+			const selector = $("<select>", {class:"form-control input-sm", "aria-label":"查看供餐日学籍人数"}).appendTo(host);
+			for (const day of dates) $("<option>", {value:day}).text(day + " · 在册 " + roster[day].total + " 人").appendTo(selector);
+			const info = el(host, "div", "tgy-wb-pick-hint");
+			function paint() {
+				const day = roster[selector.val()];
+				info.empty();
+				el(info, "p", "", day.groups.filter(g => g.boys + g.girls)
+					.map(g => g.age + " 岁 " + (g.boys + g.girls) + " 人（男 " + g.boys + "、女 " + g.girls + "）").join("；") || "暂无可分龄人数");
+				if (!day.ready) el(info, "p", "", "缺有效出生日期 " + day.missing_birth + " 人 · 缺适用性别 " +
+					day.missing_sex + " 人 · 超出 3–6 周岁 " + day.outside + " 人");
+			}
+			selector.on("change", paint);
+			paint();
+		}
+		async function editTemplate() {
+			const {message:setup} = await frappe.call({method:checks + "template_setup", type:"GET", args:{week_name:name}, freeze:true});
+			if (!valid()) return;
+			const dialog = new frappe.ui.Dialog({title:"幼儿园供餐营养参考模板", fields:[
+				{fieldname:"mode", fieldtype:"Select", label:"办园形式", options:["", ...setup.modes].join("\n"),
+					default:setup.standard.mode || "", reqd:1},
+				{fieldname:"details", fieldtype:"HTML"},
+			], primary_action_label:"确认启用", async primary_action({mode}) {
+				await frappe.call({method:checks + "save_standard", args:{week_name:name, source:"", rows:"[]",
+					template_mode:mode, expected:JSON.stringify(setup.standard)}, freeze:true});
+				await refreshStandard(dialog);
+			}});
+			const host = dialog.fields_dict.details.$wrapper;
+			el(host, "strong", "", setup.canteen + " · 在册幼儿");
+			el(host, "p", "text-muted", "按供餐日从本园在册学生的出生日期和性别自动统计。");
+			rosterSummary(host, setup.roster);
+			el(host, "p", "", "全日制按能量和蛋白质参考量的 80% 设定计划目标，寄宿制按 90%。钙、铁、锌及维生素 A、B1、B2、C 均按 80%。能量采用中等身体活动水平。");
+			el(host, "p", "text-muted", "按在册人日核对周平均计划供给量。单日偏低供编排时参考。");
+			if (setup.standard.rows.length) el(host, "p", "text-warning", "确认后，本食堂草稿周食谱将采用模板替代当前自定义指标。");
+			if (Object.values(setup.roster).some(day => !day.ready)) el(host, "p", "text-warning", "可先启用模板。学生档案补齐后，系统才能计算完整的参考目标。");
+			for (const [label, url] of setup.sources) {
+				el(host, "div", "").append($("<a>", {href:url, target:"_blank", rel:"noopener noreferrer"}).text(label));
+			}
+			dialog.show();
 		}
 		function editStandard(result) {
 			const scopes = ["每日", ...data.slots];
@@ -712,8 +764,8 @@
 			const labels = new Map(nutrients.map(([key, pair]) => [pair.join(" · "), key]));
 			const grid = result.standard.rows.map(row => ({...row, nutrient:result.nutrients[row.key].join(" · ")}));
 			const dialog = new frappe.ui.Dialog({title:"供餐营养标准", size:"large", fields:[
-				{fieldname:"source", fieldtype:"Data", label:"本园采用的标准与来源", default:result.standard.source,
-					description:"此标准用于本食堂的周食谱营养校验。"},
+				{fieldname:"source", fieldtype:"Data", label:"本园采用的标准与来源", default:result.standard.template ? "" : result.standard.source,
+					description:result.standard.template ? "保存自定义指标后，本食堂改为逐日或逐餐校验。" : "此标准用于本食堂的周食谱营养校验。"},
 				{fieldname:"rows", fieldtype:"Table", label:"人均指标", data:grid, fields:[
 					{fieldname:"scope", fieldtype:"Select", label:"适用范围", options:scopes.join("\n"), in_list_view:1, reqd:1},
 					{fieldname:"nutrient", fieldtype:"Select", label:"营养指标及单位", options:[...labels.keys()].join("\n"), in_list_view:1, reqd:1},
@@ -723,14 +775,9 @@
 			], primary_action_label:"保存标准", async primary_action(values) {
 				const rows = (values.rows || []).map(row => ({scope:row.scope, key:labels.get(row.nutrient), min:row.min, max:row.max}));
 				if (!rows.length && !result.standard.rows.length) return frappe.msgprint("请至少添加一项适用于本食堂的营养指标。");
-				await frappe.call({method:checks + "save_standard", args:{week_name:name, source:values.source || "", rows:JSON.stringify(rows)}, freeze:true});
-				dialog.hide();
-				frappe.show_alert({message:"供餐营养标准已保存", indicator:"green"});
-				await checkingRequest;
-				if (!valid()) return;
-				state.nutrition = null;
-				state.recommendations.clear();
-				await checkNutrition();
+				await frappe.call({method:checks + "save_standard", args:{week_name:name, source:values.source || "", rows:JSON.stringify(rows),
+					expected:JSON.stringify(result.standard)}, freeze:true});
+				await refreshStandard(dialog);
 			}});
 			dialog.show();
 		}
@@ -750,8 +797,12 @@
 			}
 			const metric = metricFor(result, "energy");
 			const passed = result.compliance.week;
-			coverage.number.text(passed.rate != null ? passed.rate + "%" : !result.standard.rows.length ? "待配置" : "待校验");
-			standardLink.toggle(Boolean(result.standard_notice)).find("span:last").text(result.can_configure ? "配置营养标准" : "查看处理说明");
+			const template = Boolean(result.standard.template);
+			const status = result.historical_standard_missing ? "无历史依据" : template ?
+				(result.standard_notice ? "待补学籍" : "待核对") : result.standard.rows.length ? "待校验" : "待配置";
+			coverage.number.text(passed.rate != null ? passed.rate + "%" : status);
+			standardLink.toggle(Boolean(result.standard_notice)).find("span:last").text(
+				result.can_configure && !template ? (result.standard.rows.length ? "配置营养标准" : "使用内置模板") : "查看处理说明");
 			coverage.card.attr("title", "已核对 " + passed.checked + " / " + passed.expected + " 项配置指标");
 			rateBadge.text(passed.rate === 100 ? "达标" : "需关注")
 				.toggleClass("is-attention", passed.rate !== 100).toggle(passed.rate != null);
@@ -779,13 +830,33 @@
 			if (result.standard_notice) {
 				el(panel, "p", "tgy-wb-pick-hint", result.standard_notice).attr({"data-standard-notice":"", tabindex:-1});
 			}
-			if (result.standard.rows.length) el(panel, "p", "tgy-wb-pick-hint", "核对依据 · " + result.standard.source);
+			if (template || result.standard.rows.length) el(panel, "p", "tgy-wb-pick-hint",
+				(template ? result.standard.mode + " · " : "") + result.standard.source);
 			if (result.can_configure) {
+				button(panel, template ? "调整内置模板" : "使用内置模板", editTemplate, "settings");
 				button(panel, "配置营养标准", () => editStandard(result), "settings");
 			} else if (!result.has_canteen) {
 				button(panel, "查看编排记录", () => frm.layout.select_tab("custom_tjy_week_basic_tab"));
-			} else if (result.standard_notice) {
+			} else if (result.standard_notice && !result.historical_standard_missing) {
 				button(panel, "复制周食谱链接", () => frappe.utils.copy_to_clipboard(window.location.href), "copy");
+			}
+			if (template) {
+				const members = el(panel, "details", "tgy-wb-nutrition-detail");
+				el(members, "summary", "", "供餐日分龄人数");
+				rosterSummary(members, result.roster);
+				el(panel, "strong", "tgy-wb-meal-summary", "周平均 · 人均每日计划供给");
+				const table = el(panel, "table", "table table-sm").attr("aria-label", "周平均计划供给和参考目标");
+				const header = el(el(table, "thead", ""), "tr", "");
+				for (const label of ["指标", "计划", "目标", "差额"]) el(header, "th", "", label);
+				const body = el(table, "tbody", "");
+				const fmt = n => n == null ? "—" : Number(n.toFixed(2)).toLocaleString("zh-CN");
+				for (const row of result.compliance.averages) {
+					const tr = el(body, "tr", "");
+					el(tr, "th", "", row.label + " (" + row.unit + ")");
+					el(tr, "td", "", fmt(row.value));
+					el(tr, "td", "", fmt(row.min));
+					el(tr, "td", row.delta < 0 ? "text-warning" : "", row.delta == null ? row.status : (row.delta > 0 ? "+" : "") + fmt(row.delta));
+				}
 			}
 			const current = selection();
 			if (current) {
@@ -809,19 +880,26 @@
 			const issues = [
 				...result.allergies.map(issue => [issue.date, issue.slot, issue.dish + " · " +
 					(issue.critical.length ? "禁止共餐 " + issue.critical.join("、") : "需核对忌口 " + issue.caution.join("、"))]),
-				...result.compliance.comparisons.filter(issue => issue.status !== "达标").map(issue => {
+				...result.compliance.comparisons.filter(issue => !template && issue.status !== "达标").map(issue => {
 					const limits = [issue.min == null ? "" : "下限 " + issue.min, issue.max == null ? "" : "上限 " + issue.max].filter(Boolean).join(" / ");
 					return [issue.date, issue.scope, issue.label + issue.status +
 						(issue.value == null ? "" : " · 计划值 " + Number(issue.value).toFixed(2) + " " + issue.unit) +
 						"（" + limits + " " + issue.unit + "）"];
 				}),
-				...result.issues.map(issue => [issue.date, issue.meal, issue.food + " · " + issue.issue]),
 			];
-			if (issues.length) {
-				const list = el(panel, "details", "tgy-wb-nutrition-detail").prop("open", true);
-				el(list, "summary", "", "待核对 " + issues.length + " 项");
+			const foodIssues = [
+				...result.issues.map(row => [row.date, row.meal, row.food + " · " + row.issue]),
+				...(result.profile_gaps || []).map(row => [row.date, row.meal, row.food + " · 缺" +
+					row.keys.map(k => result.nutrients[k][0]).join("、")]),
+			];
+			const deviations = template ? result.compliance.comparisons.filter(row => row.status === "低于参考目标")
+				.map(row => [row.date, row.scope, row.label + "低于参考目标 " + Number((-row.delta).toFixed(2)) + " " + row.unit]) : [];
+			for (const [label, rows] of [["食材资料待补", foodIssues], ["单日计划偏低", deviations], ["其他待核对", issues]]) {
+				if (!rows.length) continue;
+				const list = el(panel, "details", "tgy-wb-nutrition-detail").prop("open", !template);
+				el(list, "summary", "", label + "（" + rows.length + " 项）");
 				const body = el(list, "div", "tgy-wb-issues");
-				for (const [date, slot, message] of issues)
+				for (const [date, slot, message] of rows)
 					button(body, date.slice(5) + " " + slot + " · " + message, () => jump(date, slot), "triangle-alert");
 			}
 			button(panel, "查看营养分析", reportLink);
