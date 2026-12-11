@@ -200,7 +200,8 @@
 		const open = (index, edit) => openMeal(frm, data, index, name, edit);
 		const recommend = (row, age = "3～6岁", refreshOptions, tab = "settings") => {
 			if (!isCurrentWeek(frm, name) || !canEdit || activeDrawer || !canAct(frm)) return;
-			const dialog = new frappe.ui.Dialog({title: "配餐推荐规则 · " + age, size: "extra-large",
+			const preview = tab === "preview";
+			const dialog = new frappe.ui.Dialog({title: (preview ? "按规则推荐" : "配餐推荐规则") + " · " + age, size: "extra-large",
 				fields: [{fieldtype:"HTML", fieldname:"rules"}]});
 			const host = dialog.fields_dict.rules.$wrapper;
 			activeDrawer = {dialog, name};
@@ -210,9 +211,9 @@
 			dialog.$wrapper.one("hidden.bs.modal", () => dialog.$wrapper.remove());
 			dialog.show();
 			async function loadEditor() {
-				host.empty().text("正在读取配餐规则…");
+				host.empty().text(preview ? "正在生成本周推荐…" : "正在读取配餐规则…");
 				try {
-					await frappe.require(["/assets/tongjianyun/js/menu_rule_editor.js?v=20261211.1.js",
+					await frappe.require(["/assets/tongjianyun/js/menu_rule_editor.js?v=20261211.2.js",
 						"/assets/tongjianyun/css/menu_recommendations.css"]);
 					if (activeDrawer?.dialog !== dialog || !isCurrentWeek(frm, name)) return;
 					const startEditor = frappe.tjyMenuRuleEditor(host.empty(), {

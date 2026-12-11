@@ -55,7 +55,7 @@ frappe.tjyMenuRuleEditor = function (parent, context) {
         const ticket = ++serial;
         data = null; trial = null; overrides = {}; key = context?.key || "";
         if (!company) { body.text("请先选择园所。"); return; }
-        body.text("正在读取配餐规则…");
+        body.text(tab === "preview" ? "正在生成本周推荐…" : "正在读取配餐规则…");
         try {
             const result = await api("settings", signature(), "GET");
             if (ticket !== serial) return;
@@ -166,7 +166,7 @@ frappe.tjyMenuRuleEditor = function (parent, context) {
             + (context && data.manage && !active() ? button("启用并查看推荐","activate",true) : "") :
             (data.manage && !active() ? button("仅启用规则","activate") : "") + button(active() ? "填入空白餐次" : "启用并填入周历", "apply",true,!canFill)}</div></div>
         <nav>${tabs.map(([k,n]) => `<button class="${tab === k ? "on" : ""}" data-action="${k}" ${k === "calendar" && !week ? "disabled" : ""}>${n}</button>`).join("")}</nav>
-        ${trial && !trial.catalog_access ? '<div class="rec-note">当前账号没有读取菜品或配方的权限。请联系园方管理员核对角色。</div>' : trial && !trial.candidates ? '<div class="rec-note">本园该年龄组可推荐配方为 0。请在标准菜品库核对适用年龄、餐次，并送审发布配方。</div>' : ""}
+        ${trial?.catalog_message ? `<div class="rec-note" role="status">${esc(trial.catalog_message)}</div>` : ""}
         ${!settings && trial?.historical_days?.length ? `<div class="rec-note">${trial.historical_days.map(d => esc(d.slice(5))).join("、")} 为历史供餐日，请按当天实际情况核实。本次可填入其余供餐日。</div>` : ""}
         ${settings ? settingsView() : previewView()}`);
     }

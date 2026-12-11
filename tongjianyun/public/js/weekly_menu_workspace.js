@@ -108,10 +108,8 @@
 
 		const shortcuts = el(tabs, "div", "tgy-wb-shortcuts");
 		if (editing) {
-			button(shortcuts, "按规则推荐", () => {
-				choose("recommend");
-				if (aside[0].offsetLeft === board[0].offsetLeft) choices[0].scrollIntoView({block:"nearest"});
-			}, "wand-sparkles").prop("disabled", !available.length);
+			button(shortcuts, "按规则推荐", () => openRuleEditor("preview"), "wand-sparkles")
+				.attr("aria-haspopup", "dialog").prop("disabled", !available.length);
 			button(shortcuts, "复制上周", () => batchDialog("previous"), "copy");
 		}
 		button(shortcuts, "营养校验", () => { choose("nutrition"); checkNutrition(); }, "shield-check");
@@ -543,6 +541,16 @@
 				if (valid() && own === ticket) el(panel.empty(), "p", "", "菜品库读取失败。");
 			}
 		}
+		function openRuleEditor(tab) {
+			const row = selection();
+			if (!row || !valid()) return;
+			return actions.recommend(row, state.age, () => {
+				state.recommendations = new Map();
+				recommendations = null;
+				if (valid()) choose("recommend");
+			}, tab);
+		}
+
 		async function recommend(rotate = false) {
 			const panel = panes.recommend;
 			const row = available.find(entry => entry.index === state.target);
@@ -554,11 +562,7 @@
 			for (const option of data.recommendation_ages || [age]) $("<option>").val(option).text(option).appendTo(agePicker);
 			agePicker.val(age).on("change", () => { state.age = agePicker.val(); choice = 0; recommend(); });
 			const results = el(panel, "div", "");
-			const openRules = () => actions.recommend(row, age, () => {
-				state.recommendations = new Map();
-				recommendations = null;
-				if (valid() && state.tab === "recommend") recommend();
-			});
+			const openRules = () => openRuleEditor("settings");
 			const catalogAction = () => button(results, "从菜品库选菜", () => choose("catalog"));
 			el(results, "p", "", "正在读取推荐…");
 			try {
@@ -590,7 +594,10 @@
 					if (dish) suggestions.set(dish.bom, {...dish,name:dish.label});
 				}
 				if (!suggestions.size) {
-					el(results, "p", "", pairingText(cell) || "本餐暂无推荐，可从菜品库选菜。");
+					const reason = message.catalog_message || (cell?.status === "未选用"
+						? "当前规则未选用这个供餐日或餐次。"
+						: pairingText(cell) || "可从菜品库选菜，或调整本餐搭配。");
+					el(results, "p", "", "本餐暂无推荐菜品。" + reason);
 					catalogAction();
 				} else {
 					if (extra.length > 4 || cell.dishes.some(dish => dish.choices?.length)) button(bar, "换一批", () => recommend(true), "refresh-cw");

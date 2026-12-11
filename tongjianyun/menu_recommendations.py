@@ -218,8 +218,13 @@ def _trial(company, age, config, week, overrides, supplement=None):
     for cell in cells:
         if cell["day"] in historical:
             cell.update(status="历史待核实", menu=current.get(cell["key"], {}).get("menu"))
+    catalog_message = ""
+    if not catalog_access:
+        catalog_message = "当前账号缺少菜品或配方的读取权限，请联系园所管理员。"
+    elif not pool:
+        catalog_message = f"本园 {age} 可推荐的已发布配方为 0。请在「标准菜品库」核对适用年龄和配方发布状态。"
     return dict(days=days, cells=cells, special_days=cautions, historical_days=sorted(historical),
-                candidates=len(pool), catalog_access=bool(catalog_access),
+                candidates=len(pool), catalog_access=bool(catalog_access), catalog_message=catalog_message,
                 modified=str(week.modified) if week else "", known_site=known_site,
                 can_fill=bool(week and week.has_permission("write") and not week.get("review_pending")
                               and set(frappe.get_roles()).intersection({"System Manager", "保健与食品安全员", "园务负责人"})))
@@ -311,7 +316,7 @@ def meal_options(week_name: str, meal_date: str, meal_type: str, age: str):
     cell = next(c for c in trial["cells"] if c["key"] == key)
     options = [option for part in cell["dishes"] for option in [part["selected"], *part["choices"]] if option]
     editor._with_card_nutrition([*options, *cell.get("nutrition_candidates", [])])
-    return {"active": True, "cell": cell}
+    return {"active": True, "cell": cell, "catalog_message": trial["catalog_message"]}
 
 
 @frappe.whitelist(methods=["POST"])
