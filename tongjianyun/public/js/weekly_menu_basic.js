@@ -106,9 +106,13 @@
 		const $kitchen = fold(kitchen, "厨房执行与周核销", "kitchen");
 		notes.wrapper.addClass("tgy-basic-notes");
 		fold(notes, "备注", "notes");
+		const $notesButton = notes.wrapper.find(".tgy-basic-fold");
+		const labelNotes = () => $notesButton.find(".tgy-basic-fold-title").text(
+			frm.is_new() && !frm.doc.amended_from && notes.is_collapsed() && !frm.doc.notes ? "＋ 添加备注" : "备注");
+		$notesButton.on("click", labelNotes);
 		$("<p>", { class: "tgy-basic-notes-empty text-muted" }).text("暂无备注。").appendTo(notes.body);
 		$pane.addClass("tgy-basic").data("tgy-basic", {
-			$company, $dates, $period, $record, $version, $calendar, $preview, $basis, $review, $kitchen,
+			$company, $dates, $period, $record, $version, $calendar, $preview, $basis, $review, $kitchen, $setupFields, labelNotes,
 		});
 		return $pane.data("tgy-basic");
 	}
@@ -126,6 +130,23 @@
 		const ui = $pane.data("tgy-basic") || install(frm, $pane, sections);
 		const { doc } = frm;
 		const isNew = Boolean(frm.is_new());
+		const creating = isNew && !doc.amended_from;
+		if (ui.creating !== creating) {
+			const fields = creating ? ["company","custom_tjy_canteen","week_start","raw_material_warehouse","academic_year","academic_term"] : setupFields;
+			for (const field of fields) frm.fields_dict[field]?.$wrapper?.appendTo(ui.$setupFields);
+			ui.creating = creating;
+		}
+		ui.labelNotes();
+		if (creating) {
+			frm.fields_dict.company.$wrapper.find(".control-label").text("园所");
+			frm.fields_dict.week_start.$wrapper.find(".control-label").text("供餐周");
+			window.tjyWeeklyMenuCreate?.render(frm);
+		} else {
+			for (const key of ["company","week_start"]) {
+				const field = frm.fields_dict[key];
+				field.$wrapper.find(".control-label").text(__(field.df.label));
+			}
+		}
 		$pane.toggleClass("tgy-basic-readonly", doc.docstatus !== 0 || !frm.perm?.[0]?.write);
 		const [dates, period] = displayPeriod(doc);
 		ui.$company.text(doc.company || "周食谱编排");

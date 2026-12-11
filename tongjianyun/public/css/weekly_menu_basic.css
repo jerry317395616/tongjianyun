@@ -198,3 +198,53 @@
 	.tgy-basic-record-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.tgy-basic-procurement .tjy-proc-inspector { margin: 8px 0 0; }
 }
+
+/* A new week uses the native fields and the same form header as the saved calendar. */
+.tgy-create-range, .tgy-create-shortcuts { display: none; }
+.tgy-week-create .tgy-basic { padding: 0; }
+.tgy-week-create .tgy-basic-hero { display: none; }
+.tgy-week-create .tgy-basic-setup { display: block; margin: 0; }
+.tgy-week-create .tgy-basic-planning { border-radius: 10px 10px 0 0 !important; }
+.tgy-week-create .tgy-basic-head { background: var(--week-paper); padding: 10px 18px; }
+.tgy-week-create .tgy-basic-planning > .section-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(310px, 1.35fr);
+	gap: 14px 20px;
+	padding: 16px 18px 18px;
+}
+.tgy-week-create .tgy-basic-planning .frappe-control { min-width: 0; max-width: none; padding: 0; }
+.tgy-week-create .tgy-basic-planning .form-group { margin: 0; }
+.tgy-week-create .tgy-basic-planning .control-label { font-weight: 550; margin-bottom: 5px; }
+.tgy-week-create .tgy-basic-planning .help-box { display: none; }
+.tgy-week-create .tgy-basic-planning .form-control {
+	min-height: 36px; border: 1px solid var(--week-edge); border-radius: 6px; background: var(--week-paper);
+}
+.tgy-week-create [data-fieldname="week_start"] > .form-group > .control-input-wrapper {
+	display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; align-items: center;
+}
+.tgy-week-create [data-fieldname="week_start"] .control-input { position: relative; min-width: 0; }
+.tgy-week-create .tgy-create-range {
+	position: absolute; inset: 1px; display: flex; align-items: center; padding: 0 9px;
+	border-radius: 5px; background: var(--week-paper); pointer-events: none; white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.tgy-week-create .control-input:focus-within .tgy-create-range { display: none; }
+.tgy-week-create .tgy-create-shortcuts { display: flex; gap: 5px; }
+.tgy-create-shortcuts button {
+	min-height: 34px; padding: 0 8px; border: 1px solid var(--week-edge); border-radius: 6px;
+	background: var(--week-paper); color: var(--week-ink); white-space: nowrap;
+}
+.tgy-create-shortcuts [aria-pressed="true"] { color: var(--week-green); background: var(--week-pale); border-color: #92b9a2; }
+.tgy-week-create .tgy-basic .form-section.tgy-basic-notes { margin: -1px 0 0; border-radius: 0 0 10px 10px; }
+.tgy-week-create .tgy-basic-notes .tgy-basic-fold { min-height: 40px; padding: 7px 18px; background: transparent; color: var(--week-green); }
+.tgy-week-create .tgy-basic-notes .tgy-basic-fold :is(.tgy-basic-mark, .tgy-basic-chevron) { display: none; }
+.tgy-create-error { margin-top: 3px; color: var(--red-600,#b5483a); font-size: 12px; }
+.tgy-week-create .frappe-control:has(.tgy-create-error) .form-control { border-color: var(--red-500,#bd5144); }
+.page-container:has(.tgy-week-create) .primary-action[data-label="保存并开始编排"] { background: #196f40; color: white; }
+@container (max-width: 840px) {
+	.tgy-week-create .tgy-basic-planning > .section-body { grid-template-columns: repeat(2,minmax(0,1fr)); }
+	.tgy-week-create .tgy-basic-planning [data-fieldname="week_start"].frappe-control { grid-column: 1 / -1; }
+}
+@container (max-width: 510px) {
+	.tgy-week-create .tgy-basic-planning > .section-body { grid-template-columns: minmax(0,1fr); padding: 12px; gap: 9px; }
+}

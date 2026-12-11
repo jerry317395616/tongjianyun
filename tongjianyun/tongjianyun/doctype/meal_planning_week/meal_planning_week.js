@@ -368,7 +368,7 @@
 	frappe.ui.form.on("Meal Planning Week", {
 		setup(frm) {
 			frm.set_query("raw_material_warehouse", () => ({
-				filters: { company: frm.doc.company, is_group: 0 },
+				filters: { company: frm.doc.company, is_group: 0, disabled: 0 },
 			}));
 		},
 		refresh(frm) {
@@ -378,6 +378,7 @@
 				grid.cannot_delete_rows = true;
 			}
 			resetPreview(frm);
+			if (frm.is_new() && !frm.doc.amended_from) { frm.set_intro(""); return; }
 			frm.set_intro(__("供餐人数来自教育管理的在园学生名册，属于计划人数。请核对各餐停餐调整，再预览采购需求并核对账面库存。"), "blue");
 			frm.$intro_message?.addClass("tgy-basic-intro");
 			if (frm.is_new()) return;

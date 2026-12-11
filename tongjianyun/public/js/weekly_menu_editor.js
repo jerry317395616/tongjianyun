@@ -49,8 +49,9 @@
 		if (!frm.layout.tabs.some((tab) => tab.df.fieldname === basicTab && tab.wrapper?.length)) return;
 		const name = frm.doc.name;
 		basicAssets ??= Promise.resolve(frappe.require([
-			"/assets/tongjianyun/css/weekly_menu_basic.css?v=20261126.2.css",
-			"/assets/tongjianyun/js/weekly_menu_basic.js?v=20261126.1.js",
+"/assets/tongjianyun/css/weekly_menu_basic.css?v=20261211.create.css",
+"/assets/tongjianyun/js/weekly_menu_basic.js?v=20261211.create.js",
+			"/assets/tongjianyun/js/weekly_menu_create.js?v=20261211.create.js",
 		])).catch(() => { basicAssets = undefined; });
 		basicAssets.then(() => {
 			if (frm.doc.name === name) window.tjyWeeklyMenuBasic?.render(frm);
@@ -447,7 +448,7 @@
 		if (creating) {
 			if (tabbed) $panel.empty();
 			else $panel.remove();
-			frm.set_intro("保存后，点击「供餐周历」中的餐次开始编排。", "blue");
+			frm.set_intro("");
 			return;
 		}
 		if (!$panel.length) $panel = $("<div>", { class: "tgy-week-menu mb-3" }).insertBefore($grid);
@@ -943,13 +944,19 @@
 	frappe.ui.form.on(doctype, {
 		setup(frm) {
 			frm.set_query("custom_tjy_canteen", () => ({ filters: { company: frm.doc.company, disabled: 0 } }));
+			for (const field of ["academic_year", "academic_term"]) {
+				frm.set_query(field, () => window.tjyWeeklyMenuCreate?.periodQuery(frm, field) || {});
+			}
 		},
 		refresh,
 		company: renderBasic,
+		custom_tjy_canteen: renderBasic,
+		academic_year: renderBasic,
 		week_start: renderBasic,
 		week_end: renderBasic,
 		before_save(frm) {
 			frm.__tgy_week_first_save = Boolean(frm.is_new());
+			return window.tjyWeeklyMenuCreate?.settle(frm);
 		},
 		after_save(frm) {
 			frm.__tgy_week_open_calendar = frm.__tgy_week_first_save;

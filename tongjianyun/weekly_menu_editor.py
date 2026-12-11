@@ -48,6 +48,34 @@ class MealMenuDraftPlan:
         return missing
 
 
+@frappe.whitelist(methods=["GET"])
+def creation_options(company: str, week_start: str | None = None):
+    """Return visible choices for the new week's school and period."""
+    frappe.has_permission("Meal Planning Week", "create", throw=True)
+    if frappe.has_permission("Company", "read"):
+        frappe.get_doc("Company", company).check_permission("read")
+
+    def choices(doctype, **kwargs):
+        if not frappe.has_permission(doctype, "read"):
+            return None  # Leave standard Link selection available to select-only roles.
+        return frappe.get_list(doctype, limit_page_length=0, order_by="name", **kwargs)
+
+    canteens = choices("Tongjianyun Canteen", filters={"company": company, "disabled": 0},
+                       fields=["name", "raw_warehouse"])
+    warehouses = choices("Warehouse", filters={"company": company, "is_group": 0, "disabled": 0}, pluck="name")
+
+    def periods(doctype, start, end, fields):
+        if not week_start:
+            return []
+        day = getdate(week_start)
+        return choices(doctype, filters={start: ["<=", day], end: [">=", day], "docstatus": ["<", 2]},
+                       or_filters=[["company", "=", company], ["company", "is", "not set"]], fields=fields)
+
+    return dict(canteens=canteens, warehouses=warehouses,
+                years=periods("Academic Year", "year_start_date", "year_end_date", ["name"]),
+                terms=periods("Academic Term", "term_start_date", "term_end_date", ["name", "academic_year"]))
+
+
 def _editable_week(name, *, lock=False):
     week = _visible("Meal Planning Week", name, lock=lock)
     planning._planner(week)

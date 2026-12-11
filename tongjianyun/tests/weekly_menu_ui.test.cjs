@@ -147,7 +147,7 @@ test("native week shows the calendar and supports editing meals in order", async
 	}
 	await hooks.refresh(form);
 	assert.equal(page.attrs.class, "tgy-week-create");
-	assert.equal(intro, "保存后，点击「供餐周历」中的餐次开始编排。");
+	assert.equal(intro, "");
 	assert.equal(calls.length, 0);
 	hooks.before_save(form);
 	creating = false;
