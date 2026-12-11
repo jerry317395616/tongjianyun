@@ -143,7 +143,7 @@
 		}
 		if (list.doctype === "Meal Planning Week" && (!frappe.get_route()[2] || frappe.get_route()[2] === "List")) {
 			const path = "/assets/tongjianyun/js/weekly_menu_list.js";
-			await frappe.assets.load_asset(path, path + "?v=20261211.1");
+			await frappe.assets.load_asset(path, path + "?v=20261211.2");
 			return frappe.tjyWeeklyMenuList.refresh(list);
 		}
 		frappe.tjyMealOverview.list(list,label);

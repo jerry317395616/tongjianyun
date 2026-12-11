@@ -17,13 +17,13 @@
 		root.className = "wm-list";
 		root.setAttribute("aria-label", "自定义周食谱列表");
 		list.page.main.prepend(root);
-		root.innerHTML = `<header class="wm-head"><div><div class="wm-path">膳食与食堂 <span>/</span> 食谱编排</div><h1>自定义周食谱</h1></div>
-			<button type="button" class="wm-primary" data-new>${icon("plus")} 新建周食谱</button></header>
-			<div class="wm-panel"><nav class="wm-tabs" aria-label="审核状态"></nav>
+		root.innerHTML = `<div class="wm-panel"><div class="wm-toolbar">
+			<nav class="wm-tabs" aria-label="审核状态"></nav>
 			<form class="wm-filters"><label class="wm-search">${icon("search")}<input type="search" name="search" placeholder="搜索食谱名称" aria-label="搜索食谱名称"></label>
 			<select name="canteen" aria-label="食堂"><option value="">全部食堂</option></select>
 			<div class="wm-dates"><span>周起始日</span><input type="date" name="start" aria-label="周起始日范围起"><span>至</span><input type="date" name="end" aria-label="周起始日范围止"></div>
 			<button type="button" class="wm-link" data-reset>重置</button></form>
+			<button type="button" class="wm-primary" data-new>${icon("plus")} 新建周食谱</button></div>
 			<div class="wm-scroll" tabindex="0" role="region" aria-label="周食谱记录"><table><thead><tr>
 			${["周食谱名称","供餐周","食堂","编排进度","状态","更新时间","操作"].map(h=>`<th scope="col">${h}</th>`).join("")}
 			</tr></thead><tbody></tbody></table><div class="wm-message" role="status"></div></div>
@@ -128,7 +128,7 @@
 	async function refresh(list) {
 		if (!active()) return;
 		const css="/assets/tongjianyun/css/weekly_menu_list.css";
-		await frappe.assets.load_asset(css,css+"?v=20261211.1");
+		await frappe.assets.load_asset(css,css+"?v=20261211.2");
 		if (!active()) return;
 		if (current && current.list!==list) detach();
 		const v=views.get(list)||setup(list);
