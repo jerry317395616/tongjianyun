@@ -203,13 +203,18 @@
 			const dialog = new frappe.ui.Dialog({title: "配餐推荐规则 · " + age, size: "extra-large",
 				fields: [{fieldtype:"HTML", fieldname:"rules"}]});
 			const host = dialog.fields_dict.rules.$wrapper;
+			activeDrawer = {dialog, name};
+			dialog.onhide = () => {
+				if (activeDrawer?.dialog === dialog) activeDrawer = undefined;
+			};
+			dialog.$wrapper.one("hidden.bs.modal", () => dialog.$wrapper.remove());
 			dialog.show();
 			async function loadEditor() {
 				host.empty().text("正在读取配餐规则…");
 				try {
 					await frappe.require(["/assets/tongjianyun/js/menu_rule_editor.js?v=20261211.1.js",
 						"/assets/tongjianyun/css/menu_recommendations.css"]);
-					if (!dialog.$wrapper.is(":visible") || !isCurrentWeek(frm, name)) return;
+					if (activeDrawer?.dialog !== dialog || !isCurrentWeek(frm, name)) return;
 					const startEditor = frappe.tjyMenuRuleEditor(host.empty(), {
 						week:name, company:frm.doc.company, age, slot:row?.slot, tab,
 						key:row && row.day + "|" + row.slot,
@@ -226,11 +231,6 @@
 					button(host, "重试", loadEditor);
 				}
 			}
-			activeDrawer = {dialog, name};
-			dialog.$wrapper.one("hidden.bs.modal", () => {
-				if (activeDrawer?.dialog === dialog) activeDrawer = undefined;
-				dialog.$wrapper.remove();
-			});
 			return loadEditor();
 		};
 		const handoff = () => {
