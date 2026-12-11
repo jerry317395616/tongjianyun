@@ -108,7 +108,10 @@
 
 		const shortcuts = el(tabs, "div", "tgy-wb-shortcuts");
 		if (editing) {
-			button(shortcuts, "按规则推荐", () => choose("recommend"), "wand-sparkles");
+			button(shortcuts, "按规则推荐", () => {
+				choose("recommend");
+				if (aside[0].offsetLeft === board[0].offsetLeft) choices[0].scrollIntoView({block:"nearest"});
+			}, "wand-sparkles").prop("disabled", !available.length);
 			button(shortcuts, "复制上周", () => batchDialog("previous"), "copy");
 		}
 		button(shortcuts, "营养校验", () => { choose("nutrition"); checkNutrition(); }, "shield-check");
@@ -195,7 +198,7 @@
 			copy?.prop("disabled", !hasMenu);
 			panel.find(".tgy-wb-current-cell").removeClass("tgy-wb-current-cell");
 			panel.find('[data-meal-index="' + index + '"]').addClass("tgy-wb-current-cell");
-			if (openPicker && state.tab !== "catalog") choose("catalog");
+			if (openPicker && state.tab === "nutrition") choose("catalog");
 			else if (changed && reloadChoices) choose(state.tab);
 			if (openPicker && reloadChoices && aside[0].offsetLeft === board[0].offsetLeft)
 				choices[0].scrollIntoView({block:"nearest", behavior:"instant"});
@@ -204,7 +207,7 @@
 		async function changeDish(index, dish, action) {
 			const row = available.find(option => option.index === index);
 			if (!row || !dish.bom || !valid() || saving) return;
-			selectMeal(index, action === "add", false);
+			selectMeal(index, false, false);
 			if (action === "add" && contains(row, dish)) {
 				announcement.text("本餐已选 " + dish.name);
 				return;
@@ -551,6 +554,12 @@
 			for (const option of data.recommendation_ages || [age]) $("<option>").val(option).text(option).appendTo(agePicker);
 			agePicker.val(age).on("change", () => { state.age = agePicker.val(); choice = 0; recommend(); });
 			const results = el(panel, "div", "");
+			const openRules = () => actions.recommend(row, age, () => {
+				state.recommendations = new Map();
+				recommendations = null;
+				if (valid() && state.tab === "recommend") recommend();
+			});
+			const catalogAction = () => button(results, "从菜品库选菜", () => choose("catalog"));
 			el(results, "p", "", "正在读取推荐…");
 			try {
 				const message = await recommendation(row, age);
@@ -559,9 +568,11 @@
 				if (!message?.active) {
 					recommendations = null;
 					el(results, "p", "", age + "年龄组尚未启用配餐规则。");
-					button(results, "打开配餐推荐规则", actions.recommend);
+					button(results, "设置并启用规则", openRules, "settings", true);
+					catalogAction();
 					return;
 				}
+				button(bar, "查看规则", openRules, "settings");
 				if (rotate) choice++;
 				const cell = message.cell;
 				recommendations = {index:row.index, age, cell};
@@ -580,6 +591,7 @@
 				}
 				if (!suggestions.size) {
 					el(results, "p", "", pairingText(cell) || "本餐暂无推荐，可从菜品库选菜。");
+					catalogAction();
 				} else {
 					if (extra.length > 4 || cell.dishes.some(dish => dish.choices?.length)) button(bar, "换一批", () => recommend(true), "refresh-cw");
 					el(results, "p", "tgy-wb-pick-hint", extra.length ? "本餐搭配已满足规则，可按已配置的营养指标补充。" :
@@ -588,20 +600,22 @@
 				}
 			} catch {
 				if (valid() && own === ticket) {
-					el(results.empty(), "p", "", "推荐读取失败，可打开规则页核对。");
-					button(results, "打开配餐推荐规则", actions.recommend);
+					el(results.empty(), "p", "", "本餐推荐读取失败。");
+					button(results, "重试", () => recommend(), "refresh-cw");
+					catalogAction();
 				}
 			}
 		}
 
 		async function recommendation(row, age) {
 			const id = JSON.stringify([row.day, row.slot, age]);
-			if (!state.recommendations.has(id)) {
+			const cache = state.recommendations;
+			if (!cache.has(id)) {
 				const {message} = await frappe.call({method:"tongjianyun.menu_recommendations.meal_options",
 					args:{week_name:name, meal_date:row.day, meal_type:row.slot, age}, type:"GET"});
-				state.recommendations.set(id, message);
+				cache.set(id, message);
 			}
-			return state.recommendations.get(id);
+			return cache.get(id);
 		}
 
 		function pairingText(cell) {

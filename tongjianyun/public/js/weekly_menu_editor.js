@@ -198,8 +198,40 @@
 		const scrollLeft = previousCalendar?.name === name ? previousCalendar.scroll.scrollLeft() : 0;
 		$panel.empty();
 		const open = (index, edit) => openMeal(frm, data, index, name, edit);
-		const recommend = () => {
-			if (canAct(frm)) frappe.set_route("meal-menu-rules", name);
+		const recommend = (row, age = "3～6岁", refreshOptions, tab = "settings") => {
+			if (!isCurrentWeek(frm, name) || !canEdit || activeDrawer || !canAct(frm)) return;
+			const dialog = new frappe.ui.Dialog({title: "配餐推荐规则 · " + age, size: "extra-large",
+				fields: [{fieldtype:"HTML", fieldname:"rules"}]});
+			const host = dialog.fields_dict.rules.$wrapper;
+			dialog.show();
+			async function loadEditor() {
+				host.empty().text("正在读取配餐规则…");
+				try {
+					await frappe.require(["/assets/tongjianyun/js/menu_rule_editor.js?v=20261211.1.js",
+						"/assets/tongjianyun/css/menu_recommendations.css"]);
+					if (!dialog.$wrapper.is(":visible") || !isCurrentWeek(frm, name)) return;
+					const startEditor = frappe.tjyMenuRuleEditor(host.empty(), {
+						week:name, company:frm.doc.company, age, slot:row?.slot, tab,
+						key:row && row.day + "|" + row.slot,
+						async finish(weekChanged) {
+							dialog.hide();
+							if (!isCurrentWeek(frm, name)) return;
+							if (weekChanged) await frm.reload_doc();
+							else refreshOptions?.();
+						},
+					});
+					await startEditor();
+				} catch {
+					host.empty().text("配餐规则读取失败。");
+					button(host, "重试", loadEditor);
+				}
+			}
+			activeDrawer = {dialog, name};
+			dialog.$wrapper.one("hidden.bs.modal", () => {
+				if (activeDrawer?.dialog === dialog) activeDrawer = undefined;
+				dialog.$wrapper.remove();
+			});
+			return loadEditor();
 		};
 		const handoff = () => {
 			const entry = frm.__tjy_handoff;
@@ -225,9 +257,7 @@
 			$("<h3>", { class: "tgy-week-title" }).text(period).appendTo($heading);
 			if (canEdit && !frm.doc.review_pending) {
 				const $actions = $("<div>", { class: "tgy-week-actions" }).appendTo($headBand);
-				button($actions, "按规则推荐", () => {
-	                if (canAct(frm)) frappe.set_route("meal-menu-rules", frm.doc.name);
-	            });
+				button($actions, "按规则推荐", () => recommend(entries.find(row => row.state === "pending"), undefined, undefined, "preview"));
 	            if (!initialized) button($actions, "复制上周", () => copyPreviousWeek(frm));
 			}
 			if (initialized) {
