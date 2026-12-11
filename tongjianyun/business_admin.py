@@ -199,7 +199,8 @@ def _install_operating_permissions():
     links = ("Item", "BOM", "Warehouse", "Company", "UOM", "Currency", "Item Group", "Price List")
     common = dict.fromkeys(links, "read")
     roles = {
-        HEALTH: {"BOM": "read", "Item": "read", "Production Plan": "read"},
+        HEALTH: {"BOM": "read", "Item": "read", "Production Plan": "read",
+                 "Academic Year": "read", "Academic Term": "read"},
         BUYER: {**dict.fromkeys(("Material Request", "Purchase Order", "Request for Quotation",
                                   "Supplier Quotation"), EDIT), "Production Plan": "read",
                 "Supplier": EDIT, "Supplier Group": "read", "Account": "read",

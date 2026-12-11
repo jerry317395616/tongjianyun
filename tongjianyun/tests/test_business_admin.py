@@ -66,6 +66,14 @@ class SchoolPermissionTests(unittest.TestCase):
 
 
 class PermissionGrantTests(unittest.TestCase):
+    def test_meal_planner_can_read_calendar_periods(self):
+        with patch.object(admin, "frappe") as api, patch.object(admin, "_grant") as grant:
+            api.db.exists.return_value = True
+            admin._install_operating_permissions()
+        periods = {call.args for call in grant.call_args_list
+                   if call.kwargs["role"] == admin.HEALTH and call.args[0] in ("Academic Year", "Academic Term")}
+        self.assertEqual(periods, {("Academic Year", "read"), ("Academic Term", "read")})
+
     def test_existing_standard_grant_can_be_extended_on_first_install(self):
         row = SimpleNamespace(role=admin.ROLE, permlevel=0, if_owner=0, get={"read": 1}.get)
         with (
