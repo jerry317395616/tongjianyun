@@ -2,6 +2,7 @@
 
 import frappe
 
+from tongjianyun.food_composition_supplement import estimated_fields
 from tongjianyun.ingredient_library import MARKER
 from tongjianyun.nutrition_math import NUTRIENTS, number
 
@@ -54,12 +55,15 @@ def approved_profiles(codes):
         return {}
     rows = frappe.get_all(
         PROFILE, filters={"item_code": ["in", sorted(set(codes))], "docstatus": 1},
-        fields=["name", "item_code", SOURCE_REFERENCE, *NUTRIENTS],
+        fields=["name", "item_code", SOURCE_REFERENCE, "source_nutrients", "reference_version", *NUTRIENTS],
         order_by="approved_at desc, name desc",
     )
     profiles = {}
     for row in rows:
-        profiles.setdefault(row.item_code, row)
+        if row.item_code not in profiles:
+            row.estimates = estimated_fields(row)
+            row.pop("source_nutrients", None)
+            profiles[row.item_code] = row
     return profiles
 
 
@@ -100,6 +104,7 @@ def _editor_record(name):
     profile.check_permission("read")
     profile.apply_fieldlevel_read_permissions()
     return {"name": profile.name, "modified": str(profile.modified), "source_reference": profile.get(SOURCE_REFERENCE),
+            "estimates": estimated_fields(profile),
             "writable": profile.docstatus == 0 and profile.has_permission("write"),
             "values": {fieldname: profile.get(fieldname) for fieldname in EDITOR_FIELDS}}
 
@@ -143,6 +148,9 @@ def save_ingredient_profile(item_code: str, values, name: str | None = None, mod
         if frappe.db.exists(PROFILE, {"item_code": item.name, "docstatus": 0}):
             frappe.throw("此食材已有草稿，请刷新页面后编辑现有档案。")
         profile = frappe.new_doc(PROFILE, item_code=item.name)
+        approved = approved_profiles([item.name]).get(item.name)
+        if approved and approved.estimates:
+            profile.source_nutrients = frappe.as_json(list(approved.estimates.values()))
     profile.update(values)
     profile.save()
     return _ingredient_editor(item)

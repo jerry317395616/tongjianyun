@@ -118,7 +118,8 @@ def evaluate(totals, expected, roster, mode):
             metric = daily.get(date, {}).get(key, {})
             value = metric.get("value") if metric.get("total") and metric["covered"] == metric["total"] and not pending else None
             missing = "待编排" if pending else "资料待补" if value is None else "学籍待补" if not refs else ""
-            rows.append(dict(date=date, scope="每日", **comparison(key, value, refs.get(key), missing)))
+            rows.append(dict(date=date, scope="每日", estimated=bool(metric.get("estimated")),
+                             **comparison(key, value, refs.get(key), missing)))
         comparisons.extend(rows)
         days[date] = rates(rows)
     averages = []
@@ -132,5 +133,6 @@ def evaluate(totals, expected, roster, mode):
             return None
 
         missing = next((r["status"] for r in rows if r["delta"] is None), "")
-        averages.append(comparison(key, weighted("value"), weighted("min"), missing))
+        averages.append(dict(estimated=any(row["estimated"] for row in rows),
+                             **comparison(key, weighted("value"), weighted("min"), missing)))
     return dict(week=rates(averages), days=days, comparisons=comparisons, averages=averages)

@@ -36,6 +36,32 @@ def test_pilot_includes_each_food_group_and_unambiguous_source_ids():
         assert Decimal(str(by_id[source_id]["protein"])) == Decimal(protein)
 
 
+def test_supplement_preserves_originals_and_labels_every_estimate():
+    import gzip
+
+    from tongjianyun.food_composition_supplement import complete_catalog, estimated_fields
+    from tongjianyun.nutrition_math import NUTRIENTS
+
+    data = files("tongjianyun").joinpath("data", "nlc_food_catalog.json.gz")
+    pack = json.loads(gzip.decompress(data.read_bytes()))
+    originals = {food["id"]: dict(food["nutrients"]) for food in pack["foods"]}
+    filled = complete_catalog(pack, NUTRIENTS)
+    for food in filled["foods"]:
+        values = food["nutrients"]
+        original = originals[food["id"]]
+        assert values.keys() == NUTRIENTS.keys()
+        assert all(values[key] == value for key, value in original.items())
+        estimates = estimated_fields({**values, "source_nutrients": food["source_nutrients"]})
+        assert estimates.keys() == values.keys() - original.keys()
+        assert all(row["url"].endswith(f"/{row['fdc_id']}/nutrients") for row in estimates.values())
+    by_id = {food["id"]: food for food in filled["foods"]}
+    assert Decimal(by_id["380"]["nutrients"]["vitamin_a"]) == 835  # USDA raw carrot, μg RAE
+    assert Decimal(by_id["1500"]["nutrients"]["protein"]) == 0  # USDA peanut oil, g
+    profile = dict(by_id["380"]["nutrients"], source_nutrients=by_id["380"]["source_nutrients"])
+    profile["vitamin_a"] = "123"
+    assert "vitamin_a" not in estimated_fields(profile)
+
+
 def installed_profiles():
     """Check all NLC identities and a recipe on the freshly installed disposable site."""
     import hashlib
@@ -83,7 +109,8 @@ def installed_profiles():
     line = _calculate({"fixture": [row]})["fixture"][0]
     assert line["profile"] == profiles[millet.name].name and Decimal(line["grams"]) == 40
     assert Decimal(line["amounts"]["protein"]) == Decimal("3.6")
-    assert "vitamin_a" not in line["amounts"]  # The source does not specify RAE.
+    assert "vitamin_a" in line["amounts"] and "vitamin_a" in line["estimated"]
+    assert "protein" not in line["estimated"]
     return hashlib.sha256(json.dumps(sorted(identities)).encode()).hexdigest()
 
 

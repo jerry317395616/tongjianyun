@@ -12,7 +12,7 @@
     const valueText = value => value == null ? "暂无数据" : number.format(value);
     function metricText(metric) {
         if (metric.value == null) return "暂无数据";
-        const amount = valueText(metric.value);
+        const amount = valueText(metric.value) + (metric.estimated ? "（含估算）" : "");
         return metric.covered === metric.total ? amount : `${amount}（部分 ${metric.covered}/${metric.total}）`;
     }
 
@@ -24,7 +24,8 @@
     }
 
     function dish(result) {
-        const source = result.frozen ? "使用发布时记录的档案和换算依据。" : "使用当前已审核的档案。";
+        const source = result.supplemented ? "使用发布时的配方净量，缺项已按新版食材档案补算。"
+            : result.frozen ? "使用发布时记录的档案和换算依据。" : "使用当前已审核的档案。";
         showResult("每份菜品营养 · 投料估算", `<p>${source} 标为部分的数值只汇总了有依据的食材。</p>
             ${table(["营养素", "每份", "单位"], result.metrics.map(row => [row.label, metricText(row), row.unit]))}
             <h5>食材与计算依据</h5>
@@ -51,7 +52,7 @@
     }
 
     frappe.tjy_food_nutrition = {dish, week,
-        ingredient: frm => frappe.require("/assets/tongjianyun/js/ingredient_nutrition.js?v=per-100g.js")
+        ingredient: frm => frappe.require("/assets/tongjianyun/js/ingredient_nutrition.js?v=estimates-1.js")
             .then(() => frappe.tjy_ingredient_nutrition(frm)),
     };
 })();

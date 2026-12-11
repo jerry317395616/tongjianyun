@@ -672,7 +672,7 @@
 			for (const metric of metrics || []) {
 				if (!detailed && !["energy", "protein", "fat", "carbohydrate"].includes(metric.key)) continue;
 				const box = el(grid, "div", "");
-				el(box, "small", "", metric.label);
+				el(box, "small", "", metric.label + (metric.estimated ? " · 含估算" : ""));
 				const value = complete(metric) ? Number(metric.value).toLocaleString("zh-CN", {maximumFractionDigits:2}) + " " + metric.unit
 					: metric.total ? "资料待补" : "待编排";
 				el(box, "strong", "", value).attr("title", metric.covered + " / " + metric.total + " 条食材营养资料");
@@ -827,6 +827,9 @@
 				dishEnergy.get([dish.date,dish.meal,dish.bom].join("|"))?.text(dish.energy == null
 					? "营养资料待补" : Math.round(dish.energy) + " kcal");
 			}
+			if (result.metrics.some(row => row.estimated)) {
+				el(panel, "p", "tgy-wb-pick-hint", "部分指标含相近食材估算值，具体来源见食材营养档案。");
+			}
 			if (result.standard_notice) {
 				el(panel, "p", "tgy-wb-pick-hint", result.standard_notice).attr({"data-standard-notice":"", tabindex:-1});
 			}
@@ -853,7 +856,7 @@
 				for (const row of result.compliance.averages) {
 					const tr = el(body, "tr", "");
 					el(tr, "th", "", row.label + " (" + row.unit + ")");
-					el(tr, "td", "", fmt(row.value));
+					el(tr, "td", "", fmt(row.value) + (row.estimated ? "（含估算）" : ""));
 					el(tr, "td", "", fmt(row.min));
 					el(tr, "td", row.delta < 0 ? "text-warning" : "", row.delta == null ? row.status : (row.delta > 0 ? "+" : "") + fmt(row.delta));
 				}

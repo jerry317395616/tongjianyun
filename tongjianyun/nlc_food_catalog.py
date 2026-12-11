@@ -8,6 +8,7 @@ from importlib.resources import files
 
 import frappe
 
+from tongjianyun.food_composition_supplement import complete_catalog
 from tongjianyun.food_group_catalog import (
     CATALOG_ROOT, LEAF_PARENTS, SUPPLEMENTAL_GROUP, UNCLASSIFIED_LEAF, catalog_leaf_name,
 )
@@ -20,7 +21,7 @@ from tongjianyun.nutrition_math import NUTRIENTS, number
 def load_catalog():
     resource = files("tongjianyun").joinpath("data", "nlc_food_catalog.json.gz")
     with resource.open("rb") as stream, gzip.GzipFile(fileobj=stream) as catalog:
-        return json.load(catalog)
+        return complete_catalog(json.load(catalog), NUTRIENTS)
 
 
 def _validate_pack(pack):
@@ -93,20 +94,21 @@ def _source_json(food):
 
 
 def _matches_legacy_profile(profile, food):
-    expected = {key: number(str(value)) for key, value in food["nutrients"].items() if value is not None}
+    borrowed = {row["field"] for row in food["source_nutrients"] if row.get("fdc_id")}
+    expected = {key: number(str(value)) for key, value in food["nutrients"].items() if key not in borrowed}
     if nutrient_values(profile) != expected:
         return False
     if not profile.source_nutrients:
         return True
     try:
-        return json.loads(profile.source_nutrients) == food["source_nutrients"]
+        return json.loads(profile.source_nutrients) == [row for row in food["source_nutrients"] if not row.get("fdc_id")]
     except (TypeError, ValueError):
         return False
 
 
 def _insert_profile(food, item, version):
     source = (f"中国疾病预防控制中心营养与健康所 · {food['name']} · {version}\n"
-              f"每 100 克可食部 · 官网编号 {food['id']}\n{food['source_url']}")
+              f"每 100 克可食部 · 官网编号 {food['id']}\n{food['source_url']}\n{food['estimate_reference']}")
     profile = frappe.get_doc({
         "doctype": PROFILE, "item_code": item, "reference_version": version,
         "source_reference": source, "source_nutrients": _source_json(food), **food["nutrients"],
@@ -146,11 +148,9 @@ def _sync_profile(food, item, rows, version, result):
             # values in an attachment. Only annotate an exact numeric match.
             profile = frappe.get_doc(PROFILE, row.name)
             if _matches_legacy_profile(profile, food):
-                frappe.db.set_value(PROFILE, row.name, {
-                    "reference_version": version, "source_nutrients": _source_json(food),
-                }, update_modified=False)
+                row.reference_version = version.split("+", 1)[0]
+                frappe.db.set_value(PROFILE, row.name, "reference_version", row.reference_version, update_modified=False)
                 result["linked_profiles"] += 1
-                return
     if any(not _is_source_profile(row, food) or not row.reference_version for row in rows):
         result["review"].append({"item": item, "reason": "已有园方营养档案、草稿或与内置来源数值不同"})
         return

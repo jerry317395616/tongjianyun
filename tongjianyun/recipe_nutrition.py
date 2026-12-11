@@ -30,7 +30,8 @@ def _line(row, serving, item, profile, conversions, stock_masses):
     amounts, grams, basis = ingredient_amounts(gross, number(row.get(NET_QTY)), factor,
                                                nutrient_values(profile) if profile else {})
     if profile:
-        result.update(profile=profile.name, source_reference=profile.source_reference)
+        result.update(profile=profile.name, source_reference=profile.source_reference,
+                      estimated=list(profile.get("estimates") or {}))
     if grams is None:
         result["issue"] = basis
     else:
@@ -69,7 +70,33 @@ def _encode(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
 
-def recipe_values(names, *, fixed=None):
+def _supplement_saved(lines):
+    # A draft week may use missing composition fields from the revised NLC edition.
+    # We keep the recipe's original edible weights and all previously recorded amounts.
+    pending = [line for line in lines if line.get("profile") and positive(line.get("grams"))
+               and line.get("amounts", {}).keys() < NUTRIENTS.keys()
+               and "https://nlc.chinanutri.cn/fq/foodinfo/" in (line.get("source_reference") or "")]
+    profiles = approved_profiles({line["code"] for line in pending})
+    for line in pending:
+        profile = profiles.get(line["code"])
+        if not profile or not profile.get("reference_version") or not profile.get("estimates"):
+            continue
+        old_urls = {url for url in line["source_reference"].splitlines()
+                    if url.startswith("https://nlc.chinanutri.cn/fq/foodinfo/")}
+        if not old_urls.intersection(profile.source_reference.splitlines()):
+            continue
+        grams = positive(line["grams"])
+        amounts = line["amounts"]
+        added = [key for key in profile.estimates if key not in amounts]
+        if added:
+            for key in added:
+                amounts[key] = str(number(profile[key]) * grams / 100)
+            line["estimated"] = sorted(set(line.get("estimated", ())).union(added))
+            line["base_profile"] = line["profile"]
+            line.update(profile=profile.name, source_reference=profile.source_reference)
+
+
+def recipe_values(names, *, fixed=None, supplement=True):
     names = sorted(set(filter(None, names)))
     if not names:
         return {}
@@ -78,13 +105,18 @@ def recipe_values(names, *, fixed=None):
     if not live:
         return values
     recipes = {}
+    saved_lines = []
     for bom in frappe.get_all("BOM", filters={"name": ["in", live]},
                               fields=["name", "docstatus", "quantity", SNAPSHOT]):
         saved = _decode(bom.get(SNAPSHOT)) if bom.docstatus == 1 else None
         if saved is not None:
             values[bom.name] = saved
+            if supplement:
+                saved_lines.extend(saved)
         elif serving := positive(bom.quantity):
             recipes[bom.name] = (serving, [])
+    if saved_lines:
+        _supplement_saved(saved_lines)
     if recipes:
         for row in frappe.get_all("BOM Item", filters={"parent": ["in", sorted(recipes)],
                                   "parentfield": "items", "parenttype": "BOM"},
@@ -112,7 +144,7 @@ def freeze_week(doc, method=None):
 
     names = {dish.bom_no for meal in doc.meals if not meal.get("service_suspended")
              for dish in _bound_plan(doc, meal).po_items}
-    doc.set(SNAPSHOT, _encode(recipe_values(names)))
+    doc.set(SNAPSHOT, _encode(recipe_values(names, supplement=True)))
 
 
 def freeze_adjustment(doc, method=None):
@@ -122,15 +154,18 @@ def freeze_adjustment(doc, method=None):
     prior = (_decode(frappe.db.get_value(doc.doctype, doc.source_adjustment, SNAPSHOT))
              if doc.source_adjustment else None)
     names = [] if doc.service_suspended else [dish.bom_no for dish in doc.dishes]
-    doc.set(SNAPSHOT, _encode(recipe_values(names, fixed={**week, **(prior or {})})))
+    doc.set(SNAPSHOT, _encode(recipe_values(names, fixed={**week, **(prior or {})}, supplement=True)))
 
 
 def for_week(source, *, check_keys=()):
     details = source["details"]
     week = source["source"].get("week_name")
     fixed, changes = {}, {}
+    approved_week = False
     if week:
-        fixed = _decode(frappe.db.get_value("Meal Planning Week", {"name": week, "docstatus": 1}, SNAPSHOT)) or {}
+        status = frappe.db.get_value("Meal Planning Week", week, ["docstatus", SNAPSHOT], as_dict=True)
+        approved_week = bool(status and status.docstatus == 1)
+        fixed = (_decode(status.get(SNAPSHOT)) or {}) if approved_week else {}
         plans = sorted({row["plan_name"] for row in details if row.get("plan_name")})
         if plans:
             changes = {
@@ -141,7 +176,8 @@ def for_week(source, *, check_keys=()):
                 }, fields=["replacement_plan", SNAPSHOT])
             }
     result = weekly_totals(details, source["dates"], recipe_values((row.get("bom_no") for row in details),
-                                                                  fixed=fixed), changes, check_keys=check_keys)
+                                                                  fixed=fixed, supplement=not approved_week),
+                           changes, check_keys=check_keys)
     result["frozen"] = bool(fixed)
     return result
 
@@ -151,7 +187,8 @@ def _metrics(lines):
     return [
         {"key": key, "label": name, "unit": unit,
          "value": float(totals[key]["value"]) if totals[key]["value"] is not None else None,
-         "covered": totals[key]["covered"], "total": totals[key]["total"]}
+         "covered": totals[key]["covered"], "total": totals[key]["total"],
+         "estimated": sum(key in line.get("estimated", ()) for line in lines)}
         for key, (name, unit) in NUTRIENTS.items()
     ]
 
@@ -168,7 +205,8 @@ def for_dish(recipe: str):
         frappe.throw("请选择有效的标准菜品配方。")
     lines = recipe_values([recipe]).get(recipe, [])
     return {"metrics": _metrics(lines), "lines": _public_lines(lines),
-            "frozen": bool(doc.docstatus == 1 and doc.get(SNAPSHOT))}
+            "frozen": bool(doc.docstatus == 1 and doc.get(SNAPSHOT)),
+            "supplemented": any(line.get("base_profile") for line in lines)}
 
 
 def weekly_totals(details, dates, recipes, by_plan=None, *, check_keys=()):

@@ -1,14 +1,17 @@
 (() => {
     const profileType = "Tongjianyun Food Nutrition Profile";
 
-    function ingredientFields(editable) {
+    function ingredientFields(editable, estimates = {}) {
         const fields = frappe.get_meta(profileType).fields;
         const nutrients = fields.findIndex(df => df.fieldname === "nutrients_section");
         const details = fields.findIndex(df => ["source_section", "review_section"].includes(df.fieldname));
         return fields.slice(nutrients, details).map(df => ({
-            fieldname: df.fieldname, fieldtype: df.fieldtype, label: df.label,
+            fieldname: df.fieldname, fieldtype: df.fieldtype,
+            label: estimates[df.fieldname] ? df.label + "（估算）" : df.label,
             description: df.fieldname === "nutrients_section"
-                ? "统一按每 100 克可食部填写。没有数据请留空。" : df.description,
+                ? "统一按每 100 克可食部填写。没有数据请留空。"
+                : estimates[df.fieldname] ? frappe.utils.escape_html(estimates[df.fieldname].method + " · FDC " +
+                    estimates[df.fieldname].fdc_id + " · " + estimates[df.fieldname].source) : df.description,
             read_only: !editable,
         }));
     }
@@ -54,7 +57,7 @@
             }
             const group = new frappe.ui.FieldGroup({
                 body: $("<div>", {class: "tjy-ingredient-nutrition-form"}).appendTo($content),
-                fields: ingredientFields(editable), no_submit_on_enter: true,
+                fields: ingredientFields(editable, record?.estimates), no_submit_on_enter: true,
             });
             group.make();
             if (record) await group.set_values(record.values);
