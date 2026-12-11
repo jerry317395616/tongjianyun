@@ -201,6 +201,8 @@ def _report(week, *, for_submission=False):
     standard = _standard(canteen)
     totals["compliance"] = _compliance(totals, standard, expected)
     totals["standard"] = standard
+    totals["has_canteen"] = bool(canteen)
+    totals["can_configure"] = bool(canteen and frappe.has_permission(CANTEEN, "write", canteen))
     restrictions = restriction_dates(week.company, canteen, dates)
     labels = recipe_terms({row["bom_no"] for row in details}, week.company)
     dishes = {(row["meal_date"], row["meal_type"], row["bom_no"]): row["dish_name"] for row in details}
@@ -219,12 +221,25 @@ def _report(week, *, for_submission=False):
     return totals
 
 
+def _standard_notice(report):
+    if not report["has_canteen"]:
+        return "本周食谱尚未关联食堂。请先在编排记录中确认供餐食堂。"
+    if not report["standard"]["rows"]:
+        reason = "本食堂的供餐营养标准尚未配置。"
+    elif report["meals"] and not report["compliance"]["week"]["expected"]:
+        reason = "本食堂已配置营养标准，但没有适用于本周供餐餐次的指标。"
+    else:
+        return ""
+    if report["can_configure"]:
+        return reason + "请在「供餐周历 → 营养提醒 → 配置营养标准」填写园方采用的标准来源和适用指标。"
+    return reason + "请将本周食谱链接发给有食堂维护权限的园务负责人或童健云管理员，由其在「营养提醒」中配置。"
+
+
 @frappe.whitelist(methods=["GET"])
 def diagnostics(week_name: str):
     week = _visible("Meal Planning Week", week_name)
     report = _report(week)
-    canteen = _canteen(week)
-    report["can_configure"] = bool(canteen and frappe.has_permission(CANTEEN, "write", canteen))
+    report["standard_notice"] = _standard_notice(report)
     report["nutrients"] = NUTRIENTS
     return report
 
@@ -247,8 +262,8 @@ def check_submission(week):
                 + "、".join(conflict["critical"]) + "。请调整菜品，并核对特殊膳食安排。"))
     if not report["meals"]:
         return
-    if not report["standard"]["rows"] or not report["compliance"]["week"]["expected"]:
-        frappe.throw("本食堂的供餐营养标准尚未配置。请在「供餐周历 → 营养提醒」维护适用指标后再提交。")
+    if notice := _standard_notice(report):
+        frappe.throw(notice, title="请先确认供餐营养标准")
     for meal in report["meals"]:
         required = [metric for metric in meal["metrics"] if metric["key"] in {"energy", "protein", "fat", "carbohydrate"}]
         if missing := [metric["label"] for metric in required if not metric["total"] or metric["covered"] != metric["total"]]:

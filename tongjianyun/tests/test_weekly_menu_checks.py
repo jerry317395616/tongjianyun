@@ -55,14 +55,26 @@ class TestWeeklyMenuChecks(TestCase):
     def test_submission_rejects_missing_data_out_of_range_and_confirmed_allergens(self):
         metrics = [dict(metric(key, 1), label=label) for key, (label, _) in checks.NUTRIENTS.items()]
         standard = {"rows": [{"scope": "午餐", "key": "protein", "min": 1}]}
-        report = {"allergies": [], "meals": [{"date": self.day, "meal": "午餐", "metrics": metrics}],
+        report = {"allergies": [], "has_canteen": True, "can_configure": False,
+                  "meals": [{"date": self.day, "meal": "午餐", "metrics": metrics}],
                   "standard": standard, "compliance": {"week": {"expected": 1}, "comparisons": []}}
         with patch.object(checks, "_report", return_value=report):
             checks.check_submission("weekly menu")
             report["standard"] = {"rows": []}
-            with self.assertRaisesRegex(frappe.ValidationError, "标准尚未配置"):
+            with self.assertRaisesRegex(frappe.ValidationError, "标准尚未配置.*园务负责人"):
                 checks.check_submission("weekly menu")
+            report["can_configure"] = True
+            with self.assertRaisesRegex(frappe.ValidationError, "营养提醒 → 配置营养标准"):
+                checks.check_submission("weekly menu")
+            report["has_canteen"] = False
+            with self.assertRaisesRegex(frappe.ValidationError, "尚未关联食堂"):
+                checks.check_submission("weekly menu")
+            report["has_canteen"] = True
             report["standard"] = standard
+            report["compliance"]["week"]["expected"] = 0
+            with self.assertRaisesRegex(frappe.ValidationError, "没有适用于本周"):
+                checks.check_submission("weekly menu")
+            report["compliance"]["week"]["expected"] = 1
             metrics[1]["covered"] = 0
             with self.assertRaisesRegex(frappe.ValidationError, "午餐缺少蛋白质"):
                 checks.check_submission("weekly menu")

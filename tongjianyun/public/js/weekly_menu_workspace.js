@@ -93,6 +93,8 @@
 		const coverage = stat("营养达标率", "leaf", "待校验");
 		const rateBadge = el(coverage.number.wrap('<div class="tgy-wb-rate-line">').parent(),
 			"span", "tgy-wb-rate-badge").hide();
+		const standardLink = button(coverage.card, "查看处理说明", () => showStandard(state.nutrition), "chevron-right")
+			.addClass("tgy-wb-metric-link").hide();
 		const purchase = stat("预计采购品类", "shopping-basket", "读取中");
 		purchase.card.attr("title", "按本周已编排菜单涉及的食材编码去重统计");
 		const purchaseLink = button(purchase.card, "查看明细", showIngredients, "chevron-right").addClass("tgy-wb-metric-link").hide();
@@ -113,7 +115,24 @@
 			button(shortcuts, "复制上周", () => batchDialog("previous"), "copy");
 		}
 		button(shortcuts, "营养校验", () => { choose("nutrition"); checkNutrition(); }, "shield-check");
-		const submit = button(shortcuts, "提交审核", actions.send, "send", true);
+		const submit = button(shortcuts, "提交审核", async () => {
+			if (counts.scheduled && counts.scheduled + counts.stopped === counts.total &&
+				(!state.nutrition || state.nutrition.standard_notice)) {
+				submit.prop("disabled", true);
+				let result;
+				try {
+					result = await checkNutrition();
+				} finally {
+					submit.prop("disabled", false);
+				}
+				if (!valid() || !submit[0].isConnected || !actions.canSend()) return;
+				if (result?.meals.length && result.standard_notice && !result.allergies.some(row => row.critical.length)) {
+					showStandard(result);
+					return;
+				}
+			}
+			actions.send();
+		}, "send", true);
 		const updateSubmit = () => {
 			const visible = Boolean(actions.canSend());
 			submit.toggle(visible);
@@ -679,13 +698,22 @@
 				el(panel, "p", "", "暂时无法查看该配方的营养数据。");
 			}
 		}
+		function showStandard(result) {
+			frm.layout.select_tab("custom_tjy_week_calendar_tab");
+			choose("nutrition");
+			if (result?.can_configure) return editStandard(result);
+			const notice = nutrition.find("[data-standard-notice]")[0];
+			notice?.focus({preventScroll:true});
+			notice?.scrollIntoView({block:"nearest"});
+		}
 		function editStandard(result) {
 			const scopes = ["每日", ...data.slots];
 			const nutrients = Object.entries(result.nutrients);
 			const labels = new Map(nutrients.map(([key, pair]) => [pair.join(" · "), key]));
 			const grid = result.standard.rows.map(row => ({...row, nutrient:result.nutrients[row.key].join(" · ")}));
 			const dialog = new frappe.ui.Dialog({title:"供餐营养标准", size:"large", fields:[
-				{fieldname:"source", fieldtype:"Data", label:"本园采用的标准与来源", default:result.standard.source},
+				{fieldname:"source", fieldtype:"Data", label:"本园采用的标准与来源", default:result.standard.source,
+					description:"此标准用于本食堂的周食谱营养校验。"},
 				{fieldname:"rows", fieldtype:"Table", label:"人均指标", data:grid, fields:[
 					{fieldname:"scope", fieldtype:"Select", label:"适用范围", options:scopes.join("\n"), in_list_view:1, reqd:1},
 					{fieldname:"nutrient", fieldtype:"Select", label:"营养指标及单位", options:[...labels.keys()].join("\n"), in_list_view:1, reqd:1},
@@ -694,11 +722,15 @@
 				]},
 			], primary_action_label:"保存标准", async primary_action(values) {
 				const rows = (values.rows || []).map(row => ({scope:row.scope, key:labels.get(row.nutrient), min:row.min, max:row.max}));
+				if (!rows.length && !result.standard.rows.length) return frappe.msgprint("请至少添加一项适用于本食堂的营养指标。");
 				await frappe.call({method:checks + "save_standard", args:{week_name:name, source:values.source || "", rows:JSON.stringify(rows)}, freeze:true});
 				dialog.hide();
+				frappe.show_alert({message:"供餐营养标准已保存", indicator:"green"});
+				await checkingRequest;
+				if (!valid()) return;
 				state.nutrition = null;
 				state.recommendations.clear();
-				checkNutrition();
+				await checkNutrition();
 			}});
 			dialog.show();
 		}
@@ -719,6 +751,7 @@
 			const metric = metricFor(result, "energy");
 			const passed = result.compliance.week;
 			coverage.number.text(passed.rate != null ? passed.rate + "%" : !result.standard.rows.length ? "待配置" : "待校验");
+			standardLink.toggle(Boolean(result.standard_notice)).find("span:last").text(result.can_configure ? "配置营养标准" : "查看处理说明");
 			coverage.card.attr("title", "已核对 " + passed.checked + " / " + passed.expected + " 项配置指标");
 			rateBadge.text(passed.rate === 100 ? "达标" : "需关注")
 				.toggleClass("is-attention", passed.rate !== 100).toggle(passed.rate != null);
@@ -743,8 +776,17 @@
 				dishEnergy.get([dish.date,dish.meal,dish.bom].join("|"))?.text(dish.energy == null
 					? "营养资料待补" : Math.round(dish.energy) + " kcal");
 			}
-			if (!result.standard.rows.length) el(panel, "p", "tgy-wb-pick-hint", "本食堂尚未配置营养标准。配置后可核对每日和整周达标率。");
-			else el(panel, "p", "tgy-wb-pick-hint", "核对依据 · " + result.standard.source);
+			if (result.standard_notice) {
+				el(panel, "p", "tgy-wb-pick-hint", result.standard_notice).attr({"data-standard-notice":"", tabindex:-1});
+			}
+			if (result.standard.rows.length) el(panel, "p", "tgy-wb-pick-hint", "核对依据 · " + result.standard.source);
+			if (result.can_configure) {
+				button(panel, "配置营养标准", () => editStandard(result), "settings");
+			} else if (!result.has_canteen) {
+				button(panel, "查看编排记录", () => frm.layout.select_tab("custom_tjy_week_basic_tab"));
+			} else if (result.standard_notice) {
+				button(panel, "复制周食谱链接", () => frappe.utils.copy_to_clipboard(window.location.href), "copy");
+			}
 			const current = selection();
 			if (current) {
 				el(panel, "strong", "tgy-wb-meal-summary", labelFor(current) + " · 人均");
@@ -782,7 +824,6 @@
 				for (const [date, slot, message] of issues)
 					button(body, date.slice(5) + " " + slot + " · " + message, () => jump(date, slot), "triangle-alert");
 			}
-			if (result.can_configure) button(panel, "配置营养标准", () => editStandard(result), "settings");
 			button(panel, "查看营养分析", reportLink);
 		}
 		let checkingRequest;
