@@ -57,7 +57,8 @@ class DirectorBoardTests(TestCase):
                 self.assertEqual(filters.get("canteen") or filters.get("custom_tjy_canteen"), "site")
             return self.rows.get(dt, [])
 
-        f = NS(has_permission=lambda dt, action, doc=None: dt not in self.denied and doc not in self.denied,
+        f = NS(db=NS(exists=lambda dt, name: False),
+               has_permission=lambda dt, action, doc=None: dt not in self.denied and doc not in self.denied,
                get_doc=lambda *a: NS(is_permitted=lambda: True), whitelist=lambda: lambda fn: fn, _dict=NS,
                session=NS(user="Administrator"), PermissionError=PermissionError, ValidationError=ValueError)
         flow = NS(monday_of=lambda d: d - timedelta(days=d.weekday()))
@@ -185,3 +186,13 @@ class DirectorBoardTests(TestCase):
         self.assertEqual(metrics(data, "service")["已接收份数"], 17)
         self.assertNotIn("实际人次", metrics(data, "service"))
         self.reports.operations_report.assert_not_called()
+
+    def test_school_charges_do_not_net_currencies_refunds_or_unknowns(self):
+        values = self.d._fee_metrics([
+            {"currency": "CNY", "outstanding_amount": 30},
+            {"currency": "CNY", "outstanding_amount": -12},
+            {"currency": "USD", "outstanding_amount": 9},
+        ])
+        self.assertEqual([(m["unit"], m["value"]) for m in values if m["label"] == "当前未收余额"],
+                         [("CNY", 30), ("USD", 9)])
+        self.assertIsNone(self.d._fee_metrics([{"currency": "CNY"}])[-1]["value"])

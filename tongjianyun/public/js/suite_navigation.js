@@ -1,0 +1,325 @@
+/* Project the current user's Frappe links into work areas. The native tree remains intact. */
+(() => {
+    "use strict";
+    const MEAL="膳食与食堂", EDU="Education";
+    const WORK="我的工作台", SCHOOL="园务管理", CLASS="教育教学", FOOD="膳食管理",
+        STOCK="采购与库存", SAFE="食品安全", STAFF="人事管理", FIN="财务与资产", BI="经营分析";
+    const sections=[
+        [WORK,"house",[
+            ["今日工作","我的工作台 教育主页"],
+        ]],
+        [SCHOOL,"school",[
+            ["学籍与班级","学生档案 班级管理 监护人 学生日志 学生报告生成工具 学生及监护人联系方式"],
+            ["招生入园","招生计划 招生申请 招生登记 课程报名"],
+            ["园历与设置","学年 学期 教育设置"],
+            ["园区与场地","校区 楼栋 楼层 教室 设施 教室预约"],
+            ["住宿管理","宿舍楼 宿舍房间 宿舍床位 住宿分配 宿舍入住统计",true],
+            ["典礼与活动","典礼 典礼报名 典礼资料 典礼资料类型",true],
+            ["学籍分类","入学年份 学生类别 学生语言 学生院舍",true],
+        ]],
+        [CLASS,"book-open",[
+            ["班级考勤","批量录入考勤 学生考勤记录 学生请假 学生月度考勤表 学生缺勤报表 按班级统计考勤"],
+            ["课程与排课","教师 课程 科目 教学计划 科目排课 批量排课工具"],
+            ["选科与培养","培养项目 学生选科 培养层级 学习领域 专业方向 技能类型 技能等级",true],
+            ["考核与成绩","考核计划 考核组 考核类型 考核项目类型 批量录入考核结果 考核结果 成绩册 评分模板 评分等级",true],
+            ["考核统计","考核计划进度 按课程统计考核 考核统计 最终考核成绩 成绩册统计",true],
+            ["在线课程与测验","课程主题 教学文章 课程学习记录 题库 测验 测验记录",true],
+        ]],
+        [FOOD,"utensils",[
+            ["膳食计划","学期膳食项目 每周膳食任务"],
+            ["食谱管理","自定义周食谱 周食谱报表 食谱分析 食谱公示"],
+            ["今日供餐","逐餐供餐与日结 到园成品交接 班级进餐反馈 陪餐登记与评价"],
+            ["特殊膳食","特殊膳食安排 特殊餐交接"],
+            ["菜品与食材","标准菜品库 标准菜品配方审核 标准食材库 配餐推荐规则"],
+        ]],
+        [STOCK,"truck",[
+            ["需求与下单","采购申请 食材询价 采购订单 供应商档案"],
+            ["配送与验收","供应商配送批次 食材扫码验收 采购收货记录"],
+            ["库存管理","实时库存与效期 食材批次流转 食堂盘点报表"],
+        ]],
+        [SAFE,"shield-check",[
+            ["现场检查","食品留样 食品安全检查"],
+            ["异常与整改","监管数据质量 监管整改 家长膳食意见"],
+            ["资质与证照","食堂资质与场所档案 食堂证照与健康证 食堂证照到期提醒 从业人员培训记录"],
+        ]],
+        [STAFF,"users",[
+            ["人员与岗位","员工档案 部门 职务 食堂岗位配置 人员配置分析"],
+            ["排班与出勤","班次类型 排班安排 员工打卡 员工考勤 员工请假"],
+            ["薪资","薪资处理 工资单"],
+        ]],
+        [FIN,"wallet",[
+            ["学生收费","收费计划 收费安排 收费单 缴费记录 学生收费汇总 按培养项目统计收费"],
+            ["收费设置","收费方案 收费类别 收费标准"],
+            ["供应商结算","供应商对账单 供应商对账与结算 采购发票 付款记录"],
+            ["会计与规则","食堂会计凭证申请 食堂账务记录 会计凭证 地方采购与财务流程"],
+            ["资产管理","资产档案 资产调拨 资产维修 资产分类"],
+        ]],
+        [BI,"chart-bar",[
+            ["供餐质量","膳食台账 膳食质量指标"],
+            ["采购与消耗","食材采购与消耗分析 食材采购报表"],
+            ["经营与收支","食堂经营报表 食堂收支报表"],
+        ]],
+    ];
+    const native={
+        "HR Setup":{Employee:"员工档案",Department:"部门",Designation:"职务"},
+        "Shift & Attendance":{"Shift Type":"班次类型","Shift Assignment":"排班安排","Employee Checkin":"员工打卡",Attendance:"员工考勤"},
+        Leaves:{"Leave Application":"员工请假"},Payroll:{"Salary Slip":"工资单","Payroll Entry":"薪资处理"},
+        Buying:{Supplier:"供应商档案"},Stock:{"Purchase Receipt":"采购收货记录"},
+        Assets:{Asset:"资产档案","Asset Movement":"资产调拨","Asset Repair":"资产维修","Asset Category":"资产分类"},
+        Accounts:{"Purchase Invoice":"采购发票","Payment Entry":"付款记录","Journal Entry":"会计凭证"},
+    };
+    const schoolKeys="学生档案 班级管理 学年 学期 招生申请 招生登记 监护人 批量录入考勤 学生考勤记录 学生请假 课程 教师 收费单 缴费记录";
+    const management="学期膳食项目 每周膳食任务 自定义周食谱 采购申请 采购订单 逐餐供餐与日结 学生档案 班级管理 监管整改 食堂证照与健康证 供应商对账单 膳食台账 食堂经营报表";
+    const priorities={
+        "童健云管理员":management,"园务负责人":management,"System Manager":management,
+        "保健与食品安全员":"自定义周食谱 食谱公示 特殊膳食安排 每周膳食任务 食品留样 食品安全检查 监管整改 食堂证照与健康证 标准菜品库 标准食材库 食谱分析 家长膳食意见",
+        "采购经办员":"采购申请 食材询价 采购订单 供应商配送批次 食材扫码验收 实时库存与效期 供应商档案 食材采购报表 每周膳食任务",
+        "现场验收员":"供应商配送批次 食材扫码验收 到园成品交接 实时库存与效期 食材批次流转 食堂盘点报表 采购订单 监管整改",
+        "库存主管":"食材扫码验收 实时库存与效期 食堂盘点报表 食材批次流转 供应商配送批次 采购订单 食材采购与消耗分析 逐餐供餐与日结",
+        "厨房经办员":"逐餐供餐与日结 食品留样 特殊餐交接 陪餐登记与评价 食品安全检查 每周膳食任务 周食谱报表 实时库存与效期",
+        "班级教师":"批量录入考勤 学生考勤记录 学生请假 班级进餐反馈 特殊餐交接 学生档案 班级管理 食谱公示",
+        "财务经办员":"供应商对账单 供应商对账与结算 食堂会计凭证申请 食堂账务记录 食堂收支报表 采购发票 付款记录 收费单 缴费记录 资产档案",
+    };
+    const esc=value=>frappe.utils.escape_html(String(value??""));
+    const icon=name=>frappe.utils.icon(name,"sm");
+    const sessionKey=()=> "tjy:nav:v1:"+frappe.session.user;
+    const preference=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(sessionKey()+key))??fallback;}catch{return fallback;}};
+    function remember(key,value){try{localStorage.setItem(sessionKey()+key,JSON.stringify(value));}catch{}}
+    function catalog(shells,route){
+        const links=new Map();
+        for(const shell of [MEAL,EDU,...Object.keys(native)]){
+            for(const item of shells[shell]?.items||[]){
+                if(item.hidden||item.type!=="Link")continue;
+                let label=item.label;
+
+
+                if(native[shell]){
+                    if(item.link_type!=="DocType")continue;
+                    label=native[shell][item.link_to];
+                    if(!label)continue;
+                }
+                if(item.link_type==="Workspace" && item.link_to===shell)label=shell===MEAL?WORK:"教育主页";
+                if(!label||links.has(label))continue;
+                const href=route(item,false,shell);
+                if(typeof href!=="string"||!href.startsWith("/desk/"))continue;
+                links.set(label,{label,href,shell,target:item.link_to});
+            }
+        }
+        // Show any site-added links in this same catalog, with their native permission checks.
+        const known=new Set(sections.flatMap(([, ,blocks])=>blocks.flatMap(([,items])=>items.split(" "))));
+        const custom=[...links.values()].filter(link=>!known.has(link.label));
+        const areas=sections.map(([name,symbol,blocks])=>({
+            name,symbol,blocks:blocks.map(([title,labels,optional])=>({
+                title,optional,rows:labels.split(" ").map(label=>links.get(label)).filter(Boolean),
+            })).filter(group=>group.rows.length),
+        })).filter(area=>area.blocks.length);
+        if(custom.length && areas[0])areas[0].blocks.push({title:"园所自定义",rows:custom});
+        return areas;
+    }
+    function common(areas,roles,shell,pinned=[]){
+        const list=areas.flatMap(a=>a.blocks.flatMap(b=>b.rows));
+        const byName=new Map(list.map(x=>[x.label,x]));
+        const sources=Object.entries(priorities).filter(([role])=>roles.includes(role)).map(([,v])=>v.split(" "));
+        if(!sources.length)sources.push(management.split(" "));
+        const queue=shell===EDU?schoolKeys.split(" "):[];
+        for(let i=0;i<Math.max(...sources.map(s=>s.length));i++)for(const s of sources)if(s[i])queue.push(s[i]);
+        const result=new Set([WORK,...(shell===EDU?["教育主页"]:[]),...pinned,...queue]);
+        return [...result].map(label=>byName.get(label)).filter(Boolean).slice(0,15);
+    }
+    let binding, surface, stateKey, activeModal, listener, lastItems;
+    function grouped(){
+        const areas=catalog(frappe.boot.module_sidebars,frappe.ui.sidebar_item.get_route);
+        if(!frappe.model?.can_read?.("Item")){
+            for(const area of areas)for(const section of area.blocks){
+                section.rows=section.rows.filter(row=>row.label!=="标准食材库");
+            }
+        }
+        for(const area of areas)area.blocks=area.blocks.filter(section=>section.rows.length);
+        return areas.filter(area=>area.blocks.length);
+    }
+    function roles(){
+        const rs=frappe.user_roles||[];
+        return frappe.session.user==="Administrator"?["System Manager"]:rs;
+    }
+    function inHome(){
+        return binding && binding.user===frappe.session.user && binding.host.isConnected &&
+            binding.host.getClientRects().length && !binding.host.hasAttribute("aria-busy");
+    }
+    function controls(areas){
+        if(!inHome())return;
+        const {board,open}=binding;
+        const add=(area,group,label,key,kind)=>{
+            const entry=areas.find(a=>a.name===area);
+            if(!entry)return;
+            let block=entry.blocks.find(b=>b.title===group);
+            if(!block){block={title:group,rows:[]};entry.blocks.push(block);}
+            block.rows.push({label,run:()=>open(kind,key)});
+        };
+        if(board.opening||board.coverage?.length)add(WORK,"今日工作","开园与岗位检查","opening","desk");
+        if(board.canteen&&!board.class_only)add(FOOD,"膳食计划","供餐全流程","flow","desk");
+        for(const [key,area,title] of [["readiness",FOOD,"今日供餐"],["station",FOOD,"今日供餐"],["issues",SAFE,"异常与整改"],
+            ["forecast",STOCK,"需求与下单"],["settlement",FIN,"供应商结算"],["director",BI,"经营概览"]]){
+            if(board.controls?.[key])add(area,title,board.controls[key],key,"control");
+        }
+        for(const [key,label] of Object.entries(board.topics||{}))add(WORK,"园务助手",label,key,"topic");
+    }
+    function selected(link){
+        const url=new URL(link.href,location.origin);
+        const normalize=p=>{try{return decodeURI(p);}catch{return p;}};
+        const path=normalize(location.pathname).replace(/\/$/,"");
+        const expected=normalize(url.pathname);
+        if(path!==expected && (link.label===WORK||link.label==="教育主页"||!path.startsWith(expected+"/")))return false;
+        const current=new URLSearchParams(location.search);
+        if(link.target==="Item"||link.label==="标准食材库")return current.get("layout")===url.searchParams.get("layout");
+        return true;
+    }
+    function linkHTML(link,css=""){
+        return `<a class="ts-link ${css}" href="${esc(link.href)}"${selected(link)?' aria-current="page"':""}>${esc(link.label)}</a>`;
+    }
+    function modal(initial){
+        if(activeModal?.open)return;
+        const areas=grouped();controls(areas);
+        const box=document.createElement("dialog");
+        box.className="ts-window";box.setAttribute("aria-label","全部功能");
+        activeModal=box;
+        let current=areas.find(x=>x.name===initial)||areas[0];
+        if(!current)return;
+        box.innerHTML=`<header><h2>${icon("layout-grid")} 全部功能</h2>
+            <label>${icon("search")}<input type="search" aria-label="搜索功能" placeholder="查找功能或业务组"></label>
+            <button type="button" aria-label="关闭" data-exit>×</button></header>
+            <div class="ts-body"><nav aria-label="业务模块"></nav><section aria-live="polite"></section></div>
+            <footer><span data-hint></span><button type="button" data-restore>恢复默认常用</button></footer>`;
+        const $=q=>box.querySelector(q), input=$("input");
+        const refresh=()=>{
+            const term=input.value.trim().toLowerCase(), pins=getPins();
+            $("nav").innerHTML=areas.map((a,i)=>`<button type="button" data-area="${i}" aria-pressed="${!term&&a===current}">${icon(a.symbol)}${esc(a.name)}</button>`).join("");
+            let n=0;const parts=[];
+            areas.forEach((a,i)=>{
+                if(!term&&a!==current)return;
+                a.blocks.forEach(({title,optional,rows},j)=>{
+                    const found=rows.filter(r=>!term||[a.name,title,r.label,r.target].join(" ").toLowerCase().includes(term));
+                    if(!found.length)return;
+                    n+=found.length;
+                    const cards=found.map(row=>{
+                        const id=[i,j,rows.indexOf(row)].join("-"),on=pins.includes(row.label);
+                        return `<div class="ts-unit">${row.href?linkHTML(row):`<button type="button" class="ts-run" data-run="${id}">${esc(row.label)}${icon("chevron-right")}</button>`}
+                         ${row.href&&![WORK,"教育主页"].includes(row.label)?`<button class="ts-pin" type="button" aria-pressed="${on}" aria-label="${on?"取消常用":"设为常用"}·${esc(row.label)}" data-pin="${id}" title="${on?"取消常用":"设为常用"}">${on?"★":"☆"}</button>`:""}</div>`;
+                    }).join("");
+                    const heading=esc((term?a.name+" / ":"")+title);
+                    const grid=`<div class="ts-cards">${cards}</div>`;
+                    parts.push(optional&&!term?`<details><summary>${heading} · 按需使用</summary>${grid}</details>`:
+                        `<div class="ts-part"><h3>${heading}</h3>${grid}</div>`);
+                });
+            });
+            $("section").innerHTML=parts.join("")||'<p class="ts-none">未找到当前岗位可用的功能</p>';
+            $("[data-hint]").textContent=`${n} 项 · 点星标固定到常用（${pins.length}/8）`;
+        };
+        function locate(id){
+            const [i,j,k]=id.split("-").map(Number);
+            return areas[i].blocks[j].rows[k];
+        }
+        input.oninput=()=>{refresh();$("section").scrollTop=0;};
+        box.addEventListener("click",e=>{
+            const item=e.target.closest("button,a");
+            if(!item)return;
+            const d=item.dataset;
+            if(item.tagName==="A"||"exit" in d)return box.close();
+            if("run" in d){box.close();if(inHome())locate(d.run).run();return;}
+            if("area" in d){
+                input.value="";current=areas[Number(d.area)];refresh();$("section").scrollTop=0;
+                $(`[data-area="${d.area}"]`).focus();return;
+            }
+            const expanded=[...box.querySelectorAll("details")].map(t=>t.open);
+            const offset=$("section").scrollTop;
+            if("pin" in d){
+                const {label}=locate(d.pin), old=getPins();
+                if(old.length>=8&&!old.includes(label)){$("[data-hint]").textContent="已固定 8 项，请先取消一个星标。";return;}
+                remember(":pins",old.includes(label)?old.filter(x=>x!==label):[...old,label]);
+            } else if("restore" in d)remember(":pins",[]);
+            else return;
+            refresh();box.querySelectorAll("details").forEach((t,i)=>{t.open=expanded[i];});
+            $("section").scrollTop=offset;
+            if("pin" in d)$(`[data-pin="${d.pin}"]`)?.focus({preventScroll:true});
+            mount(true);
+        });
+        box.onclose=()=>{box.remove();if(activeModal===box)activeModal=null;};
+        document.body.append(box);refresh();box.showModal();
+        if(!frappe.is_mobile())input.focus();
+    }
+    function getPins(){
+        const pins=preference(":pins",[]);
+        return Array.isArray(pins)?pins.filter(x=>typeof x==="string").slice(0,8):[];
+    }
+    function mount(force=false){
+        const sidebar=frappe.app?.sidebar;
+        const shell=sidebar?.current_module;
+        const target=document.querySelector(".body-sidebar-top > .sidebar-items");
+        if(!target||![MEAL,EDU].includes(shell)||!frappe.ui.sidebar_item?.get_route||
+           sidebar.edit_mode||target.closest(".editing")||
+           (shell===EDU && !roles().some(r=>priorities[r]) && frappe.session.user!=="Administrator")){
+            surface?.remove();surface=null;return;
+        }
+        const all=frappe.boot.module_sidebars;
+        const key=[shell,location.pathname,location.search,frappe.session.user].join("|");
+        if(!force&&surface?.isConnected&&stateKey===key&&lastItems===all)return;
+        const areas=grouped();
+        const links=common(areas,roles(),shell,getPins());
+        if(!links.length){surface?.remove();surface=null;return;}
+        stateKey=key;lastItems=all;
+        if(!surface?.isConnected||surface.nextElementSibling!==target){
+            surface?.remove();surface=document.createElement("div");surface.className="ts-side";
+            target.before(surface);
+        }
+        const section=areas.find(a=>a.blocks.some(b=>b.rows.some(selected)));
+        const area=section?.name||(shell===EDU?SCHOOL:WORK);
+        surface.classList.add("ts-compact");
+        const other=section?.blocks.find(b=>b.rows.some(selected));
+        const peers=other?.rows.filter(r=>!links.includes(r))||[];
+        const rows=list=>list.map(r=>linkHTML(r)).join("");
+        surface.innerHTML=`<div class="ts-bar"><button type="button" data-all>${icon("layout-grid")}全部功能</button>
+          </div>
+          <nav aria-label="常用功能">
+          ${peers.length?`<h4>${esc(other.title)}</h4>${rows(peers)}`:""}
+          <h4>常用</h4>${rows(links)}</nav>`;
+        surface.querySelector("[data-all]").onclick=()=>modal(area);
+    }
+    function schedule(){
+        if(listener)return;
+        listener=requestAnimationFrame(()=>{listener=null;mount();});
+    }
+    function setup(){
+        if(!frappe.router||!frappe.boot||!document.body)return;
+        frappe.router.on("change",()=>{
+            activeModal?.close();
+            schedule();
+        });
+        const observer=new MutationObserver(records=>{
+            if(records.some(r=>r.target.closest?.(".body-sidebar")&&!r.target.closest(".ts-side")))schedule();
+        });
+        const sidebar=document.querySelector(".body-sidebar-container");
+        if(sidebar)observer.observe(sidebar,{childList:true,subtree:true});
+        schedule();
+    }
+    async function explain(canteen,report,live){
+        const {topic,date,fingerprint}=report;
+        const rpc=async (method,args)=>(await frappe.call({
+            type:"POST",method:"tongjianyun.canteen_ops.flow_assistant."+method,args,
+        })).message;
+        let data=await rpc("generate",{canteen,topic,date,fingerprint});
+        for(let i=0;i<45&&data.status==="Running"&&live();i++){
+            await new Promise(done=>setTimeout(done,i<5?1000:2000));
+            if(!live())return data;
+            data=await rpc("result",{run:data.run});
+        }
+        return data;
+    }
+    frappe.tjySuite={
+        explain,
+        open:modal,bind:context=>{binding=context;},
+    };
+    if(typeof module!=="undefined"&&module.exports)module.exports={catalog,common,sections};
+    if(typeof document!=="undefined"){
+        if(frappe.app?.sidebar)setup();
+        else $(document).one("app_ready",setup);
+    }
+})();

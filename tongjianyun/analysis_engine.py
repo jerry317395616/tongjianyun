@@ -1,4 +1,4 @@
-"""Recipe structure and gross quantities only. All nutrition analysis is transient AI."""
+"""Aggregate planned quantities without combining different units."""
 from decimal import Decimal, InvalidOperation
 
 

@@ -1,6 +1,11 @@
 """ERP-backed meal reports and the standard recipe library."""
 from tongjianyun.archive import LEGACY_DOCTYPES as _LEGACY_DOCTYPES
 from tongjianyun.canteen_ops.common import MANAGED as _CANTEEN_DOCTYPES, PERMISSION_QUERIES as _CANTEEN_QUERIES
+from tongjianyun.canteen_ops.meal_operations import TYPES as _MEAL_RECORDS
+from tongjianyun.canteen_ops.navigation import GROUPS as _MEAL_GROUPS
+from tongjianyun import core_service_hooks as _core
+from tongjianyun.business_admin import SCHOOL_HAS_PERMISSION as _SCHOOL_HAS_PERMISSION, SCHOOL_QUERIES as _SCHOOL_QUERIES
+from tongjianyun.business_admin_scope import HAS_PERMISSION as _NATIVE_HAS_PERMISSION, PERMISSION_QUERIES as _NATIVE_QUERIES
 
 app_name = "tongjianyun"
 app_title = "童健云"
@@ -12,9 +17,11 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261213.3.js",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261213.4",
+                  "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261213.3.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261213.3.js"]
-app_include_css = ["/assets/tongjianyun/css/meal_desk.css?v=20261202.archive", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261207.design3", "/assets/tongjianyun/css/canteen_staffing.css?v=20261209.design", "/assets/tongjianyun/css/canteen_profile.css?v=20261207.design2", "/assets/tongjianyun/css/canteen_credential.css?v=20261207.2", "/assets/tongjianyun/css/meal_term_project.css?v=20261207.3", "/assets/tongjianyun/css/meal_term_calendar.css?v=20261207", "/assets/tongjianyun/css/canteen_delivery.css?v=20261202.arrival", "/assets/tongjianyun/css/canteen_reconciliation.css?v=20261202.payment", "/assets/tongjianyun/css/canteen_receiving.css?v=20261202.bulk-check1", "/assets/tongjianyun/css/kitchen_day.css?v=20261202.close"]
+app_include_css = ["/assets/tongjianyun/css/suite_navigation.css?v=20261213.4",
+                   "/assets/tongjianyun/css/meal_desk.css?v=20261202.archive", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261207.design3", "/assets/tongjianyun/css/canteen_staffing.css?v=20261209.design", "/assets/tongjianyun/css/canteen_profile.css?v=20261207.design2", "/assets/tongjianyun/css/canteen_credential.css?v=20261207.2", "/assets/tongjianyun/css/meal_term_project.css?v=20261207.3", "/assets/tongjianyun/css/meal_term_calendar.css?v=20261207", "/assets/tongjianyun/css/canteen_delivery.css?v=20261202.arrival", "/assets/tongjianyun/css/canteen_reconciliation.css?v=20261202.payment", "/assets/tongjianyun/css/canteen_receiving.css?v=20261202.bulk-check1", "/assets/tongjianyun/css/kitchen_day.css?v=20261202.close"]
 app_home = "/desk/膳食与食堂"
 app_logo_url = "/assets/tongjianyun/images/tongjianyun-logo-20261029.svg"
 add_to_apps_screen = [{"name": app_name, "title": app_title, "route": app_home, "logo": app_logo_url}]
@@ -217,8 +224,6 @@ has_permission = {name: "tongjianyun.archive.document_permission" for name in _L
 }
 
 
-from tongjianyun.canteen_ops.meal_operations import TYPES as _MEAL_RECORDS
-
 for _record in _MEAL_RECORDS:
     permission_query_conditions[_record] = "tongjianyun.canteen_ops.meal_permissions." + _record.lower().replace(" ", "_")
     has_permission[_record] = "tongjianyun.canteen_ops.meal_operations.permitted"
@@ -227,7 +232,6 @@ doctype_js["Material Request"] = "public/js/canteen_forms.js"
 
 
 # Install after native list scripts, keeping actions such as receiving scans and label printing.
-from tongjianyun.canteen_ops.navigation import GROUPS as _MEAL_GROUPS
 
 for _dt in {target for _, _, entries in _MEAL_GROUPS for kind, target, _, _ in entries if kind == "DocType"}:
     _previous = doctype_list_js.get(_dt)
@@ -236,8 +240,6 @@ for _dt in {target for _, _, entries in _MEAL_GROUPS for kind, target, _, _ in e
     ]
 
 # Preserve the original ordering when both applications handled the same event.
-from tongjianyun import core_service_hooks as _core
-from tongjianyun.core_legacy_routes import LEGACY_METHODS as _legacy_methods
 
 
 def _handlers(value):
@@ -261,7 +263,7 @@ doc_events = {
     for name in dict.fromkeys([*_core.doc_events, *doc_events])
 }
 scheduler_events = _combine_hooks(_core.scheduler_events, scheduler_events)
-override_whitelisted_methods = {**_core.override_whitelisted_methods, **_legacy_methods}
+override_whitelisted_methods = dict(_core.override_whitelisted_methods)
 boot_session = _core.boot_session
 after_request = [*_core.after_request, "tongjianyun.web_injection.supplier_login_home"]
 after_app_install = _core.after_app_install
@@ -306,8 +308,6 @@ has_permission["Tongjianyun Weekly Meal Service"] = "tongjianyun.canteen_ops.mea
 
 doctype_js["Workflow"] = _combine_hooks(doctype_js, {"Workflow": "public/js/meal_workflow_form.js"})["Workflow"]
 
-from tongjianyun.business_admin import SCHOOL_HAS_PERMISSION as _SCHOOL_HAS_PERMISSION, SCHOOL_QUERIES as _SCHOOL_QUERIES
-from tongjianyun.business_admin_scope import HAS_PERMISSION as _NATIVE_HAS_PERMISSION, PERMISSION_QUERIES as _NATIVE_QUERIES
 
 permission_query_conditions = _combine_hooks(permission_query_conditions, _SCHOOL_QUERIES)
 permission_query_conditions = _combine_hooks(permission_query_conditions, _NATIVE_QUERIES)

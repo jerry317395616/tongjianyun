@@ -3,6 +3,11 @@ import frappe
 from frappe.model.document import Document
 
 LEGACY_DOCTYPES = ('Tongjianyun Class Meal Confirmation', 'Tongjianyun Teacher Face', 'Tongjianyun Video Event', 'Tongjianyun Video Batch', 'Tongjianyun Video Device', 'Tongjianyun Student Health', 'Tongjianyun Student Meal Row', 'Tongjianyun Recipe Day', 'Tongjianyun Nutrient Formula', 'Tongjianyun Nutrition Rule Set', 'Tongjianyun Nutrition Rule Revision', 'Tongjianyun Daily Meal Adjustment', 'Tongjianyun Daily Meal Confirmation', 'Tongjianyun Daily Meal Confirmation Row', 'Tongjianyun Recipe Ingredient', 'Tongjianyun Recipe Dish', 'Tongjianyun Recipe', 'Tongjianyun Meal Attendance', 'Tongjianyun Meal Attendance Row')
+LEGACY_DOCTYPES += (
+    "I-ONE Onboarding Flow", "I-ONE Onboarding Step", "I-ONE Onboarding Option",
+    "I-ONE Onboarding Record", "I-ONE Onboarding Answer",
+)
+
 
 def deny_write(doc=None, method=None, *args, **kwargs):
     frappe.throw("童健云旧业务已停用，历史记录仅归档保留。请通过 ERP 办理新业务。", frappe.PermissionError)

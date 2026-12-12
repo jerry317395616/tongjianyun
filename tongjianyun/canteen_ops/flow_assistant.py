@@ -165,6 +165,10 @@ def preview(canteen, topic="today", date=None, question=""):
 def _fingerprint(site, report):
     facts = [frappe.session.user, site.company, site.name, report["topic"], report["date"],
              report["period"], report["facts"]]
+    # A replacement week with identical totals must invalidate the old preview.
+    if report["topic"] == "menu":
+        facts.append(sorted({a["name"] for a in report.get("sources", ())
+                             if a.get("doctype") == c.WEEK and a.get("name")}))
     return hashlib.sha256(json.dumps(facts, sort_keys=True, ensure_ascii=False, allow_nan=False).encode()).hexdigest()
 
 

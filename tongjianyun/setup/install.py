@@ -1,42 +1,8 @@
 import frappe
 
 
-def ensure_default_agent():
-	if not frappe.db.exists("DocType", "I-ONE Agent"):
-		return
-	if frappe.db.exists("I-ONE Agent", {"agent_code": "ione-general"}):
-		return
-
-	frappe.get_doc(
-		{
-			"doctype": "I-ONE Agent",
-			"agent_code": "ione-general",
-			"agent_name": "I-ONE 通用助理",
-			"agent_type": "综合助理",
-			"status": "草稿",
-			"description": "负责跨应用信息查询、任务拆解和受控业务执行。",
-			"responsibilities": "负责跨应用信息查询、任务拆解和受控业务执行。",
-			"operating_mode": "辅助",
-			"allowed_modules": "ERPNext\nCRM\nHR\nHelpdesk\nDrive\nLearning\nGameplan\nInsights",
-		}
-	).insert(ignore_permissions=True)
-
-
-def ensure_default_onboarding_flow():
-	if not frappe.db.exists("DocType", "I-ONE Onboarding Flow"):
-		return
-	if frappe.db.exists("I-ONE Onboarding Flow", "mobile-default"):
-		return
-
-	from tongjianyun.onboarding_defaults import get_default_onboarding_flow_data
-
-	frappe.get_doc(get_default_onboarding_flow_data()).insert(ignore_permissions=True)
-
-
 def after_install():
 	set_chinese_locale_defaults()
-	ensure_default_agent()
-	ensure_default_onboarding_flow()
 	ensure_flow_tools()
 	ensure_education_workspace()
 	ensure_healthcare_workspace()
@@ -48,9 +14,6 @@ def after_install():
 
 
 def after_migrate():
-	migrate_agent_fields()
-	ensure_default_agent()
-	ensure_default_onboarding_flow()
 	ensure_flow_tools()
 	ensure_education_workspace()
 	ensure_healthcare_workspace()
@@ -74,7 +37,7 @@ def after_app_install(app_name):
 
 
 def set_chinese_locale_defaults():
-	"""Make a newly installed I-ONE site use the packaged Chinese catalog."""
+	"""Make a newly installed site use the packaged Chinese catalog."""
 	frappe.db.set_single_value("System Settings", "language", "zh")
 	if frappe.db.exists("User", "Administrator"):
 		frappe.db.set_value(
@@ -145,34 +108,3 @@ def ensure_dingtalk_employee_field():
 	from tongjianyun.dingtalk_attendance import ensure_dingtalk_employee_field as ensure
 
 	return ensure()
-
-def migrate_agent_fields():
-	if not frappe.db.exists("DocType", "I-ONE Agent"):
-		return
-	frappe.db.sql(
-		"""
-		update `tabI-ONE Agent`
-		set status = case
-			when status = '启用' then '在职'
-			when status = '停用' then '离职'
-			else coalesce(nullif(status, ''), '草稿')
-		end
-		"""
-	)
-	default_model = None
-	if "flow" in frappe.get_installed_apps() and frappe.db.exists("DocType", "Flow Model"):
-		default_model = frappe.db.get_value(
-			"Flow Model",
-			{"enabled": 1},
-			"name",
-			order_by="creation asc",
-		)
-	if default_model:
-		frappe.db.sql(
-			"""
-			update `tabI-ONE Agent`
-			set flow_model = %s
-			where ifnull(flow_model, '') = ''
-			""",
-			default_model,
-		)

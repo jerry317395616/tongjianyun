@@ -40,7 +40,7 @@
 		const links = sources => sources.map(s => button(() => {close(); return act(s);}, s.label)).join("");
 		const range = data.start === data.end ? data.start : data.start + " 至 " + data.end;
 		const info = data.notice ? "" : `<div class="dr-line"><strong>${esc(range)}</strong>
-			<span class="oc-muted">仅含本食堂可见记录，— 表示依据不足</span></div>`;
+			<span class="oc-muted">仅含授权记录，— 表示依据不足</span></div>`;
 		function section(s) {
 			const main = s.id === "service", known = s.metrics.filter(m => m.value != null);
 			const title = `<div class="dr-line"><h4>${esc(s.title)}</h4>${!known.length ? '<span class="oc-tag is-warn">暂无可核数据</span>' :

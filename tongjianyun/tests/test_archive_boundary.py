@@ -51,11 +51,12 @@ class ArchiveBoundaryTests(unittest.TestCase):
         with self.assertRaises(Denied):
             doc.save(ignore_permissions=True)
 
-    def test_curated_sidebar_exposes_only_the_two_reports(self):
+    def test_one_workspace_and_no_mobile_or_temporary_ai_endpoints(self):
         root = Path(__file__).parents[1]
-        doc = json.loads((root / "tongjianyun/sidebar/tongjianyun.json").read_text(encoding="utf-8"))
-        self.assertEqual([row["link_to"] for row in doc["items"]], ["Tongjianyun Weekly Menu", "Weekly Recipe Nutrition Analysis"])
-        self.assertTrue(all(row["link_type"] == "Report" for row in doc["items"]))
+        for relative in ("tongjianyun/sidebar/tongjianyun.json", "tongjianyun/workspace/tongjianyun/tongjianyun.json",
+                         "www/ione-mobile.html", "public/mobile/index.html", "core_legacy_routes.py",
+                         "ephemeral_nutrition.py", "ai_nutrition.py", "onboarding.py"):
+            self.assertFalse((root / relative).exists(), relative)
 
     def test_legacy_schema_and_operational_endpoints_are_absent(self):
         root = Path(__file__).parents[1]
@@ -68,5 +69,4 @@ class ArchiveBoundaryTests(unittest.TestCase):
         self.assertEqual(sorted(path.relative_to(pages).as_posix() for path in pages.rglob("*.json")), [
             "dish_recipe_review/dish_recipe_review.json",
             "meal_menu_rules/meal_menu_rules.json",
-            "standard_dish_library/standard_dish_library.json",
         ])

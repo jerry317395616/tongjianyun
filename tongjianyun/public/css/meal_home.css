@@ -132,17 +132,18 @@ h2 .mh-icon {width:18px;height:18px;color:var(--green)}
 .mh-check>b,.mh-drawer article h4 b {margin-left:auto;font-weight:560;font-size:12px;padding:3px 8px;border-radius:6px;color:var(--tone);background:var(--pale);white-space:nowrap}
 .mh-check>.mh-icon:last-child {width:13px;color:var(--muted)}
 .mh-check:hover {background:var(--surface)}
+.mh-prep footer [data-ready-total] {white-space:nowrap}
 .mh-prep footer {justify-content:space-between;padding:8px var(--pad);border-top:1px solid var(--line);flex:none}
 .mh-prep footer .mh-row-btn {background:var(--tint);border-color:transparent}
 .mh-quick {position:relative;gap:0;padding:9px var(--pad);justify-content:space-around;z-index:2}
 .mh-quick h2 {flex:none;font-size:14px;padding-right:18px;border-right:1px solid var(--line)}
-.mh-short,.mh-short-more {min-width:0;white-space:nowrap;flex:1;justify-content:center;font-size:14px;font-weight:550}
+.mh-short {min-width:0;white-space:nowrap;flex:1;justify-content:center;font-size:14px;font-weight:550}
 .mh-short {min-height:32px;border-radius:7px;padding:0 5px}
 .mh-short:hover {background:var(--tint);color:var(--green)}
 .mh-short>.mh-icon {width:18px;height:18px;color:var(--green)}
-.mh-short-more {position:relative}
-.mh-short-more>div {position:absolute;right:0;bottom:calc(100% + 6px);background:var(--panel);box-shadow:0 6px 25px #0f3a2320;border:1px solid var(--line);min-width:154px;border-radius:10px;padding:7px}
-.mh-short-more>div .mh-short {justify-content:flex-start;width:100%;padding:8px}
+
+
+
 .mh-week {padding:0 var(--pad) 10px;container:week / inline-size}
 .mh-week .mh-panel-head {height:39px;padding:0}
 .mh-week h2 {font-size:14px}
@@ -300,8 +301,8 @@ h2 .mh-icon {width:18px;height:18px;color:var(--green)}
   .mh-task-symbol,.mh-kpi>.mh-icon {display:none}
   .mh-wait-tag {max-width:115px}
   .mh-short {min-height:39px;flex-direction:column;gap:2px}
-  .mh-short-more summary svg:last-child {display:none}
-  .mh-short-more>div .mh-short {flex-direction:row;gap:6px}
+
+
   .mh-kpi i {width:32px;height:32px;border-radius:8px}
   .mh-kpi i svg {width:18px;height:18px}
 }
@@ -359,4 +360,15 @@ h2 .mh-icon {width:18px;height:18px;color:var(--green)}
   .mh-drawer .mh-row-btn {padding-inline:8px}
   .mh-assist header,.mh-assist footer,.mh-body {padding-inline:14px}
   .mh-assist .mh-presets {flex-wrap:nowrap;overflow:auto;padding-bottom:4px}
+}
+
+.mh-identity [data-cmd=catalog] {display:none}
+@media (max-width:991px) {
+  .mh-identity [data-cmd=catalog] {display:grid}
+}
+@container meal-home (max-width:340px) {
+  .mh-identity {gap:3px}
+  .mh-identity .mh-small {width:30px}
+  .mh-identity .mh-primary {font-size:12px;padding:5px}
+  .mh-identity .mh-primary svg {display:none}
 }

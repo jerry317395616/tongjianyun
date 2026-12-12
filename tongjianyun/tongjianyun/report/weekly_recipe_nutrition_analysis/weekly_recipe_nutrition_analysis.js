@@ -2,24 +2,12 @@
     const name = "Weekly Recipe Nutrition Analysis";
     const esc = value => frappe.utils.escape_html(String(value ?? ""));
     const method = "tongjianyun.weekly_nutrition_api.";
-    function zoom(report) {
-        const container = report.$report_message.find(".tjy-analysis-scroll")[0];
-        const table = report.$report_message.find(".tjy-analysis table");
-        if (container && table[0]) table.css("zoom", report.__nutritionFit ? Math.min(1, container.clientWidth / Number(table.attr("width"))) : 1);
-    }
-    function reset(report, message) {
-        const state = report.__nutrition;
-        if (state) { clearTimeout(state.timer); clearTimeout(state.expiry); }
-        report.__nutrition = {epoch: (state?.epoch || 0) + 1};
-        report.__nutritionDownload?.prop("disabled", true);
-        report.__nutritionPrint?.prop("disabled", true);
-        report.__nutritionGenerate?.prop("disabled", false);
-        if (report.__nutritionBlank) report.$report_message.find(".tjy-inline-sheet").html(report.__nutritionBlank);
-        if (message) report.$report_message.find(".tjy-inline-status").text(message);
+    function reset(report) {
+        report.__nutrition = {};
     }
     async function changeSource(report, field) {
         if (report._no_refresh || report.__changing_meal_source) return;
-        reset(report, "正在切换食谱…");
+        reset(report);
         report.__changing_meal_source = true;
         try {
             if (report.get_filter_value(field)) {
@@ -47,49 +35,57 @@
         await frappe.require("/assets/tongjianyun/js/nutrition_profiles.js?v=estimates-1.js");
         if (active(report, state)) frappe.tjy_food_nutrition.week(message);
     }
-    async function generate(report) {
-        if (report.__nutrition?.pending) return;
+    async function interpret(report) {
         const source = selectedSource(report);
-        if (!Object.keys(source).length) return frappe.msgprint(__("请先选择周食谱或生产计划批次。"));
-        reset(report, "大模型正在分析，完成后将在本表显示。可以继续浏览食材带量。");
+        if (!Object.keys(source).length) return frappe.msgprint(__("请先选择周食谱。"));
         const state = report.__nutrition;
-        state.pending = true;
-        report.__nutritionGenerate.prop("disabled", true);
-        try {
-            const response = await frappe.call({method: method + "generate", args: source});
-            if (!active(report, state)) return;
-            const meta = response.message;
-            if (!/^[a-f0-9]{64}$/.test(meta?.report_id || "")) throw Error("INVALID_REPORT");
-            state.id = meta.report_id;
-            state.expiry = setTimeout(() => reset(report, "临时结果已过期并清除，请重新生成。"), Math.max(0, meta.expires_at * 1000 - Date.now()));
-            await poll(report, state);
-        } catch { if (active(report, state)) reset(report, "未能生成分析，请稍后重试。"); }
+        const {message:data} = await frappe.call({method: method + "flow_preview", args:source, type:"POST", freeze:true});
+        if (!active(report,state)) return;
+        const dialog = new frappe.ui.Dialog({
+            title: __("食谱与营养解读"), size:"large", fields:[{fieldtype:"HTML",fieldname:"evidence"}],
+        });
+        const host = dialog.fields_dict.evidence.$wrapper;
+        host.html(`<div class="ts-preview"><h4>${esc(data.week)} · ${esc(data.period)}</h4>
+            <div class="ts-facts">${Object.entries(data.facts).map(([k,v])=>`<span>${esc(k)} <b>${esc(v)}</b></span>`).join("")}</div>
+            <p>${esc(data.note)}</p>
+            <details><summary>查看园内核对明细</summary><ul>${data.lines.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>
+            <div role="status" class="ts-output"></div></div>`);
+        const output = host.find(".ts-output");
+        output.text(data.available ? "点击生成后，仅将统计期间和汇总数字交给 DeepSeek。结果供复核，不改变食谱。" :
+            "当前仅提供本地核对，请联系管理员确认 Flow 和岗位授权。");
+        let closed=false, busy=false;
+        dialog.onhide=()=>{closed=true;};
+        const live=()=>!closed && active(report,state);
+        if (data.available) dialog.set_primary_action(__("生成解读"),async()=>{
+            if (busy || !live()) return;
+            busy=true;
+            dialog.disable_primary_action();
+            output.text("园务助手正在生成解读…");
+            try {
+                const result=await frappe.tjySuite.explain(data.canteen,data,live);
+                if(live()) output.text(result.status==="Completed" ? result.text :
+                    result.message || "暂未完成，请稍后重试。");
+            } catch {
+                if(live()) output.text("未完成解读。请核对周次和当前权限后重试。");
+            } finally {
+                busy=false;
+                if(live())dialog.enable_primary_action();
+            }
+        });
+        dialog.show();
     }
-    async function poll(report, state) {
-        if (!active(report, state)) return;
-        try {
-            const response = await fetch("/api/method/" + method + "result?report_id=" + state.id, {credentials: "same-origin", cache: "no-store", redirect: "error"});
-            if (!response.ok) throw Error("RESULT_UNAVAILABLE");
-            const payload = (await response.json()).message;
-            if (!active(report, state)) return;
-            if (payload?.status === "pending") { state.timer = setTimeout(() => poll(report, state), 4000); return; }
-            if (payload?.status !== "ready" || !payload.sheet_html) throw Error("ANALYSIS_FAILED");
-            report.$report_message.find(".tjy-inline-sheet").html(payload.sheet_html);
-            zoom(report);
-            report.$report_message.find(".tjy-inline-status").text("AI分析完成。结果有效至 " + new Date(payload.expires_at * 1000).toLocaleTimeString("zh-CN") + "；页面、打印与Excel使用相同结果。");
-            state.pending = false; state.ready = true;
-            report.__nutritionGenerate.prop("disabled", false);
-            report.__nutritionDownload.prop("disabled", false);
-            report.__nutritionPrint.prop("disabled", false);
-        } catch { if (active(report, state)) reset(report, "结果已过期、食谱已改变或分析未成功，请重新生成。"); }
-    }
-    function print(report) {
-        if (!report.__nutrition?.ready) return;
-        const popup = window.open("about:blank", "_blank");
-        if (!popup) return frappe.msgprint(__("请允许此站点打开打印窗口。"));
-        popup.opener = null;
-        popup.document.write('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>食谱带量分析</title><style>@page{size:A3 landscape;margin:8mm}body{margin:0}button{margin:10px;padding:8px 16px}@media print{button{display:none}}</style><button onclick="window.print()">打印 / 另存为PDF</button>' + report.$report_message.find(".tjy-inline-sheet").html() + '</html>');
-        popup.document.close();
+    function printCurrent(report) {
+        const area=report.$report_message.find(".tjy-inline-sheet")[0];
+        if (!area || !area.textContent.trim()) return frappe.msgprint(__("请先选择有带量数据的周食谱。"));
+        const popup=window.open("","_blank");
+        if(!popup) return frappe.msgprint(__("请允许浏览器打开打印窗口。"));
+        popup.opener=null;
+        popup.document.title="食谱与营养";
+        const style=popup.document.createElement("style");
+        style.textContent="body{font:13px sans-serif} table{border-collapse:collapse;width:100%} th,td{padding:5px;border:1px solid #aaa;text-align:right}td:first-child{text-align:left}tr{break-inside:avoid}";
+        popup.document.head.append(style);
+        popup.document.body.append(area.cloneNode(true));
+        popup.print();
     }
     frappe.query_reports[name] = {
         filters: [
@@ -100,19 +96,17 @@
         async onload(report) {
             report.page.set_title(__("食谱分析"));
             report.page.add_inner_button(__("周食谱表"), () => frappe.set_route("query-report", "Tongjianyun Weekly Menu", selectedSource(report)));
-            report.page.add_inner_button(__("按营养档案计算"), () => calculateProfiles(report));
-            report.__nutritionGenerate = report.page.add_inner_button(__("生成AI营养分析"), () => generate(report));
-            report.__nutritionDownload = report.page.add_inner_button(__("下载带量分析Excel"), () => {
-                if (report.__nutrition?.ready) window.location.assign("/api/method/" + method + "download?report_id=" + report.__nutrition.id);
-            }).prop("disabled", true);
-            report.__nutritionPrint = report.page.add_inner_button(__("打印带量分析"), () => print(report), __("更多")).prop("disabled", true);
-            report.page.add_inner_button(__("适应宽度／原始大小"), () => { report.__nutritionFit = !report.__nutritionFit; zoom(report); });
-            report.page.add_inner_button(__("清除临时结果"), async () => {
-                const id = report.__nutrition?.id;
-                reset(report, "页面中的临时分析已清除。");
-                if (id) { try { await frappe.call({method: method + "discard", args: {report_id: id}}); }
-                    catch { frappe.show_alert(__("服务端结果会在到期时自动清除。")); } }
-            }, __("更多"));
+            report.page.add_inner_button(__("营养档案明细"), () => calculateProfiles(report));
+            const features = frappe.boot?.tjy_nutrition || {};
+            if (features.flow) {
+                report.page.add_inner_button(__("园务助手解读"), () => interpret(report));
+            }
+            if(frappe.model?.can_export("Meal Planning Week")){
+                report.page.add_inner_button(__("导出分析"),()=>report.export_report());
+            }
+            if(frappe.model?.can_print?.("Meal Planning Week")){
+                report.page.add_inner_button(__("打印分析"),()=>printCurrent(report));
+            }
             if (!report.__nutritionRouteHandler) {
                 report.__nutritionRouteHandler = () => {
                     if (frappe.get_route()[0] !== "query-report" || frappe.get_route()[1] !== name) reset(report);
@@ -125,13 +119,8 @@
             if (rows[0]?.name && !Object.keys(selectedSource(report)).length) await report.set_filter_value("week_name", rows[0].name);
         },
         after_refresh(report) {
-            // Frappe owns the data/query machinery; only this report's visible body changes.
-            report.$report_message.find(".tjy-inline-analysis").css("width", "100%");
-            report.$report_message.css({background: "transparent", padding: "12px 0", color: "inherit"});
-            report.$report.hide();
-            report.__nutritionBlank = report.$report_message.find(".tjy-inline-sheet").html();
             reset(report);
-            zoom(report);
+            report.$report.hide();
         },
         formatter(value, row, column, data, defaultFormatter) { return esc(value); },
     };

@@ -79,6 +79,27 @@ def _attendance(rows, roster):
     return stats
 
 
+def _campus_sources():
+    # Only expose company-wide metrics to users with the corresponding native read grant.
+    return {dt for dt in ("Fees", "Asset", "Attendance") if frappe.db.exists("DocType", dt)
+            and frappe.has_permission(dt, "read")}
+
+
+def _fee_metrics(rows):
+    metrics = [_metric("已提交收费单", len(rows))]
+    if not rows:
+        return metrics
+    if any(row.get("outstanding_amount") is None or not row.get("currency") for row in rows):
+        return metrics + [_metric("当前未收余额", None)]
+    currencies = sorted({r["currency"] for r in rows})
+    for currency in currencies:
+        charges = [row["outstanding_amount"] for row in rows if row["currency"] == currency]
+        metrics.append(_metric("当前未收余额", round(sum(x for x in charges if x > 0), 2), currency))
+        if any(x < 0 for x in charges):
+            metrics.append(_metric("待核负余额单", sum(x < 0 for x in charges)))
+    return metrics
+
+
 class Analysis:
     def __init__(self, site, day, period, dates):
         self.site, self.day, self.period = site, day, period
@@ -92,7 +113,7 @@ class Analysis:
 
     def section(self, name, title, topic, fn):
         board = briefing.Brief(self.site, topic, self.day)
-        available = briefing.permitted(topic)
+        available = bool(topic) and briefing.permitted(topic)
         try:
             metrics, note = fn(board)
         except (frappe.PermissionError, frappe.ValidationError):
@@ -294,6 +315,28 @@ class Analysis:
                             _metric("其中已逾期", sum(getdate(r.due_date) < getdate() for r in pending))])
         return metrics, "留样与检查按登记业务日，整改按期限统计当前状态。零条记录不能证明合规或违规。"
 
+    def campus(self, board):
+        records = _campus_sources()
+        metrics = []
+        base = dict(company=self.site.company, docstatus=1)
+        if "Fees" in records:
+            filters = dict(base, posting_date=self.between)
+            rows = home_tasks.visible("Fees", filters, ("name", "currency", "outstanding_amount"))
+            metrics.extend(_fee_metrics(rows))
+            board.listing("Fees", "查看本期收费单", filters)
+        if "Asset" in records:
+            filters = dict(base, purchase_date=self.between)
+            metrics.append(_metric("本期购置资产", len(home_tasks.visible("Asset", filters)), "项"))
+            board.listing("Asset", "本期资产档案", filters)
+        if "Attendance" in records:
+            filters = dict(base, attendance_date=self.between)
+            records = home_tasks.visible("Attendance", filters, ("employee", "attendance_date", "status"))
+            actual = {(r.employee, str(r.attendance_date)) for r in records if r.status == "Present" and r.employee}
+            metrics.append(_metric("员工出勤人日", len(actual)))
+            board.listing("Attendance", "已提交员工考勤", filters)
+        return metrics, ("按园所和所选期间统计授权记录。收费按入账日选单，余额取当前未收，按币种分列。"
+                         "员工按出勤状态去重，不计半天。以上数据与食堂收支分别核算。")
+
     def finance(self, board):
         metrics = []
         board.report("Tongjianyun Canteen Income Expense", "食堂收支", self.filters)
@@ -341,4 +384,6 @@ def board(canteen, date=None, period="month"):
                               ("safety", "食品安全", "safety"), ("suppliers", "供应商履约", "delivery"),
                               ("finance", "财务与对账", "accounts")):
         analysis.section(key, title, topic, getattr(analysis, key))
+    if _campus_sources():
+        analysis.section("campus", "园所收费、资产与考勤", None, analysis.campus)
     return dict(data, start=str(dates[0]), end=str(dates[1]), sections=analysis.sections, trend=analysis.trend)

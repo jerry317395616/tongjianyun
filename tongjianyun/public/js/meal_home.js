@@ -105,7 +105,7 @@ function filters() {
 }
 // Never generate a general Desk route for a shortcut hidden by the sidebar.
 const shortcuts = [
-  [["园务负责人","童健云管理员","System Manager"],["review","director","flow","Meal Planning Week","forecast","station"]],
+  [["园务负责人","童健云管理员","System Manager"],["director","flow","Meal Planning Week","forecast","station"]],
   [["保健与食品安全员"],["Meal Planning Week","Weekly Recipe Nutrition Analysis","Tongjianyun Food Sample","Tongjianyun Meal Safety Check","Tongjianyun Canteen Finding","Tongjianyun Meal Diet Arrangement","Tongjianyun Weekly Menu"]],
   [["采购经办员","Purchase User","Purchase Manager"],["Material Request","Request for Quotation","Purchase Order","Tongjianyun Canteen Delivery","forecast","Tongjianyun Canteen Receiving"]],
   [["库存主管"],["Tongjianyun Canteen Receiving","forecast","Tongjianyun Canteen Stock Count","Tongjianyun Canteen Inventory Batches","station","Tongjianyun Canteen Delivery"]],
@@ -127,7 +127,6 @@ function businessLinks() {
   const buttons=[], seen=new Set();
   // Keep specialized workflows reachable for people who hold several roles.
   const extra = Object.keys(model.controls || {}).filter(k=>!["readiness","issues"].includes(k));
-  const more=[];
   for (const id of new Set([...ids,...extra,"flow","Tongjianyun Meal Weekly Task",...items.map(item=>item.link_to)])) {
     const symbol=icon(shortcutIcons[id] || "file");
     let link="";
@@ -135,8 +134,6 @@ function businessLinks() {
       link=`<button type="button" class="mh-short" data-control="${id}">${symbol}${esc(model.controls[id])}</button>`;
     } else if(id==="flow" && model.canteen) {
       link=`<button type="button" class="mh-short" data-cmd="flow">${symbol}供餐全流程</button>`;
-    } else if(id==="review") {
-      link=`<button type="button" class="mh-short" data-metric="review">${icon("shield")}待我审核</button>`;
     } else {
       const item=items.find(item=>item.link_to===id);
       if(!item) continue;
@@ -145,12 +142,8 @@ function businessLinks() {
       seen.add(href);
       link=`<a class="mh-short" href="${esc(href)}">${symbol}<span>${esc(item.label)}</span></a>`;
     }
-    if(buttons.length<6) buttons.push(link);
-    else if(extra.includes(id) || id==="flow") more.push(link);
-  }
-  if(more.length) {
-    more.unshift(buttons.pop());
-    buttons.push(`<details class="mh-short-more"><summary class="mh-short">${icon("grid")}更多功能${icon("down")}</summary><div>${more.join("")}</div></details>`);
+    buttons.push(link);
+    if(buttons.length===6) break;
   }
   return buttons.join("");
 }
@@ -240,7 +233,7 @@ function taskGroups(opening) {
     (a.priority??20)-(b.priority??20) || (a.date || "9999").localeCompare(b.date || "9999"));
   const mine=sorted.filter(t=>!t.waiting);
   const done=[...(model.completed || []),...opening.completed];
-  const groups={mine,all:sorted,waiting:sorted.filter(t=>t.waiting),done,
+  const groups={mine,all:sorted,history:sorted.filter(t=>area(t)==="history"),waiting:sorted.filter(t=>t.waiting),done,
     review:mine.filter(t=>/审核|复核|审批/.test(t.action?.label || t.title) || /^(审核|复核|审批)/.test(t.title)),
     late:mine.filter(isOverdue), alerts:sorted.filter(t=>t.alert)};
   return {groups,area:t=>opening.completed.includes(t)?"setup":area(t),areaLabels};
@@ -261,6 +254,7 @@ function queue({groups,area,areaLabels}) {
     {all:"全部",mine:"待我办",review:"待审核",waiting:"等待中",done:"已完成"};
   if(groups.late.length || queueFilter==="late") labels.late="逾期";
   if(groups.alerts.length || queueFilter==="alerts") labels.alerts="食安提醒";
+  if(groups.history.length && taskArea==="all") labels.history="历史排期";
   if(!labels[queueFilter]) queueFilter="all";
   const tasks=groups[queueFilter].filter(matches);
   const size=20, pages=Math.ceil(tasks.length/size);
@@ -328,7 +322,7 @@ function preparation() {
       <small>${dateLabel(day)} · ${dayLabels[(new Date(day+"T00:00:00Z").getUTCDay()+6)%7]}</small>
       <button type="button" class="mh-link" data-control="readiness">详情${icon("chevron")}</button></div>
     <div class="mh-checks" data-snapshot aria-live="polite" role="region" aria-label="准备检查清单" tabindex="0">正在核对准备事项…</div>
-    <footer><button type="button" class="mh-link" data-control="readiness">查看全部检查项${icon("chevron")}</button>
+    <footer><small data-ready-total></small>
       ${model.topics?.readiness?`<button type="button" class="mh-row-btn" data-cmd="risk">${icon("spark")}AI 分析供餐风险</button>`:""}</footer></section>`;
 }
 async function hydrate(board) {
@@ -346,6 +340,8 @@ async function hydrate(board) {
     target.innerHTML='<div class="mh-empty">准备检查未完成<button type="button" class="mh-link" data-cmd="reload-checks">重新加载</button></div>';
     return;
   }
+  const summary=root.querySelector("[data-ready-total]");
+  if(summary) summary.textContent=`已核对 ${data.counts?.ready??0} / ${data.rows.length} 项`;
   const symbols={menu:"book",buy:"cart",population:"people",nutrition:"apple",stock:"box",delivery:"truck",shifts:"calendar",health:"shield",diet:"spoon"};
   target.innerHTML=data.rows.map(row=>{
     const action=row.action || {kind:"control",view:"readiness",date:day};
@@ -432,7 +428,7 @@ async function openControl(view,date=controlDay(view)) {
   if(!board.controls?.[view]) return frappe.show_alert("当前岗位暂无法打开该功能");
   const component={forecast:"supply_outlook",director:"director_board",station:"kitchen_station"}[view];
   const scripts=view==="station"?[component]:["operations_center",component].filter(Boolean);
-  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261213.3.${ext}`;
+  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261213.4.${ext}`;
   try {
     await frappe.require(scripts.flatMap(file=>[asset(file,"js"),asset(file,"css")]));
     if(board!==model || !root.isConnected) return;
@@ -507,13 +503,7 @@ function openAssistant(initialTopic="today", initialDate=model.date) {
     output.textContent="Frappe Flow 正在生成，请稍候…";
     output.scrollIntoView({block:"nearest"});
     try {
-      const {topic,date,fingerprint}=current;
-      let data=await rpc("generate",{canteen,topic,date,fingerprint});
-      for (let i=0; i<45 && data.status==="Running" && live(version); i++) {
-        await new Promise(done=>setTimeout(done,i<5?1000:2000));
-        if (!live(version)) return;
-        data=await rpc("result",{run:data.run});
-      }
+      const data=await frappe.tjySuite.explain(canteen,current,()=>live(version));
       if (!live(version)) return;
       if (data.status!=="Completed") {
         output.textContent=data.message || "本次生成超时，请稍后再试。本地查询结果仍可使用。";
@@ -570,16 +560,18 @@ function render() {
   const inScope=model.canteen || opening.steps.length;
   const tasks=taskGroups(opening);
   const links=model.canteen?businessLinks():"";
-  const config=opening.steps.length || model.coverage?.length;
+  const noticeBar=notice(opening);
+  const config=!noticeBar && (opening.steps.length || model.coverage?.length);
   root.innerHTML=`<div class="mh-board">
     <header class="mh-header"><h1>我的工作台</h1>${filters()}
       <div class="mh-identity">
+        ${frappe.tjySuite?`<button type="button" class="mh-small" data-cmd="catalog" aria-label="全部功能">${icon("grid")}</button>`:""}
         ${model.topics && model.canteen?`<button type="button" class="mh-row-btn mh-primary" data-cmd="assistant">${icon("spark")}园务助手</button>`:""}
         ${config?`<button type="button" class="mh-small" data-cmd="opening" aria-label="开园准备与岗位检查" title="开园准备与岗位检查">${icon("school")}</button>`:""}
         <button type="button" class="mh-small" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button>
       </div>
     </header>
-    ${notice(opening)}
+    ${noticeBar}
     ${kpiBar(tasks.groups)}
     ${model.class_only?`<strong class="mh-class">${esc(model.class_note)}</strong>`:""}
     ${inScope?`<div class="mh-grid${model.controls?.readiness?"":" mh-full"}">${queue(tasks)}${preparation()}</div>`:
@@ -587,6 +579,12 @@ function render() {
     ${links?`<nav class="mh-panel mh-quick" aria-label="常用功能"><h2>常用功能</h2>${links}</nav>`:""}
     ${calendar()}
   </div>`;
+  frappe.tjySuite?.bind({board:model,host:root,user:viewer,open(kind,key){
+    if(kind==="control" && model.controls?.[key]) return openControl(key);
+    if(kind==="topic" && model.topics?.[key]) return openAssistant(key, controlDay(key));
+    if(kind==="desk" && key==="opening")return showOpening();
+    if(kind==="desk" && key==="flow")return frappe.tjyMealDesk.openServiceFlow({canteen:model.canteen,week:model.date,act});
+  }});
   fit();
   hydrate(model);
   const day=root.querySelector(".mh-day.mh-selected");
@@ -748,11 +746,8 @@ root.addEventListener("change",event=>{
   load(args,false,`[data-field="${field}"]`);
 });
 root.addEventListener("click",event=>{
-  const menu=root.querySelector(".mh-short-more[open]");
-  if(menu && !menu.contains(event.target)) menu.open=false;
   const el=event.target.closest("button");
   if(!el || root.hasAttribute("aria-busy") || !model && el.dataset.cmd!=="retry") return;
-  if(el.closest(".mh-short-more")) el.closest(".mh-short-more").open=false;
   if(el.dataset.control) return openControl(el.dataset.control);
   if(el.dataset.action!==undefined) return act(actions[Number(el.dataset.action)]);
   if(el.dataset.date) return showDay(el.dataset.date);
@@ -771,8 +766,12 @@ root.addEventListener("click",event=>{
       fit();
       return;
     case "flow": return frappe.tjyMealDesk.openServiceFlow({canteen:model.canteen,week:model.date,act});
-    case "today":
-    case "week": return choose(model.today,`[data-cmd="${cmd}"]`);
+    case "catalog": return frappe.tjySuite?.open();
+    case "today": return choose(model.today,'[data-cmd="today"]');
+    case "week": {
+      const weekday=date=>(new Date(date+"T00:00:00Z").getUTCDay()+6)%7;
+      return choose(dateShift(model.today,weekday(model.date)-weekday(model.today)),'[data-cmd="week"]');
+    }
     case "refresh": return load({service_date:model.date},true,'[data-cmd="refresh"]');
     case "retry": return load({},true);
     case "reload-checks": delete model.snapshot;return hydrate(model);
@@ -780,6 +779,7 @@ root.addEventListener("click",event=>{
     case "risk": return openAssistant("readiness",controlDay("readiness"));
     case "opening": return showOpening();
     case "review":
+    case "history":
     case "alerts":
     case "late":
     case "all":
@@ -787,7 +787,7 @@ root.addEventListener("click",event=>{
     case "waiting":
     case "done":
     case "reset":
-      if(el.dataset.metric || cmd==="reset") {taskArea="all";taskQuery="";}
+      if(el.dataset.metric || cmd==="reset" || cmd==="history") {taskArea="all";taskQuery="";}
       if(cmd!=="reset") queueFilter=cmd;
       taskPage=0;
       render();
@@ -795,14 +795,6 @@ root.addEventListener("click",event=>{
       if(el.dataset.metric && root.clientWidth<650) root.querySelector(".mh-todos")?.scrollIntoView({block:"nearest"});
       break;
   }
-});
-root.addEventListener("focusout",event=>{
-  const more=event.target.closest(".mh-short-more");
-  if(more && event.relatedTarget && !more.contains(event.relatedTarget)) more.open=false;
-});
-root.addEventListener("keydown",event=>{
-  const more=event.target.closest(".mh-short-more");
-  if(more && event.key==="Escape") {more.open=false;more.querySelector("summary").focus();}
 });
 let hasAppeared=false, wasHidden=false;
 const visibility=new IntersectionObserver(([entry])=>{

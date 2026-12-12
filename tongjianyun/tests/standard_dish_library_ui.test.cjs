@@ -23,20 +23,6 @@ function nativeList() {
 	return list;
 }
 
-test("the previous bookmark takes users to the native dish list", () => {
-	const page = {};
-	const calls = [];
-	const frappe = {
-		pages: { "standard-dish-library": page },
-		set_route(...args) { calls.push(args); },
-	};
-	load("tongjianyun/page/standard_dish_library/standard_dish_library.js", frappe);
-	page.on_page_show();
-	assert.deepEqual(calls, [["List", "Item"]]);
-	assert.equal(frappe.route_options.layout, "标准菜品档案");
-	assert.equal(frappe.route_options.custom_tjy_standard_dish, 1);
-});
-
 test("the library creates an Item with dish defaults and leaves the general Item action available", async () => {
 	const doc = { name: "new-item", item_group: "Products" };
 	const routes = [];

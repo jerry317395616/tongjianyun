@@ -2,7 +2,18 @@
 
 from decimal import Decimal, InvalidOperation
 
-from tongjianyun.ai_nutrition import NUTRIENTS as REPORT_NUTRIENTS
+REPORT_NUTRIENTS = {
+    "energy": ("能量", "kcal"), "protein": ("蛋白质", "g"),
+    "fat": ("脂肪", "g"), "carbohydrate": ("碳水化合物", "g"),
+    "calcium": ("钙", "mg"), "iron": ("铁", "mg"), "zinc": ("锌", "mg"),
+    "vitamin_a": ("维生素A", "μg RAE"), "vitamin_b1": ("维生素B1", "mg"),
+    "vitamin_b2": ("维生素B2", "mg"), "vitamin_c": ("维生素C", "mg"),
+    "vitamin_e": ("维生素E", "mg"), "niacin": ("烟酸", "mg"),
+    "potassium": ("钾", "mg"), "magnesium": ("镁", "mg"),
+    "phosphorus": ("磷", "mg"), "selenium": ("硒", "μg"),
+    "carotene": ("胡萝卜素", "μg"), "fiber": ("膳食纤维", "g"),
+    "cholesterol": ("胆固醇", "mg"),
+}
 
 NUTRIENTS = {**REPORT_NUTRIENTS, "sodium": ("钠", "mg")}
 MASS_UNITS = {

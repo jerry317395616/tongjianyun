@@ -78,6 +78,7 @@ def _links(group, *indexes):
 GROUPS = (
     ("食谱编排", "book-open", _links(0, 3) + (
         ("Report", "Tongjianyun Weekly Menu", "周食谱报表", "calendar-days"),
+        ("Report", "Weekly Recipe Nutrition Analysis", "食谱分析", "chart-bar"),
         ("DocType", "Tongjianyun Meal Publication", "食谱公示", "book-open"),
     )),
     ("采购验收", "truck", (("DocType", "Material Request", "采购申请", "list-checks"),

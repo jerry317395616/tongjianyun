@@ -1,6 +1,6 @@
 (() => {
 	const reportName = "Tongjianyun Weekly Menu";
-	const weeklyReportNames = new Set([reportName, "Meal Weekly Plan"]);
+	const weeklyReportNames = new Set([reportName]);
 	const detailReport = "Meal Ingredient Requirements";
 	const slots = ["早餐", "早点", "午餐", "午点", "晚餐"];
 	const colors = ["#996900", "#26764a", "#295ca4", "#7950a6", "#a24d26"];
