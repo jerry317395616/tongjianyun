@@ -57,9 +57,74 @@ class IssueTests(TestCase):
         with self.assertRaises(frappe.PermissionError):
             ic.issues("other")
         with self.assertRaises(frappe.PermissionError):
+            ic.snapshot("other")
+        with self.assertRaises(frappe.PermissionError):
             self.assign(canteen="other")
-        for fn in (self.users, self.lock, self.context, self.quality, self.tracked, self.doc):
+        for fn in (self.users, self.lock, self.cards, self.context, self.quality, self.tracked, self.doc):
             fn.assert_not_called()
+
+    def test_snapshot_matches_readiness_and_visible_open_issues_without_rechecking_or_candidates(self):
+        self.cards.return_value = [
+            oc.check("health", "健康证", oc.READY, "有效", roles.HEALTH),
+            oc.check("stock", "备料", oc.REVIEW, "需确认", roles.STOCK),
+            oc.check("delivery", "配送", oc.LATER, "未到期", roles.BUYER),
+            oc.check("diet", "特殊膳食", oc.SKIP, "无需办理", roles.HEALTH),
+            oc.check("menu", "食谱", oc.BLOCKED, "缺少菜单", roles.HEALTH),
+        ]
+        self.audit.side_effect = lambda category: category == "库存"
+        self.quality.return_value = ([], [problem(), problem(), problem(finding_key="new")], "")
+        self.tracked.return_value = [
+            finding("resolved", finding_key=KEY, progress="已销项"),
+            finding("hidden", category="财务"),
+            finding("own", category="财务", assigned_to="operator", progress="待复核"),
+        ]
+        with patch.object(ic, "_candidates") as candidates:
+            data = ic.snapshot(SITE.name, str(TODAY))
+            candidates.assert_not_called()
+        self.scope.assert_called_once_with(SITE.name)
+        self.cards.assert_called_once_with(SITE, TODAY)
+        self.quality.assert_called_once()
+        self.tracked.assert_called_once()
+        self.users.assert_not_called()
+        active = data.pop("active_issues")
+        self.assertEqual(active, 3)  # Untracked source, stock check and own finding.
+        self.assertEqual(data, oc.readiness(SITE.name, str(TODAY)))
+        rows = ic.issues(SITE.name, str(TODAY))["rows"]
+        self.assertEqual(active, sum(row["state"] != "已销项" for row in rows))
+
+    def test_snapshot_reuses_empty_tomorrow_checklist_and_does_not_hide_date_errors(self):
+        with self.assertRaises(frappe.ValidationError):
+            ic.snapshot(SITE.name, str(TODAY + 3661 * oc.DAY))
+        self.context.assert_not_called()
+        self.cards.assert_not_called()
+        result = ic.snapshot(SITE.name)
+        self.cards.assert_called_once_with(SITE, TODAY + oc.DAY)
+        self.assertEqual(result, dict(date=str(TODAY + oc.DAY), rows=[], counts=oc.summarize([]), active_issues=0))
+
+    def test_snapshot_keeps_readiness_without_returning_partial_counts_or_issue_errors(self):
+        self.cards.return_value = [oc.check("stock", "备料", oc.REVIEW, "需确认", roles.STOCK)]
+        messages = ["已有消息"]
+
+        def failed_report(*args):
+            messages.append("仅供整改经办核对")
+            raise frappe.ValidationError
+
+        self.tracked.side_effect = failed_report
+        # Frappe.local proxies request state. patch.object would remove the previous log.
+        previous = frappe.local.message_log
+        frappe.local.message_log = messages
+        try:
+            data = ic.snapshot(SITE.name, str(TODAY))
+        finally:
+            frappe.local.message_log = previous
+        self.assertIsNone(data.pop("active_issues"))
+        self.assertEqual(data, oc.readiness(SITE.name, str(TODAY)))
+        self.assertEqual(messages, ["已有消息"])
+        self.context.side_effect = frappe.PermissionError
+        self.assertIsNone(ic.snapshot(SITE.name, str(TODAY))["active_issues"])
+        self.cards.side_effect = frappe.PermissionError
+        with self.assertRaises(frappe.PermissionError):
+            ic.snapshot(SITE.name, str(TODAY))
 
     def test_candidates_only_include_active_in_scope_school_staff_with_write_access(self):
         names = ["Administrator", "Guest", "supplier", "other", "unrelated", "no-write", "worker"]
@@ -201,8 +266,10 @@ class IssueTests(TestCase):
         with (patch.object(settlement_preview, "cost_alert", return_value=alert) as cost,
               patch.object(ic, "_candidates", return_value=[dict(value="colleague")])):
             self.assertFalse(ic.issues(SITE.name)["rows"])
+            self.assertEqual(ic.snapshot(SITE.name, str(TODAY))["active_issues"], 0)
             cost.assert_not_called()
             self.analyze.return_value = True
+            self.assertEqual(ic.snapshot(SITE.name, str(TODAY))["active_issues"], 1)
             row, = ic.issues(SITE.name)["rows"]
             self.assertIn("12.34", row["note"])
             self.assertEqual(row["key"], ic.issues(SITE.name, "2026-12-01")["rows"][0]["key"])

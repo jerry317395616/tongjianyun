@@ -46,7 +46,7 @@ def _context(site, day):
                                 from_date=str(day - 29 * oc.DAY), to_date=str(day)))
 
 
-def _detected(site, day, ctx):
+def _detected(site, day, ctx, cards=None):
     rows = {}
     for problem in reports.data_quality(ctx)[1]:
         src, dt = problem.get("source"), problem["source_type"]
@@ -57,7 +57,9 @@ def _detected(site, day, ctx):
                          state="待跟进", note=problem["fact"], date=str(problem["date"]),
                          role=oc.DUTIES.get(problem["category"], roles.DIRECTOR),
                          action=home_tasks.form(dt, src, "核对来源"), source=src, source_type=dt)
-    for card in oc.checks(site, day):
+    if cards is None:
+        cards = oc.checks(site, day)
+    for card in cards:
         if card["state"] not in (oc.BLOCKED, oc.REVIEW):
             continue
         category = CATEGORIES[card["key"]]
@@ -105,13 +107,39 @@ def _tracked(site, ctx, detected):
                                           "查看记录" if row.progress == "已销项" else "核对复核"))
 
 
+def _issue_rows(site, day, cards=None):
+    ctx = _context(site, day)
+    detected = _detected(site, day, ctx, cards)
+    # Exhaust the iterator first. It removes tracked (including closed) keys from detected.
+    tracked = list(_tracked(site, ctx, detected))
+    return tracked, detected
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def snapshot(canteen, date=None):
+    """Return the readiness checklist and the current user's open issue count."""
+    site = oc.scope(canteen)
+    day = oc.period_date(date or getdate() + oc.DAY)
+    cards = oc.checks(site, day)
+    priority = (oc.BLOCKED, oc.REVIEW, oc.LATER, oc.READY, oc.SKIP)
+    rows = sorted(cards, key=lambda card: priority.index(card["state"]))
+    active = None
+    before = len(frappe.local.message_log or [])
+    try:
+        tracked, detected = _issue_rows(site, day, cards)
+        active = len(detected) + sum(row["state"] != "已销项" for row in tracked)
+    except (frappe.ValidationError, frappe.PermissionError, frappe.DoesNotExistError):
+        # A problem in the optional reports must not hide an authorized checklist.
+        if frappe.local.message_log:
+            del frappe.local.message_log[before:]
+    return dict(date=str(day), rows=rows, counts=oc.summarize(rows), active_issues=active)
+
+
 @frappe.whitelist(methods=["GET", "POST"])
 def issues(canteen, date=None):
     site = oc.scope(canteen)
     day = oc.period_date(date)
-    ctx = _context(site, day)
-    detected = _detected(site, day, ctx)
-    tracked = list(_tracked(site, ctx, detected))
+    tracked, detected = _issue_rows(site, day)
     candidates = _candidates(site) if detected else []
     for r in detected.values():
         source_type = r.pop("source_type")
