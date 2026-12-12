@@ -1,0 +1,214 @@
+"""Issue visibility, native finding creation and idempotent reassignment."""
+from datetime import date
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+import frappe
+from frappe.utils import getdate
+
+from tongjianyun import business_roles as roles
+from tongjianyun.canteen_ops import common as c, issue_center as ic, operations_center as oc, settlement_preview
+
+
+TODAY = date(2026, 12, 14)
+SITE = frappe._dict(company="A", name="A1")
+KEY = ic.safety.finding_key("库存待核对", SITE.name)
+
+
+def problem(**changes):
+    fields = dict(category="库存", rule="库存待核对", source_type=c.CANTEEN, source=SITE.name,
+                  finding_key=KEY, date=TODAY, fact="食材批次缺少凭据")
+    return {**fields, **changes}
+
+
+def finding(name, **changes):
+    fields = dict(name=name, finding_key=name, finding_title="库存待核对", category="库存",
+                  assigned_to="colleague", due_date=TODAY, progress="待整改", creation=TODAY, modified=TODAY)
+    return frappe._dict({**fields, **changes})
+
+
+class IssueTests(TestCase):
+    def setUp(self):
+        for module in (ic, oc):
+            self.enterContext(patch.object(module, "getdate", side_effect=lambda d=None: getdate(d or TODAY)))
+        self.enterContext(patch.object(frappe, "session", frappe._dict(user="operator")))
+        self.scope = self.enterContext(patch.object(oc, "scope", return_value=SITE))
+        self.context = self.enterContext(patch.object(ic.reports, "Context"))
+        self.audit = self.context.return_value.can_audit
+        self.audit.return_value = True
+        self.quality = self.enterContext(patch.object(ic.reports, "data_quality", return_value=([], [], "")))
+        self.cards = self.enterContext(patch.object(oc, "checks", return_value=[]))
+        self.analyze = self.enterContext(patch.object(oc, "can_analyze", return_value=False))
+        self.tracked = self.enterContext(patch.object(ic.home_tasks, "visible", return_value=[]))
+        self.roles = self.enterContext(patch.object(c, "roles", return_value={roles.DIRECTOR}))
+        self.perms = self.enterContext(patch.object(frappe, "has_permission", return_value=True))
+        self.users = self.enterContext(patch.object(frappe, "get_all", return_value=[]))
+        self.doc = self.enterContext(patch.object(frappe, "get_doc"))
+        self.db = self.enterContext(patch.object(frappe, "db", Mock()))
+        self.db.get_value.return_value = None
+        self.lock = self.enterContext(patch.object(c, "lock_company"))
+
+    def assign(self, **changes):
+        request = dict(canteen=SITE.name, date=str(TODAY), key=KEY, assigned_to="colleague", due_date=str(TODAY))
+        return ic.assign(**{**request, **changes})
+
+    def test_scope_denial_precedes_candidate_lookup_and_all_record_access(self):
+        self.scope.side_effect = frappe.PermissionError
+        with self.assertRaises(frappe.PermissionError):
+            ic.issues("other")
+        with self.assertRaises(frappe.PermissionError):
+            self.assign(canteen="other")
+        for fn in (self.users, self.lock, self.context, self.quality, self.tracked, self.doc):
+            fn.assert_not_called()
+
+    def test_candidates_only_include_active_in_scope_school_staff_with_write_access(self):
+        names = ["Administrator", "Guest", "supplier", "other", "unrelated", "no-write", "worker"]
+        self.users.side_effect = [names, [frappe._dict(name=n, full_name=n) for n in names]]
+        self.roles.side_effect = lambda user=None: {
+            None: {roles.HEALTH}, "supplier": {roles.SUPPLIER, roles.KITCHEN}, "unrelated": {"Desk User"},
+        }.get(user, {roles.KITCHEN})
+        self.perms.side_effect = lambda dt, mode, user=None: user != "no-write"
+        with patch.object(c, "allowed_values", side_effect=lambda dt, user: {"A2"} if user == "other" else {"A1"}):
+            self.assertEqual([r["value"] for r in ic._candidates(SITE)], ["worker"])
+        self.assertEqual(self.users.call_args_list[0].kwargs["filters"],
+                         dict(allow="Company", for_value="A", apply_to_all_doctypes=1))
+        self.assertEqual(self.users.call_args_list[1].kwargs["filters"],
+                         dict(name=["in", names], enabled=1, user_type="System User"))
+
+    def test_only_untracked_visible_sources_and_auditable_risks_are_assignable(self):
+        self.audit.side_effect = lambda category: category == "库存"
+        self.quality.return_value = ([], [problem(), problem(), problem(source=None, finding_key="private"),
+                                          problem(finding="old", finding_key="old"),
+                                          problem(source_type="User", finding_key="unsupported")], "")
+        self.cards.return_value = [
+            oc.check("stock", "食材备料", oc.REVIEW, "需确认", roles.STOCK),
+            oc.check("menu", "食谱", oc.BLOCKED, "缺少菜单", roles.HEALTH),
+            oc.check("delivery", "配送", oc.LATER, "未到期", roles.BUYER),
+            oc.check("health", "健康证", oc.READY, "有效", roles.HEALTH),
+        ]
+        for choices in ([], [dict(value="worker")]):
+            with patch.object(ic, "_candidates", return_value=choices):
+                rows = {r["key"]: r for r in ic.issues(SITE.name)["rows"]}
+            risk = ic.safety.finding_key("供餐准备", SITE.name, f"{TODAY}-stock")
+            self.assertEqual(set(rows), {KEY, risk, "unsupported"})
+            self.assertEqual(rows[KEY]["assignable"], bool(choices))
+            self.assertEqual(rows[risk]["assignable"], bool(choices))
+            self.assertFalse(rows["unsupported"]["assignable"])
+            self.assertEqual(rows[risk]["action"]["view"], "readiness")
+            for row in rows.values():
+                self.assertTrue({"source", "source_type"}.isdisjoint(row))
+        self.context.assert_called_with(dict(company="A", canteen="A1", from_date="2026-11-15", to_date="2026-12-14"))
+        self.tracked.assert_called_with(c.FINDING, dict(company="A", canteen="A1", docstatus=["<", 2]),
+                                        self.tracked.call_args.args[2])
+        self.doc.assert_not_called()
+        self.lock.assert_not_called()
+
+    def test_tracked_findings_are_scoped_with_exception_for_current_assignee_and_real_overdue_date(self):
+        self.audit.side_effect = lambda category: category == "库存"
+        self.quality.return_value = ([], [problem()], "")
+        self.tracked.return_value = [
+            finding("tracked", finding_key=KEY),
+            finding("private", category="财务"),
+            finding("own", category="财务", assigned_to="operator", due_date=TODAY - oc.DAY),
+            finding("closed", progress="已销项", creation=TODAY - 100 * oc.DAY,
+                    modified=TODAY - 90 * oc.DAY, due_date=TODAY - 99 * oc.DAY),
+            finding("old", progress="已销项", creation=TODAY - 100 * oc.DAY, modified=TODAY - 91 * oc.DAY),
+        ]
+        result = ic.issues(SITE.name, str(TODAY + 100 * oc.DAY))
+        self.assertEqual([r["finding"] for r in result["rows"]], ["own", "tracked", "closed"])
+        self.assertEqual([r["overdue"] for r in result["rows"]], [True, False, False])
+        self.assertEqual(result["recurring"], [dict(title="库存待核对", count=3)])
+        self.users.assert_not_called()
+
+    def test_archived_readiness_issue_never_reappears_as_new(self):
+        day = TODAY - 120 * oc.DAY
+        self.cards.return_value = [oc.check("stock", "备料", oc.BLOCKED, "历史问题", roles.STOCK)]
+        key = ic.safety.finding_key("供餐准备", SITE.name, f"{day}-stock")
+        self.tracked.return_value = [finding("done", finding_key=key, progress="已销项", creation=day, modified=day)]
+        self.assertEqual(ic.issues(SITE.name, str(day))["rows"], [])
+        self.users.assert_not_called()
+
+    def test_assignment_requires_live_permissions_future_or_current_due_date_and_valid_key(self):
+        self.roles.return_value = {roles.KITCHEN}
+        with self.assertRaises(frappe.PermissionError):
+            self.assign()
+        self.roles.return_value = {roles.HEALTH}
+        self.perms.side_effect = lambda dt, mode: mode != "create"
+        with self.assertRaises(frappe.PermissionError):
+            self.assign()
+        self.perms.side_effect = None
+        for change in (dict(key=["a"] * 64), dict(key="forged"), dict(due_date=""), dict(due_date="2026-12-13")):
+            with self.assertRaises(frappe.ValidationError):
+                self.assign(**change)
+        self.lock.assert_not_called()
+        self.doc.assert_not_called()
+
+    def test_assignment_rechecks_assignee_evidence_and_source_before_insert(self):
+        with patch.object(ic, "_candidates", return_value=[]) as candidates:
+            with self.assertRaises(frappe.PermissionError):
+                self.assign()
+            self.quality.assert_not_called()
+            candidates.return_value = [dict(value="colleague")]
+            for records in ([], [problem(source=None)], [problem(source_type="User")], [problem(finding="filed")]):
+                self.quality.return_value = ([], records, "")
+                with self.assertRaises(frappe.ValidationError):
+                    self.assign()
+        self.doc.assert_not_called()
+
+    def test_assignment_under_lock_uses_authoritative_evidence_and_returns_existing_on_retry(self):
+        self.quality.return_value = ([], [problem()], "")
+        doc = self.doc.return_value
+        doc.name = "F-1"
+        def lookup(*args, **kwargs):
+            self.assertEqual(self.lock.call_count, self.db.get_value.call_count)
+            self.assertTrue(kwargs["for_update"])
+            return doc.name if doc.insert.called else None
+        self.db.get_value.side_effect = lookup
+        with (patch.object(ic, "_candidates", return_value=[dict(value="colleague")]) as candidates,
+              patch.object(c, "linked", return_value=finding("F-1")) as linked):
+            self.assertEqual(self.assign(), dict(name="F-1", created=True))
+            self.lock.assert_called_once_with(SITE.company)
+            self.assertEqual(self.assign(), dict(name="F-1", created=False))
+            linked.assert_called_once_with(c.FINDING, "F-1", lock=True)
+            candidates.assert_called_once_with(SITE)
+        self.assertEqual(self.db.get_value.call_args.args[1], dict(company="A", canteen="A1", finding_key=KEY))
+        self.doc.assert_called_once_with(dict(doctype=c.FINDING, company="A", canteen="A1", finding_key=KEY,
+                                              due_date=TODAY, assigned_to="colleague", finding_title="库存待核对",
+                                              category="库存", description="2026-12-14 · 食材批次缺少凭据",
+                                              source_type=c.CANTEEN, source="A1"))
+        self.assertIs(doc.flags.generated_finding, True)
+        doc.insert.assert_called_once_with()
+        self.perms.assert_any_call(c.FINDING, "write", doc=doc, user="colleague")
+
+    def test_cannot_fetch_existing_finding_outside_audit_scope_or_assign_unwritable_record(self):
+        self.db.get_value.return_value = "private"
+        self.audit.return_value = False
+        with patch.object(c, "linked", return_value=finding("private", category="财务")):
+            with self.assertRaises(frappe.PermissionError):
+                self.assign()
+        self.doc.assert_not_called()
+        self.db.get_value.return_value = None
+        self.audit.return_value = True
+        self.quality.return_value = ([], [problem()], "")
+        self.perms.side_effect = lambda dt, mode, **kw: mode != "write"
+        with patch.object(ic, "_candidates", return_value=[dict(value="colleague")]):
+            with self.assertRaises(frappe.PermissionError):
+                self.assign()
+        self.doc.return_value.insert.assert_called_once_with()
+
+    def test_monthly_alert_only_for_authorized_viewers_and_finding_omits_financial_values(self):
+        alert = dict(actual=12.34, limit=10.22, currency="CNY")
+        with (patch.object(settlement_preview, "cost_alert", return_value=alert) as cost,
+              patch.object(ic, "_candidates", return_value=[dict(value="colleague")])):
+            self.assertFalse(ic.issues(SITE.name)["rows"])
+            cost.assert_not_called()
+            self.analyze.return_value = True
+            row, = ic.issues(SITE.name)["rows"]
+            self.assertIn("12.34", row["note"])
+            self.assertEqual(row["key"], ic.issues(SITE.name, "2026-12-01")["rows"][0]["key"])
+            self.assertNotEqual(row["key"], ic.issues(SITE.name, "2026-11-30")["rows"][0]["key"])
+            self.assign(key=row["key"])
+            finding_data = self.doc.call_args.args[0]
+            self.assertEqual(finding_data["category"], "财务")
+            for value in alert.values():
+                self.assertNotIn(str(value), str(finding_data))

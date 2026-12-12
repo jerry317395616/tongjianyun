@@ -195,7 +195,7 @@
 		const stages = el(meta, "div", "tgy-review-stages").attr("aria-label", "周食谱办理进度");
 		const shortcuts = el(tabs, "div", "tgy-wb-shortcuts");
 		if (editing) {
-			button(shortcuts, "按规则推荐", () => openRuleEditor("preview"), "wand-sparkles")
+			button(shortcuts, "智能试排", () => openRuleEditor("preview"), "wand-sparkles").attr("title", "按规则推荐并对比方案")
 				.attr("aria-haspopup", "dialog").prop("disabled", !available.length);
 			button(shortcuts, "复制上周", () => batchDialog("previous"), "copy");
 		}

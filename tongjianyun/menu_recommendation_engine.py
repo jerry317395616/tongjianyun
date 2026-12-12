@@ -80,7 +80,8 @@ def describe_recipe(label, method, category, ingredients):
     return parts, protein
 
 
-def arrange(rule, days, serving, current, pool, overrides=None, supplement=None, *, eligible=None, priority=None):
+def arrange(rule, days, serving, current, pool, overrides=None, supplement=None, *, eligible=None, priority=None,
+            optimize=None):
     overrides = overrides or {}
     accepted_overrides = set()
     cells, previous, use = [], {}, Counter()
@@ -128,17 +129,22 @@ def arrange(rule, days, serving, current, pool, overrides=None, supplement=None,
                 cell.update(missing_parts={category: count for category, count in shape.items() if count},
                             unclassified=unclassified)
             cell["status"] = "可填入"
+            # A pinned later serving of the same category must remain selectable.
+            reserved = {bom: part for part, bom in overrides.items() if part.startswith(key + "|")}
             for category, quantity in shape.items():
                 for seq in range(quantity):
                     part = f"{key}|{category}|{seq}"
                     options = [r for r in pool if slot in r["slots"] and category in r["parts"]
+                               and reserved.get(r["bom"], part) == part
                                and (eligible is None or eligible(day, r))
                                and all(r["item"] != old.get("item") and r["label"] != old.get("label") for old in chosen)]
                     def score(r):
                         repeat = rule["no_repeat"] and r["label"] in prior_names
                         same = rule["protein_rotation"] and category == "荤菜" and r["protein"] and r["protein"] in proteins
-                        return (priority(day, slot, r, chosen) if priority else 0,
-                                int(repeat), int(bool(same)), use[r["label"]],
+                        nutrient = priority(day, slot, r, chosen) if priority else 0
+                        base = (nutrient, int(repeat), int(bool(same)))
+                        preference = optimize.rank(day, part, r, chosen, use, base) if optimize else base
+                        return (*preference, use[r["label"]],
                                 sha256(f"{part}:{r['item']}".encode()).hexdigest())
                     options.sort(key=score)
                     selected = next((r for r in options if r["bom"] == overrides.get(part)), None)
@@ -159,6 +165,8 @@ def arrange(rule, days, serving, current, pool, overrides=None, supplement=None,
                             reason.append("上个供餐日同餐未选")
                         if proteins and rule["protein_rotation"] and category == "荤菜" and r["protein"] and r["protein"] not in proteins:
                             reason.append(f"轮换为{r['protein']}")
+                        if optimize:
+                            reason.extend(optimize.reasons(day, r))
                         return dict(bom=r["bom"], item=r["item"], label=r["label"], image=r.get("image"), reason=" · ".join(reason))
                     cell["dishes"].append(dict(part=part, category=category, selected=option(selected) if selected else None,
                                                choices=[option(r) for r in options if r != selected]))

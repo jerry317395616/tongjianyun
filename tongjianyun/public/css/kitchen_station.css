@@ -1,0 +1,113 @@
+.ks-dialog .modal-dialog {
+  width: min(1010px, calc(100% - 32px));
+  max-width: none;
+  margin: 20px auto;
+}
+.ks-dialog .modal-content { max-height: calc(100dvh - 40px); overflow: hidden; }
+.ks-dialog .modal-body { overflow: auto; padding: 0; }
+.ks-dialog .modal-body .frappe-control[data-fieldname="station"] { margin: 0; }
+.ks-dialog .modal-body .form-section .section-body { margin: 0; padding: 0; }
+.ks-dialog .modal-body .form-layout, .ks-dialog .modal-body .form-page { padding: 0; }
+.ks-dialog .ks {
+  --ks-paper: var(--card-bg, white);
+  --ks-text: var(--text-color, #182c24);
+  --ks-muted: var(--text-muted, #51665b);
+  --ks-line: var(--border-color, #dce6e0);
+  --ks-green: light-dark(#1c5944, #91d6b4);
+  --ks-tint: light-dark(#e8f4ee, #203d31);
+  --ks-accent: light-dark(#784b0c, #f7d196);
+  --ks-warm: light-dark(#fff4df, #413222);
+  padding: 16px 22px 22px;
+  min-height: 220px;
+  font: 400 15px/1.5 var(--font-stack, system-ui, "Microsoft YaHei", sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--ks-text);
+  overflow-wrap: anywhere;
+  container: station / inline-size;
+}
+.ks-dialog .ks * { box-sizing: border-box; }
+.ks-dialog .ks[aria-busy="true"] { cursor: progress; opacity: .7; }
+.ks-dialog .ks :is(h4,p,nav,label) { margin: 0; }
+.ks-dialog .ks h4 { font-size: 17px; line-height: 1.5; font-weight: 650; }
+.ks-dialog .ks :is(button,input) {
+  appearance: none; min-height: 44px; margin: 0; border: 1px solid var(--ks-line);
+  color: inherit; background: var(--ks-paper); border-radius: 9px; font: inherit;
+  line-height: 1.35; padding: 8px 13px; min-width: 0;
+}
+.ks-dialog .ks button { cursor: pointer; font-weight: 550; white-space: nowrap; touch-action: manipulation; }
+.ks-dialog .ks input { display: block; width: 100%; font-size: 16px; color: var(--ks-text); }
+.ks-dialog .ks button:hover { color: var(--ks-green); border-color: var(--ks-green); }
+.ks-dialog .ks button[aria-pressed="true"] { color: var(--ks-green); background: var(--ks-tint); border-color: var(--ks-green); }
+.ks-dialog .ks :is(.ks-primary, .ks-steps button[aria-pressed="true"]) {
+  background: var(--ks-green); border-color: var(--ks-green); color: light-dark(white, #183328);
+}
+.ks-dialog .ks .ks-primary:hover { filter: brightness(.93); color: light-dark(white, #183328); }
+.ks-dialog .ks :focus-visible { outline: 2px solid var(--ks-green); outline-offset: 2px; }
+.ks-dialog .ks :is(.ks-toolbar,.ks-dates,.ks-inline,.ks-between,.ks-row,.ks-menu,.ks-stats,footer) {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.ks-dialog .ks :is(.ks-between,.ks-menu,.ks-row,footer) { justify-content: space-between; }
+.ks-dialog .ks .ks-toolbar strong { margin-right: auto; font-size: 17px; }
+.ks-dialog .ks .ks-dates { gap: 4px; flex-wrap: nowrap; }
+.ks-dialog .ks .ks-dates input { width: 160px; padding: 7px; text-align: center; }
+.ks-dialog .ks .ks-dates button { width: 44px; font-size: 24px; padding: 5px; }
+.ks-dialog .ks :is(.ks-meals,.ks-steps,.ks-ops) { display: grid; gap: 7px; }
+.ks-dialog .ks .ks-meals { grid-template-columns: repeat(5,minmax(0,1fr)); margin: 15px 0 10px; }
+.ks-dialog .ks .ks-meals button { padding: 10px 4px; }
+.ks-dialog .ks .ks-meals strong { font-size: 17px; }
+.ks-dialog .ks .ks-meals span { display: block; font-size: 13px; margin-top: 3px; font-weight: 400; }
+.ks-dialog .ks .ks-menu { background: var(--ks-tint); color: var(--ks-green); padding: 14px 18px; border-radius: 12px; }
+.ks-dialog .ks .ks-menu > div:first-child { flex: 1 1 250px; }
+.ks-dialog .ks .ks-menu b { font-size: 19px; }
+.ks-dialog .ks .ks-menu p { margin-top: 5px; font-size: 16px; font-weight: 550; }
+.ks-dialog .ks .ks-menu button { color: var(--ks-accent); border-color: transparent; background: var(--ks-warm); }
+.ks-dialog .ks .ks-stats { gap: 20px; text-align: center; font-size: 13px; }
+.ks-dialog .ks .ks-stats strong { font-size: 26px; line-height: 1.3; display: block; }
+.ks-dialog .ks .ks-steps { grid-template-columns: repeat(6,minmax(0,1fr)); margin: 16px 0 0; }
+.ks-dialog .ks .ks-ops { grid-template-columns: repeat(4,minmax(0,1fr)); margin: 0 0 10px; }
+.ks-dialog .ks .ks-body { margin-top: 14px; border-top: 1px solid var(--ks-line); padding-top: 14px; }
+.ks-dialog .ks :is(.ks-hint,small) { font-size: 14px; color: var(--ks-muted); display: block; }
+.ks-dialog .ks small { margin-top: 3px; }
+.ks-dialog .ks .ks-hint { margin: 10px 0; }
+.ks-dialog .ks .ks-warn { margin: 10px 0; padding: 10px 12px; color: var(--ks-accent); background: var(--ks-warm); border-radius: 9px; }
+.ks-dialog .ks .ks-tag { padding: 4px 8px; border-radius: 6px; color: var(--ks-accent); background: var(--ks-warm); font-size: 13px; }
+.ks-dialog .ks .ks-tag.is-ok { color: var(--ks-green); background: var(--ks-tint); }
+.ks-dialog .ks .ks-row { padding: 12px 0; border-bottom: 1px solid var(--ks-line); gap: 12px; }
+.ks-dialog .ks .ks-row[hidden] { display: none; }
+.ks-dialog .ks .ks-row > div:not(.ks-inline) { flex: 1 1 130px; }
+.ks-dialog .ks label { font-weight: 550; font-size: 14px; min-width: 0; }
+.ks-dialog .ks label > input { margin-top: 5px; font-weight: 400; }
+.ks-dialog .ks .ks-qty { display: flex; gap: 6px; align-items: center; }
+.ks-dialog .ks .ks-qty input { width: 114px; margin: 0; }
+.ks-dialog .ks :is(.ks-counts,.ks-save) { display: grid; align-items: end; gap: 12px; margin-top: 12px; }
+.ks-dialog .ks .ks-counts { grid-template-columns: 150px 1fr auto; }
+.ks-dialog .ks .ks-save { grid-template-columns: 1fr auto; }
+.ks-dialog .ks footer { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--ks-line); }
+@container station (max-width: 710px) {
+  .ks-dialog .ks .ks-steps { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+  .ks-dialog .ks .ks-steps button { padding: 7px 3px; }
+  .ks-dialog .ks .ks-menu { padding: 12px; }
+  .ks-dialog .ks .ks-toolbar strong { flex-basis: 100%; }
+  .ks-dialog .ks :is(.ks-counts,.ks-save) { grid-template-columns: 1fr; gap: 8px; }
+  .ks-dialog .ks :is(.ks-counts,.ks-save) button { min-height: 48px; }
+  .ks-dialog .ks .ks-stats { text-align: left; }
+  .ks-dialog .ks .ks-stats strong { display: inline-block; font-size: 21px; margin-left: 6px; }
+}
+@container station (max-width: 430px) {
+  .ks-dialog .ks .ks-toolbar { gap: 5px; }
+  .ks-dialog .ks .ks-dates { flex: 1 1 180px; }
+  .ks-dialog .ks .ks-dates input { width: 100%; font-size: 15px; padding: 5px 2px; }
+  .ks-dialog .ks .ks-dates button { width: 40px; flex-shrink: 0; }
+  .ks-dialog .ks .ks-meals { gap: 4px; margin-top: 9px; }
+  .ks-dialog .ks .ks-meals span { font-size: 12px; white-space: normal; }
+  .ks-dialog .ks .ks-qty input { width: 95px; padding: 7px; }
+  .ks-dialog .ks button { padding-inline: 8px; font-size: 14px; }
+  .ks-dialog .ks .ks-row > div:not(.ks-inline) { flex-basis: 110px; }
+  .ks-dialog .ks .ks-stats { gap: 14px; }
+  .ks-dialog .ks footer { gap: 6px; }
+}
+@media (max-width: 700px) {
+  .ks-dialog .modal-dialog { width: 100%; margin: 0; }
+  .ks-dialog .modal-content { border-radius: 0; height: 100dvh; max-height: 100dvh; }
+  .ks-dialog .ks { padding: 10px 12px max(24px, env(safe-area-inset-bottom)); }
+}

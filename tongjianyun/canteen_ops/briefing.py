@@ -12,6 +12,9 @@ from tongjianyun.canteen_ops import common as c, home_tasks, meal_operations as 
 
 # Each view checks its sources again on every request, including result retrieval.
 TOPICS = {
+    "readiness": ("供餐准备", ("Tongjianyun Canteen",), "起草供餐准备简报。按需处理、待核对和未到时间分类，给出岗位建议。"),
+    "issues": ("异常跟进", ("Tongjianyun Canteen",), "起草岗位跟进清单，区分核实、整改和复核，不把待核实事项视为违规。"),
+    "forecast": ("七天预测", ("Tongjianyun Canteen",), "根据七天库存与已申请覆盖情况，起草补缺与配送跟进步骤。"),
     "today": ("我的工作", (), "按紧急程度整理当前待办，说明谁需要跟进。"),
     "week": ("膳食周报", (c.TASK,), "起草本周膳食工作简报，区分已提交、草稿和后续交接。"),
     "menu": ("食谱与营养", (c.WEEK, "Production Plan"), "起草一份减少重复菜品的周食谱调整建议。资料不足时只给编排步骤，须由保健员核对。"),
@@ -25,6 +28,9 @@ TOPICS = {
     "cost": ("月度成本", (c.DAY, "Stock Ledger Entry"), "比较两个月每餐成本、人次和损耗。仅给有数据支持的差异，原因推测应列为待核实。"),
 }
 WORDS = {
+    "readiness": "供餐准备|准备情况|开餐|正常供餐|准备好|明日简报|明天能否供餐",
+    "issues": "异常中心|异常处理|处理异常|异常跟进|风险清单|有哪些异常|有什么异常",
+    "forecast": "库存预测|补充采购|补缺|安排.*配送|配送计划|供应商评[分价]|[七7]天.*(库存|备料|采购)",
     "accounts": "对账|票款|应付|付款|发票|结算",
     "cost": "成本|财务|收支|月报|损耗|餐费",
     "delivery": "配送|迟到|延迟|验收|履约",
@@ -47,6 +53,9 @@ def permitted(topic):
                 and (topic == "today" or frappe.has_permission("Student", "read")))
     if topic not in TOPICS or not all(frappe.has_permission(dt, "read") for dt in TOPICS[topic][1]):
         return False
+    if topic == "forecast":
+        from tongjianyun.canteen_ops import supply_outlook
+        return supply_outlook.is_allowed()
     if topic in ("cost", "school", "accounts") and frappe.session.user != "Administrator":
         allowed = (*roles.ADMIN_ROLES, roles.FINANCE) if topic in ("cost", "accounts") else (*roles.ADMIN_ROLES, roles.TEACHER)
         return bool(c.roles().intersection(allowed))
@@ -67,7 +76,10 @@ def resolve(topic, date, question):
     today = getdate()
     day = getdate(date or today)
     if question:
-        topic = next((key for key, pattern in WORDS.items() if re.search(pattern, question)), None)
+        if re.search(r"膳食周报|供餐周报|膳食总结|供餐总结|本周工作总结", question):
+            topic = "week"
+        else:
+            topic = next((key for key, pattern in WORDS.items() if re.search(pattern, question)), None)
         c.require(topic, "暂未识别查询主题。请从下方选择业务，或输入“明天备料是否充足”等问题。")
         match = re.search(r"\d{4}-\d{2}-\d{2}", question)
         if match:
@@ -78,6 +90,8 @@ def resolve(topic, date, question):
                                   ("本月", 0), ("近期", 0), ("最近", 0)):
                 if phrase in question:
                     day = today + delta * DAY
+                    if phrase.endswith("周"):
+                        day = flow.monday_of(day)
                     break
     check_access(topic)
     c.require(day and abs((day - today).days) < 3660, "请选择有效的查询日期。")
@@ -112,6 +126,43 @@ class Brief:
         matches = home_tasks.visible(c.WEEK, {"company": self.site.company, "custom_tjy_canteen": self.site.name,
                                             "week_start": self.start, "docstatus": ("<", 2)}, ("name", "docstatus"))
         return [row for row in matches if frappe.has_permission(c.WEEK, "read", doc=row.name)]
+
+    def readiness(self):
+        from tongjianyun.canteen_ops import operations_center as oc
+
+        data = oc.readiness(self.site.name, str(self.day))
+        counts = data["counts"]
+        self.facts.update({"可核对项目": counts["total"], "已核对": counts["ready"], "需处理": counts["blocked"],
+                           "待核对": counts["review"], "未到时间": counts["later"], "无需办理": counts["skipped"]})
+        for r in data["rows"]:
+            self.lines.append(f'{r["title"]} · {r["state"]} · {r["role"]} · {r["note"]}')
+            if r["state"] in (oc.BLOCKED, oc.REVIEW):
+                self.facts[r["title"] + "需处理或核对"] = 1
+        self.sources.append(oc._component("readiness", self.day, "查看准备项和办理入口"))
+        self.note = "选择日期后逐项核对。未到办理时间和资料缺失均不能推定已经就绪。"
+
+    def issues(self):
+        from tongjianyun.canteen_ops import issue_center, operations_center as oc
+
+        data = issue_center.issues(self.site.name, str(self.day))
+        active = [r for r in data["rows"] if r["state"] != "已销项"]
+        self.facts.update({"需跟进事项": len(active), "待复核": sum(r["state"] == "待复核" for r in active),
+                           "逾期整改": sum(bool(r.get("overdue")) for r in active)})
+        for category in oc.DUTIES:
+            self.facts[category + "待跟进"] = sum(r["category"] == category for r in active)
+        self.lines = [f'{r["title"]} · {r["state"]} · {r["role"]}' for r in active[:12]]
+        self.sources.append(oc._component("issues", self.day, "查看异常并安排整改"))
+        self.note = "含所选日准备事项、近30日业务线索和未销项整改。待核对项须核实原单。"
+
+    def forecast(self):
+        from tongjianyun.canteen_ops import operations_center as oc, supply_outlook
+
+        data = supply_outlook.preview(self.site.name, str(self.day))
+        self.period = f'{data["start"]} 至 {data["end"]}'
+        self.facts.update(data["facts"])
+        self.lines = [f'{r["date"]} · {r["status"]} · {r["shortages"]} 行缺口' for r in data["days"]]
+        self.sources.append(oc._component("forecast", self.day, "核对补缺与分日配送草稿"))
+        self.note = "按已审核食谱和可追溯库存测算。采购申请与预计到货未计为实物，草稿须在预览后单独确认。"
 
     def today(self):
         from tongjianyun.canteen_ops import home
@@ -215,6 +266,8 @@ class Brief:
             self.link(rp.MR, frappe._dict(stage), f'{stage["name"]} · {stage["stage"]}')
             if stage["links"]["inquiry"]:
                 self.link(rp.RFQ, frappe._dict(name=stage["links"]["inquiry"]), "查看询价与供应商报价")
+        if self.site.service_mode != "园外供餐" and permitted("forecast"):
+            self.sources.append(dict(kind="control", view="forecast", date=str(self.start), label="预览采购及配送计划"))
         self.note = "按供餐周汇总，明细行可能包含同一食材的多次需求。这里只生成文案，不会联系供应商。"
 
     def delivery(self):
@@ -311,6 +364,10 @@ class Brief:
                     self.link("Purchase Receipt", frappe._dict(name=group.lines[0]["purchase_receipt"]), "核对验收入库来源")
         self.note = ("按本月有交集的对账单统计，金额按可读的已提交发票去重。混合币种不合计。"
                      "当前未对账入库含以前期次，请从工作台核对后生成对账草稿。付款和记账须另行审核。")
+
+        from tongjianyun.canteen_ops import settlement_preview
+        if settlement_preview.is_allowed():
+            self.sources.insert(0, dict(kind="control", view="settlement", date=str(self.day), label="预览本月对账草稿"))
 
     def cost(self):
         start = self.day.replace(day=1)

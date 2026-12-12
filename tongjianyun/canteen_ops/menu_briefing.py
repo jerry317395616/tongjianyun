@@ -121,6 +121,7 @@ def _nutrition(board, report):
 
 
 def populate(board, previous):
+    import frappe
     from tongjianyun import meal_planning, preschool_nutrition, weekly_menu_checks
     from tongjianyun.canteen_ops import common as c
 
@@ -133,13 +134,16 @@ def populate(board, previous):
     _compare(board, current, prior)
     if not current:
         board.listing(c.WEEK, "打开周食谱编排", {"company": board.site.company, "custom_tjy_canteen": board.site.name})
-        board.note = "请先核对所选周的食谱及查看权限。新建草稿后可用「按规则推荐」试排，逐餐核对重菜和过敏原。"
+        board.note = "请先核对所选周的食谱及查看权限。新建草稿后可用「智能试排」预览整周，或逐餐「按规则推荐」，逐餐核对重菜和过敏原。"
         return
     week, dishes, _ = current
     if week.docstatus or week.get("review_pending"):
         board.note = "仅核对已送审或已审核的食谱。需要调整时请按原流程办理，复核过敏原和特殊膳食。"
     else:
-        board.note = "草稿可用「按规则推荐」试排空餐，已有餐次请逐餐换菜。由保健员复核营养和过敏原后再送审。"
+        if frappe.has_permission(c.WEEK, "write", doc=week.name):
+            board.sources.insert(0, dict(kind="form", doctype=c.WEEK, name=week.name,
+                                         view="optimize", label="预览智能试排方案"))
+        board.note = "草稿可用「智能试排」补齐空餐，已有餐次请逐餐换菜。由保健员复核营养和过敏原后再送审。"
     if not dishes:
         board.lines.append("所选周暂无适用的已编排菜品，请核对供餐日，编排后再做营养校验。")
         return

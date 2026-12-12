@@ -43,6 +43,36 @@ EXTRA_FIELDS = {
     c.STATEMENT: ["supplier", "from_date", "to_date"], INVOICE: ["status"], STOCK: ["custom_meal_kitchen_day"],
 }
 
+# Additional columns are requested only for the interactive tracker. A task deadline
+# belongs to its own kind, not to every downstream record sharing the same week.
+TRACK_FIELDS = {
+    c.TERM: ("responsible_user",), c.TASK: ("due_date", "confirmed_at"),
+    c.WEEK: ("kitchen_reconciled", "kitchen_reconciled_at", "review_pending"),
+    c.DAY: ("approved_at", "approved_by"), c.DELIVERY: ("expected_on",),
+    c.RECEIVING: ("delivery", "received_at", "arrived_at", "inspector"),
+    ops.DELIVERY: ("receiver", "arrived_at"), ops.HANDOVER: ("received_by", "confirmed_at"),
+    c.SAMPLE: ("operator", "sampled_at", "disposed_at"),
+    c.FINDING: ("assigned_to", "due_date"), c.STATEMENT: ("supplier_confirmed_at",),
+    SERVICE: ("return_reason", "archive_recheck"),
+}
+TASK_STEPS = {
+    "编排周食谱": "编排周食谱", "食谱审核": "审核食谱与公示", "准备采购": "库存核对与采购申请",
+    "逐餐供餐与日结": "厨房执行与日结", "周核销": "本周核验",
+    "供餐方菜单公示": "登记并公示供餐方菜单", "到园成品交接": "到园成品交接",
+}
+PEOPLE = {
+    c.TASK: ("assigned_to", "责任人"), c.TERM: ("responsible_user", "项目负责人"),
+    c.FINDING: ("assigned_to", "整改责任人"), c.RECEIVING: ("inspector", "验收员"),
+    c.DAY: ("approved_by", "日结复核人"), c.SAMPLE: ("operator", "留样人"),
+    ops.DELIVERY: ("receiver", "现场确认人"), ops.HANDOVER: ("received_by", "接餐人"),
+}
+EVENTS = {
+    c.TASK: ("confirmed_at", "实际完成"), c.DAY: ("approved_at", "日结复核"),
+    c.RECEIVING: ("received_at", "验收登记"), ops.HANDOVER: ("confirmed_at", "特殊餐交接"),
+    ops.DELIVERY: ("arrived_at", "实际到园"), c.SAMPLE: ("sampled_at", "留样"),
+    c.STATEMENT: ("supplier_confirmed_at", "供应商确认"),
+}
+
 
 def monday_of(value):
     day = getdate(value)
@@ -145,15 +175,24 @@ def weekly_links(site, monday):
     return links
 
 
-def readable(links):
+def readable(links, *, tracking=False):
     result = {}
     for dt, names in links.items():
         result[dt] = []
         if not names or not frappe.has_permission(dt, "read"):
             continue
-        fields = ["name", "docstatus", *EXTRA_FIELDS.get(dt, [])]
+        columns = EXTRA_FIELDS.get(dt, [])
+        if tracking and dt in TRACK_FIELDS:
+            from frappe.model import get_permitted_fields
+            allowed = set(get_permitted_fields(dt, ignore_virtual=True))
+            columns = [f for f in (*columns, *TRACK_FIELDS[dt]) if f in allowed]
+        fields = ["name", "docstatus", *columns]
         for row in home_tasks.visible(dt, {"name": one_of(names)}, fields):
             if frappe.has_permission(dt, "read", doc=row.name):
+                # Keep both the original detail string and the new tracking events
+                # inside the same field boundary even if the list adds link fields.
+                if tracking and dt in TRACK_FIELDS:
+                    row = frappe._dict({field: row.get(field) for field in fields})
                 result[dt].append(row)
     return result
 
@@ -170,13 +209,19 @@ def stage(title, role, instruction, rows, *types, status=None):
                 status=status or (f"{len(refs)} 份可见记录" if refs else "暂无可见记录"))
 
 
-def weekly_stages(site, monday, rows):
+def weekly_stages(site, monday, rows, *, milestones=None):
     out = []
     def add(title, role, text, *types, status=None):
         out.append(stage(title, role if isinstance(role, str) else " · ".join(role), text, rows, *types, status=status))
     external = site.service_mode == "园外供餐"
     add("学期安排与本周任务", roles.DIRECTOR, "核对供餐日历，打开任务查看负责人、期限和办理依据。", c.TERM, c.TASK)
     menu = frappe.get_doc(c.WEEK, rows[c.WEEK][0].name) if rows[c.WEEK] else None
+    if milestones is not None and menu:
+        visible_menu = rows[c.WEEK][0]
+        milestones["编排周食谱"] = bool(menu.docstatus == 1 or visible_menu.get("review_pending"))
+        milestones["审核食谱与公示"] = menu.docstatus == 1
+        milestones["本周核验"] = bool(menu.docstatus == 1 and visible_menu.get("kitchen_reconciled")
+                                     and visible_menu.get("kitchen_reconciled_at"))
     if not external:
         add("编排周食谱", roles.HEALTH, "确定餐次、菜品和人数，核对采购需求后送审。", c.WEEK,
             status="已完成编排" if menu and menu.docstatus == 1 else "已送审" if menu and menu.review_pending else
@@ -186,6 +231,8 @@ def weekly_stages(site, monday, rows):
         add("登记并公示供餐方菜单", roles.HEALTH, "核对供餐方菜单，按公示餐次办理交接。", ops.PUBLIC)
     if external:
         pubs = [r for r in rows[ops.PUBLIC] if r.docstatus == 1]
+        if milestones is not None:
+            milestones["登记并公示供餐方菜单"] = len(pubs) == 1
         status = "待核对供餐菜单"
         if len(pubs) == 1:
             publication = frappe.get_doc(ops.PUBLIC, pubs[0].name)
@@ -193,6 +240,8 @@ def weekly_stages(site, monday, rows):
             visible = [frappe.get_doc(ops.DELIVERY, m.name) for m in rows[ops.DELIVERY]
                        if m.docstatus == 1 and m.result == "接收" and m.publication == pubs[0].name]
             totals = portion_totals(publication.meals, visible)
+            if milestones is not None:
+                milestones["到园成品交接"] = bool(totals and not any(totals.values()))
             status = f"可见记录中已交接 {sum(not issue for issue in totals.values())} / {len(totals)} 餐" if totals else "公示未列餐次"
         add("到园成品交接", (roles.SUPPLIER, roles.RECEIVER), "按餐确认实收份数，拒收后跟进补送。", ops.DELIVERY, status=status)
     else:
@@ -208,7 +257,11 @@ def weekly_stages(site, monday, rows):
             shipping = f"{shipping or '验收记录'} · 有 {len(rejected)} 行拒收记录"
         add("分批配送与验收入库", (roles.SUPPLIER, roles.RECEIVER, roles.STOCK), "供应商登记配送，现场验收员核对称量与票证，库存主管复核入库。", c.DELIVERY, c.RECEIVING, RECEIPT, status=shipping)
         expected = online_dates(menu, effective_dates(menu)) if menu and menu.docstatus == 1 else set()
-        closed_days = {getdate(r.meal_date) for r in rows[c.DAY] if r.docstatus == 1}
+        closed_days = {getdate(r.meal_date) for r in rows[c.DAY] if r.docstatus == 1 and r.get("meal_date")}
+        if milestones is not None:
+            milestones["厨房执行与日结"] = bool(expected and expected <= closed_days)
+            milestones["库存核对与采购申请"] = bool(covered or (menu and menu.docstatus == 1 and
+                any(r.name == menu.material_request and r.docstatus == 1 for r in rows[REQUEST])))
         add("厨房执行与日结", (roles.KITCHEN, roles.STOCK), "按日领料、登记各餐实际人数、耗用与余料，再独立复核日结。", c.DAY, STOCK,
             status=f"已日结 {len(expected & closed_days)} / {len(expected)} 个线上应供日" if expected else None)
     add("随餐登记", (roles.HEALTH, roles.TEACHER) if external else (roles.KITCHEN, roles.HEALTH, roles.TEACHER), "厨房留样、保健陪餐和核对特殊餐，班级教师登记本班反馈与接餐结果。", c.SAMPLE, c.COMPANION, ops.HANDOVER, ops.FEEDBACK)
@@ -223,7 +276,7 @@ def weekly_stages(site, monday, rows):
     scope = {"company": site.company, "canteen": site.name}
     if not external:
         planning_task = next((r for r in rows[c.TASK] if r.task_kind == "编排周食谱"), None)
-        assigned = planning_task and frappe.db.get_value(c.TASK, planning_task.name, "assigned_to") == frappe.session.user
+        assigned = planning_task and planning_task.get("assigned_to") == frappe.session.user
         planning_action = dict(kind="menu", task=planning_task.name, label="编排周食谱") if assigned else None
         if menu:
             offer("编排周食谱", planning_action if planning_action and not menu.docstatus else home_tasks.form(c.WEEK, menu.name, "办理周食谱"))
@@ -356,13 +409,118 @@ def resources():
     return groups
 
 
+def _people(rows):
+    from tongjianyun.canteen_ops.desk_labels import lookup_labels
+
+    users = {r.get(field) for dt, (field, _) in PEOPLE.items() for r in rows.get(dt, ()) if r.get(field)}
+    labels = lookup_labels({"User": users}).get("User", {})
+    result = {key: label for key, label in labels.items() if frappe.has_permission("User", "read", doc=key)}
+    if frappe.session.user in users:
+        result[frappe.session.user] = "本人"
+    return result
+
+
+def _track_record(ref, row, users, receipts, title, today, fulfilled):
+    dt = ref["doctype"]
+    field, label = PEOPLE.get(dt, (None, None))
+    if field and row.get(field) in users:
+        ref.update(person=users[row[field]], person_label=label)
+    if dt == c.TASK:
+        # The original detail includes the raw account ID. Only use the readable display name.
+        ref.update(detail=row.task_kind, status="已办结" if row.docstatus == 1 else
+                   "原单已满足任务要求" if fulfilled else "待确认办结")
+    if dt in (c.TASK, c.FINDING) and row.get("due_date"):
+        due = str(row.due_date)
+        pending = row.docstatus == 0 and not fulfilled if dt == c.TASK else row.progress in ("待整改", "待复核")
+        ref.update(planned=due, plan_label="计划完成" if dt == c.TASK else "整改期限",
+                   overdue=bool(pending and due < today))
+    if dt == c.FINDING and row.progress in ("待整改", "待复核"):
+        ref["reason"] = "整改待园务复核" if row.progress == "待复核" else "整改措施和凭证待提交"
+    if dt == c.DELIVERY:
+        if row.get("expected_on"):
+            ref.update(planned=str(row.expected_on), plan_label="预计到货")
+        receipt = receipts.get(row.name)
+        if receipt and receipt.get("arrived_at"):
+            ref.update(actual=str(receipt.arrived_at)[:16], event="实际到货")
+        elif not receipt and row.progress == "拒接":
+            ref["reason"] = "供应商已拒接，需重新安排配送"
+        elif not receipt and row.docstatus == 1 and row.progress in ("到货", "配送"):
+            late = bool(ref.get("planned") and ref["planned"] < today)
+            ref["reason"] = "已过预计到货日，未见已提交验收" if late else "未见已提交验收，请核对到货"
+    if dt == SERVICE:
+        if row.get("archive_recheck"):
+            ref["reason"] = "归档依据发生变化，需重新核验"
+        elif row.get("return_reason"):
+            ref["reason"] = "退回意见 · " + str(row.return_reason).strip()[:120]
+    if row.docstatus == 1:
+        field, event = EVENTS.get(dt, (None, None))
+        if dt == c.WEEK and title == "本周核验" and row.get("kitchen_reconciled"):
+            field, event = "kitchen_reconciled_at", "厨房周核销"
+        if dt == c.SAMPLE and row.get("disposed_at"):
+            field, event = "disposed_at", "留样处置"
+        if field and row.get(field):
+            ref.update(actual=str(row[field])[:16], event=event)
+    if ref.get("overdue"):
+        ref["reason"] = "已过计划日 · " + ref.get("reason", f"{row.task_kind}任务尚未确认办结" if dt == c.TASK else "待核对整改")
+
+
+def _track_steps(steps, rows, today, milestones, *, external=False):
+    """Join only rows that passed both list and document permissions in readable()."""
+    users = _people(rows)
+    lookup = {(dt, r.name): r for dt, values in rows.items() for r in values}
+    receipts = {r.delivery: r for r in rows.get(c.RECEIVING, ()) if r.docstatus == 1 and r.get("delivery")}
+    mapping = dict(TASK_STEPS)
+    if external:
+        # Before separate assignments were enabled these two kinds served both paths.
+        mapping.update({"食谱审核": "登记并公示供餐方菜单", "逐餐供餐与日结": "到园成品交接"})
+    for step in steps:
+        title = step["title"]
+        tasks = [record(c.TASK, t) for t in rows.get(c.TASK, ()) if mapping.get(t.task_kind) == title]
+        refs = step["records"]
+        refs[:0] = tasks
+        for ref in refs:
+            row = lookup[ref["doctype"], ref["name"]]
+            fulfilled = ref["doctype"] == c.TASK and milestones.get(mapping.get(row.task_kind))
+            _track_record(ref, row, users, receipts, title, today, fulfilled)
+        # The opening step is an index of all tasks. Count pending work at its owning stage.
+        relevant = [ref for ref in refs if ref["doctype"] != c.TASK or tasks]
+        issues = [ref for ref in relevant if ref.get("reason")]
+        overdue = [ref for ref in issues if ref.get("overdue")]
+        owners = [ref for ref in relevant if ref["doctype"] in (c.TERM, c.TASK, c.FINDING)]
+        people = list(dict.fromkeys(ref["person"] for ref in owners if ref.get("person")))
+        pending = [t for t in tasks if t["status"] == "待确认办结"]
+        dates = sorted(t["planned"] for t in pending or tasks if t.get("planned"))
+        finished = [t["actual"] for t in tasks if t.get("actual")]
+        tracking = dict(people=people, planned=dates[0] if dates else None,
+                        actual=max(finished) if finished and len(finished) == len(tasks) else None,
+                        task_count=len(tasks), overdue=bool(overdue), attention=False, reason="",
+                        next_step=step["instruction"])
+        if issues:
+            first = (overdue or issues)[0]
+            tracking.update(attention=True, reason=first["reason"], focus=first["name"], focus_type=first["doctype"])
+            if first["doctype"] == c.FINDING:
+                tracking["next_step"] = ("请由独立复核人核对整改凭证并记录复核意见。" if first["detail"] == "待复核"
+                                         else "请整改责任人补齐处理说明和凭证，再提交复核。")
+        elif title == "编排周食谱" and step["status"] == "退回待修改":
+            tracking.update(attention=True, reason="食谱已退回，请在周食谱查看退回意见并修改。")
+        elif pending:
+            tracking.update(attention=True, reason="、".join(t["detail"] for t in pending) + "任务待确认办结。",
+                            focus=pending[0]["name"], focus_type=c.TASK)
+        elif any(ref["status"] == "草稿" and ref["doctype"] not in (SERVICE, c.WEEK) for ref in relevant):
+            tracking.update(attention=True, reason="有可见草稿，请核对原单是否已具备提交条件。")
+        elif not refs and "无需新申请" not in step["status"] and "无需采购" not in step["status"]:
+            tracking["reason"] = "未见可读原单，请核对本周适用范围与查看权限。"
+        step["tracking"] = tracking
+
+
 @frappe.whitelist(methods=["GET"])
 def overview(canteen, week):
     site = site_for_user(canteen)
     monday = getdate(week)
     monday -= timedelta(days=monday.weekday())
-    rows = readable(weekly_links(site, monday))
-    steps = weekly_stages(site, monday, rows)
+    rows = readable(weekly_links(site, monday), tracking=True)
+    milestones = {}
+    steps = weekly_stages(site, monday, rows, milestones=milestones)
     from tongjianyun.canteen_ops import home
     today = str(getdate())
     today_in_week = monday <= getdate(today) <= monday + timedelta(days=6)
@@ -387,6 +545,7 @@ def overview(canteen, week):
         for step in steps:
             if step["title"] == "库存核对与采购申请":
                 step["status"] = parent.stock_route
+    _track_steps(steps, rows, today, milestones, external=site.service_mode == "园外供餐")
     approval = bool(frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}))
     weekly_actions = []
     if approval:

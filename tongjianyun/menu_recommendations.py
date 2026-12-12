@@ -183,7 +183,7 @@ def _calendar(company, week):
     return days, set(map(str, scheduled_dates(week))), current, sorted(cautions), bool(canteen)
 
 
-def _trial(company, age, config, week, overrides, supplement=None):
+def _trial(company, age, config, week, overrides, supplement=None, optimization=None):
     days, serving, current, cautions, known_site = _calendar(company, week)
     historical = set()
     if week:
@@ -199,9 +199,28 @@ def _trial(company, age, config, week, overrides, supplement=None):
     eligible, priority = _ranking(week, pool, days, supplement) if week and pool else (None, None)
     choices = frappe.parse_json(overrides) if overrides else {}
     require(isinstance(choices, dict) and len(choices) <= 300 and all(isinstance(v, str) for v in choices.values()), "换菜格式有误。")
+    alternatives = []
     try:
-        cells = engine.arrange(config, days, serving - historical, current, pool, choices, supplement=supplement,
-                               eligible=eligible, priority=priority)
+        if optimization is not None and week and pool and not supplement:
+            from tongjianyun import menu_optimization, recipe_nutrition
+
+            prefs = menu_optimization.preferences(frappe.parse_json(optimization))
+            evidence = menu_optimization.load(week, serving - historical, pool, prefs)
+            for mode, title in menu_optimization.MODES:
+                evidence.mode = mode
+                cells = engine.arrange(config, days, serving - historical, current, pool, choices,
+                                       eligible=eligible, priority=priority, optimize=evidence)
+                alternatives.append(dict(mode=mode, title=title, cells=cells))
+            used = {part["selected"]["bom"] for option in alternatives for cell in option["cells"]
+                    if cell["status"] == "可填入" for part in cell["dishes"]}
+            used.update(d["bom"] for meal in (evidence.existing or {}).values() for d in meal)
+            recipes = recipe_nutrition.recipe_values(used & evidence.visible)
+            for option in alternatives:
+                option["summary"] = evidence.summary(option["cells"], recipes)
+            cells = alternatives[0]["cells"]
+        else:
+            cells = engine.arrange(config, days, serving - historical, current, pool, choices, supplement=supplement,
+                                   eligible=eligible, priority=priority)
     except ValueError as err:
         frappe.throw(str(err))
     if supplement and priority:
@@ -215,15 +234,18 @@ def _trial(company, age, config, week, overrides, supplement=None):
             cell["nutrition_candidates"] = [
                 {key: dish[key] for key in ("bom", "item", "label", "image", "category")}
                 | {"reason": "有助于补足已配置的营养指标"} for dish in choices[:8]]
-    for cell in cells:
-        if cell["day"] in historical:
-            cell.update(status="历史待核实", menu=current.get(cell["key"], {}).get("menu"))
+    for option in alternatives or [{"cells": cells}]:
+        for cell in option["cells"]:
+            if cell["day"] in historical:
+                cell.update(status="历史待核实", menu=current.get(cell["key"], {}).get("menu"))
+    if alternatives:
+        alternatives[0].pop("cells")  # Primary cells remain at the original response key.
     catalog_message = ""
     if not catalog_access:
         catalog_message = "当前账号缺少菜品或配方的读取权限，请联系园所管理员。"
     elif not pool:
         catalog_message = f"本园 {age} 可推荐的已发布配方为 0。请在「标准菜品库」核对适用年龄和配方发布状态。"
-    return dict(days=days, cells=cells, special_days=cautions, historical_days=sorted(historical),
+    return dict(days=days, cells=cells, alternatives=alternatives, special_days=cautions, historical_days=sorted(historical),
                 candidates=len(pool), catalog_access=bool(catalog_access), catalog_message=catalog_message,
                 modified=str(week.modified) if week else "", known_site=known_site,
                 can_fill=bool(week and week.has_permission("write") and not week.get("review_pending")
@@ -302,13 +324,13 @@ def _ranking(week, pool, days, supplement):
 
 
 @frappe.whitelist(methods=["POST"])
-def preview(company, age, config=None, week_name=None, overrides=None):
+def preview(company, age, config=None, week_name=None, overrides=None, optimization=None):
     _access(company, age)
     doc = _document(company, age)
     week = _visible("Meal Planning Week", week_name) if week_name else None
     if week:
         require(week.docstatus == 0, "请选择草稿周食谱进行试排。")
-    return _trial(company, age, _chosen_config(doc, config), week, overrides)
+    return _trial(company, age, _chosen_config(doc, config), week, overrides, optimization=optimization)
 
 
 @frappe.whitelist(methods=["GET"])

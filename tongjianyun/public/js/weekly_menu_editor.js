@@ -201,7 +201,7 @@
 		const recommend = (row, age = "3～6岁", refreshOptions, tab = "settings") => {
 			if (!isCurrentWeek(frm, name) || !canEdit || activeDrawer || !canAct(frm)) return;
 			const preview = tab === "preview";
-			const dialog = new frappe.ui.Dialog({title: (preview ? "按规则推荐" : "配餐推荐规则") + " · " + age, size: "extra-large",
+			const dialog = new frappe.ui.Dialog({title: preview ? "周食谱方案" : "配餐推荐规则", size: "extra-large",
 				fields: [{fieldtype:"HTML", fieldname:"rules"}]});
 			const host = dialog.fields_dict.rules.$wrapper;
 			activeDrawer = {dialog, name};
@@ -213,8 +213,8 @@
 			async function loadEditor() {
 				host.empty().text(preview ? "正在生成本周推荐…" : "正在读取配餐规则…");
 				try {
-					await frappe.require(["/assets/tongjianyun/js/menu_rule_editor.js?v=20261211.2.js",
-						"/assets/tongjianyun/css/menu_recommendations.css"]);
+					await frappe.require(["/assets/tongjianyun/js/menu_rule_editor.js?v=20261213.3.js",
+						"/assets/tongjianyun/css/menu_recommendations.css?v=20261213.3.css"]);
 					if (activeDrawer?.dialog !== dialog || !isCurrentWeek(frm, name)) return;
 					const startEditor = frappe.tjyMenuRuleEditor(host.empty(), {
 						week:name, company:frm.doc.company, age, slot:row?.slot, tab,
@@ -258,7 +258,7 @@
 			$("<h3>", { class: "tgy-week-title" }).text(period).appendTo($heading);
 			if (canEdit && !frm.doc.review_pending) {
 				const $actions = $("<div>", { class: "tgy-week-actions" }).appendTo($headBand);
-				button($actions, "按规则推荐", () => recommend(entries.find(row => row.state === "pending"), undefined, undefined, "preview"));
+				button($actions, "智能试排", () => recommend(entries.find(row => row.state === "pending"), undefined, undefined, "preview"));
 	            if (!initialized) button($actions, "复制上周", () => copyPreviousWeek(frm));
 			}
 			if (initialized) {
@@ -329,7 +329,8 @@
 				}
 			}
 		}
-		frm.__tgy_calendar = { name, data, cells, scroll: $scroll };
+		frm.__tgy_calendar = { name, data, cells, scroll: $scroll,
+			optimize: () => recommend(entries.find(row => row.state === "pending"), undefined, undefined, "preview") };
 		workspace?.finish();
 		$scroll.scrollLeft(scrollLeft);
 		if (frm.__tgy_meal_focus?.name === name) {
@@ -447,6 +448,12 @@
 	function openTaskDestination(frm) {
 		const target = frappe.tjy_week_task_destination;
 		if (!target || target.name !== frm.doc.name || !isCurrentWeek(frm, target.name)) return;
+		if (target.section === "optimize") {
+			delete frappe.tjy_week_task_destination;
+			frm.layout.select_tab(calendarTab);
+			if (editable(frm) && !frm.doc.review_pending) frm.__tgy_calendar?.optimize();
+			return;
+		}
 		if (target.section === "preparation") {
 			frm.layout.select_tab(calendarTab);
 			frm.layout.wrapper.trigger("tgy-preparation-open");

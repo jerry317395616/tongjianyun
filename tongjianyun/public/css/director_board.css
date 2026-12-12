@@ -1,0 +1,68 @@
+.dr-root {
+  --dr-green: light-dark(#1f674f, #86d0ac);
+  --dr-plan: light-dark(#b4d4c8, #526e62);
+  --dr-fade: light-dark(#eef6f1, #243d33);
+  --dr-muted: var(--text-muted, #596760);
+  --dr-line: var(--border-color, #dfe7e2);
+  container: director / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.dr-root :is(.dr-line,.dr-links,.dr-rest,.dr-legend) { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.dr-root .dr-line { justify-content: space-between; }
+.dr-root .oc-tabs { margin: 0; }
+.dr-root .oc-tabs .oc-btn { min-width: 47px; }
+.dr-root .dr-sections { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.dr-root .dr-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 15px; }
+.dr-root .dr-panel h4 { font-size: 16px; font-weight: 650; margin: 0; }
+.dr-root .dr-panel p { font-size: 13px; line-height: 1.6; margin: 0; }
+.dr-root .dr-links { margin-top: auto; }
+.dr-root .dr-links:empty { display: none; }
+.dr-root .dr-links .oc-btn { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+.dr-root .dr-panel summary { cursor: pointer; color: var(--dr-green); margin: 0 0 7px; font-size: 13px; }
+.dr-root .dr-service { grid-column: 1/-1; }
+.dr-root .dr-values { display: grid; grid-template-columns: repeat(auto-fit,minmax(86px,1fr)); gap: 10px 4px; }
+.dr-root .dr-values span, .dr-root .dr-rest { font-size: 13px; color: var(--dr-muted); }
+.dr-root .dr-values b { display: block; font-weight: 600; font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
+.dr-root .dr-values small { font-size: 12px; margin-left: 4px; }
+.dr-root .dr-service .dr-values { padding: 12px 15px; background: var(--dr-fade); color: var(--dr-green); border-radius: 10px; }
+.dr-root .dr-service .dr-values b { font-size: 24px; }
+.dr-root .dr-rest { gap: 6px 16px; padding-top: 10px; border-top: 1px solid var(--dr-line); }
+.dr-root .dr-rest b { color: var(--text-color, #1b2921); }
+.dr-root .dr-chart { font-size: 13px; }
+.dr-root .dr-chart > .oc-btn { margin-top: 7px; }
+.dr-root .dr-chart > .oc-btn[hidden] { display: none; }
+.dr-root .dr-chart strong { color: var(--dr-green); }
+.dr-root .dr-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--dr-plan); margin-right: 5px; }
+.dr-root .dr-legend span:last-child::before { background: var(--dr-green); }
+.dr-root .dr-series {
+  display: flex; overflow-x: auto; gap: 2px; margin-top: 10px; padding: 3px;
+  background: repeating-linear-gradient(to top, transparent 0 31px, var(--dr-line) 31px 32px) top 3px left / 100% 96px no-repeat;
+}
+.dr-root .dr-series button {
+  flex: 1 0 23px; display: grid; grid-template-rows: 96px auto; min-width: max-content; gap: 3px; padding: 0 1px;
+  color: var(--dr-muted); background: transparent; border: 0; border-radius: 4px; cursor: pointer;
+}
+.dr-root .dr-series button[aria-pressed="true"] { background: var(--dr-fade); color: var(--dr-green); font-weight: 650; }
+.dr-root .dr-series button:focus-visible { outline: 2px solid var(--dr-green); }
+.dr-root .dr-series small { font-size: 11px; }
+.dr-root .dr-pair { display: flex; align-items: flex-end; justify-content: center; gap: 2px; border-bottom: 1px solid var(--dr-line); }
+.dr-root .dr-pair i { border-radius: 4px 4px 0 0; width: 34%; max-width: 19px; }
+.dr-root .dr-pair em { font-size: 12px; font-style: normal; }
+.dr-root .dr-actual { background: var(--dr-green); }
+.dr-root .dr-plan { background: var(--dr-plan); }
+@container director (max-width: 765px) {
+  .dr-root .dr-sections { grid-template-columns: minmax(0,1fr); }
+  .dr-root .dr-panel { padding: 12px; }
+  .dr-root .dr-values b { font-size: 18px; }
+  .dr-root .dr-service .dr-values b { font-size: 20px; }
+  .dr-root .dr-series button { flex-basis: 34px; }
+}
+@container director (max-width: 413px) {
+  .dr-root .dr-values { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .dr-root .dr-service .dr-values { grid-template-columns: repeat(3,minmax(0,1fr)); padding: 10px; }
+  .dr-root .dr-service .dr-values b { font-size: 17px; }
+  .dr-root .dr-values small { display: block; margin: 0; }
+}

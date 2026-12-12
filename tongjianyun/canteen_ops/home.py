@@ -326,7 +326,11 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     from tongjianyun.canteen_ops import briefing, flow_assistant
 
     if flow_assistant._staff():
+        from tongjianyun.canteen_ops.operations_center import dashboard_tabs
         result["topics"] = briefing.options()
+        result["controls"] = dashboard_tabs(site)
+        if external:
+            result["topics"].pop("forecast", None)
     result.update(canteen=site.name, external=external, rows=rows, menu=menu, note=note,
         days=[dict(date=date, status="已日结" if date in closed else _day_status(days[date], date, today, i>=5))
         for i,date in enumerate(dates)])

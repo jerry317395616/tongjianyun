@@ -219,7 +219,66 @@ function roleChecks() {
   </details>`;
 }
 
-function openAssistant() {
+function controlDay(view) {
+  if(model.date!==model.today || !["readiness","forecast","issues"].includes(view)) return model.date;
+  const day=new Date(model.today+"T00:00:00Z");
+  day.setUTCDate(day.getUTCDate()+1);
+  return day.toISOString().slice(0,10);
+}
+function controlStrip() {
+  if (!model.canteen || !model.controls?.readiness) return "";
+  const labels={issues:"clock",station:"kitchen",forecast:"calendar",settlement:"checklist",director:"school"};
+  const date=controlDay("readiness");
+  return `<section class="mh-pulse" aria-label="供餐工作">
+    <button class="mh-overview" type="button" data-control="readiness">
+      <span class="mh-symbol">${icon("checklist")}</span><span><b>${model.date===model.today?"明日":""}供餐准备 · ${esc(dateLabel(date))}</b>
+      <span data-snapshot aria-live="polite">正在核对…</span></span>${icon("chevron")}</button>
+    <nav>${Object.entries(model.controls).filter(([key])=>key!=="readiness").map(([key,label])=>
+      `<button type="button" data-control="${esc(key)}">${icon(labels[key])}${esc(label)}</button>`).join("")}</nav>
+    </section>`;
+}
+async function hydrateStrip(board) {
+  const target=()=>root.querySelector("[data-snapshot]");
+  if(!target()) return;
+  if (!board.daily) {
+    board.daily=frappe.call({method:"tongjianyun.canteen_ops.operations_center.readiness",
+      args:{canteen:board.canteen,date:controlDay("readiness")},type:"POST"}).then(r=>r.message).catch(()=>null);
+  }
+  const data=await board.daily;
+  if(model!==board || !target()) return;
+  if(!data?.counts){target().textContent="查看准备清单";return;}
+  const {ready,total,blocked,review,later,skipped}=data.counts;
+  const urgent=data.rows.find(r=>r.state==="需处理") || data.rows.find(r=>r.state==="待核对");
+  target().innerHTML=total?`已核对 ${ready} 项${blocked?` · <em>${blocked} 需处理</em>`:""}${review?` · <em>${review} 待核对</em>`:""}${later?" · "+later+" 未到时间":""}${skipped?" · "+skipped+" 无需办理":""}`:"暂无可见检查项";
+  if(urgent) {
+    const label=document.createElement("span");
+    label.className="mh-priority";
+    label.textContent="先核对 · "+urgent.title;
+    label.title=urgent.note;
+    target().append(label);
+    target().closest("button").title=urgent.title+" · "+urgent.note;
+  }
+}
+async function openControl(view,date=controlDay(view)) {
+  const board=model;
+  if(!board.controls?.[view]) return frappe.show_alert("当前岗位暂无法打开该功能");
+  const component={forecast:"supply_outlook",director:"director_board",station:"kitchen_station"}[view];
+  const scripts=view==="station"?[component]:["operations_center",component].filter(Boolean);
+  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261213.3.${ext}`;
+  try {
+    await frappe.require(scripts.flatMap(file=>[asset(file,"js"),asset(file,"css")]));
+    if(board!==model || !root.isConnected) return;
+    const {canteen,controls,topics}=board;
+    if(view==="station") return await frappe.tjyKitchenStation.open({canteen,date,act});
+    const site=board.sites.find(s=>s.name===canteen)?.canteen_name || board.company;
+    await frappe.tjyOperations.open({view,date,canteen,site,controls,topics,act,askAI:openAssistant});
+  } catch (err) {
+    if(err instanceof Error) console.error(err);
+    frappe.show_alert({message:"打开未完成，请刷新工作台后重试",indicator:"orange"});
+  }
+}
+
+function openAssistant(initialTopic="today", initialDate=model.date) {
   const canteen=model.canteen, topics=model.topics;
   if (!canteen || !topics || root.querySelector(".mh-assist")) return;
   const dialog=document.createElement("dialog");
@@ -259,13 +318,13 @@ function openAssistant() {
       selected=report.topic;
       date.value=report.date;
       dialog.querySelectorAll("[data-topic]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.topic===selected)));
-      const draft=["week","buy","menu","kitchen","safety"].includes(selected);
+      const draft=["week","buy","menu","kitchen","safety","readiness","issues","forecast","accounts"].includes(selected);
       run.textContent=draft?"生成草稿":"生成解读";
-      body.innerHTML=`<h3>${esc(report.title)} <small>${esc(report.period)}</small></h3>
+      body.innerHTML=`<h3>${esc(report.title)} <small>${esc(report.period)}</small> ${selected==="week"?'<button type="button" data-print-brief class="mh-link">打印图文周报</button>':""}</h3>
         <dl class="mh-numbers">${Object.entries(report.facts).map(([name,n])=>`<div><dt>${esc(name)}</dt><dd>${esc(n)}</dd></div>`).join("")}</dl>
         <p>${esc(report.note)}</p>
         ${report.lines?.length?`<details class="mh-lines" open><summary>园内明细 · 仅本地展示</summary><ul>${report.lines.map(line=>`<li>${esc(line)}</li>`).join("")}</ul></details>`:""}
-        ${report.sources.length?`<h4>业务依据</h4><div class="mh-refs">${report.sources.map((a,i)=>`<button type="button" data-ref="${i}">${esc(a.label)}${icon("chevron")}</button>`).join("")}</div>`:""}`;
+        ${report.sources.length?`<h4>业务依据与办理</h4><div class="mh-refs">${report.sources.map((a,i)=>`<button type="button" data-ref="${i}">${esc(a.label)}${icon("chevron")}</button>`).join("")}</div>`:""}`;
       run.disabled=!report.available;
       status(report.available?"点击生成，仅将上述汇总数字和期间交给 DeepSeek。内容供复核，不会自动办理。":"当前仅可本地查询。请联系管理员核对 Flow 配置与岗位授权。");
     } catch {
@@ -313,7 +372,18 @@ function openAssistant() {
       try {await navigator.clipboard.writeText(resultText);el.textContent="已复制";}
       catch {el.textContent="请手动复制";}
     }
-    if (el.dataset.topic) return query(el.dataset.topic);
+    if (el.hasAttribute("data-print-brief") && current?.topic==="week") {
+      const report=current,text=resultText;
+      try {
+        await frappe.require("/assets/tongjianyun/js/weekly_brief_print.js?v=20261213.3.js");
+        if(current===report && dialog.open) await frappe.tjyPrintWeeklyBrief({report,text,site:site?.canteen_name || model.company});
+      } catch {status("打印预览未完成，请检查浏览器的打印设置。");}
+      return;
+    }
+    if (el.dataset.topic) {
+      if(date.value===model.today && selected==="today") date.value=controlDay(el.dataset.topic);
+      return query(el.dataset.topic);
+    }
     if (el.dataset.ref!==undefined && current) {
       const target=current.sources[Number(el.dataset.ref)];
       dialog.close();
@@ -322,7 +392,8 @@ function openAssistant() {
   });
   dialog.addEventListener("close",()=>{request++;dialog.remove();},{once:true});
   dialog.showModal();
-  query("today");
+  date.value=initialDate;
+  query(initialTopic);
 }
 
 function render() {
@@ -331,11 +402,12 @@ function render() {
   const inScope=model.canteen || opening.steps.length;
   root.innerHTML=`<header class="mh-header"><div class="mh-title-line"><h1>我的工作台</h1><div class="mh-identity">${model.canteen && model.topics?`<button type="button" class="mh-row-btn mh-primary" data-cmd="assistant">${icon("spark")} 园务助手</button>`:""}${account()}<button class="mh-refresh" type="button" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button></div></div>${filters()}</header>
     ${model.class_only?`<div class="mh-quick mh-class"><span>${esc(model.class_note)}</span><nav class="mh-business-links">${model.class_actions.map(a=>actionButton(a)).join("")}</nav></div>`:model.canteen?`<div class="mh-quick">${businessLinks()}<button type="button" data-cmd="flow" class="mh-link">${icon("calendar")} 供餐全流程</button></div>`:""}
-    ${openingProgress(opening)}${roleChecks()}
+    ${controlStrip()}${openingProgress(opening)}${roleChecks()}
     ${inScope?`<div class="mh-grid" aria-live="polite">${queue(opening)}${completed(opening)}</div>`:
       `<section class="mh-panel mh-empty"><strong>暂无可查看的食堂</strong><span>请联系园所管理员确认账号的园所和食堂范围。</span>${businessLinks()}</section>`}
     ${model.canteen&&!model.class_only?`<details class="mh-meal-details"${mealsExpanded?" open":""}><summary>${icon("calendar")}供餐日历和餐次${icon("down")}</summary>
       <div class="mh-meal-sections">${calendar()}${meals()}</div></details>`:""}`;
+  hydrateStrip(model);
   const week=root.querySelector(".mh-days"), selected=week?.querySelector(".mh-selected");
   if(selected && week.scrollWidth>week.clientWidth) week.scrollLeft=Math.max(0,selected.getBoundingClientRect().right-week.getBoundingClientRect().right+8);
 }
@@ -401,6 +473,7 @@ function openClassDialog(company) {
   return dialog.show();
 }
 async function act(a) {
+  if(a.kind==="control") return openControl(a.view,a.date);
   if(a.kind==="week-flow") return frappe.tjyMealDesk.openServiceFlow({...a,act});
   if(a.kind==="report") return frappe.set_route("query-report",a.report,a.filters);
   if(a.kind==="opening-new") {
@@ -418,6 +491,7 @@ async function act(a) {
   if(a.kind==="new" && a.doctype==="Tongjianyun Meal Publication") return frappe.new_doc(a.doctype,a.defaults);
   if(a.kind==="source-flow") return frappe.tjyMealDesk.openServiceFlow({doctype:a.doctype,name:a.name,act});
   if(a.kind==="form") {
+    if(a.doctype==="Meal Planning Week" && a.view==="optimize") frappe.tjy_week_task_destination={name:a.name,section:"optimize"};
     if(a.doctype==="Meal Planning Week" && a.view==="preparation") {
       frappe.tjy_week_task_destination={name:a.name,section:"preparation",item:a.item};
     }
@@ -500,6 +574,7 @@ root.addEventListener("click",event=>{
   }
   const el=event.target.closest("button");
   if(!el || root.getAttribute("aria-busy")==="true") return;
+  if(el.dataset.control) return openControl(el.dataset.control);
   if(el.dataset.action!==undefined) return act(actions[Number(el.dataset.action)]);
   if(el.dataset.date) return choose(el.dataset.date,`[data-date="${el.dataset.date}"]`);
   switch(el.dataset.cmd){

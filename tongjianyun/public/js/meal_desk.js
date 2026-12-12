@@ -355,7 +355,7 @@
 		return "/desk/膳食与食堂/purchase-order/" + (name ? encodeURIComponent(name) : "view/list") + "?layout=" + encodeURIComponent(purchaseOrderLayout);
 	}
 	const openServiceFlow = async args => {
-        await frappe.require("/assets/tongjianyun/js/meal_service_flow.js?v=20261207.roles");
+        await frappe.require("/assets/tongjianyun/js/meal_service_flow.js?v=20261213.3.js");
         return frappe.tjyMealFlow.open(args);
     };
     const flowForms = new Set(["Meal Planning Week","Meal Kitchen Day","Tongjianyun Weekly Meal Service",

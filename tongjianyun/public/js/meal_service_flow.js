@@ -106,6 +106,80 @@
         if (a.kind === "handover") return frappe.new_doc("Tongjianyun Meal Delivery Handover", {company:context.company,canteen:context.canteen,publication:a.publication,service_date:a.date,meal_type:a.slot});
         if (a.kind === "receive") return form("Tongjianyun Canteen Delivery", a.delivery);
     }
+    const trackerStyles = `
+        .tjy-flow-board .tjy-track-chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:10px 0}
+        .tjy-flow-board .tjy-track-chips button{border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-color);padding:6px 12px;border-radius:14px;font-size:13px}
+        .tjy-flow-board .tjy-track-chips button[aria-pressed=true]{background:#24543f;color:white}
+        .tjy-flow-board .tjy-track-chips button[data-track-filter=late]:not([aria-pressed=true]){color:var(--red-600,#ab4631)}
+        .tjy-flow-board .tjy-track-search{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:16px}
+        .tjy-flow-board .tjy-track-search input{width:min(360px,100%);border:1px solid var(--border-color)}
+        .tjy-flow-board .tjy-track-search small{flex:1;min-width:12em}
+        .tjy-flow-board .tjy-flow-step{padding:0;border:1px solid var(--border-color);border-radius:10px;margin:9px 0;overflow:hidden}
+        .tjy-flow-board .tjy-flow-step>summary{padding:12px 14px}
+        .tjy-flow-board .tjy-flow-step[open]>summary{background:var(--subtle-fg)}
+        .tjy-flow-board .tjy-flow-step>summary strong{font-size:15px}
+        .tjy-flow-board .tjy-flow-step>summary em{font-size:12px;font-style:normal;color:var(--orange-700,#935f13);margin-left:9px}
+        .tjy-flow-board .tjy-flow-step[data-late=true]>summary em{color:var(--red-600,#ab4631)}
+        .tjy-flow-board .tjy-flow-step>summary dl{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px 12px;margin:9px 0 0}
+        .tjy-flow-board .tjy-flow-step dt{font-size:12px;font-weight:400;color:var(--text-muted)}
+        .tjy-flow-board .tjy-flow-step dd{font-size:13px;margin:3px 0 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+        .tjy-flow-board .tjy-flow-step .tjy-track-body{padding:9px 14px 12px;overflow-wrap:anywhere}
+        .tjy-flow-board .tjy-track-body .tjy-track-alert{border-left:3px solid var(--orange-500,#c58222);padding-left:9px;color:var(--text-color)}
+        .tjy-flow-board .tjy-track-body li{display:grid;grid-template-columns:minmax(12em,32%) 1fr;gap:10px;border-top:1px solid var(--border-color);padding:8px 0}
+        .tjy-flow-board .tjy-track-body li button{height:auto;justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+        .tjy-flow-board .tjy-track-body li small{display:block;margin:2px 0}
+        .tjy-flow-board .tjy-track-body li p{margin:3px 0;color:var(--text-color);font-size:13px}
+        @media(max-width:650px){
+            .tjy-flow-board .tjy-flow-step>summary dl{grid-template-columns:1fr 1fr}
+            .tjy-flow-board .tjy-flow-step>summary dl div:first-child{grid-column:1/-1}
+            .tjy-flow-board .tjy-track-body li{grid-template-columns:1fr;gap:2px}
+        }`;
+
+    function trackingPanel(data, action, act) {
+        const steps = data.steps;
+        const groups = [["all","全部环节",steps.length],
+            ["attention","待跟进",steps.filter(s => s.tracking?.attention).length],
+            ["late","已过计划",steps.filter(s => s.tracking?.overdue).length]];
+        const filters = `<div class="tjy-track-chips" role="group" aria-label="跟踪范围">${groups.map(([id,label,n]) =>
+            `<button type="button" data-track-filter="${id}" aria-pressed="false">${label} · ${n}</button>`).join("")}
+            <small>只统计可见环节，点选即可查看原单</small></div>`;
+        const firstLate = steps.findIndex(s => s.tracking?.overdue);
+        const first = firstLate >= 0 ? firstLate : Math.max(0,steps.findIndex(s => s.tracking?.attention));
+        const metric = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
+        const markup = steps.map((s,i) => {
+            const t = s.tracking || {};
+            const refs = s.records;
+            const records = refs.map(r => {
+                const details = [r.person && r.person_label+" · "+r.person, r.planned && r.plan_label+" · "+r.planned,
+                    r.actual && r.event+" · "+r.actual].filter(Boolean);
+                return `<li>${action(r.label+" · "+r.name,()=>form(r.doctype,r.name))}<div>
+                    <p>${esc([r.status,r.detail].filter(Boolean).join(" · "))}</p>
+                    ${details.length ? `<small>${esc(details.join("　"))}</small>` : ""}
+                    ${r.reason ? `<small class="tjy-track-alert">${esc(r.reason)}</small>` : ""}</div></li>`;
+            }).join("");
+            const focus = refs.find(r => t.focus === r.name && t.focus_type === r.doctype);
+            const next = (s.actions||[]).map(a=>action(a.label,()=>perform(a,data,act),"btn-primary")).join(" ");
+            const owner = t.people?.length ? metric("责任人",t.people.join("、")) : metric("经办岗位",s.role);
+            const plan = t.task_count ? metric(t.task_count > 1 ? "最近任务计划日" : "任务计划完成",t.planned || "未记录")
+                +metric("任务实际完成",t.actual || "暂无办结时间") : "";
+            return `<details class="tjy-flow-step" data-step-index="${i}" data-late="${Boolean(t.overdue)}" ${i===first?"open":""}>
+                <summary><strong>${esc(s.title)}</strong><span>${esc(s.status)}</span>
+                    ${t.attention ? `<em>${t.overdue ? "已过计划" : "待跟进"}</em>` : ""}
+                    <dl>${owner}${plan}</dl></summary>
+                <div class="tjy-track-body">
+                ${t.reason ? `<p class="${t.attention?"tjy-track-alert":""}">${esc(t.reason)}</p>` : ""}
+                <p><b>下一步</b>　${esc(t.next_step || s.instruction)}</p>
+                ${t.people?.length ? `<small>相关岗位　${esc(s.role)}</small><br>` : ""}
+                ${focus ? action("查看待跟进原单",()=>form(focus.doctype,focus.name),"btn-primary") : ""} ${next}
+                ${records ? `<ul aria-label="关联原单">${records}</ul>` : ""}</div></details>`;
+        }).join("");
+        const search = `<div class="tjy-track-search"><input class="form-control" type="search" data-track-query
+            aria-label="搜索办理环节" placeholder="搜索环节、责任人、岗位或单号">
+            <small>任务日期取自周任务。到货、验收和日结时间分别来自原单，不代表整周办结。</small></div>
+            <small role="status" data-track-count></small>`;
+        return {filters, markup:search+markup};
+    }
+
     async function open({doctype, name, canteen, week, act, view = "map"}) {
         if (doctype) {
             const options = await read("sources", {doctype,name});
@@ -122,7 +196,7 @@
             ({canteen,week} = options[0]);
         }
         const data = await read("overview", {canteen,week});
-        const dialog = new frappe.ui.Dialog({title:"本周供餐总流程",size:"extra-large",fields:[{fieldtype:"HTML",fieldname:"flow"}]});
+        const dialog = new frappe.ui.Dialog({title:"供餐全流程跟踪中心",size:"extra-large",fields:[{fieldtype:"HTML",fieldname:"flow"}]});
         const box = dialog.fields_dict.flow.$wrapper;
         let callbacks = [];
         const action = (label, fn, className="btn-default") => {
@@ -134,18 +208,12 @@
         const weeklyActions = (data.weekly_actions || []).map(a => action(a.label, () => perform(a, data, act))).join(" ");
         const work = data.mine.map(t => action(t.title, () => perform(t.action,data,act), "btn-primary")).join(" ");
         const waiting = data.waiting.map(t => action(t.title, () => perform(t.action,data,act))).join(" ");
-        const markup = data.steps.map((s,i) => {
-            const records = s.records.map(r => '<li>'+action(r.label+" · "+r.name,()=>form(r.doctype,r.name))+
-                '<small>'+esc([r.status,r.detail].filter(Boolean).join(" · "))+'</small></li>').join("");
-            const next = (s.actions||[]).map(a=>action(a.label,()=>perform(a,data,act),"btn-primary")).join(" ");
-            return '<details class="tjy-flow-step" data-step-index="'+i+'" '+(i===0?"open":"")+'><summary><strong>'+esc(s.title)+'</strong><span>'+esc(s.status)+'</span></summary>'+
-                '<p>'+esc(s.role)+' · '+esc(s.instruction)+'</p>'+next+(records?'<ul>'+records+'</ul>':'')+'</details>';
-        }).join("");
+        const {filters,markup} = trackingPanel(data, action, act);
         const duties = (data.role_duties || []).map(({role, duty}) =>
             '<tr><th scope="row">'+esc(role)+'</th><td>'+esc(duty)+'</td></tr>').join("");
         const groups = data.resources.map(g => '<div><strong>'+esc(g.title)+'</strong> '+g.items.map(x=>action(x.label,()=>resource(x))).join(" ")+'</div>').join("");
         box.html('<style>.tjy-flow-board{color:var(--text-color)}.tjy-flow-summary{padding:16px;background:var(--subtle-fg);border-radius:10px;margin-bottom:12px}.tjy-flow-summary strong{font-size:18px}.tjy-flow-board p,.tjy-flow-board small{color:var(--text-muted);margin:6px 0}.tjy-flow-work{margin:10px 0}.tjy-flow-step{border-bottom:1px solid var(--border-color);padding:10px 3px}.tjy-flow-step summary{cursor:pointer;padding:3px}.tjy-flow-step summary span{color:var(--text-muted);margin-left:12px;font-size:12px}.tjy-flow-step ul{list-style:none;margin:8px 0;padding:0}.tjy-flow-step li{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:3px 0}.tjy-flow-board button{white-space:normal;margin:2px}.tjy-flow-board .tjy-flow-tools{margin-top:15px}.tjy-flow-tools div{margin:8px 0}.tjy-flow-views{margin:8px 0 12px}.tjy-flow-views [aria-pressed=true]{background:#24543f;border-color:#24543f;color:#fff}.tjy-flow-board [hidden]{display:none!important}</style>'+
-            '<section class="tjy-flow-board"><header class="tjy-flow-summary"><strong>'+esc(data.label)+'</strong><p>'+esc(data.week)+' 至 '+esc(data.end)+' · '+esc(data.mode)+'</p>'+weeklyActions+' '+preview+nativeFlow+'</header>'+
+            '<style>'+trackerStyles+'</style><section class="tjy-flow-board"><header class="tjy-flow-summary"><strong>'+esc(data.label)+'</strong><p>'+esc(data.week)+' 至 '+esc(data.end)+' · '+esc(data.mode)+'</p>'+weeklyActions+' '+preview+nativeFlow+filters+'</header>'+
             '<div role="group" aria-label="流程视图" class="tjy-flow-views"><button type="button" class="btn btn-default btn-sm" data-view="map" aria-pressed="true">业务流程图</button> <button type="button" class="btn btn-default btn-sm" data-view="work" aria-pressed="false">本周办理</button> <button type="button" class="btn btn-default btn-sm" data-view="roles" aria-pressed="false">岗位分工</button></div><div data-week-map></div><div data-week-work hidden><div class="tjy-flow-work"><b>本周我的待办</b> '+(work||'<small>当前没有待我办理的已关联事项</small>')+'</div>'+
             (waiting?'<div class="tjy-flow-work"><b>等待他人</b> '+waiting+'</div>':'')+markup+
             '<details class="tjy-flow-tools"><summary>业务入口与报表</summary>'+groups+'</details>'+
@@ -153,6 +221,24 @@
         const map = box.find("[data-week-map]")[0];
         const workPanel = box.find("[data-week-work]")[0];
         const rolesPanel = box.find("[data-week-roles]")[0];
+        const query = workPanel.querySelector("[data-track-query]");
+        const panels = Array.from(workPanel.querySelectorAll("[data-step-index]"));
+        const scopes = Array.from(box[0].querySelectorAll("[data-track-filter]"));
+        let filter = "all";
+        function narrow(reset = false) {
+            const term = query.value.trim().toLowerCase();
+            let count = 0;
+            for (const chip of scopes) chip.setAttribute("aria-pressed", String(!workPanel.hidden && filter === chip.dataset.trackFilter));
+            for (const [i,panel] of panels.entries()) {
+                const t = data.steps[i].tracking || {};
+                const match = filter === "all" || (filter === "late" ? t.overdue : t.attention);
+                panel.hidden = !match || !panel.textContent.toLowerCase().includes(term);
+                if (panel.hidden) continue;
+                if (reset) panel.open = count === 0;
+                count++;
+            }
+            workPanel.querySelector("[data-track-count]").textContent = count ? `显示 ${count} 个环节` : "没有匹配的可见环节，请调整搜索条件或查看全部。";
+        }
         function showView(view) {
             map.hidden = view !== "map";
             workPanel.hidden = view !== "work";
@@ -160,8 +246,16 @@
             for (const tab of box[0].querySelectorAll("[data-view]")) {
                 tab.setAttribute("aria-pressed", String(tab.dataset.view === view));
             }
+            narrow();
         }
         box.on("click","[data-view]", e => showView(e.currentTarget.dataset.view));
+        box.on("input","[data-track-query]", () => narrow(true));
+        box.on("click","[data-track-filter]", e => {
+            filter = e.currentTarget.dataset.trackFilter;
+            query.value = "";
+            showView("work");
+            narrow(true);
+        });
         const targets = {
             A:"学期安排与本周任务", W:"学期安排与本周任务", P:"编排周食谱", PUB:"审核食谱与公示",
             I:"库存核对与采购申请", O:"下单与供应商报价", D:"分批配送与验收入库", R:"分批配送与验收入库",
@@ -188,6 +282,8 @@
             const index = data.steps.findIndex(step => step.title === title);
             const detail = resources ? workPanel.querySelector(".tjy-flow-tools") : workPanel.querySelector('[data-step-index="'+index+'"]');
             if (!detail) return;
+            filter = "all";
+            query.value = "";
             showView("work");
             detail.open = true;
             const summary = detail.querySelector("summary");
@@ -202,7 +298,7 @@
             try {await callbacks[Number(button.dataset.flow)]();dialog.hide();}
             finally {button.disabled=false;}
         });
-        dialog.set_secondary_action(()=>{dialog.hide();return open({canteen,week,act,view:box.find("[aria-pressed=true]").data("view")});});
+        dialog.set_secondary_action(()=>{dialog.hide();return open({canteen,week,act,view:box.find("[data-view][aria-pressed=true]").data("view")});});
         dialog.set_secondary_action_label("刷新进度");
         showView(view);
         dialog.show();
