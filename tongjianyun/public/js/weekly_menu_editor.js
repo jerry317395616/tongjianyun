@@ -447,6 +447,11 @@
 	function openTaskDestination(frm) {
 		const target = frappe.tjy_week_task_destination;
 		if (!target || target.name !== frm.doc.name || !isCurrentWeek(frm, target.name)) return;
+		if (target.section === "preparation") {
+			frm.layout.select_tab(calendarTab);
+			frm.layout.wrapper.trigger("tgy-preparation-open");
+			return;
+		}
 		delete frappe.tjy_week_task_destination;
 		frm.layout.select_tab(basicTab);
 		const procurement = target.section === "procurement";

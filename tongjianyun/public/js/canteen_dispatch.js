@@ -61,8 +61,7 @@
 				return frappe.msgprint("当前账号无法新建询价，请由采购受理人办理。");
 			}
 			const result = await frappe.call({
-				method: "erpnext.stock.doctype.material_request.mapper.make_request_for_quotation",
-				args: {source_name: frm.doc.material_request}, freeze: true
+				method: prefix + "inquiry_draft", args: {name}, freeze: true
 			});
 			if (frappe.get_route().at(-1) !== name) return;
 			if (!result.message?.items?.length) return frappe.msgprint("这张采购申请已没有剩余的待订货明细。");

@@ -26,7 +26,7 @@
 		}
 	}
 
-	async function runAction(frm, button, method, args, onSuccess) {
+	async function runAction(frm, button, method, args, onSuccess, type = "POST") {
 		if (frm.__meal_action_running) return;
 		try {
 			ensureSaved(frm);
@@ -34,6 +34,7 @@
 			button?.prop("disabled", true);
 			const response = await frappe.call({
 				method,
+				type,
 				args,
 				freeze: true,
 				freeze_message: __("正在处理周食谱…"),
@@ -421,14 +422,48 @@
 		loadCurrentDishes();
 	}
 
-	function configureKitchen(frm, button) {
+	frappe.tjyOpenWeekPreparation = async (frm, action, button) => {
+		ensureSaved(frm);
+		const name = frm.doc.name;
+		const current = () => window.cur_frm === frm && frm.doc.name === name && frm.doc.docstatus === 1 && !frm.is_dirty();
+		if (!current() || frm.__meal_action_running) return;
+		if (action.kind === "warehouse") return configureKitchen(frm, button, action.default);
+		if (action.kind === "preview") {
+			return runAction(frm, button, previewMethod, {week_name: name}, data => openProcurementPreview(frm, data));
+		}
+		if (action.kind === "new") return frappe.new_doc(action.doctype, action.defaults);
+		if (action.kind === "form") {
+			if (action.doctype === "Request for Quotation") return frappe.set_route(frappe.tjyMealDesk.inquiryLink(action.name));
+			return frappe.set_route("Form", action.doctype, action.name);
+		}
+		if (action.kind !== "inquiry") return;
+		return runAction(frm, button, "tongjianyun.canteen_ops.ui.dispatch_quotations", {name: action.dispatch}, async existing => {
+			if (!current()) return;
+			if (existing.length) return frappe.set_route(frappe.tjyMealDesk.inquiryLink(existing[0].name));
+			const {message} = await frappe.call({
+				method: "tongjianyun.canteen_ops.ui.inquiry_draft",
+				args: {name: action.dispatch}, freeze: true,
+			});
+			if (!current()) return;
+			if (!message?.items?.length) return frappe.msgprint("本申请已没有可询价的待采购食材，请刷新进度。");
+			const [draft] = frappe.model.sync(message);
+			return frappe.set_route(frappe.tjyMealDesk.inquiryLink(draft.name));
+		}, "GET");
+	};
+
+	function configureKitchen(frm, button, suggested) {
+		const week = frm.doc.name;
 		frappe.prompt([{ fieldname: "kitchen_warehouse", fieldtype: "Link", options: "Warehouse",
-			label: __("厨房仓库"), reqd: 1, default: frm.doc.kitchen_warehouse,
-			get_query: () => ({ filters: { company: frm.doc.company, is_group: 0,
+			label: __("厨房仓库"), reqd: 1, default: frm.doc.kitchen_warehouse || suggested,
+			get_query: () => ({ filters: { company: frm.doc.company, is_group: 0, disabled: 0,
 				name: ["!=", frm.doc.raw_material_warehouse] } }) }], (values) =>
+			window.cur_frm === frm && frm.doc.name === week &&
 			runAction(frm, button, "tongjianyun.meal_kitchen.configure_kitchen_warehouse", {
-				week_name: frm.doc.name, kitchen_warehouse: values.kitchen_warehouse,
-			}, async () => { await frm.reload_doc(); }), __("配置厨房仓库"), __("保存配置"));
+				week_name: week, kitchen_warehouse: values.kitchen_warehouse,
+			}, async () => {
+				frappe.show_alert({indicator: "green", message: "厨房仓库已配置"});
+				await frm.reload_doc();
+			}), __("配置厨房仓库"), __("保存配置"));
 	}
 
 	function openKitchenDay(frm, button) {

@@ -24,6 +24,89 @@
 		return node.on("click", click);
 	}
 
+	function preparation(frm, hero, valid) {
+		const {name, week_end} = frm.doc;
+		const root = el(hero, "section", "tgy-preparation").attr("aria-label", "本周供餐准备");
+		const header = el(root, "div", "tgy-prep-head");
+		mark(header, "clipboard-check");
+		el(header, "strong", "", "本周供餐准备");
+		const progress = el(header, "span", "tgy-prep-status", "正在核对进度…").attr("aria-live", "polite");
+		const reload = button(header, "刷新", load, "refresh-cw");
+		const toggle = button(header, "收起", () => expand(!expanded)).hide();
+		const list = el(root, "div", "tgy-prep-list");
+		let expanded = true, loading = false;
+		const handlers = new Map();
+
+		function expand(open) {
+			expanded = open;
+			list.prop("hidden", !open);
+			toggle.show().attr("aria-expanded", String(open)).find("span").text(open ? "收起" : "展开");
+		}
+		function destination() {
+			const target = frappe.tjy_week_task_destination;
+			if (!valid() || loading || target?.name !== name || target.section !== "preparation") return;
+			delete frappe.tjy_week_task_destination;
+			expand(true);
+			const handler = handlers.get(target.item);
+			if (handler) handler();
+			else frappe.show_alert({indicator: "blue", message: "任务状态已更新，请查看本周供餐准备。"});
+		}
+		frm.layout.wrapper.off("tgy-preparation-open.week").on("tgy-preparation-open.week", destination);
+
+		function draw(row) {
+			const card = el(list, "div", "tgy-prep-card").toggleClass("is-done", row.done).attr("data-item", row.key);
+			const top = el(card, "div", "tgy-prep-title");
+			mark(top, row.done ? "circle-check" : ({purchase:"shopping-cart", inquiry:"tags", public:"megaphone", warehouse:"warehouse"})[row.key]);
+			el(top, "strong", "", row.label);
+			const caption = el(card, "div", "tgy-prep-caption");
+			el(caption, "span", "", row.status);
+			if (!row.action || frappe.boot.read_only && !row.done) {
+				if (!row.done) el(top, "span", "", row.owner);
+				return;
+			}
+			const btn = button(caption, row.action.label, handle, "chevron-right");
+			async function handle() {
+				if (loading || !valid() || btn.prop("disabled")) return;
+				btn.prop("disabled", true);
+				try { await frappe.tjyOpenWeekPreparation(frm, row.action, btn); }
+				finally { btn.prop("disabled", false); }
+			}
+			handlers.set(row.key, handle);
+		}
+		async function load() {
+			if (loading) return;
+			loading = true;
+			reload.prop("disabled", true);
+			root.attr("aria-busy", "true");
+			try {
+				const {message: cards} = await frappe.call({
+					method: "tongjianyun.canteen_ops.week_preparation.get_preparation", type: "GET", args: {name},
+				});
+				if (!valid()) return;
+				if (!cards?.length) return root.remove();
+				list.empty();
+				handlers.clear();
+				for (const row of cards) draw(row);
+				const actionable = cards.filter(row => row.action && !row.done).length;
+				const done = cards.filter(row => row.done).length;
+				progress.text(done === cards.length ? "已全部完成" : actionable ? "可办理 " + actionable + " 项" : "进度 " + done + " / " + cards.length);
+				expand(expanded && done < cards.length && week_end >= frappe.datetime.get_today());
+			} catch {
+				if (!valid()) return;
+				handlers.clear();
+				list.empty();
+				toggle.hide();
+				progress.text("暂时无法读取，请刷新重试");
+			} finally {
+				loading = false;
+				root.removeAttr("aria-busy");
+				reload.prop("disabled", false);
+				destination();
+			}
+		}
+		load();
+	}
+
 	function mount(frm, panel, data, entries, counts, actions, dishArt) {
 		const tabs = frm.layout.tab_link_container?.closest(".form-tabs-list");
 		const pane = panel.closest(".tab-pane");
@@ -108,6 +191,7 @@
 			el(row, "span", "", value);
 		}
 
+		if (doc.docstatus === 1) preparation(frm, hero, valid);
 		const stages = el(meta, "div", "tgy-review-stages").attr("aria-label", "周食谱办理进度");
 		const shortcuts = el(tabs, "div", "tgy-wb-shortcuts");
 		if (editing) {

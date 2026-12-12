@@ -42,7 +42,11 @@ def pending_publication(site, monday, week_name=None):
                 and frappe.db.get_value(WEEK, week_name, "docstatus") == 1):
             return None
         scope["meal_week"] = week_name
-    if frappe.get_doc(dict(doctype=PUBLIC, **scope)).has_permission("create"):
+    if not frappe.has_permission(PUBLIC, "create"):
+        return None
+    draft = frappe.new_doc(PUBLIC)
+    draft.update(scope)
+    if permitted(draft) and frappe.has_permission(PUBLIC, "create", doc=draft):
         return dict(kind="new", doctype=PUBLIC, defaults=scope, label="准备本周食谱公示")
 
 

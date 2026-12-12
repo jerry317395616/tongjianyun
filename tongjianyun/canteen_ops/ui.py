@@ -180,10 +180,44 @@ def dispatch_overview(name):
     return overview
 
 
-@frappe.whitelist(methods=["GET"])
-def dispatch_quotations(name):
+def _dispatch_source(name):
     dispatch = submitted(linked(purchasing.DISPATCH, name))
     request = submitted(linked(purchasing.REQUEST, dispatch.material_request))
     require(request.company == dispatch.company, "采购申请与下发单须属于同一园所。")
+    return request
+
+
+@frappe.whitelist(methods=["GET"])
+def dispatch_quotations(name):
+    request = _dispatch_source(name)
     return [{"name": row.name, "docstatus": row.docstatus}
-            for row in purchasing.request_quotations(dispatch.company, [request.name])]
+            for row in purchasing.request_quotations(request.company, [request.name])]
+
+
+@frappe.whitelist(methods=["POST"])
+def inquiry_draft(name):
+    """Return an unsaved RFQ. School permissions need the actual source rows at create time."""
+    from frappe.utils import flt
+    from tongjianyun.canteen_ops import inquiry_board, request_progress
+    from tongjianyun.canteen_ops.common import permission
+
+    inquiry_board.buyer_access()
+    permission(frappe.has_permission(purchasing.RFQ, "create"), "当前账号无权创建食材询价。")
+    request = _dispatch_source(name)
+    require(request.material_request_type == "Purchase" and request.status not in ("Stopped", "Cancelled")
+            and not request.custom_meal_superseded_by, "请从有效的采购申请下发单发起询价。")
+    draft = frappe.new_doc(purchasing.RFQ)
+    draft.update(dict(company=request.company, schedule_date=request.schedule_date, subject="食堂食材询价",
+                      message_for_supplier="请按清单的数量和采购单位报价，并填写有效期、供货条件和预计到货时间。"))
+    for row in request_progress._outstanding_rows(request.items).values():
+        factor = flt(row.conversion_factor)
+        require(factor > 0, "请先核对申请明细的采购单位换算系数。")
+        remaining = request_progress._outstanding(row)
+        draft.append("items", dict(item_code=row.item_code, item_name=row.item_name, description=row.description,
+                     uom=row.uom, stock_uom=row.stock_uom, conversion_factor=factor, stock_qty=remaining,
+                     qty=remaining / factor, warehouse=row.warehouse, schedule_date=row.schedule_date,
+                     material_request=request.name, material_request_item=row.name, image=row.image,
+                     cost_center=row.cost_center, project_name=row.project))
+    require(draft.items, "已无待采购的食材，请刷新采购进度。")
+    draft.check_permission("create")
+    return draft

@@ -282,6 +282,9 @@ async function act(a) {
   if(a.kind==="new" && a.doctype==="Tongjianyun Meal Publication") return frappe.new_doc(a.doctype,a.defaults);
   if(a.kind==="source-flow") return frappe.tjyMealDesk.openServiceFlow({doctype:a.doctype,name:a.name,act});
   if(a.kind==="form") {
+    if(a.doctype==="Meal Planning Week" && a.view==="preparation") {
+      frappe.tjy_week_task_destination={name:a.name,section:"preparation",item:a.item};
+    }
     if(a.doctype==="Purchase Order") return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(a.name));
     if(a.doctype==="Tongjianyun Weekly Meal Service" && a.view==="stock") frappe.tjyWeeklyStockTarget=a.name;
     if(a.doctype==="Tongjianyun Weekly Meal Service" && a.view==="archive") frappe.tjyWeeklyArchiveTarget=a.name;

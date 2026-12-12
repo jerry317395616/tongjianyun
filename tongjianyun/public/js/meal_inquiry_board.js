@@ -183,8 +183,7 @@
 			{fieldname:"template",fieldtype:"Select",label:"询价模板",options:templates.map(t=>t.title),default:templates[index].title},
 			{fieldname:"deadline",fieldtype:"Datetime",label:"报价截止时间"}],primary_action_label:"填写询价明细",
 			async primary_action(values) {
-				const source=await frappe.db.get_doc("Tongjianyun Canteen Purchase Dispatch",values.dispatch);
-				const res=await frappe.call({method:"erpnext.stock.doctype.material_request.mapper.make_request_for_quotation",args:{source_name:source.material_request}});
+				const res=await frappe.call({method:"tongjianyun.canteen_ops.ui.inquiry_draft",args:{name:values.dispatch}});
 				if(!res.message?.items?.length)return frappe.msgprint("该下发单已没有可询价的待采购食材。");
 				const [draft]=frappe.model.sync(res.message),t=templates.find(t=>t.title===values.template);
 				draft.subject=t.subject;draft.message_for_supplier=t.message;draft.custom_tjy_quote_deadline=values.deadline||null;

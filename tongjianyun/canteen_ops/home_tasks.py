@@ -61,6 +61,7 @@ def scoped_weeks(site):
         filters={"company": site.company, "docstatus": ("<", 2)},
         fields=[
             "name",
+            "company",
             "custom_tjy_canteen",
             "raw_material_warehouse",
             "kitchen_warehouse",

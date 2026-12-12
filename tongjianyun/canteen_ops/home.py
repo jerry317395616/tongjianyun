@@ -267,6 +267,8 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
     signoff_tasks(q, site)
     home_tasks.settlement_tasks(q,site)
     home_tasks.personal_drafts(q,site)
+    from tongjianyun.canteen_ops.week_preparation import preparation_tasks
+    preparation_tasks(q, site, weeks)
     return q.result()
 
 
