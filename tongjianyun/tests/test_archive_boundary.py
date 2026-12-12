@@ -65,5 +65,8 @@ class ArchiveBoundaryTests(unittest.TestCase):
         for file in ("recipe_storage.py", "recipe_import.py", "meal_scene.py", "meal_chat.py", "daily_meals.py", "mcp_tools.py", "education_integration.py"):
             self.assertFalse((root / file).exists(), file)
         pages = root / "tongjianyun/page"
-        self.assertEqual([path.relative_to(pages).as_posix() for path in pages.rglob("*.json")],
-                         ["standard_dish_library/standard_dish_library.json"])
+        self.assertEqual(sorted(path.relative_to(pages).as_posix() for path in pages.rglob("*.json")), [
+            "dish_recipe_review/dish_recipe_review.json",
+            "meal_menu_rules/meal_menu_rules.json",
+            "standard_dish_library/standard_dish_library.json",
+        ])

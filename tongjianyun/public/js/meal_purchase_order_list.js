@@ -261,7 +261,7 @@
 		if(cmd==="order")return embed(v,type,d.name);
 		if(cmd==="document")return embed(v,b.dataset.type,b.dataset.id);
 		if(cmd==="billing")return embed(v,"Tongjianyun Canteen Reconciliation",d.statements[0].name);
-		if(cmd==="ship")return frappe.confirm("按尚未安排配送的食材建立或打开批次？",async()=>{
+		if(cmd==="ship")return frappe.confirm("创建配送批次？已有草稿将直接打开。若有多个待送日期，本次只安排最早一天的食材，发货后可继续安排其余日期。",async()=>{
 			const id=await frappe.xcall("tongjianyun.canteen_ops.purchasing.create_delivery",{purchase_order:d.name});await load(v);embed(v,delivery,id);
 		});
 	}

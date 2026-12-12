@@ -612,7 +612,13 @@ def create_purchase_order_draft(week_name, supplier, material_request_items=None
 		)
 	from erpnext.stock.doctype.material_request.mapper import make_purchase_order
 
-	po = make_purchase_order(mr.name, args={"supplier": supplier, "filtered_children": sorted(requested)})
+	from tongjianyun.business_admin_scope import mapping_order
+
+	target = frappe.new_doc("Purchase Order")
+	target.update({"company": mr.company, "supplier": supplier, "custom_meal_week": week.name})
+	with mapping_order(target, mr):
+		po = make_purchase_order(mr.name, target_doc=target,
+			args={"supplier": supplier, "filtered_children": sorted(requested)})
 	if not po.items:
 		frappe.throw(_("All selected material request quantities have already been ordered."))
 	# The native mapper may still use a transaction snapshot. Use the locked

@@ -70,7 +70,7 @@
 		if (doc.docstatus === 1) {
 			const state = view.delivery;
 			if (state?.pending) return ["配送批次已建立", "openDelivery", "打开配送批次"];
-			if (state?.remaining?.length) return ["待安排剩余配送", "delivery", "为剩余食材建立配送批次"];
+			if (state?.remaining?.length) return ["待安排剩余配送", "delivery", "创建下一批次"];
 			if (state?.can_create) return ["待安排配送", "delivery", "建立配送批次"];
 			if (state?.dispatch_request) return ["待下发采购申请", "dispatch", "查看采购申请"];
 			return [__(doc.status || "Submitted")];
@@ -106,8 +106,10 @@
 			&& (key !== "submit" || (reviewer() && frm.perm?.[0]?.submit));
 		view.panel.find(".mpo-next").html(key && permitted ? btn(key, label, true) : "");
 		const reason = view.priceReview?.reason;
-		view.panel.find(".mpo-price-note").prop("hidden", !reason).text(reason ?
-			reason + " 采购经办人填写选商依据，另一位采购主管审核后即可提交订单。" : "");
+		const note = reason ? reason + " 采购经办人填写选商依据，另一位采购主管审核后即可提交订单。" :
+			key === "delivery" && datesOf(view.doc.items || []).length > 1 ?
+				"本次只安排最早待送日期的食材。发货后可回到本单，继续安排其余日期。" : "";
+		view.panel.find(".mpo-price-note").prop("hidden", !note).text(note);
 	}
 	function openPriceReview(view) {
 		const step = view.priceReview;

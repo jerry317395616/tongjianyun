@@ -4,7 +4,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 const vm = require("node:vm");
 
-const script = fs.readFileSync(path.join(__dirname, "../i_one_ai/doctype/meal_kitchen_day/meal_kitchen_day.js"), "utf8");
+const script = fs.readFileSync(path.join(__dirname, "../tongjianyun/doctype/meal_kitchen_day/meal_kitchen_day.js"), "utf8");
 
 function screen(roles = ["Stock Manager"]) {
 	const fields = {}, calls = [], dialogs = [];

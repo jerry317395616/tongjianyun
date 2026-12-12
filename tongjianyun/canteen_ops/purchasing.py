@@ -569,7 +569,16 @@ def remaining_delivery_items(order):
 
 
 def first_delivery_date(remaining, order_date):
-    return min((row.schedule_date for row, _qty in remaining if row.schedule_date), default=order_date or getdate())
+    return min((getdate(row.schedule_date) for row, _qty in remaining if row.schedule_date),
+               default=getdate(order_date or getdate()))
+
+
+def next_delivery(remaining, order_date):
+    """Group the earliest outstanding service date, leaving later days available."""
+    remaining = list(remaining)
+    expected = first_delivery_date(remaining, order_date)
+    items = [(line, qty) for line, qty in remaining if getdate(line.schedule_date or expected) == expected]
+    return expected, items
 
 
 @frappe.whitelist(methods=["POST"])
@@ -585,8 +594,9 @@ def create_delivery(purchase_order):
         return pending.name
     remaining = list(remaining_delivery_items(order))
     require(remaining, "本订单已全部安排配送。")
+    expected, remaining = next_delivery(remaining, order.schedule_date)
     doc = frappe.get_doc({"doctype": DELIVERY, "company": order.company, "canteen": site, "supplier": order.supplier,
-                          "purchase_order": order.name, "expected_on": first_delivery_date(remaining, order.schedule_date),
+                          "purchase_order": order.name, "expected_on": expected,
                           "package_reference": order.name, "items": []})
     for row, qty in remaining:
         doc.append("items", {"order_item": row.name, "item_code": row.item_code, "uom": row.uom, "quantity": float(qty)})
@@ -689,7 +699,11 @@ def _mapped_receipt(doc, delivery, site, order, lines):
     if not mapper:
         from erpnext.buying.doctype.purchase_order.mapper import make_purchase_receipt as mapper
     references = {lines[row.delivery_item].order_item for row in doc.items if decimal(row.accepted_qty) > 0}
-    receipt = mapper(order.name, args={"filtered_children": list(references)})
+    from tongjianyun.business_admin_scope import mapping_receipt
+    target = frappe.new_doc(RECEIPT)
+    target.update({"company": order.company, "supplier": order.supplier})
+    with mapping_receipt(target, order):
+        receipt = mapper(order.name, target_doc=target, args={"filtered_children": list(references)})
     native = {row.purchase_order_item: row for row in receipt.items}
     receipt.set("items", [])
     receipt.posting_date, receipt.posting_time = getdate(), now_datetime().time()

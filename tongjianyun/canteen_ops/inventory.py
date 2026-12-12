@@ -38,8 +38,13 @@ def _append(company, site, lot, origin, detail, quantity, from_wh=None, to_wh=No
                             "receiving": lot.receiving, "posting_date": origin.posting_date,
                             "from_warehouse": from_wh, "to_warehouse": to_wh, "quantity": float(quantity),
                             "source_type": origin.doctype, "source": origin.name, "native_line": detail})
+    # Derived evidence is written by the stock transaction, never by granting
+    # operators permission to create or edit independent lot movements.
+    permission(origin.doctype in (RECEIPT, STOCK) and origin.name and detail and origin.docstatus == 1 and origin.company == company
+               and any(line.name == detail and line.item_code == lot.item_code for line in origin.items),
+               "批次追溯必须对应本园提交的库存单据明细。")
     entry.flags.stock_evidence = True
-    entry.insert()
+    entry.insert(ignore_permissions=True)
 
 
 def record_accepted(receiving, receipt, lines):

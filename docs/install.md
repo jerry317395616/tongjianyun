@@ -35,7 +35,9 @@ bench --site tjy-demo.test serve --port 8000
 
 ## 安装到已有 Bench
 
-先核对 Frappe、ERPNext 与 Education 版本。在 Bench 中安装 ERPNext 和 Education 后，将童健云固定到有发布说明的版本，再安装应用。
+先核对 Frappe、ERPNext 与 Education 版本。新站请先安装 ERPNext 并完成基础初始化，确认有根客户组和在途仓库类型，再安装 Education 和童健云。若先装 Education，部分版本会将 Student 建成唯一的根节点，随后初始化客户组会失败。已有业务的站点请先备份并在副本核对客户组树，保留已有客户和分组。
+
+园所建档、岗位检查、供应商报价与可选的 Frappe Flow 设置见[工作台与园务助手](desk-operations.md)。
 
 ```bash
 bench get-app --branch <童健云版本标签> https://github.com/jerry317395616/tongjianyun.git

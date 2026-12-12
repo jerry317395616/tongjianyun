@@ -150,6 +150,8 @@ def dashboard(supplier, tab):
         elif open_for_bids:
             row.state = "报价草稿" if row.name in drafts else "待报价"
             pending.append(row)
+    pending.sort(key=lambda row: (str(row.get("custom_tjy_quote_deadline") or "9999-12-31"),
+                                  str(row.due_date or "9999-12-31"), row.name))
     sent.sort(key=lambda row: row.updated, reverse=True)
     return {"pending": pending, "sent": sent, "deliveries": _pending_orders(supplier),
             "tab": tab if tab in {"sent", "delivery"} else "work"}
@@ -231,6 +233,7 @@ def quote_details(name, supplier):
                  if row.request_for_quotation == name}
     rows = [{"id": row.name, "number": f"R{row.idx:03}", "code": row.item_code,
              "label": row.item_name or row.item_code, "qty": flt(row.qty),
+             "raw_unit": row.uom, "factor": flt(row.conversion_factor),
              "unit": frappe._(row.uom), "schedule": str(row.schedule_date or rfq.schedule_date or ""),
              "rate": rates.get(row.name, "")} for row in rfq.items]
     return {"name": rfq.name, "company": rfq.company, "date": str(rfq.transaction_date),

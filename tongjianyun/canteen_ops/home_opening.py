@@ -154,6 +154,40 @@ def _policy(site, scope, today):
                  _new(common.POLICY, "设置规则", scope))
 
 
+def role_coverage(company, site=None):
+    """Count explicit enabled school assignments, without returning account identities."""
+    from tongjianyun import business_admin, business_roles as roles
+    from tongjianyun.canteen_ops.service_flow import ROLE_DUTIES
+
+    common.permission(can_manage(company))
+    if not business_admin.is_business_admin():
+        return []
+    scope = frappe.get_all("User Permission", filters={
+        "allow": "Company", "for_value": company, "apply_to_all_doctypes": 1,
+    }, pluck="user")
+    members = set(frappe.get_all("User", filters={
+        "name": ["in", scope], "enabled": 1, "user_type": "System User",
+    }, pluck="name")) if scope else set()
+    members.difference_update(("Administrator", "Guest"))
+    if site and members:
+        permitted = {}
+        for limit in frappe.get_all("User Permission", filters={
+                "user": ["in", list(members)], "allow": common.CANTEEN,
+                "apply_to_all_doctypes": 1}, fields=["user", "for_value"]):
+            permitted.setdefault(limit.user, set()).add(limit.for_value)
+        members = {u for u in members if u not in permitted or site.name in permitted[u]}
+    positions = [r for r in roles.SCHOOL_ROLES if r != roles.ADMIN]
+    if site and site.service_mode == "园外供餐":
+        positions = [r for r in positions if r not in (roles.KITCHEN, roles.STOCK)]
+    assignments = {r: set() for r in positions}
+    if members:
+        for row in frappe.get_all("Has Role", filters={
+            "parenttype": "User", "parent": ["in", list(members)], "role": ["in", positions],
+        }, fields=["role", "parent"]):
+            assignments[row.role].add(row.parent)
+    return [dict(role=r, count=len(assignments[r]), duty=ROLE_DUTIES.get(r)) for r in positions]
+
+
 def checklist(company, site, today, *, certificates=None):
     scope = {"company": company}
     if site:

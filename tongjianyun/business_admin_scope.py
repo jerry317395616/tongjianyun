@@ -46,6 +46,42 @@ NATIVE_GRANTS = {
     "Academic Term": EDIT,
 }
 _SOURCE = ContextVar("tjy_business_admin_creating_from", default=None)
+_ORDER_TARGET = ContextVar("tjy_checked_purchase_target", default=None)
+_RECEIPT_TARGET = ContextVar("tjy_checked_receipt_target", default=None)
+
+
+@contextmanager
+def mapping_order(target, request):
+    """Bind exactly one empty ERPNext mapper target to a verified purchase request."""
+    if (target.doctype != "Purchase Order" or not target.is_new() or target.items
+            or request.doctype != "Material Request" or request.docstatus != 1
+            or not request.name or not request.items or not target.custom_meal_week
+            or request.company != target.company or request.material_request_type != "Purchase"):
+        raise ValueError("Unexpected order mapping")
+    request.check_permission("read")
+    token = _ORDER_TARGET.set((target, request.name, request.company, target.custom_meal_week))
+    try:
+        yield
+    finally:
+        _ORDER_TARGET.reset(token)
+
+
+@contextmanager
+def mapping_receipt(target, order):
+    """Authorize only the matching empty mapper target, before row-level proof exists."""
+    if (target.doctype != "Purchase Receipt" or not target.is_new() or target.items
+            or order.doctype != "Purchase Order" or order.docstatus != 1 or not order.custom_meal_week
+            or not order.name or not order.items or not order.supplier
+            or order.company != target.company or order.supplier != target.supplier):
+        raise ValueError("Unexpected receipt mapping")
+    order.check_permission("read")
+    token = _RECEIPT_TARGET.set((target, order.name, order.company, order.supplier))
+    try:
+        yield
+    finally:
+        _RECEIPT_TARGET.reset(token)
+
+
 _SOURCE_TYPES = {
     "Project": "Tongjianyun Meal Term Project",
     "Journal Entry": "Tongjianyun Canteen Finance Request",
@@ -473,6 +509,12 @@ def _business_proof(dt, row, company):
             f"{f('material_request_type')}='Purchase' AND {_request_rows(row, company)}"
         )
     if dt == "Purchase Order":
+        # ERPNext first checks an empty target, before it maps the request rows.
+        # The insert, which runs outside this scope, still checks every mapped row.
+        source = _ORDER_TARGET.get()
+        if (source and row.doc is source[0] and row.doc.is_new() and not row.doc.items
+                and row.doc.company == source[2] and row.doc.custom_meal_week == source[3]):
+            return f"({_week(f('custom_meal_week'), company)} AND {_request(_literal(source[1]), company)})"
         return (
             f"{_week(f('custom_meal_week'), company)} AND {_order_rows(row, company)}"
         )
@@ -489,6 +531,10 @@ def _business_proof(dt, row, company):
             ),
         )
     if dt == "Purchase Receipt":
+        source = _RECEIPT_TARGET.get()
+        if (source and row.doc is source[0] and row.doc.is_new() and not row.doc.items
+                and row.doc.company == source[2] and row.doc.supplier == source[3]):
+            return _order(_literal(source[1]), company, f("supplier"))
         return row.every_row(
             "items",
             "Purchase Receipt Item",

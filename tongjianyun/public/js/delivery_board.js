@@ -13,6 +13,7 @@
 	const api = (method,args={},type="POST") => frappe.xcall(ns+method,args,type);
 	const endpoint = (method,args) => api("delivery_board."+method,args);
 	const confirm = (message,fn) => frappe.confirm(message,fn);
+	const batchHint = "已有配送草稿的订单沿用原批次。若有多个待送日期，每张订单本次只创建最早一天的批次，发货后可继续安排其余日期。";
 	const qty = (n,u) => n == null ? "—" : `${Number(n).toLocaleString("zh-CN",{maximumFractionDigits:9})} ${escape(__(u || ""))}`;
 	const section = (title,content,open=true) => `<details class="db-section" ${open?"open":""}><summary>${title}</summary><div>${content}</div></details>`;
 	const issueTag = (row) => row.issues.length ? `<span class="db-issue ${row.pending?"":"settled"}">${escape(row.issues.join("、"))}${row.pending?"":" · 已处理"}</span>` : "—";
@@ -174,7 +175,7 @@
 	}
 	function create(list) {
 		const v=boards.get(list);if(!v||!writable())return;
-		frappe.prompt([{fieldname:"order",label:"采购订单",fieldtype:"Link",options:"Purchase Order",reqd:1,
+		frappe.prompt([{fieldname:"order",label:"采购订单",fieldtype:"Link",options:"Purchase Order",reqd:1,description:batchHint,
 			get_query:()=>({filters:{docstatus:1,custom_meal_week:["is","set"],status:["not in",["Closed","Completed","Cancelled","On Hold"]]}})}],
 		async ({order})=>{const [id]=await endpoint("from_orders",{orders:[order]});await load(v);await open(v,id);},"从采购订单创建批次","创建或打开批次");
 	}
@@ -186,7 +187,7 @@
 			const ids=[...new Set((await file.text()).replace(/^\uFEFF/,"").split(/\r?\n/).map(s=>s.trim().replace(/^"([^"]*)"$/,"$1")).filter(Boolean))];
 			if(["采购订单号","采购订单","purchase_order"].includes(ids[0]))ids.shift();
 			if(!ids.length||ids.length>100||ids.some(id=>id.includes(",")||id.includes("\t")))return frappe.msgprint("文件应为单列采购单号，每行一单，每次最多 100 单。");
-			confirm(`根据 ${ids.length} 张采购订单创建或打开配送批次？`,async()=>{const batches=await endpoint("from_orders",{orders:ids});await load(v);if(batches.length===1)await open(v,batches[0]);frappe.show_alert({message:`已关联 ${batches.length} 批配送记录`,indicator:"green"});});
+			confirm(`根据 ${ids.length} 张采购订单创建或打开配送批次？${batchHint}`,async()=>{const batches=await endpoint("from_orders",{orders:ids});await load(v);if(batches.length===1)await open(v,batches[0]);frappe.show_alert({message:`已关联 ${batches.length} 批配送记录`,indicator:"green"});});
 		};input.click();
 	}
 	async function exportRows(v) {
@@ -213,7 +214,7 @@
 		if(cmd==="refresh")return load(v);
 		if(cmd==="close")return close(v);
 		if(cmd==="create")return create(v.list);
-		if(cmd==="import")return frappe.confirm("请选择单列 CSV 或文本文件，每行填写一个采购订单号。已建批的订单会关联已有草稿。",()=>importOrders(v));
+		if(cmd==="import")return frappe.confirm("请选择单列 CSV 或文本文件，每行填写一个采购订单号，每次最多 100 单。",()=>importOrders(v));
 		if(cmd==="export")return exportRows(v);
 		if(cmd==="reload"||cmd==="back"){v.$.find(".db-drawer").removeClass("db-editing");return open(v,id).then(()=>load(v));}
 		if(cmd==="queue"){v.receiptQueue=[...v.selected.values()].filter(r=>["待验收","验收中"].includes(r.acceptance)).map(r=>r.name);return open(v,v.receiptQueue.shift());}

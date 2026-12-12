@@ -148,6 +148,7 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
     home_tasks.buying_tasks(q, site, weeks)
     home_tasks.stock_tasks(q, site, weeks)
     home_tasks.receipt_tasks(q, site)
+    home_tasks.sample_disposals(q, site)
     home_tasks.kitchen_tasks(q, site, weeks)
     home_tasks.weekly_kitchen_tasks(q, weeks)
     split_terms = set(frappe.get_all(common.TERM, filters={**scope, "docstatus":1,"separate_week_tasks":1}, pluck="name"))
@@ -209,9 +210,13 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
                 continue
             label = ("审核本周食谱" if r.task_kind == "食谱审核" else "等待食谱审核" if pending else
                      "修改退回的食谱" if menu and menu.review_return_note else "继续编排周食谱" if menu else "编排本周食谱")
+            start = getdate(r.week_start)
+            label = label.replace("本周", "") + f" · {start.month}月{start.day}日起"
             q.add((common.TASK,r.name),label,_form(common.TASK,r.name,"查看进度" if pending and r.task_kind == "编排周食谱" else "去办理"),
                   waiting=pending and r.task_kind == "编排周食谱", waiting_for="等食谱审核",
-                  date=r.due_date, detail=str(r.week_start)+" 起",priority=15)
+                  group="history" if start + timedelta(days=6) < getdate(today) and not menu else "schedule",
+                  date=r.due_date, deadline=True, detail=f"计划完成 {r.due_date} · " +
+                  ("审核后交采购核对" if r.task_kind == "食谱审核" else "编排后交园务负责人审核"), priority=15)
             continue
         if getdate(r.due_date) > getdate(today) or (split and r.task_kind in ("准备采购","逐餐供餐与日结","周核销") and not (menu and menu.docstatus == 1)):
             continue
@@ -279,6 +284,10 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     selected = getdate(service_date or today)
     monday = selected - timedelta(days=selected.weekday())
     dates = [str(monday + timedelta(days=i)) for i in range(7)]
+    from tongjianyun.canteen_ops import class_desk
+
+    if class_desk.enabled():
+        return class_desk.dashboard(company, canteen, selected, today, dates)
     site_filters = {"disabled": 0}
     admin = is_business_admin()
     if admin:
@@ -305,6 +314,8 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
         result["opening"] = home_opening.checklist(company, site, today, certificates=certificates)
     elif certificates:
         result["opening"] = credential_opening.steps(site, certificates)
+    if admin and company:
+        result["coverage"] = home_opening.role_coverage(company, site)
     if not site:
         return result
     common.linked(common.CANTEEN, site.name)
@@ -312,6 +323,10 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     load = _external if external else _internal
     days, menu, note, closed = load(site, monday, dates, today)
     rows = days[str(selected)]
+    from tongjianyun.canteen_ops import briefing, flow_assistant
+
+    if flow_assistant._staff():
+        result["topics"] = briefing.options()
     result.update(canteen=site.name, external=external, rows=rows, menu=menu, note=note,
         days=[dict(date=date, status="已日结" if date in closed else _day_status(days[date], date, today, i>=5))
         for i,date in enumerate(dates)])

@@ -119,8 +119,21 @@ class WorkQueue:
         context=None,
         priority=30,
         deadline=False,
+        alert=False,
     ):
+        dt = (action or {}).get("doctype")
+        if dt in (common.SAMPLE, common.FINDING, common.COMPANION, SAFETY, DIET_HANDOVER, OPINION):
+            group = "safety"
+        elif dt in (common.WEEK, "Tongjianyun Meal Publication") and group == "kitchen":
+            group = "schedule"
+        elif dt == FEEDBACK:
+            group = "school"
+        elif dt == common.TERM:
+            group = "setup"
+        elif dt in (common.STATEMENT, common.VOUCHER):
+            group = "accounts"
         row = dict(
+            alert=bool(alert or group == "safety"),
             title=title,
             action=action,
             date=str(date or ""),
@@ -264,25 +277,41 @@ def buying_tasks(q, site, weeks):
                     group="buying", date=row.transaction_date, priority=11, detail=f"{row.supplier} · {row.name}",
                 )
     if not common.restricted_supplier() and frappe.has_permission(common.DELIVERY, "create"):
-        # Follow up only orders already dispatched for this canteen, excluding batches still being prepared.
+        # Include the first shipment as well as subsequent delivery dates.
         batches = visible(common.DELIVERY, {"company": site.company, "canteen": site.name, "docstatus": ("<", 2)},
-                          ["purchase_order", "progress", "docstatus"])
+                          ["name", "purchase_order", "progress", "docstatus", "expected_on"])
         shipped = {b.purchase_order for b in batches if b.docstatus == 1}
-        pending = {b.purchase_order for b in batches if b.docstatus == 0 and b.progress != "拒接"}
-        if shipped - pending:
-            orders = visible(po, {"company": site.company, "custom_meal_week": ("in", names), "docstatus": 1,
-                                  "name": ("in", list(shipped - pending)),
-                                  "status": ("not in", list(purchasing.FINAL_ORDER_STATES))}, ["name", "supplier", "schedule_date"])
-            for row in orders:
-                remaining = list(purchasing.remaining_delivery_items(frappe.get_doc(po, row.name)))
-                if remaining:
-                    q.add((po, row.name), "安排剩余食材配送", form(po, row.name, "核对待配送量"),
-                          group="buying", date=purchasing.first_delivery_date(remaining, row.schedule_date), priority=10,
-                          detail=f"{row.name} · {row.supplier} · {len(remaining)} 行待配送",
-                          context={"title": "待配送明细", "rows": [
-                              (item.item_name or item.item_code, f"{qty.normalize():f} {frappe._(item.uom or '')}")
-                              for item, qty in remaining[:4]
-                          ]})
+        pending = {b.purchase_order: b for b in batches if not b.docstatus and b.progress != "拒接"}
+        orders = visible(po, {"company": site.company, "custom_meal_week": ("in", names), "docstatus": 1,
+                              "per_received": ("<", 100), "status": ("not in", list(purchasing.FINAL_ORDER_STATES))},
+                         ["name", "supplier", "schedule_date", "owner"])
+        for row in orders:
+            if not buyers and row.owner != q.user and not assigned_requests:
+                continue
+            if not frappe.has_permission(po, "read", doc=row.name):
+                continue
+            doc = frappe.get_doc(po, row.name)
+            if not managers and row.owner != q.user and not any(i.material_request in assigned_requests for i in doc.items):
+                continue
+            if purchasing.order_site(doc, strict=False) != site.name:
+                continue
+            batch = pending.get(row.name)
+            if batch:
+                q.add((common.DELIVERY, batch.name), "跟进配送批次", form(common.DELIVERY, batch.name, "查看批次"),
+                      group="buying", date=batch.expected_on, deadline=True, priority=14,
+                      waiting=str(batch.expected_on) > q.today, waiting_for="等供应商",
+                      detail=f"{batch.name} · {batch.progress} · 预计 {batch.expected_on} 到货")
+                continue
+            remaining = list(purchasing.remaining_delivery_items(doc))
+            if remaining:
+                expected, lines = purchasing.next_delivery(remaining, row.schedule_date)
+                q.add((po, row.name), "安排剩余食材配送" if row.name in shipped else "安排首批食材配送",
+                      form(po, row.name, "安排配送"), group="buying", date=expected, deadline=True, priority=10,
+                      detail=f"{row.name} · {row.supplier} · {expected} 需送 {len(lines)} 行，共余 {len(remaining)} 行",
+                      context={"title": "本批待配送明细", "rows": [
+                          (item.item_name or item.item_code, f"{qty.normalize():f} {frappe._(item.uom or '')}")
+                          for item, qty in lines[:4]
+                      ]})
     for row in visible(
         po,
         {"company": site.company, "custom_meal_week": ("in", names), "docstatus": 0},
@@ -525,6 +554,28 @@ def can_start_prep(q):
             and frappe.has_permission("Stock Entry", "create"))
 
 
+def sample_disposals(q, site):
+    """Keep expired, undisposed samples visible even when their service week is closed."""
+    if not frappe.has_permission(common.SAMPLE, "write"):
+        return
+    from frappe.utils import now_datetime
+
+    now = now_datetime()
+    rows = visible(common.SAMPLE, {
+        "company": site.company, "canteen": site.name, "docstatus": 1,
+        "disposed_at": ("is", "not set"), "dispose_after": ("<=", now),
+    }, ("name", "meal_date", "meal_type", "dispose_after"))
+    for row in rows:
+        if not row.dispose_after or get_datetime(row.dispose_after) > now:
+            continue
+        if not frappe.has_permission(common.SAMPLE, "write", doc=row.name):
+            continue
+        due = get_datetime(row.dispose_after)
+        q.add((common.SAMPLE, row.name), f"{row.meal_date} {row.meal_type}留样待处置",
+              form(common.SAMPLE, row.name, "核对处置"), group="safety", priority=8,
+              date=due.date(), deadline=True, detail=f"{row.name} · {due:%m-%d %H:%M} 到期，核对后登记处置说明")
+
+
 def kitchen_tasks(q, site, weeks):
     from tongjianyun.canteen_ops.safety import sample_scope_dishes
 
@@ -687,6 +738,101 @@ def weekly_kitchen_tasks(q, weeks):
               detail=f"{week.week_start} 起 · {progress} · 从「厨房执行」核对并办理周核销")
 
 
+def portal_gaps(inquiries):
+    """Return counts only. The caller has already scoped these RFQs to the current buyer."""
+    if not inquiries:
+        return {}
+    from tongjianyun.business_roles import SUPPLIER
+
+    missing = frappe.db.sql("""
+        SELECT vendor.parent, COUNT(DISTINCT vendor.supplier) AS missing
+        FROM `tabRequest for Quotation Supplier` vendor
+        WHERE vendor.parenttype='Request for Quotation' AND vendor.parent IN %(names)s
+          AND vendor.docstatus=1 AND NOT EXISTS (
+            SELECT 1 FROM `tabPortal User` link
+            JOIN `tabUser` account ON account.name=link.user AND account.enabled=1 AND account.user_type='Website User'
+            JOIN `tabHas Role` assigned ON assigned.parent=account.name AND assigned.parenttype='User'
+            WHERE link.parenttype='Supplier' AND link.parent=vendor.supplier AND assigned.role IN %(roles)s)
+        GROUP BY vendor.parent
+    """, {"names": tuple(inquiries), "roles": ("Supplier", SUPPLIER)}, as_dict=True)
+    return {row.parent: row.missing for row in missing}
+
+
+def dispatch_followups(q, site, assigned):
+    """Use the same stage as the purchase request. Never send buyers back to a finished step."""
+    from frappe.utils import get_datetime, now_datetime
+    from tongjianyun.canteen_ops import inquiry_board as ib, request_progress as rp
+
+    names = [r.reference_name for r in assigned if r.reference_type == common.DISPATCH and r.reference_name]
+    if not names:
+        return
+    dispatches = visible(common.DISPATCH, {
+        "company": site.company, "canteen": site.name, "name": ("in", names),
+        "docstatus": 1, "assigned_to": q.user,
+    }, ["name", "material_request"])
+    refs = {d.material_request: d.name for d in dispatches}
+    if not refs:
+        return
+    requests = visible(rp.MR, {
+        "name": ("in", list(refs)), "company": site.company, "docstatus": 1,
+        "material_request_type": "Purchase", "per_ordered": ("<", 100), "status": ("!=", "Stopped"),
+        "custom_meal_superseded_by": ("is", "not set"),
+    }, rp.REQUEST_FIELDS)
+    stages = rp._progress(requests)
+    linked = [p["links"]["inquiry"] for p in stages if p["links"]["inquiry"]]
+    rfqs = {d.name: d for d in visible(rp.RFQ, {"name": ("in", linked), "company": site.company},
+                                      ["name", ib.CUTOFF, ib.CLOSED, ib.AWARD])} if linked else {}
+    gaps = portal_gaps(rfqs)
+    for stage in stages:
+        if stage["group"] != "active":
+            continue
+        request = stage["name"]
+        links, action = stage["links"], stage["action"]
+        rfq = rfqs.get(links["inquiry"])
+        due = stage["schedule_date"]
+        waiting, target = not action, stage["role"]
+        next_step, alert = stage["next_step"], False
+        title = stage["next_step"] if action else stage["stage"]
+        detail = f'{request} · {stage["pending_rows"]} 行待下单'
+        route = form(rp.MR, request, "办理采购" if action else "查看进度")
+        if stage["stage"] == "等待供应商报价" and rfq:
+            cutoff = rfq.get(ib.CUTOFF)
+            closed = rfq.get(ib.CLOSED) or rfq.get(ib.AWARD)
+            overdue = cutoff and get_datetime(cutoff) < now_datetime()
+            waiting = not (closed or overdue or (due and str(due) <= q.today))
+            target = "等供应商报价"
+            title = ("核对询价结果" if closed else "报价已截止，跟进询价" if overdue else
+                     "等待供应商报价" if waiting else "需用日期已到，跟进报价")
+            if cutoff:
+                due = min(getdate(cutoff), getdate(due)) if due else getdate(cutoff)
+                detail += f" · 报价截止 {str(cutoff)[:16]}"
+            if gaps.get(rfq.name) and not closed:
+                detail += f" · {gaps[rfq.name]} 家未关联可用门户账号，请管理员核对供应商档案或确认线下报价"
+                alert = True
+                next_step = "请管理员核对供应商门户关联，或与供应商确认线下报价渠道"
+                if waiting:
+                    title, waiting = "核对供应商报价渠道", False
+            if not waiting:
+                target = "采购经办员"
+                if not alert:
+                    next_step = "核对已收报价及截止时间，决定评审或重新询价"
+                alert = alert or not closed
+            route = form(rp.RFQ, rfq.name, "跟进报价")
+        elif action in ("inquiry", "review_inquiry") and rfq:
+            route = form(rp.RFQ, rfq.name, "查看询价")
+        elif action == "review_quote" and links["quote"]:
+            route = form(rp.QUOTE, links["quote"], "审核报价")
+        elif action == "draft_order" and links["order"]:
+            route = form(rp.PO, links["order"], "查看订单")
+        elif not action and (rp.PO, links["order"]) in q.rows:
+            continue
+        key = (route["doctype"], route["name"])
+        q.add(key, title, route, group="buying", date=due, deadline=bool(due), priority=15,
+              waiting=waiting, waiting_for=target, detail=detail, alert=alert,
+              context={"rows": [("办理环节", stage["stage"]), ("下一步", next_step),
+                                ("负责岗位", target or stage["role"])]})
+
+
 def personal_drafts(q, site):
     from tongjianyun.canteen_ops.navigation import GROUPS
 
@@ -706,6 +852,7 @@ def personal_drafts(q, site):
         if scoped
         else []
     )
+    dispatch_followups(q, site, assigned)
     for r in assigned:
         if not r.reference_name or r.reference_type in (common.FINDING, common.TASK, common.RECEIVING):
             continue
@@ -716,17 +863,7 @@ def personal_drafts(q, site):
         )
         if not doc or doc.canteen != site.name or not frappe.has_permission(ptype="read", doc=doc):
             continue
-        if doc.doctype == common.DISPATCH and doc.docstatus == 1 and doc.assigned_to == q.user:
-            if visible("Material Request", {
-                "name": doc.material_request, "company": site.company, "docstatus": 1,
-                "material_request_type": "Purchase", "per_ordered": ("<", 100), "status": ("!=", "Stopped"),
-                "custom_meal_superseded_by": ("is", "not set"),
-            }):
-                q.add(
-                    (doc.doctype, doc.name), "办理已下发的食材采购", form(doc.doctype, doc.name, "办理采购"),
-                    group="buying", date=r.date, deadline=bool(r.date), priority=15,
-                    detail=f"采购申请 {doc.material_request} · 核对明细后安排询价或订货",
-                )
+        if doc.doctype == common.DISPATCH and doc.docstatus:
             continue
         if not doc.docstatus and frappe.has_permission(ptype="write", doc=doc):
             q.add(

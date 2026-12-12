@@ -432,9 +432,10 @@ def get_kitchen_day(week_name, meal_date, kitchen_warehouse=None):
 		(week.name, meal_date),
 	):
 		_fail("已取消的同日厨房记录仍有有效库存流水，请先处理原库存更正。")
-	doc = frappe.get_doc(
+	# The school scope hook distinguishes a new form from a persisted day.
+	doc = frappe.new_doc("Meal Kitchen Day")
+	doc.update(
 		{
-			"doctype": "Meal Kitchen Day",
 			"meal_week": week.name,
 			"meal_date": meal_date,
 			"company": week.company,

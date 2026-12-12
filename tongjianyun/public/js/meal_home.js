@@ -12,6 +12,7 @@ if (!document.getElementById("tjy-meal-home-canvas")) {
 }
 const pref = `tjy-meal-home/${frappe.session.user}`;
 const icons = {
+  spark:'<path d="m10 3 2.5 7L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5L10 3ZM19 2v6m-3-3h6m-3 12v4m-2-2h4"/>',
   school:'<path d="m3 9 9-6 9 6M5 10v10h14V10M10 20v-5h4v5M9 10h.01M15 10h.01"/>',
   kitchen:'<path d="M4 15a8 8 0 0 1 16 0M2.5 17h19M5 20h14M12 5V3"/>',
   calendar:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M7.5 3v4M16.5 3v4M4 10h16"/>',
@@ -33,7 +34,7 @@ const dayLabels = ["周一","周二","周三","周四","周五","周六","周日
 const dateLabel = day => day ? `${Number(day.slice(5,7))}月${Number(day.slice(8,10))}日` : "";
 const stateTone = state => ({"已确认":"good","已日结":"good","已接收":"good","已确认零供餐":"good","供餐中":"current","已编排":"planned","待交接":"amber","待确认":"amber","待编排":"amber","待核对":"risk","已拒收":"risk","部分拒收":"risk"})[state] || "quiet";
 const pill = state => `<span class="mh-pill mh-${stateTone(state)}"><i></i>${esc(state)}</span>`;
-let model, requestId=0, queueFilter="all", expanded=false, historyExpanded=false, mealsExpanded=false, actions=[];
+let model, requestId=0, queueFilter="all", taskArea="all", taskQuery="", expanded=false, historyExpanded=false, mealsExpanded=false, actions=[];
 function actionButton(action, style="mh-link", prefix="",suffix="") {
   if (!action) return '<span class="mh-dash">—</span>';
   const id=actions.push(action)-1;
@@ -52,7 +53,7 @@ function filters() {
     sites.length===1 ? `<span class="mh-place">${icon("kitchen")}${esc(sites[0].canteen_name)}</span>` : "";
   if (!model.canteen) return schoolLabel ? `<div class="mh-toolbar">${schoolLabel}</div>` : "";
   return `<div class="mh-toolbar">${schoolLabel}${siteLabel}
-    ${model.sites.length>1?selector("queue_scope","待办与已办范围","checklist",option("all","全部授权食堂",model.queue_scope)+option("canteen","当前食堂",model.queue_scope)):""}
+    ${model.sites.length>1&&!model.class_only?selector("queue_scope","待办与已办范围","checklist",option("all","全部授权食堂",model.queue_scope)+option("canteen","当前食堂",model.queue_scope)):""}
     <div class="mh-date-tools"><label class="mh-control mh-date">${icon("calendar")}<span>${esc(model.date.slice(0,4))}年${dateLabel(model.date)}　${dayLabels[model.days.findIndex(d=>d.date===model.date)]||""}</span><input type="date" data-field="date" aria-label="供餐日期" value="${esc(model.date)}"></label>
     <button type="button" class="mh-today" data-cmd="today">今天</button></div></div>`;
 }
@@ -84,7 +85,7 @@ const roleDestinations = [
   [["园务负责人", "保健与食品安全员"], ["Meal Planning Week", "Tongjianyun Meal Weekly Task"]],
   [["园务负责人"], ["dish-recipe-review"]],
   [["园务负责人"], ["meal-menu-rules", "dish-recipe-review"]],
-  [["采购经办员", "Purchase User", "Purchase Manager"], ["Material Request", "Purchase Order"]],
+  [["采购经办员", "Purchase User", "Purchase Manager"], ["Material Request", "Request for Quotation", "Purchase Order"]],
   [["财务经办员", "Accounts User", "Accounts Manager"], ["Tongjianyun Canteen Reconciliation", "Tongjianyun Canteen Finance Request"]],
   [["库存主管", "厨房经办员"], ["Meal Kitchen Day", "Tongjianyun Canteen Receiving"]],
   [["现场验收员"], ["Tongjianyun Canteen Receiving", "Tongjianyun Canteen Delivery"]],
@@ -156,16 +157,28 @@ function queue(opening) {
     if (row) matched.add(row);
     return row || step;
   });
-  const mine=[...setup.filter(step=>!step.waiting),...todos.filter(row=>!matched.has(row))];
-  const waiting=[...setup.filter(step=>step.waiting),...pending.filter(row=>!matched.has(row))];
-  const all=queueFilter==="mine"?mine:queueFilter==="waiting"?waiting:[...mine,...waiting];
+  const entries=[...setup,...queued.filter(row=>!matched.has(row))];
+  const areaLabels={setup:"开园准备",school:"班级反馈",safety:"食品安全",buying:"采购配送",stock:"库存验收",kitchen:"供餐执行",accounts:"财务对账",schedule:"食谱编排",history:"历史排期"};
+  const area=t=>setup.includes(t)?"setup":areaLabels[t.group]?t.group:"kitchen";
+  const areas=[...new Set(entries.map(area))];
+  if(!areas.includes(taskArea)) taskArea="all";
+  const options=areas.length>1?'<select class="mh-area" aria-label="筛选待办业务">'+option("all","全部业务",taskArea)+areas.map(key=>option(key,areaLabels[key],taskArea)).join("")+'</select>':"";
+  const scoped=entries.filter(t=>taskArea==="all" || area(t)===taskArea);
+  const mine=scoped.filter(t=>!t.waiting);
+  const waiting=scoped.filter(t=>t.waiting);
+  const review=mine.filter(t=>/审核|复核|审批/.test(t.action?.label || t.title) || /^(审核|复核|审批)/.test(t.title));
+  const late=mine.filter(t=>t.deadline && t.date && t.date<model.today).sort((a,b)=>a.date.localeCompare(b.date));
+  const currentFirst=rows=>[...rows.filter(t=>t.group!=="history"),...rows.filter(t=>t.group==="history")];
+  const alerts=scoped.filter(t=>t.alert);
+  const groups={mine:currentFirst(mine),waiting,review,late,alerts,all:currentFirst([...mine,...waiting])};
+  const all=groups[queueFilter].filter(t=>[t.title,t.detail,t.waiting_for,t.action?.label].join(" ").toLowerCase().includes(taskQuery.trim().toLowerCase()));
   const shown=expanded?all:all.slice(0,6);
   const filter=(key,label,count)=>`<button type="button" data-cmd="${key}" aria-pressed="${queueFilter===key}" class="mh-queue-tab">${label} <b>${count}</b></button>`;
-  const empty=queueFilter==="mine"?"暂无待你办理的事项":queueFilter==="waiting"?"暂无等待中的事项":"暂无待办理事项";
+  const empty=taskQuery?"没有匹配的待办":model.class_only&&queueFilter==="all"?"当日暂无可继续填写的草稿":queueFilter==="review"?"暂无待审核事项":queueFilter==="late"?"暂无逾期事项":queueFilter==="mine"?"暂无待你办理的事项":queueFilter==="waiting"?"暂无等待中的事项":"暂无待办理事项";
   return `<section class="mh-panel mh-todos" aria-label="待办理事项">
-    <div class="mh-panel-head"><h2>${icon("checklist")}待办理</h2></div>
+    <div class="mh-panel-head"><h2>${icon("checklist")}待办理</h2>${options}<input type="search" class="mh-search" aria-label="搜索待办" value="${esc(taskQuery)}" placeholder="搜索事项、单号"></div>
     <div class="mh-queue-tabs" role="group" aria-label="按办理状态筛选">${filter("all","全部",mine.length+waiting.length)}
-    ${filter("mine","待我办",mine.length)}${filter("waiting","等待中",waiting.length)}</div>
+    ${filter("mine","待我办",mine.length)}${filter("review","待我审核",review.length)}${filter("waiting","等待中",waiting.length)}${filter("late","已逾期",late.length)}${alerts.length||queueFilter==="alerts"?filter("alerts","食安与提醒",alerts.length):""}</div>
     ${shown.length?`<ul class="mh-worklist">${shown.map((task,i)=>queueRow(task,i===0)).join("")}</ul>`:
       `<div class="mh-empty"><strong>${empty}</strong></div>`}
     ${all.length>6?`<button type="button" class="mh-more" data-cmd="expand" aria-expanded="${expanded}">${expanded?"收起":`查看全部 ${all.length} 项`}${icon("down")}</button>`:""}</section>`;
@@ -181,11 +194,11 @@ function completed(opening) {
   const count=setup.length+recent.length;
   return `<section class="mh-panel mh-completed" aria-label="已办结事项">
     <div class="mh-panel-head"><h2>${icon("check")}已办结 <span class="mh-meta">${count} 项</span></h2>
-    ${!setup.length?`<span class="mh-meta">近 ${esc(model.history_days || 7)} 天</span>`:""}</div>
+    ${!setup.length?`<span class="mh-meta">${model.class_only?esc(dateLabel(model.date)):"近 "+esc(model.history_days || 7)+" 天"}</span>`:""}</div>
     ${setup.length?`<ul class="mh-history-list">${setup.map(row).join("")}</ul>`:""}
     ${shown.length?`${setup.length?`<div class="mh-history-label">近 ${esc(model.history_days || 7)} 天</div>`:""}
       <ul class="mh-history-list">${shown.map(row).join("")}</ul>`:""}
-    ${count?"":'<div class="mh-empty"><strong>近期暂无办结记录</strong></div>'}
+    ${count?"":`<div class="mh-empty"><strong>${model.class_only?"当日暂无已提交记录":"近期暂无办结记录"}</strong></div>`}
     ${recent.length>5?`<button type="button" class="mh-more" data-cmd="expand-history" aria-expanded="${historyExpanded}">${historyExpanded?"收起":"查看全部已办记录"}${icon("down")}</button>`:""}
     ${settledSetup.length?`<details class="mh-setup-history"><summary>本园开办记录 · ${settledSetup.length} 项</summary><ul class="mh-history-list">${settledSetup.map(row).join("")}</ul></details>`:""}</section>`;
 }
@@ -195,15 +208,133 @@ function calendar() {
   return `<section class="mh-panel mh-week"><div class="mh-panel-head"><h2>${icon("calendar")}本周供餐 <span class="mh-meta">${dateLabel(model.days[0].date)} – ${dateLabel(model.days[6].date)}</span></h2><button type="button" class="mh-link" data-cmd="flow">查看总流程</button>${model.menu?actionButton(model.menu,"mh-link","",icon("arrow")):""}</div>
     <div class="mh-days">${tiles}</div></section>`;
 }
+function roleChecks() {
+  const rows=model.coverage || [];
+  if (!rows.length) return "";
+  const missing=rows.filter(row=>!row.count);
+  return `<details class="mh-coverage">
+    <summary>${icon("school")} 岗位检查 <span class="${missing.length?"mh-gap":""}">${missing.length?esc(missing.map(r=>r.role).join("、"))+" 待确认":"已配置 "+rows.length+" 类岗位"}</span>${icon("down")}</summary>
+    <div class="mh-role-grid">${rows.map(row=>`<div><b>${esc(row.role)}</b><strong class="${row.count?"":"mh-gap"}">${row.count?row.count+" 个账号":"未配专岗"}</strong><p>${esc(row.duty)}</p></div>`).join("")}</div>
+    <p>按本园启用的系统账号和明确分配的角色统计，含兼岗。请由管理员在用户管理中核对岗位、园所及食堂权限。缺少专岗不等于无人能办理。</p>
+  </details>`;
+}
+
+function openAssistant() {
+  const canteen=model.canteen, topics=model.topics;
+  if (!canteen || !topics || root.querySelector(".mh-assist")) return;
+  const dialog=document.createElement("dialog");
+  dialog.className="mh-assist";
+  dialog.setAttribute("aria-label","园务助手");
+  const site=model.sites.find(s=>s.name===canteen);
+  dialog.innerHTML=`<header><div><h2>${icon("spark")} 园务助手</h2><span>${esc(site?.canteen_name || model.company)}</span></div>
+      <button type="button" data-close aria-label="关闭助手">×</button></header>
+    <div class="mh-body">
+      <form class="mh-question"><input type="search" maxlength="160" aria-label="业务问题" placeholder="${model.class_only?"例如，今天班级考勤如何？":"例如，明天备料够吗？"}" autocomplete="off">
+        <button type="submit" class="mh-row-btn mh-primary">查询</button></form>
+      <div class="mh-presets">${Object.entries(topics).map(([k,label])=>`<button type="button" class="mh-queue-tab" data-topic="${esc(k)}">${esc(label)}</button>`).join("")}</div>
+      <div class="mh-date-line"><label>查询日期 <input type="date" value="${esc(model.date)}"></label><button type="button" class="mh-link" data-now>今天</button></div>
+      <section class="mh-answer" aria-live="polite"></section>
+      <section class="mh-output" aria-live="polite"></section>
+    </div><footer><span></span><button type="button" class="mh-row-btn mh-primary" data-run disabled>生成解读</button></footer>`;
+  root.append(dialog);
+  const $=key=>dialog.querySelector(key);
+  const body=$(".mh-answer"), output=$(".mh-output"), run=$("[data-run]"), question=$("input[type=search]"), date=$("input[type=date]");
+  let request=0, current=null, selected="today", resultText="";
+  const rpc=async (method,args)=>(await frappe.call({type:"POST",method:"tongjianyun.canteen_ops.flow_assistant."+method,args})).message;
+  const live=version=>version===request && dialog.isConnected;
+  const status=text=>$("footer span").textContent=text;
+  async function query(topic, text="") {
+    const version=++request;
+    current=null;
+    run.disabled=true;
+    resultText="";
+    output.textContent="";
+    status("先在园内系统查询，仅显示本岗位可见的资料。");
+    body.textContent="正在核对业务记录…";
+    if (!text) question.value="";
+    try {
+      const report=await rpc("preview",{canteen,topic,date:date.value,question:text});
+      if (!live(version)) return;
+      current=report;
+      selected=report.topic;
+      date.value=report.date;
+      dialog.querySelectorAll("[data-topic]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.topic===selected)));
+      const draft=["week","buy","menu","kitchen","safety"].includes(selected);
+      run.textContent=draft?"生成草稿":"生成解读";
+      body.innerHTML=`<h3>${esc(report.title)} <small>${esc(report.period)}</small></h3>
+        <dl class="mh-numbers">${Object.entries(report.facts).map(([name,n])=>`<div><dt>${esc(name)}</dt><dd>${esc(n)}</dd></div>`).join("")}</dl>
+        <p>${esc(report.note)}</p>
+        ${report.lines?.length?`<details class="mh-lines" open><summary>园内明细 · 仅本地展示</summary><ul>${report.lines.map(line=>`<li>${esc(line)}</li>`).join("")}</ul></details>`:""}
+        ${report.sources.length?`<h4>业务依据</h4><div class="mh-refs">${report.sources.map((a,i)=>`<button type="button" data-ref="${i}">${esc(a.label)}${icon("chevron")}</button>`).join("")}</div>`:""}`;
+      run.disabled=!report.available;
+      status(report.available?"点击生成，仅将上述汇总数字和期间交给 DeepSeek。内容供复核，不会自动办理。":"当前仅可本地查询。请联系管理员核对 Flow 配置与岗位授权。");
+    } catch {
+      if (!live(version)) return;
+      body.textContent="查询未完成。请核对日期、园所和岗位权限，或选择上方主题重试。";
+    }
+  }
+  async function generate() {
+    if (!current?.available || run.disabled) return;
+    const version=++request;
+    run.disabled=true;
+    output.textContent="Frappe Flow 正在生成，请稍候…";
+    output.scrollIntoView({block:"nearest"});
+    try {
+      const {topic,date,fingerprint}=current;
+      let data=await rpc("generate",{canteen,topic,date,fingerprint});
+      for (let i=0; i<45 && data.status==="Running" && live(version); i++) {
+        await new Promise(done=>setTimeout(done,i<5?1000:2000));
+        if (!live(version)) return;
+        data=await rpc("result",{run:data.run});
+      }
+      if (!live(version)) return;
+      if (data.status!=="Completed") {
+        output.textContent=data.message || "本次生成超时，请稍后再试。本地查询结果仍可使用。";
+        return;
+      }
+      resultText=data.text;
+      output.innerHTML=`<h3>智能建议 · 待人工核对 <button type="button" class="mh-link" data-copy>复制</button></h3><div class="mh-reply"></div><small>DeepSeek · Flow 运行记录 ${esc(data.run)}</small>`;
+      $(".mh-reply").textContent=resultText;
+      output.scrollIntoView({block:"start"});
+    } catch {
+      if (live(version)) output.textContent="生成未完成。可先查看业务依据，刷新数据后重试。";
+    } finally { if (live(version)) run.disabled=false; }
+  }
+  $("form").onsubmit=e=>{e.preventDefault();query(selected,question.value.trim());};
+  date.onchange=()=>query(selected);
+  dialog.addEventListener("click",async e=>{
+    const el=e.target.closest("button");
+    e.stopPropagation();
+    if (!el) return;
+    if (el.hasAttribute("data-close")) return dialog.close();
+    if (el.hasAttribute("data-run")) return generate();
+    if (el.hasAttribute("data-now")) {date.value=model.today;return query(selected);}
+    if (el.hasAttribute("data-copy")) {
+      try {await navigator.clipboard.writeText(resultText);el.textContent="已复制";}
+      catch {el.textContent="请手动复制";}
+    }
+    if (el.dataset.topic) return query(el.dataset.topic);
+    if (el.dataset.ref!==undefined && current) {
+      const target=current.sources[Number(el.dataset.ref)];
+      dialog.close();
+      return act(target);
+    }
+  });
+  dialog.addEventListener("close",()=>{request++;dialog.remove();},{once:true});
+  dialog.showModal();
+  query("today");
+}
+
 function render() {
   actions=[];
   const opening=openingStatus();
   const inScope=model.canteen || opening.steps.length;
-  root.innerHTML=`<header class="mh-header"><div class="mh-title-line"><h1>我的工作台</h1><div class="mh-identity">${account()}<button class="mh-refresh" type="button" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button></div></div>${filters()}</header>
-    ${openingProgress(opening)}
+  root.innerHTML=`<header class="mh-header"><div class="mh-title-line"><h1>我的工作台</h1><div class="mh-identity">${model.canteen && model.topics?`<button type="button" class="mh-row-btn mh-primary" data-cmd="assistant">${icon("spark")} 园务助手</button>`:""}${account()}<button class="mh-refresh" type="button" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button></div></div>${filters()}</header>
+    ${model.class_only?`<div class="mh-quick mh-class"><span>${esc(model.class_note)}</span><nav class="mh-business-links">${model.class_actions.map(a=>actionButton(a)).join("")}</nav></div>`:model.canteen?`<div class="mh-quick">${businessLinks()}<button type="button" data-cmd="flow" class="mh-link">${icon("calendar")} 供餐全流程</button></div>`:""}
+    ${openingProgress(opening)}${roleChecks()}
     ${inScope?`<div class="mh-grid" aria-live="polite">${queue(opening)}${completed(opening)}</div>`:
       `<section class="mh-panel mh-empty"><strong>暂无可查看的食堂</strong><span>请联系园所管理员确认账号的园所和食堂范围。</span>${businessLinks()}</section>`}
-    ${model.canteen?`<details class="mh-meal-details"${mealsExpanded?" open":""}><summary>${icon("calendar")}供餐日历和餐次${icon("down")}</summary>
+    ${model.canteen&&!model.class_only?`<details class="mh-meal-details"${mealsExpanded?" open":""}><summary>${icon("calendar")}供餐日历和餐次${icon("down")}</summary>
       <div class="mh-meal-sections">${calendar()}${meals()}</div></details>`:""}`;
   const week=root.querySelector(".mh-days"), selected=week?.querySelector(".mh-selected");
   if(selected && week.scrollWidth>week.clientWidth) week.scrollLeft=Math.max(0,selected.getBoundingClientRect().right-week.getBoundingClientRect().right+8);
@@ -226,6 +357,9 @@ async function load(args={},restore=false,focus=null) {
     }
     try { sessionStorage.setItem(pref,JSON.stringify({company:model.company,canteen:model.canteen,queue_scope:model.queue_scope})); } catch {}
     expanded=false;
+    taskQuery="";
+    taskArea="all";
+    queueFilter="all";
     render();
     if (focus) root.querySelector(focus)?.focus({preventScroll:true});
   } catch {
@@ -267,6 +401,8 @@ function openClassDialog(company) {
   return dialog.show();
 }
 async function act(a) {
+  if(a.kind==="week-flow") return frappe.tjyMealDesk.openServiceFlow({...a,act});
+  if(a.kind==="report") return frappe.set_route("query-report",a.report,a.filters);
   if(a.kind==="opening-new") {
     if (a.doctype==="Student Batch Name") return openClassDialog(a.defaults.company);
     return frappe.new_doc(a.doctype,a.defaults);
@@ -285,6 +421,7 @@ async function act(a) {
     if(a.doctype==="Meal Planning Week" && a.view==="preparation") {
       frappe.tjy_week_task_destination={name:a.name,section:"preparation",item:a.item};
     }
+    if(a.doctype==="Request for Quotation") return frappe.set_route(frappe.tjyMealDesk.inquiryLink(a.name));
     if(a.doctype==="Purchase Order") return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(a.name));
     if(a.doctype==="Tongjianyun Weekly Meal Service" && a.view==="stock") frappe.tjyWeeklyStockTarget=a.name;
     if(a.doctype==="Tongjianyun Weekly Meal Service" && a.view==="archive") frappe.tjyWeeklyArchiveTarget=a.name;
@@ -324,7 +461,25 @@ async function act(a) {
     return frappe.set_route("List","Tongjianyun Meal Delivery Handover");
   }
 }
+root.addEventListener("input",event=>{
+  if(!event.target.matches(".mh-search") || event.isComposing) return;
+  taskQuery=event.target.value;
+  expanded=false;
+  const cursor=event.target.selectionStart;
+  render();
+  const input=root.querySelector(".mh-search");
+  input.focus({preventScroll:true});
+  input.setSelectionRange(cursor,cursor);
+});
 root.addEventListener("change",event=>{
+  if (event.target.matches(".mh-area")) {
+    taskArea=event.target.value;
+    queueFilter="all";
+    expanded=false;
+    render();
+    root.querySelector(".mh-area")?.focus({preventScroll:true});
+    return;
+  }
   const field=event.target.dataset.field;
   if(!field || !event.target.value) return;
   const args={company:model.company,canteen:model.canteen,service_date:model.date};
@@ -352,6 +507,10 @@ root.addEventListener("click",event=>{
     case "today": return choose(model.today,'[data-cmd="today"]');
     case "refresh": return load({service_date:model.date},true,'[data-cmd="refresh"]');
     case "retry": return load({},true);
+    case "assistant": return openAssistant();
+    case "review":
+    case "alerts":
+    case "late":
     case "all":
     case "mine":
     case "waiting":

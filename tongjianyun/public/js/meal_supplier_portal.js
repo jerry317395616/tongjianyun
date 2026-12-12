@@ -92,7 +92,7 @@ function task(row, sent = false) {
     <div class="task-info"><span class="task-icon">${icon("quote")}</span>
       <div>
         <div class="task-title"><h3>${safe(row.company)} · 食材询价</h3><span class="badge${sent ? " sent" : ""}">${safe(row.state)}</span></div>
-        <p class="task-kv"><span>${safe(row.name)}</span><span>${row.row_count} 行食材</span><span>${date}</span></p>
+        <p class="task-kv"><span>${safe(row.name)}</span><span>${row.row_count} 行食材</span><span>${date}</span>${!sent && row.custom_tjy_quote_deadline ? `<strong class="quote-limit">报价截止 ${safe(String(row.custom_tjy_quote_deadline).slice(0,16))}</strong>`:""}</p>
         ${sent ? `<p class="task-preview">报价单 ${safe(row.quote)}</p>` :
           `<p class="task-preview">${row.preview.map(safe).join("、")}${row.row_count > row.preview.length ? "等" : ""}</p>`}
       </div>
@@ -121,8 +121,8 @@ function boardView() {
     : board.pending.map(row => task(row)).join("") || empty("暂无待报价询价");
   return `<div class="content">
     <section class="hero">
-      <h1>${counts ? `有 ${counts} 张询价待报价` : "暂无待报价询价"}</h1>
-      <p>${counts ? "核对到货日期和食材数量，填写单价后报送给园方。" : "新收到的园方询价会出现在待办列表中。"}</p>
+      <h1>${showDelivery?`待配送 ${board.deliveries.length} 张订单`:showSent?"已报送报价":counts ? `有 ${counts} 张询价待报价` : "暂无待报价询价"}</h1>
+      <p>${showDelivery?"核对订单需求日期、送达地点和收货安排。":showSent?"按最近报送时间查看园方确认情况。":counts ? "核对到货日期和食材数量，填写单价后报送给园方。" : "新收到的园方询价会出现在待办列表中。"}</p>
     </section>
     <section class="stats" aria-label="办理情况">
       ${stat("quote", "待报价", counts, "张", model.urls.work, !showSent && !showDelivery)}
@@ -131,7 +131,7 @@ function boardView() {
     </section>
     <section class="panel">
       <header class="panel-head"><h2>${showSent ? "报价记录" : showDelivery ? "待配送订单" : "待处理事项"}</h2>
-        ${showSent ? "" : '<span class="quiet">' + icon("sort") + '按需求日期</span>'}
+        ${showSent ? "" : '<span class="quiet">' + icon("sort") + (showDelivery ? '按需求日期' : '按报价截止时间优先') + '</span>'}
       </header>
       <div class="queue tasks">${tasks}</div>
     </section>
@@ -182,7 +182,7 @@ function quoteView() {
       <section class="panel table-card">
         <header class="panel-head">
           <div><h2>食材清单</h2><p class="subtle">单价按清单中的采购单位填写。</p></div>
-          ${sent ? "" : `<button class="button" id="paste-prices" type="button">${icon("paste")} 粘贴 Excel 单价</button>`}
+          ${sent ? "" : `<div class="quote-bulk"><button class="button" id="undo-reuse" type="button" hidden>撤销补价</button><button class="button" id="reuse-price" type="button">同品填价</button><button class="button" id="paste-prices" type="button">${icon("paste")} 粘贴 Excel 单价</button></div>`}
         </header>
         <div class="table-filters">
           <label class="field-control search">${icon("search")}<input id="search-items" type="search" aria-label="搜索食材" placeholder="搜索食材名称或编码"></label>
@@ -379,6 +379,8 @@ function runQuote() {
     const row = rowsById.get(line.dataset.key);
     const value = clean(input.value);
     prices.set(row.id, value);
+    lastFill=lastFill.filter(entry=>entry.row.id!==row.id);
+    undo.hidden=!lastFill.length;
     input.classList.toggle("blank", !value);
     input.classList.toggle("invalid", Boolean(value) && !valid(value));
     input.setAttribute("aria-invalid", String(Boolean(value) && !valid(value)));
@@ -398,6 +400,55 @@ function runQuote() {
     if (!dialog.open) dialog.showModal();
     dialog.querySelector("[data-close]").onclick = () => dialog.close();
   }
+
+  const reuse=$field("reuse-price");
+  const undo=$field("undo-reuse");
+  let lastFill=[];
+  function fillCandidates() {
+    const groups=new Map();
+    for (const row of quote.rows) {
+      if (!row.code || !row.raw_unit || !row.factor) continue;
+      const key=JSON.stringify([row.code,row.raw_unit,row.factor]);
+      if (!groups.has(key)) groups.set(key,{rates:new Map(),empty:[],invalid:false});
+      const group=groups.get(key), value=prices.get(row.id);
+      if (!value) group.empty.push(row);
+      else if (valid(value)) group.rates.set(value.includes(".")?value.replace(/0+$/,"").replace(/\.$/,""):value,value);
+      else group.invalid=true;
+    }
+    const changes=[];
+    for (const {rates,empty,invalid} of groups.values()) {
+      if (invalid || rates.size!==1) continue;
+      for (const row of empty) changes.push({row,price:rates.values().next().value});
+    }
+    return changes;
+  }
+  reuse.onclick=()=>{
+    if (busy) return;
+    const changes=fillCandidates();
+    if (!changes.length) {
+      openDialog("同品填价",'<p>请先为一种食材填写一个有效单价。仅补全同一食材、同一单位和相同换算率的空行。存在不同单价或格式错误时会跳过该食材。</p><div class="dialog-actions"><button class="button primary" data-close type="button">知道了</button></div>');
+      return;
+    }
+    const rows=changes.map(({row,price})=>`<div><span>${safe(row.number)} · ${safe(row.label)} · ${safe(row.schedule)}</span><strong>${safe(price)}/${safe(row.unit)}</strong></div>`).join("");
+    openDialog("核对同品填价",`<p>将补全所有日期的 ${changes.length} 个空行，含筛选范围外。已填写的价格保留。请确认各日单价一致。</p>
+      <div class="paste-preview">${rows}</div><div class="dialog-actions">
+      <button class="button" type="button" data-close>取消</button><button class="button primary" type="button" id="apply-reuse">确认填入</button></div>`);
+    $field("apply-reuse").onclick=()=>{
+      lastFill=changes;
+      for (const {row,price} of changes) prices.set(row.id,price);
+      undo.hidden=false;
+      dialog.close();
+      markChanged(); updateTotals(); displayRows();
+      status(`已补全 ${changes.length} 行，请核对后保存草稿。`);
+    };
+  };
+  undo.onclick=()=>{
+    if (busy) return;
+    for (const {row,price} of lastFill) if (prices.get(row.id)===price) prices.set(row.id,"");
+    lastFill=[];
+    undo.hidden=true;
+    markChanged(); updateTotals(); displayRows();
+  };
 
   function parsePaste(text) {
     const changes = [];
@@ -445,6 +496,8 @@ function runQuote() {
         <div class="dialog-actions"><button class="button" data-close type="button">取消</button>
           <button class="button primary" id="apply-paste" type="button">确认填入</button></div>`);
       $field("apply-paste").onclick = () => {
+        lastFill=[];
+        undo.hidden=true;
         for (const {row, price} of changes) prices.set(row.id, price);
         dialog.close();
         markChanged();
@@ -501,26 +554,27 @@ function runQuote() {
     }
     if (send && totals().remaining) return;
     busy = true;
-    for (const button of [save, review]) button.disabled = true;
+    for (const button of [save, review, reuse, undo, $field("paste-prices")]) button.disabled = true;
+    const sentPrices=JSON.stringify([...prices]), sentNotes=notes.value, sentValidity=validity.value;
     status(send ? "正在提交报价…" : "正在保存…");
     try {
       const result = await quoteRequest("save_quote", {
         name: quote.name, supplier: model.supplier, prices: Object.fromEntries(prices),
         revision, notes: notes.value, send: send ? 1 : 0, valid_till: validity.value,
       });
-      changed = false;
+      changed = sentPrices!==JSON.stringify([...prices]) || sentNotes!==notes.value || sentValidity!==validity.value;
       if (result.quote) {
         window.location.reload();
         return;
       }
       revision = result.revision;
       $field("quote-state").textContent = "报价草稿";
-      status("草稿已保存");
+      status(changed?"上次草稿已保存，仍有新修改需要保存":"草稿已保存");
     } catch (error) {
       status(error.message || "操作未完成，请重试。", true);
     } finally {
       busy = false;
-      for (const button of [save, review]) button.disabled = false;
+      for (const button of [save, review, reuse, undo, $field("paste-prices")]) button.disabled = false;
     }
   }
 

@@ -151,13 +151,23 @@ def price_alerts(site, ctx):
                            source_type=purchasing.ORDER, source=order.name, order_item=finding["order_item"])
 
 
+def _site_weeks(site):
+    # Shared warehouses alone cannot identify the canteen on a legacy meal week.
+    from tongjianyun.canteen_ops.home_tasks import scoped_weeks
+
+    return {week.name for week in scoped_weeks(site) if week.docstatus == 1}
+
+
 def ingredient_purchases(ctx):
     cols, output = COMPANY_COLS + ingredient_analysis.columns(ingredient_analysis.PURCHASE), []
     for site in ctx.sites:
         source = ingredient_analysis.Sources(site.company, ctx.start, ctx.end, ctx.filters.item_code)
         if not source.can_read_purchases:
             continue
+        allowed_weeks = _site_weeks(site)
         for row in source.purchases(ctx.filters.supplier):
+            if row["meal_week"] not in allowed_weeks:
+                continue
             week = source.document(WEEK, row["meal_week"])
             if not week or week.raw_material_warehouse != site.raw_warehouse:
                 continue
@@ -226,8 +236,11 @@ def credential_expiry(ctx):
 def kitchen_days(ctx, site):
     filters = {"company": site.company, "source_warehouse": site.raw_warehouse,
                "kitchen_warehouse": site.kitchen_warehouse, "meal_date": date_filter(ctx), "docstatus": ("<", 2)}
+    allowed_weeks = _site_weeks(site)
     for row in accessible(DAY, filters):
         day = linked(DAY, row.name)
+        if day.meal_week not in allowed_weeks:
+            continue
         week = linked(WEEK, day.meal_week) if readable(WEEK, day.meal_week) else None
         if week and week.company == site.company and week.docstatus == 1:
             proof = meal_ledger._day_proof(day, meal_ledger._week_proof(week)) if day.docstatus == 1 else None

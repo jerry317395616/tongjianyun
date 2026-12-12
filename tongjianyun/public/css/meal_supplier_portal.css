@@ -238,6 +238,15 @@ button.stat { width: 100%; text-align: left; }
 .validity-title p { color: var(--muted); font-size: 11px; }
 .validity-controls input { min-height: 39px; color: var(--ink); border: 1px solid #d5e4d8; border-radius: 8px; padding: 6px 9px; background: #fbfdfb; }
 .validity-date { font-weight: 690; color: var(--green); }
+.quote-bulk { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.quote-bulk [hidden] { display:none; }
+.quote-limit { color:#915215; font-weight:650; }
+@media (max-width:720px) {
+  .table-card .panel-head { flex-wrap:wrap; gap:8px; }
+  .quote-bulk .button { min-height:42px; padding:8px 10px; }
+  #quote-rows .price { font-size:16px; min-height:44px; }
+  .portal-dialog .paste-preview { max-height:42dvh; overflow-y:auto; }
+}
 .validity-status { margin: -5px 0 11px; font-size: 12px; color: #923c30; }
 @media (max-width: 720px) {
   .validity-panel { padding: 10px 12px; }

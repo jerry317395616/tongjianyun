@@ -398,6 +398,9 @@ def decide_approval(approval_name, decision, note=None):
 
 
 def sync_task_from_flow_run(doc, method=None):
+	# Standalone Tongjianyun sites use Frappe Flow without the optional I-ONE app.
+	if not frappe.db.exists("DocType", "I-ONE AI Task"):
+		return
 	task_name = frappe.db.get_value("I-ONE AI Task", {"flow_run": doc.name}, "name")
 	if not task_name:
 		return

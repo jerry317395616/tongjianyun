@@ -54,7 +54,7 @@ after_install = [
     "tongjianyun.canteen_ops.weekly_workflow_setup.install_weekly_workflow" if step == _weekly_workflow_seed else step
     for step in after_migrate
 ] + [_submit_fee_templates, _default_calendars, _default_classes, _clean_item_groups]
-after_migrate.extend([_default_calendars, _default_classes])
+after_migrate.extend([_default_calendars, _default_classes, "tongjianyun.canteen_ops.flow_assistant.sync_installed"])
 setup_wizard_success = [
     "tongjianyun.ingredient_library_setup.ensure_food_masters",
     "tongjianyun.canteen_ops.warehouse_setup.install",
@@ -313,6 +313,9 @@ permission_query_conditions = _combine_hooks(permission_query_conditions, _SCHOO
 permission_query_conditions = _combine_hooks(permission_query_conditions, _NATIVE_QUERIES)
 has_permission = _combine_hooks(has_permission, _SCHOOL_HAS_PERMISSION)
 has_permission = _combine_hooks(has_permission, _NATIVE_HAS_PERMISSION)
+doc_events["User"] = _combine_hooks(doc_events.get("User", {}), {
+    "on_update": "tongjianyun.canteen_ops.flow_assistant.sync_user",
+})
 doc_events["Supplier"] = _combine_hooks(doc_events.get("Supplier", {}), {
     "before_validate": "tongjianyun.business_admin_scope.restrict_new_supplier",
 })
