@@ -42,7 +42,14 @@ test("申请人、经办员、审核员的动作分开，草稿不会调用通�
 	const row = {stage: "待审核", owner: "owner", progress: {action: "request"}};
 	assert.match(actions({...row, can_withdraw: true})[1], /withdraw/);
 	assert.equal(actions({...row, owner: "other"})[1], "");
-	assert.match(actions({...row, owner: "other", reviewable: true})[1], /approve/);
+	const manager = {...row, owner: "other", reviewable: true};
+	const [help, blocked] = actions({...manager, dispatch_error: "受理人已停用"});
+	assert.match(help, /已停用/);
+	assert.doesNotMatch(blocked, /approve/);
+	assert.match(blocked, /驳回/);
+	const [hint, buttons] = actions({...manager, dispatch_to: "buyer", dispatch_label: "采购经办人"});
+	assert.match(hint, /采购经办人/);
+	assert.match(buttons, /审核通过并下发/);
 	assert.match(actions({...row, stage: "已撤回", can_send: true})[1], /send/);
 	assert.equal(actions({...row, stage: "已取消", docstatus: 2})[1], "");
 });

@@ -6,7 +6,7 @@ from frappe.model import get_permitted_fields
 from frappe.utils import cint, escape_html, flt, getdate, strip_html
 
 from tongjianyun import meal_purchasing
-from tongjianyun.canteen_ops import request_progress
+from tongjianyun.canteen_ops import common, purchasing, request_progress
 from tongjianyun.canteen_ops.common import CANTEEN, DELIVERY, RECEIVING, WEEK, linked, permission, require
 from tongjianyun.canteen_ops.delivery_board import _children
 from tongjianyun.canteen_ops.purchase_order_board import visible
@@ -14,7 +14,7 @@ from tongjianyun.canteen_ops.purchase_order_board import visible
 MR = "Material Request"
 PO = "Purchase Order"
 REVIEW = "custom_tjy_request_review"
-FIELDS = [*request_progress.REQUEST_FIELDS, "creation", "custom_meal_adjustment"]
+FIELDS = [*request_progress.REQUEST_FIELDS, "creation", "modified", "custom_meal_adjustment"]
 EPS = 1e-8
 
 
@@ -209,6 +209,42 @@ def board(filters=None, search="", canteen=None, applicant=None, source=None, st
                 export=frappe.has_permission(MR, "export"), create=frappe.has_permission(MR, "create"))
 
 
+def _dispatch_target(doc, week):
+    """Resolve the same canteen, source and policy used by Dispatch.validate."""
+    permission(frappe.has_permission(common.DISPATCH, "create") and frappe.has_permission(common.DISPATCH, "submit"),
+               "请由有采购下发创建和提交权限的审核员办理。")
+    common.submitted(week)
+    source = week
+    if doc.custom_meal_adjustment:
+        source = common.submitted(linked(purchasing.ADJUSTMENT, doc.custom_meal_adjustment))
+        require(source.meal_week == week.name, "单餐变更与周食谱不一致，请重新核对。")
+    require(source.material_request == doc.name, "来源单据关联的采购申请已变更，请刷新后重新核对。")
+    site = common.canteen_for_week(week)
+    policy = common.active_policy(site.name, getdate())
+    user = policy.purchase_assignee
+    require(user and frappe.db.get_value("User", user, "enabled"),
+            "采购受理人未设置或已停用，请核对「地方采购与财务流程」。")
+    return user
+
+
+def _approve_and_dispatch(doc, week, expected_assignee):
+    # A single POST owns both submissions and the recipient's ToDo. Let failures
+    # propagate to Frappe so the native request and its stock changes roll back.
+    common.lock_company(doc.company)
+    user = _dispatch_target(doc, week)
+    require(user == expected_assignee, "采购受理人已变更，请刷新申请并重新确认。")
+    doc.submit()
+    result = purchasing.prepare_dispatch(week.name, doc.custom_meal_adjustment)
+    require(result.get("dispatch"), "未生成采购下发单，审核未生效。请重新核对申请。")
+    dispatch = linked(common.DISPATCH, result["dispatch"], lock=True)
+    require(dispatch.material_request == doc.name and dispatch.docstatus == 0,
+            "采购下发单已变更，请刷新后重新核对。")
+    dispatch.submit()
+    require(dispatch.assigned_to == user, "采购受理人已变更，请刷新申请并重新确认。")
+    doc.add_comment("Workflow", "采购下发｜" + escape_html(
+        f"{dispatch.name} · 已下发给{frappe.utils.get_fullname(user)}（{user}）"))
+
+
 @frappe.whitelist()
 def detail(name, form_view=0):
     doc = linked(MR, name)
@@ -218,12 +254,21 @@ def detail(name, form_view=0):
     require(r and doc.material_request_type == "Purchase", "请选择膳食采购申请。")
     r.pop("ingredients")
     r.progress = request_progress.detail(name)
+    if r.reviewable:
+        try:
+            require(r.week, "请由有来源周食谱读取权限的审核员办理。")
+            week = linked(WEEK, r.week)
+            r.dispatch_to = _dispatch_target(doc, week)
+            r.dispatch_label = f"{frappe.utils.get_fullname(r.dispatch_to)}（{r.dispatch_to}）"
+        except (frappe.ValidationError, frappe.PermissionError, frappe.DoesNotExistError) as exc:
+            # A configuration problem must not prevent reading or returning a request.
+            frappe.clear_last_message()
+            r.dispatch_error = strip_html(str(exc))
     if cint(form_view):
         if not r.progress:
             return None
         # The form already has the request lines. Only supplement visible meal plans.
         r.pop("lines")
-        r.modified = doc.modified
         plans = by_name("Production Plan", {i.production_plan for i in doc.items if i.production_plan},
                         ["name", "company", "custom_meal_type"])
         r.meals = {p.name: p.custom_meal_type for p in plans.values() if p.company == doc.company}
@@ -239,7 +284,10 @@ def detail(name, form_view=0):
                               actor=frappe.utils.get_fullname(c.owner), at=c.creation, note=note if sep else ""))
     if doc.docstatus == 1 and not any(h["label"] == "审核通过" for h in r.history):
         r.history.append(dict(label="审核通过", actor="", at=None, note="原申请已提交，未记录审核人和审核时间。"))
-    draft = (r.progress or {}).get("links", {}).get("order")
+    links = (r.progress or {}).get("links", {})
+    if links.get("dispatch"):
+        r.documents[common.DISPATCH] = [links["dispatch"]]
+    draft = links.get("order")
     if draft and draft not in r.documents.get(PO, []):
         r.documents.setdefault(PO, []).append(draft)
     def first_date(dt):
@@ -255,7 +303,7 @@ def detail(name, form_view=0):
 
 
 @frappe.whitelist(methods=["POST"])
-def review(name, decision, reason=None, modified=None):
+def review(name, decision, reason=None, modified=None, expected_assignee=None):
     require(decision in ("approve", "return", "withdraw", "send"), "请选择有效的审核动作。")
     doc = linked(MR, name, lock=True)
     if modified is not None:
@@ -271,7 +319,7 @@ def review(name, decision, reason=None, modified=None):
         permission(doc.owner != frappe.session.user, "须由另一位采购审核人办理。")
         require(state == "待审核", "当前申请未在待审核队列。")
         if decision == "approve":
-            doc.submit()
+            _approve_and_dispatch(doc, week, expected_assignee)
             return doc.name
         reason = (reason or "").strip()
         require(0 < len(reason) <= 500, "请填写驳回原因（最多 500 字）。")

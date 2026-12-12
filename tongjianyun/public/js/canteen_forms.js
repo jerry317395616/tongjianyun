@@ -107,7 +107,7 @@
 		if (result.dispatch) return open(dispatch, result.dispatch);
 		if (result.request) {
 			const summary = f.tjyMealRequestResultText?.(result.request_scope);
-			const next = "请先核对并提交采购申请，再办理下发。";
+			const next = "请由另一位采购审核员核对申请，点击「审核通过并下发」。";
 			if (summary) f.show_alert({ message: f.utils.escape_html(summary + next), indicator: "blue" }, 12);
 			else f.show_alert(next);
 			return open("Material Request", result.request);

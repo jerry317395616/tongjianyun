@@ -108,7 +108,7 @@
 		v.$.find(".db-tabs").html(tabs.map(s=>btn("stage",`${s} <b>${counts[s]||0}</b>`,q.stage===s?"po-active":"",`data-stage="${s}" aria-pressed="${q.stage===s}"`)).join(""));
 		const picked=[...v.selected.values()], reviewable=picked.some(r=>r.reviewable);
 		v.$.find(".po-bulk").html(`<span>${n?`已选择 <b>${n}</b> 项 ${btn("unselect","取消选择","db-link")}`:"选择申请以批量办理"}</span><div>
-			${frappe.boot.read_only?"":btn("approve","✓ 批量审核通过","",reviewable?"":"disabled")+btn("return","× 批量驳回","",reviewable?"":"disabled")+btn("convert","批量转采购订单","",picked.some(r=>["已通过","已下单","部分到货"].includes(r.stage))?"":"disabled")}
+			${frappe.boot.read_only?"":btn("approve","✓ 批量审核通过并下发","",reviewable?"":"disabled")+btn("return","× 批量驳回","",reviewable?"":"disabled")+btn("convert","批量转采购订单","",picked.some(r=>["已通过","已下单","部分到货"].includes(r.stage))?"":"disabled")}
 			${v.data.export?btn("export-selected","批量导出","",n?"":"disabled"):""}</div>`);
 		const heads=["采购申请名称 / 编号","申请来源","园所 / 食堂","申请日期","需要日期","食材数量","预估金额","申请状态","履行进度","异常提醒","操作"];
 		const body=rows.map(r=>{
@@ -147,7 +147,7 @@
 			console.error(err);
 		}
 	}
-	const docLabels={"Purchase Order":"采购订单","Tongjianyun Canteen Delivery":"配送批次","Tongjianyun Canteen Receiving":"验收单","Purchase Receipt":"入库单"};
+	const docLabels={"Tongjianyun Canteen Purchase Dispatch":"采购下发单","Purchase Order":"采购订单","Tongjianyun Canteen Delivery":"配送批次","Tongjianyun Canteen Receiving":"验收单","Purchase Receipt":"入库单"};
 	function draw(v,d) {
 		const facts=[["申请来源",d.source],["园所 / 食堂",[d.company,d.canteen_title].filter(Boolean).join(" / ")],
 			["申请日期",d.transaction_date],["需要日期",d.schedule_date],["申请人",d.applicant],["预估金额",money(d.estimate,d.currency)]];
@@ -155,13 +155,14 @@
 		const line=l=>`<tr><td>${esc(l.title)}</td><td>${esc(__(l.unit||""))}</td><td>${flt(l.qty)}</td><td>${money(l.rate>0?l.rate:null,d.currency)}</td><td>${money(l.rate>0?l.amount:null,d.currency)}</td></tr>`;
 		const steps=["提交申请","审核通过","生成采购订单","供应商配送","验收入库"];
 		const p=d.progress, hist=[...d.history].reverse();
+		if(d.reviewable) facts.push(["采购受理人",d.dispatch_label||d.dispatch_error||"请刷新后重新核对"]);
 		v.$.find(".po-drawer").html(head()+`<div class="db-drawer-body"><h2>${esc(title(d))}</h2><div class="rq-sub">${esc(d.name)}　${pill(d.stage)}</div>
 			${section("申请流程",`<ol class="db-steps">${steps.map((s,i)=>`<li class="${i<=d.phase?"done":""}" ${i===d.phase?'aria-current="step"':""}><i>${i<=d.phase?"✓":""}</i>${s}<time>${esc((d.times?.[i]||"").slice(5,16))}</time></li>`).join("")}</ol>${p && !["已完成","已下单","部分到货"].includes(d.stage)?`<small class="db-calm">${esc(p.stage)}　${esc(p.role)}</small>`:""}`)}
 			${section("基本信息",`<dl>${facts.map(([k,x])=>`<div><dt>${k}</dt><dd>${esc(x||"—")}</dd></div>`).join("")}</dl>${d.source_note?`<p class="rq-note"><small>来源说明</small>${esc(d.source_note)}</p>`:""}`)}
 			${section(`食材明细 <small>（共 ${d.total} 项）</small>`,`<table class="db-lines"><thead><tr><th>食材名称</th><th>单位</th><th>申请数量</th><th>预估单价</th><th>预估金额</th></tr></thead><tbody>${d.lines.slice(0,3).map(line).join("")}</tbody><tbody data-extra hidden>${d.lines.slice(3).map(line).join("")}</tbody></table>${d.total>3?btn("lines","查看全部 "+d.total+" 项 ›","db-link","aria-expanded=false"):""}`)}
 			${section("关联单据",docs||'<small class="db-calm">尚无关联单据</small>')}
 			${section("审核记录",`<ol class="rq-history">${hist.map(h=>`<li><strong>${esc(h.label)}</strong><span>${esc(h.actor)}</span><time>${esc(String(h.at||"").slice(0,16))}</time>${h.note?`<p>${esc(h.note)}</p>`:""}</li>`).join("")}</ol>`)}
-			</div><footer class="db-drawer-actions">${frappe.boot.read_only?"":(d.reviewable?btn("single-approve","审核通过","primary")+btn("single-return","驳回申请"):"")
+			</div><footer class="db-drawer-actions">${frappe.boot.read_only?"":(d.reviewable?(d.dispatch_to?btn("single-approve","审核通过并下发","primary"):"")+btn("single-return","驳回申请"):"")
 			+(d.can_withdraw?btn("single-withdraw","撤回申请"):"")+(d.can_send?btn("single-send","重新送审","primary"):"")
 			+(p?.action==="make_order"?btn("single-convert","转采购订单","primary"):p?.action && !["order","request"].includes(p.action)?btn("next-step",esc(p.next_step),"primary"):"")}
 			${btn("form","打开申请单")}</footer>`);
@@ -182,7 +183,7 @@
 	}
 
 	async function handle(v,decision,rows) {
-		const eligible=[], fields=[];
+		const eligible=[], fields=[], skipped=[];
 		for(const r of rows) {
 			if(decision==="convert") {
 				if(!["已通过","已下单","部分到货"].includes(r.stage)) continue;
@@ -194,12 +195,24 @@
 				if(choices.some(x=>x.past_due)) fields.push({fieldname:"arrival_"+idx,fieldtype:"Date",label:d.name+" · 逾期明细预计到货日",
 					description:"选中的报价含过期需用日期时，请填写供应商确认的到货日。"});
 				eligible.push(d);
-			} else if(["approve","return"].includes(decision)?r.reviewable:decision==="send"?r.can_send:r.can_withdraw) eligible.push(r);
+			} else if(decision==="approve") {
+				if(!r.reviewable) continue;
+				const d=r.dispatch_to||r.dispatch_error?r:await api("detail",{name:r.name});
+				if(!d.reviewable||r.modified!==d.modified) skipped.push(r.name+" 已更新，请刷新后重新核对。");
+				else if(!d.dispatch_to) skipped.push(r.name+" "+(d.dispatch_error||"请核对采购受理人。"));
+				else eligible.push(d);
+			} else if(decision==="return"?r.reviewable:decision==="send"?r.can_send:r.can_withdraw) eligible.push(r);
 		}
+		if(!eligible.length&&skipped.length) return frappe.msgprint(skipped.map(esc).join("<br>"));
 		if(!eligible.length) return frappe.msgprint(decision==="convert"?"所选申请暂无可转单明细。请先完成采购下发、询价和报价审核。":"所选申请没有当前账号可办理的项目。");
-		const labels={approve:"审核通过",return:"驳回申请",convert:"转采购订单",withdraw:"撤回申请",send:"重新送审"};
+		const labels={approve:"审核通过并下发",return:"驳回申请",convert:"转采购订单",withdraw:"撤回申请",send:"重新送审"};
 		const label=labels[decision];
-		fields.unshift({fieldname:"summary",fieldtype:"HTML",options:`<p>本次办理 ${eligible.length} / ${rows.length} 张申请</p><small>${eligible.map(r=>esc(r.name)).join("、")}</small>`});
+		const summary=decision==="approve"
+			? "<p>审核通过后，将为每张申请生成下发单，并向以下受理人分配采购待办。</p>"+
+				eligible.map(r=>esc(r.name)+" → "+esc(r.dispatch_label)).join("<br>")+
+				(skipped.length?"<p>以下申请暂不办理</p>"+skipped.map(esc).join("<br>"):"")
+			: eligible.map(r=>esc(r.name)).join("、");
+		fields.unshift({fieldname:"summary",fieldtype:"HTML",options:`<p>本次办理 ${eligible.length} / ${rows.length} 张申请</p>${summary}`});
 		if(decision==="return") fields.push({fieldname:"reason",fieldtype:"Small Text",label:"驳回原因",reqd:1});
 		const dialog=new frappe.ui.Dialog({title:label,fields,primary_action_label:"确认"+label,async primary_action(values) {
 			const failed=[], orders=[];
@@ -210,7 +223,8 @@
 						if(decision==="convert") {
 							const result=await frappe.xcall("tongjianyun.canteen_ops.request_progress.make_order",{name:r.name,quotation:values["offer_"+i],arrival_date:values["arrival_"+i]});
 							orders.push(result.purchase_order);
-						} else await api("review",{name:r.name,decision,reason:values.reason});
+						} else await api("review",{name:r.name,decision,reason:values.reason,modified:r.modified,
+							expected_assignee:decision==="approve"?r.dispatch_to:undefined});
 						v.selected.delete(r.name);
 					} catch {failed.push(r.name);}
 				}
@@ -256,12 +270,13 @@
 			case "lines": {const el=v.root.querySelector("[data-extra]"); el.hidden=!el.hidden; b.setAttribute("aria-expanded",String(!el.hidden)); b.textContent=el.hidden?"查看全部 "+d.total+" 项 ›":"收起明细"; return;}
 			case "form": return frappe.set_route("/desk/膳食与食堂/material-request/"+encodeURIComponent(d.name));
 			case "doc": {
+				if(b.dataset.type==="Tongjianyun Canteen Purchase Dispatch") return frappe.set_route("/desk/膳食与食堂/tongjianyun-canteen-purchase-dispatch/"+encodeURIComponent(b.dataset.id));
 				if(b.dataset.type==="Purchase Order") return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(b.dataset.id));
 				return frappe.set_route("Form",b.dataset.type,b.dataset.id);
 			}
 			case "next-step": {
 				const path="/assets/tongjianyun/js/meal_request_progress.js";
-				await frappe.assets.load_asset(path,path+"?v=20261212.request1");
+				await frappe.assets.load_asset(path,path+"?v=20261212.approve1");
 				return frappe.tjyRequestProgress.execute(d.progress);
 			}
 		}

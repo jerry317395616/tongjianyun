@@ -64,10 +64,10 @@
 		sync();
 	}
 
-	async function execute(row, frm, event) {
+	async function execute(row) {
 		switch (row.action) {
 			case "request":
-				return frm.savesubmit(event.currentTarget);
+				return frappe.set_route(href("material-request", row.name));
 			case "prepare_dispatch": {
 				const source = await frappe.xcall("tongjianyun.canteen_ops.ui.dispatch_source", {request: row.name}, "GET");
 				if (!source) return frappe.msgprint("请由能读取来源食谱的采购审核员下发。");
@@ -169,7 +169,11 @@
 	}
 
 	function actions(row) {
-		if (row.reviewable) return ["请核对整单食材及用量", btn("return", "驳回申请") + btn("approve", "审核通过", true)];
+		if (row.reviewable) {
+			const reject = btn("return", "驳回申请");
+			if (!row.dispatch_to) return [row.dispatch_error || "请刷新并核对采购受理人。", reject];
+			return ["采购受理人　" + row.dispatch_label, reject + btn("approve", "审核通过并下发", true)];
+		}
 		if (row.can_send) return ["如需修改，请打开原始表单", btn("send", "重新送审", true)];
 		if (row.stage === "待审核") return [row.owner === frappe.session.user ? "等待其他采购审核员审核" : "等待采购审核员审核",
 			row.can_withdraw ? btn("withdraw", "撤回申请") : ""];
@@ -179,22 +183,36 @@
 	}
 
 	function review(frm, row, decision, total) {
-		const labels = {approve: "审核通过", return: "驳回申请", send: "重新送审", withdraw: "撤回申请"};
+		const labels = {approve: "审核通过并下发", return: "驳回申请", send: "重新送审", withdraw: "撤回申请"};
 		const save = async reason => {
 			if (window.cur_frm !== frm || frm.doc.name !== row.name || frm.is_dirty() || !mealRequest("Form")) return frappe.msgprint("请保存并重新核对申请。");
 			if (frm.tjy_reviewing) return;
 			frm.tjy_reviewing = true;
 			try {
-				await frappe.xcall(board + "review", {name: row.name, modified: row.modified, decision, reason}, "POST");
-				if (frm.doc.name === row.name) await frm.reload_doc();
-				frappe.show_alert({message: labels[decision] + "成功", indicator: "green"});
+				try {
+					await frappe.xcall(board + "review", {name: row.name, modified: row.modified, decision, reason,
+						expected_assignee: decision === "approve" ? row.dispatch_to : undefined}, "POST");
+				} catch (error) {
+					// Frappe displays the validation error. A lost response needs a fresh status check.
+					if (!error?.status) frappe.show_alert({message: "未能确认办理结果，请刷新申请核对。", indicator: "orange"});
+					return;
+				}
+				if (frm.doc.name === row.name) {
+					frm.page.main[0].classList.remove("rp-native-mode");
+					await frm.reload_doc();
+				}
+				const message = decision === "approve" ? "审核通过，已下发给" + txt(row.dispatch_label) : labels[decision] + "成功";
+				frappe.show_alert({message, indicator: "green"});
 			} finally { frm.tjy_reviewing = false; }
 		};
 		if (decision === "return") {
 			return frappe.prompt({fieldtype: "Small Text", fieldname: "reason", label: "驳回原因（最多 500 字）", reqd: 1},
 				({reason}) => save(reason), "驳回整张采购申请", "确认驳回");
 		}
-		frappe.confirm(`确认对整张申请 ${txt(row.name)}（共 ${total} 行需求）执行「${labels[decision]}」？`, () => save());
+		const message = decision === "approve"
+			? `确认审核通过整张申请 ${txt(row.name)}（共 ${total} 行需求）并下发给 <b>${txt(row.dispatch_label)}</b>？<br>系统将生成下发单和采购待办。`
+			: `确认对整张申请 ${txt(row.name)}（共 ${total} 行需求）执行「${labels[decision]}」？`;
+		frappe.confirm(message, () => save());
 	}
 
 	function render(card, frm, row) {
@@ -284,6 +302,15 @@
 				<tbody>${body.join("")}</tbody></table>`;
 		}
 
+		function nativeReview() {
+			if (row.docstatus !== 0 || frm.is_dirty()) return;
+			if (row.reviewable && row.dispatch_to) {
+				frm.page.set_primary_action("审核通过并下发", () => review(frm, row, "approve", items.length));
+			} else {
+				frm.page.clear_primary_action();
+			}
+		}
+		if (card.parentElement?.classList.contains("rp-native-mode")) nativeReview();
 		card.oninput = event => {
 			if (controls.includes(event.target)) { drill = null; show(); }
 		};
@@ -296,6 +323,7 @@
 			} else if (act === "native") {
 				card.parentElement.classList.add("rp-native-mode");
 				frm.toolbar.set_indicator();
+				nativeReview();
 			} else if (act === "back") {
 				if (frm.is_dirty()) return frappe.msgprint("有未保存的修改，请先保存。");
 				card.parentElement.classList.remove("rp-native-mode");
@@ -319,7 +347,7 @@
 				frappe.msgprint("申请已变化，请保存或刷新后重新核对。");
 			} else if (act === "next") {
 				b.disabled = true;
-				try { await execute(row.progress, frm, event); }
+				try { await execute(row.progress); }
 				finally { b.disabled = false; }
 			} else if (["approve", "return", "send", "withdraw"].includes(act)) {
 				review(frm, row, act, items.length);

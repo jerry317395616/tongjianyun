@@ -107,8 +107,8 @@ def _select(request, lines, week, dispatches, inquiries, quotes, quote_lines, or
         stage = request.get("custom_tjy_request_review") or "已替代"
         step, group, next_step, role, action = 0, "closed", "查看申请记录", "", None
     elif request.docstatus == 0:
-        stage = "申请草稿 · 待提交"
-        step, group, next_step, role, action = 0, "active", "提交采购申请", "采购审核员", "request" if can_submit else None
+        stage = "待审核并下发"
+        step, group, next_step, role, action = 0, "active", "审核通过并下发", "采购审核员", "request" if can_submit else None
     elif requested and not remaining:
         stage = "已下单"
         step, group, next_step, role, action = 5, "done", "查看订单与配送", "采购员", "order" if open_order else None

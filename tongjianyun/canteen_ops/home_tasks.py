@@ -224,8 +224,8 @@ def buying_tasks(q, site, weeks):
             ]
             q.add(
                 (mr, row.name),
-                "审核食材采购申请",
-                form(mr, row.name, "查看申请" if own else "审核申请"),
+                "食材采购申请待审核" if own else "审核并下发食材采购申请",
+                form(mr, row.name, "查看申请" if own else "审核并下发"),
                 group="buying",
                 waiting=own,
                 waiting_for="等采购审核",

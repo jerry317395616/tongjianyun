@@ -116,7 +116,7 @@
 
 	const requestProgress = async () => {
 		const path = "/assets/tongjianyun/js/meal_request_progress.js";
-		await frappe.assets.load_asset(path, path + "?v=20261212.request1");
+		await frappe.assets.load_asset(path, path + "?v=20261212.approve1");
 		return frappe.tjyRequestProgress;
 	};
 
@@ -138,7 +138,7 @@
 		}
 		if (list.doctype === "Material Request") {
 			const path = "/assets/tongjianyun/js/meal_request_board.js";
-			await frappe.assets.load_asset(path, path + "?v=20261212.request1");
+			await frappe.assets.load_asset(path, path + "?v=20261212.approve1");
 			return frappe.tjyRequestBoard.refresh(list);
 		}
 		if (list.doctype === "Meal Planning Week" && (!frappe.get_route()[2] || frappe.get_route()[2] === "List")) {
