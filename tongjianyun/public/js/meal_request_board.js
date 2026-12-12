@@ -261,7 +261,7 @@
 			}
 			case "next-step": {
 				const path="/assets/tongjianyun/js/meal_request_progress.js";
-				await frappe.assets.load_asset(path,path+"?v=20261209.request");
+				await frappe.assets.load_asset(path,path+"?v=20261212.request1");
 				return frappe.tjyRequestProgress.execute(d.progress);
 			}
 		}

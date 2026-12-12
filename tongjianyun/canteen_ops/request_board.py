@@ -143,6 +143,7 @@ def project(rows, detailed=False):
         r.reviewable = bool(r.stage == "待审核" and r.owner != frappe.session.user and
                             meal_purchasing._can_review(r.company) and frappe.has_permission(MR, "submit", doc=r.name))
         if detailed:
+            r.week = week.name if week and week.company == r.company else None
             if r.custom_meal_adjustment:
                 source = by_name("Meal Plan Adjustment", {r.custom_meal_adjustment}, ["name", "reason"]).get(r.custom_meal_adjustment)
                 r.source_note = source.reason if source else None
@@ -209,12 +210,23 @@ def board(filters=None, search="", canteen=None, applicant=None, source=None, st
 
 
 @frappe.whitelist()
-def detail(name):
+def detail(name, form_view=0):
     doc = linked(MR, name)
     r = next(project([frappe._dict({k: doc.get(k) for k in FIELDS})], detailed=True), None)
+    if cint(form_view) and (not r or doc.material_request_type != "Purchase"):
+        return None
     require(r and doc.material_request_type == "Purchase", "请选择膳食采购申请。")
     r.pop("ingredients")
     r.progress = request_progress.detail(name)
+    if cint(form_view):
+        if not r.progress:
+            return None
+        # The form already has the request lines. Only supplement visible meal plans.
+        r.pop("lines")
+        r.modified = doc.modified
+        plans = by_name("Production Plan", {i.production_plan for i in doc.items if i.production_plan},
+                        ["name", "company", "custom_meal_type"])
+        r.meals = {p.name: p.custom_meal_type for p in plans.values() if p.company == doc.company}
     r.can_withdraw = r.stage == "待审核" and doc.owner == frappe.session.user and doc.has_permission("write")
     r.can_send = r.stage in {"已驳回", "已撤回"} and doc.owner == frappe.session.user and doc.has_permission("write")
     r.history = [dict(label="创建申请", actor=r.applicant, at=doc.creation, note="")]
@@ -243,9 +255,11 @@ def detail(name):
 
 
 @frappe.whitelist(methods=["POST"])
-def review(name, decision, reason=None):
+def review(name, decision, reason=None, modified=None):
     require(decision in ("approve", "return", "withdraw", "send"), "请选择有效的审核动作。")
     doc = linked(MR, name, lock=True)
+    if modified is not None:
+        require(str(doc.modified) == modified, "采购申请已更新，请刷新后重新核对。")
     require(doc.material_request_type == "Purchase" and doc.docstatus == 0 and not doc.custom_meal_superseded_by,
             "当前采购申请已处理，请刷新。")
     week, _ = meal_purchasing._request_scope(doc)
