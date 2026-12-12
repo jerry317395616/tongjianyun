@@ -8,7 +8,7 @@ from frappe.utils import escape_html, getdate
 from tongjianyun.canteen_ops.common import TASK, TERM, WEEK, linked, permission, require
 
 
-def assignments(week):
+def _assignments(week):
     monday = getdate(week.week_start)
     terms = frappe.get_all(TERM, filters={"company":week.company, "from_date":["<=", monday + timedelta(days=6)],
         "to_date":[">=",monday], "docstatus":1, "separate_week_tasks":1},
@@ -23,31 +23,115 @@ def assignments(week):
         return None
     require(len(terms) == 1, "本食堂本周存在重叠的学期项目，请先确认归属。")
     term = terms[0]
-    tasks = frappe.get_all(TASK, filters={"term_project":term.name, "canteen":canteen, "week_start":monday,
-        "docstatus":["<",2], "task_kind":["in",["编排周食谱","食谱审核"]]}, fields=["task_kind","assigned_to"])
+    tasks = frappe.get_all(TASK, filters={"term_project": term.name, "canteen": canteen, "week_start": monday,
+        "docstatus": ["<", 2], "task_kind": ["in", ["编排周食谱", "食谱审核", "准备采购"]]},
+        fields=["task_kind", "assigned_to"])
     from tongjianyun.canteen_ops.term_schedule import term_weeks
-    if not tasks and monday not in term_weeks(frappe.get_doc(TERM,term.name)):
+    if not tasks and monday not in term_weeks(frappe.get_doc(TERM, term.name)):
         return None
-    require(len(tasks) == 2 and {t.task_kind for t in tasks} == {"编排周食谱","食谱审核"}, "请先在学期项目中补齐本周的编排和审核任务。")
-    users = {t.task_kind:t.assigned_to for t in tasks}
-    return users["编排周食谱"], users["食谱审核"]
+    users = {t.task_kind: t.assigned_to for t in tasks}
+    require(len(users) == len(tasks) and users.get("编排周食谱") and users.get("食谱审核"),
+            "请先在学期项目中补齐本周的编排和审核任务。")
+    return users
+
+
+def assignments(week):
+    users = _assignments(week)
+    if users:
+        return users["编排周食谱"], users["食谱审核"]
 
 
 def context(doc):
-    pair = assignments(doc)
-    if not pair:
+    users = _assignments(doc)
+    if not users:
         return None
-    planner, reviewer = pair
+    planner, reviewer = users["编排周食谱"], users["食谱审核"]
+    buyer = users.get("准备采购") or reviewer
     user = frappe.session.user
-    return dict(pending=bool(doc.review_pending), note=doc.review_return_note, planner=planner, reviewer=reviewer,
-                can_send=doc.docstatus == 0 and not doc.review_pending and user == planner and doc.has_permission("write"),
-                can_review=doc.docstatus == 0 and bool(doc.review_pending) and user == reviewer
-                and user not in (planner, doc.owner) and doc.has_permission("submit"))
+    pending = bool(doc.review_pending and not doc.docstatus)
+    snapshot = frappe.parse_json(doc.procurement_snapshot) or {}
+    review = snapshot.get("menu_review") or {}
+    weight = frappe.parse_json(doc.requirement_weight_snapshot) or {}
+    return dict(pending=pending, note=doc.review_return_note, planner=planner, reviewer=reviewer, buyer=buyer,
+                reviewed=bool((pending or doc.docstatus == 1) and review.get("by") == reviewer),
+                stock=bool(doc.stock_reviewed), automatic=weight.get("confirmed_by") == "系统自动识别",
+                weight=doc.requirement_weight_basis == "采购毛重" and bool(weight),
+                can_send=doc.docstatus == 0 and not pending and user == planner and doc.has_permission("write"),
+                can_review=pending and user == reviewer and user not in (planner, doc.owner)
+                and doc.has_permission("submit"),
+                can_purchase=pending and user == buyer and _purchase_access(doc))
+
+
+def _purchase_access(doc):
+    from tongjianyun.business_admin import can_manage
+    return bool({"System Manager", "Purchase Manager"}.intersection(frappe.get_roles()) or can_manage(doc.company))
+
+
+def check_purchase_actor(doc, *, stock=False):
+    """During a handoff, ordinary company access alone is insufficient to sign off."""
+    if doc.docstatus or not doc.get("review_pending"):
+        return
+    roles = {"System Manager", "Purchase Manager", "园务负责人"}
+    if stock:
+        roles.update({"Stock Manager", "库存主管"})
+    if roles.intersection(frappe.get_roles()):
+        return
+    state = context(doc)
+    permission(state and state["can_purchase"], "请由本周采购责任人或主管核对采购需求。")
+
+
+def _check_menu(doc):
+    from tongjianyun.meal_weights import published_weight_basis
+    from tongjianyun.weekly_menu_checks import _report, check_required_meals, check_submission
+
+    require(len(doc.meals) == 25, "请先初始化本周餐次，并补齐应供餐次。")
+    plans = check_required_meals(doc)
+    report = _report(doc, for_submission=True)
+    check_submission(doc, report=report, for_review=True)
+    return report, bool(plans) and published_weight_basis(plans)
+
+
+def _purchase_progress(doc):
+    """Preview only an aggregate. Procurement issues never prevent the planner from handing off."""
+    from tongjianyun.meal_procurement import get_procurement_preview
+
+    try:
+        preview = get_procurement_preview(doc.name)
+    except (frappe.PermissionError, frappe.ValidationError, frappe.DoesNotExistError):
+        frappe.clear_last_message()
+        return {"demand": None, "issues": None, "stale": False}
+    snapshot = frappe.parse_json(doc.procurement_snapshot) or {}
+    return dict(demand=preview["totals"]["ingredient_count"], issues=len(preview["blockers"]),
+                stale=bool(doc.stock_reviewed and snapshot.get("reviewed_basis_hash") != preview["basis_hash"]))
+
+
+@frappe.whitelist(methods=["GET"])
+def review_checks(name, modified):
+    doc = linked(WEEK, name)
+    state = context(doc)
+    permission(state and (state["can_send"] or state["can_review"]), "请由本周编排人或审核人办理。")
+    require(str(doc.modified) == str(modified), "食谱已更新，请刷新后再核对。")
+    try:
+        report, automatic = _check_menu(doc)
+    except (frappe.ValidationError, frappe.DoesNotExistError) as error:
+        frappe.clear_last_message()
+        return {"blocker": str(error)}
+    return dict(meals=len(report["meals"]), foods=report["ingredient_count"], purchase=_purchase_progress(doc),
+                automatic=automatic and not state["weight"], rate=report["compliance"]["week"]["rate"],
+                deviations=[dict(date=row["date"], label=row["label"], status=row["status"])
+                            for row in report["compliance"]["comparisons"] if row["status"] != "达标"],
+                estimated=any(row.get("estimated") for row in report["metrics"]),
+                cautions=sum(bool(row["caution"]) for row in report["allergies"]),
+                stock=state["stock"], weight=state["weight"], reviewer=state["reviewer"], buyer=state["buyer"])
 
 
 @frappe.whitelist(methods=["GET"])
 def get_handoff(name):
-    return context(linked(WEEK, name))
+    state = context(linked(WEEK, name))
+    if state:
+        state["names"] = {role: frappe.utils.get_fullname(state[role]) or state[role]
+                          for role in ("planner", "reviewer", "buyer")}
+    return state
 
 
 @frappe.whitelist(methods=["POST"])
@@ -59,15 +143,28 @@ def handoff(name, modified, action, reason=None):
     if action == "send":
         permission(state["can_send"], "请由本周编排责任人送审。")
         require(state["reviewer"] not in (doc.owner, state["planner"]), "请选择独立于编排人及创建人的审核人。")
-        from tongjianyun.meal_planning import verify_purchase_weight_basis
-        from tongjianyun.weekly_menu_checks import check_required_meals, check_submission
+        from tongjianyun.meal_weights import weight_evidence
 
-        check_required_meals(doc)
-        check_submission(doc)
-        require(len(doc.meals) == 25 and doc.stock_reviewed, "请先编排完整餐次并完成账面库存核对。")
-        verify_purchase_weight_basis(doc)
+        _, automatic = _check_menu(doc)
         values = {"review_pending": 1, "review_return_note": None}
-        message = "编排完成，已送交食谱审核。"
+        if automatic and not state["weight"]:
+            values.update(weight_evidence(doc, automatic=True))
+        snapshot = frappe.parse_json(doc.procurement_snapshot) or {}
+        if snapshot.pop("menu_review", None):
+            values["procurement_snapshot"] = frappe.as_json(snapshot) if snapshot else None
+        message = "已送交食谱审核和采购核对。"
+    elif action == "review":
+        from frappe.utils import now_datetime
+
+        permission(state["can_review"], "请由本周独立审核人核对食谱。")
+        require(not state["reviewed"], "本版食谱已审核，请刷新后查看采购进度。")
+        _check_menu(doc)
+        snapshot = frappe.parse_json(doc.procurement_snapshot) or {}
+        snapshot["menu_review"] = {"by": frappe.session.user, "at": str(now_datetime())}
+        frappe.db.set_value(WEEK, name, "procurement_snapshot", frappe.as_json(snapshot))
+        doc.add_comment("Comment", "已完成食谱审核。" if state["stock"] and state["weight"]
+                        else "已完成食谱审核，待采购核对完成后发布。")
+        return name
     elif action == "return":
         permission(state["can_review"], "请由本周独立审核人退回。")
         note = str(reason or "").strip()
@@ -77,6 +174,7 @@ def handoff(name, modified, action, reason=None):
     else:
         frappe.throw("未知的食谱办理动作。")
     frappe.db.set_value(WEEK, name, values)
+    doc.update(values)
     from tongjianyun.canteen_ops.menu_workflow import sync
     sync(doc, "送交食谱审核" if action == "send" else "退回食谱编排")
     doc.add_comment("Comment", message)

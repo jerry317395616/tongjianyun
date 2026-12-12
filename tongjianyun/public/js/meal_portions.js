@@ -1,5 +1,5 @@
 (() => {
-	const stylesheet = "/assets/tongjianyun/css/weekly_menu_editor.css?v=meal-week-workbench-20261208.19.css";
+	const stylesheet = "/assets/tongjianyun/css/weekly_menu_editor.css?v=meal-week-review-20261212.1.css";
 	const decimal = new Intl.NumberFormat("zh-CN", { useGrouping: false, maximumFractionDigits: 9 });
 	const amount = (value) => value == null || value === "" || !Number.isFinite(Number(value))
 		? "—" : decimal.format(Number(value));
@@ -44,8 +44,10 @@
 		function updateTotals() {
 			const count = headcount();
 			$totalHeading.text(count == null ? "本餐合计" : `${count} 人合计`);
-			for (const { row, $cell } of totals) {
+			for (const { row, $cell, $loss } of totals) {
 				const gross = Number(values.get(row.row).gross);
+				const net = Number(values.get(row.row).net);
+				$loss?.text(gross >= net && net > 0 ? amount((gross - net) * 100 / gross) + "%" : "—");
 				const total = count == null || !Number.isFinite(gross) || gross <= 0 ? null : gross * count;
 				const kg = total >= 1000 && ["g", "克"].includes(row.uom);
 				$cell.text(total == null ? "—" : `${amount(kg ? total / 1000 : total)} ${kg ? "kg" : row.uom}`);
@@ -71,7 +73,7 @@
 				.appendTo($("<div>", { class: "tgy-portion-scroll" }).appendTo($view));
 			const $heading = $("<tr>").appendTo($("<thead>").appendTo($table));
 			const columns = ["食材", unit ? `每人毛重（${unit}）` : "每人毛重"];
-			if (showDetails) columns.push("标准每人毛重", "每人可食净量");
+			if (showDetails) columns.push("标准每人毛重", "每人可食净量", "损耗率");
 			for (const label of columns) {
 				$("<th>", { scope: "col" }).text(label).appendTo($heading);
 			}
@@ -92,7 +94,8 @@
 					if (editable) addInput($net, row, "net", "每人可食净量");
 					else $net.text(amount(current.net));
 				}
-				return { row, $cell: $("<td>").appendTo($line) };
+				const $loss = showDetails ? $("<td>").appendTo($line) : null;
+				return { row, $cell: $("<td>").appendTo($line), $loss };
 			});
 			updateTotals();
 			const $actions = $("<div>", { class: "tgy-portion-actions" }).appendTo($view);

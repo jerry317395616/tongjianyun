@@ -108,6 +108,7 @@
 			el(row, "span", "", value);
 		}
 
+		const stages = el(meta, "div", "tgy-review-stages").attr("aria-label", "周食谱办理进度");
 		const shortcuts = el(tabs, "div", "tgy-wb-shortcuts");
 		if (editing) {
 			button(shortcuts, "按规则推荐", () => openRuleEditor("preview"), "wand-sparkles")
@@ -115,7 +116,10 @@
 			button(shortcuts, "复制上周", () => batchDialog("previous"), "copy");
 		}
 		button(shortcuts, "营养校验", () => { choose("nutrition"); checkNutrition(); }, "shield-check");
+		const purchasePreview = () => frm.custom_buttons?.[__("采购需求预览")]?.trigger("click");
+		const checkPurchase = button(shortcuts, "核对采购需求", purchasePreview, "clipboard-check").hide();
 		const submit = button(shortcuts, "提交审核", async () => {
+			if (frm.__tjy_handoff?.send && frm.__tjy_handoff.modified === doc.modified) return actions.send();
 			if (counts.scheduled && counts.scheduled + counts.stopped === counts.total &&
 				(!state.nutrition || state.nutrition.standard_notice)) {
 				submit.prop("disabled", true);
@@ -133,9 +137,61 @@
 			}
 			actions.send();
 		}, "send", true);
+		function drawProgress(entry) {
+			stages.empty();
+			const info = entry?.state;
+			const published = doc.docstatus === 1;
+			if (doc.docstatus === 2 || (!info && !published)) return;
+			const complete = counts.scheduled + counts.stopped === counts.total && counts.total > 0;
+			const people = info?.names || info;
+			const sent = published || info.pending;
+			const ready = published || info.weight && info.stock;
+			const steps = [
+				["食谱编排", complete || sent, complete || sent ? "编排完成" : "待编排", people?.planner],
+				["提交审核", sent, sent ? "已送审" : info?.note ? "退回待修改" : "待送审", people?.planner],
+				["审核与采购核对", published || info.reviewed && ready, published ? "已完成" :
+					(info?.reviewed ? "食谱已审核" : "食谱待审核") + " · " + (ready ? "采购已核对" : "采购待核对")],
+				["发布完成", published, published ? "已发布" : "待审核人发布", people?.reviewer],
+			];
+			const active = steps.findIndex(step => !step[1]);
+			for (const [i, [label, done, detail, who]] of steps.entries()) {
+				const step = button(stages, label, () => {
+					const d = new frappe.ui.Dialog({title: label, fields: [{fieldtype: "HTML", fieldname: "progress"}]});
+					const body = d.fields_dict.progress.$wrapper;
+					el(body, "strong", "", detail);
+					if (who) el(body, "p", "text-muted mt-2", "办理人 · " + who);
+					if (i === 0) el(body, "p", "mt-2", "已编排 " + counts.scheduled + " 餐，已停供 " + counts.stopped + " 餐");
+					if (i === 1 && info?.note) el(body, "p", "mt-2", "退回原因 · " + info.note);
+					if (i === 2 && info) {
+						el(body, "p", "mt-2", "食谱审核 · " + people.reviewer);
+						el(body, "p", "", "采购核对 · " + people.buyer);
+						el(body, "p", "", (info.stock ? "库存已核对" : "库存待核对") + " · " +
+							(info.automatic ? "已自动识别采购毛重" : info.weight ? "采购毛重已确认" : "采购毛重待确认"));
+					}
+					if (i === 2 && frm.custom_buttons?.[__("采购需求预览")]) d.set_primary_action("查看采购需求", () => {
+						d.hide();
+						purchasePreview();
+					});
+					else if (i > 0 && entry?.send) d.set_primary_action(entry.label, () => {
+						d.$wrapper.one("hidden.bs.modal", entry.send);
+						d.hide();
+					});
+					d.show();
+				}).attr("title", detail).toggleClass("is-done", done);
+				if (active === i) step.attr("aria-current", "step");
+			}
+		}
 		const updateSubmit = () => {
 			const visible = Boolean(actions.canSend());
-			submit.toggle(visible);
+			const entry = frm.__tjy_handoff?.modified === doc.modified && frm.__tjy_handoff.name === name ? frm.__tjy_handoff : null;
+			submit.toggle(visible).find("span:last").text(entry?.label || "提交审核");
+			if (entry?.state?.pending) {
+				const info = entry.state;
+				const phase = info.reviewed ? (info.stock && info.weight ? "待发布" : "待采购核对") : "待审核";
+				title.find(".tgy-wb-pill").text(phase).attr("data-status", phase);
+			}
+			checkPurchase.toggle(Boolean(entry?.state?.pending && (entry.state.can_purchase || entry.state.can_review)));
+			drawProgress(entry);
 			if (!valid()) return;
 			document.body.classList.toggle("tgy-week-reference-send", visible);
 			document.body.classList.toggle("tgy-week-reference-intro", Boolean(
@@ -143,6 +199,17 @@
 			));
 		};
 		frm.layout.wrapper.off("tgy-week-handoff.workbench").on("tgy-week-handoff.workbench", updateSubmit);
+		frm.layout.wrapper.off("tgy-review-locate.workbench").on("tgy-review-locate.workbench", (_, issue) => {
+			if (!valid()) return;
+			frm.layout.select_tab("custom_tjy_week_calendar_tab");
+			const item = entries.find(entry => issue.includes(entry.day) && issue.includes(entry.slot));
+			if (item) jump(item.day, item.slot);
+			if (item && item.state === "pending" && editing) actions.open(entries.indexOf(item), true);
+			else {
+				choose("nutrition");
+				checkNutrition();
+			}
+		});
 		updateSubmit();
 
 		const workspace = el(panel, "div", "tgy-wb-layout");

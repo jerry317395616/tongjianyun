@@ -296,15 +296,30 @@ def diagnostics(week_name: str):
 
 def check_required_meals(week):
     rows = {(str(row.meal_date), row.meal_type): row for row in week.meals}
+    plans = []
+    baseline = planning._json(week.population_snapshot).get("recipe_hashes", {})
     for day, slots in _expected(week, rows).items():
         for slot in slots:
             row = rows.get((day, slot))
-            if not row or not row.production_plan or not planning._bound_plan(week, row).po_items:
+            plan = planning._bound_plan(week, row) if row and row.production_plan else None
+            if not plan or not plan.po_items:
                 frappe.throw(f"{day} {slot}尚未编排，请选菜或确认整餐停供。")
+            if any(not dish.bom_no for dish in plan.po_items):
+                frappe.throw(f"{day} {slot}有菜品缺少配方，请重新选菜。")
+            try:
+                signature = planning._recipe_signature(plan)
+            except (frappe.ValidationError, frappe.DoesNotExistError):
+                frappe.clear_last_message()
+                frappe.throw(f"{day} {slot}缺少有效的单人份配方，请核对菜品后重试。")
+            if signature != baseline.get(plan.name):
+                frappe.throw(f"{day} {slot}配方已变化，请重新核对该餐菜品。")
+            plans.append(plan)
+    return plans
 
 
-def check_submission(week):
-    report = _report(week, for_submission=True)
+def check_submission(week, *, for_review=False, report=None):
+    if report is None:
+        report = _report(week, for_submission=True)
     for conflict in report["allergies"]:
         if conflict["critical"]:
             frappe.throw(frappe.utils.escape_html(
@@ -319,9 +334,13 @@ def check_submission(week):
         required = [metric for metric in meal["metrics"] if metric["key"] in {"energy", "protein", "fat", "carbohydrate"}]
         if missing := [metric["label"] for metric in required if not metric["total"] or metric["covered"] != metric["total"]]:
             frappe.throw(f'{meal["date"]} {meal["meal"]}缺少{"、".join(missing)}资料，请补齐食材营养或配方带量后重试。')
-    if not report["standard"].get("template"):
+    if report["standard"].get("template"):
         for row in report["compliance"]["comparisons"]:
-            if row["status"] != "达标":
+            if row["status"] == "资料待补":
+                frappe.throw(f'{row["date"]} 缺少{row["label"]}资料，请在「营养提醒」核对食材。')
+    else:
+        for row in report["compliance"]["comparisons"]:
+            if row["status"] != "达标" and (not for_review or row["status"] == "资料待补"):
                 frappe.throw(f'{row["date"]} {row["scope"]} · {row["label"]}{row["status"]}，请在「营养提醒」查看并调整。')
     return snapshot
 

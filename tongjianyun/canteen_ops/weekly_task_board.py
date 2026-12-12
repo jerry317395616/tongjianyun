@@ -49,7 +49,7 @@ def projection(state, step, review_pending=False):
         done, total = map(int, fraction.groups())
         if total:
             return ("进行中" if done else "待开始"), round(100 * done / total)
-    if note in ("编排中", "退回待修改", "待采购审核"):
+    if note in ("编排中", "退回待修改", "待采购审核", "待核对采购需求", "已核对，待发布"):
         return ("待审核" if note == "待采购审核" else "进行中"), None
     return ("待开始", 0) if step else ("待办理", None)
 

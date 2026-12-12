@@ -181,6 +181,22 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
     for r in tasks:
         menu = menus.get(r.meal_week)
         split = r.term_project in split_terms
+        if split and menu and not menu.docstatus and menu.review_pending and r.task_kind in ("准备采购", "食谱审核"):
+            if not frappe.has_permission(common.WEEK, "read", doc=menu.name):
+                continue
+            ready = bool(menu.stock_reviewed and menu.requirement_weight_basis == "采购毛重")
+            if r.task_kind == "准备采购":
+                if not ready:
+                    q.add((common.TASK, r.name), "周食谱采购需求核对", _form(common.TASK, r.name, "核对采购"),
+                          date=r.due_date, detail=f"{r.week_start} 起 · 核对库存及采购毛重", group="stock", priority=14)
+            else:
+                proof = frappe.parse_json(frappe.db.get_value(common.WEEK, menu.name, "procurement_snapshot")) or {}
+                reviewed = (proof.get("menu_review") or {}).get("by") == q.user
+                waiting = reviewed and not ready
+                title = "确认发布周食谱" if ready and reviewed else "等待采购核对" if waiting else "审核本周食谱"
+                q.add((common.TASK, r.name), title, _form(common.WEEK, menu.name, "查看进度" if waiting else "去办理"),
+                      waiting=waiting, waiting_for="等采购核对", detail=f"{r.week_start} 起", date=r.due_date, priority=15)
+            continue
         if split and r.task_kind in ("编排周食谱", "食谱审核"):
             if menu and menu.docstatus == 1:
                 continue

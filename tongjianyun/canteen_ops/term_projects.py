@@ -107,6 +107,11 @@ def _progress(term, schedule):
                 status="已送审" if sent else "退回待修改" if week and week.review_return_note else "编排中" if week else "待编排"))
             if not sent:
                 steps[1].update(complete=False, status="等待编排人送审")
+            elif not week.docstatus:
+                ready = week.stock_reviewed and week.requirement_weight_basis == "采购毛重"
+                reviewed = (loads(week.procurement_snapshot) if week.procurement_snapshot else {}).get("menu_review")
+                steps[1]["status"] = ("待发布" if ready else "已审核，待采购核对") if reviewed else "待食谱审核"
+                steps[2]["status"] = "已核对，待发布" if ready else "待核对采购需求"
         phase = "unplanned"
         if week:
             if week.docstatus == 1:

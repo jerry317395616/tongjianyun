@@ -45,6 +45,78 @@ function element(tag, attrs = {}) {
 	};
 }
 
+test("week handoff checks before sending and separates review from final submission", async () => {
+	let dialog, hooks, primary, state, checks;
+	const actions = [];
+	class Dialog {
+		constructor(options) {
+			this.options = options;
+			this.$wrapper = element("<div>");
+			this.fields_dict = {checks: {$wrapper: element("<div>")}};
+			this.primary = element("<button>");
+			this.primary.toggle = (visible) => visible ? this.primary.show() : this.primary.hide();
+		}
+		get_primary_btn() { return this.primary; }
+		show() { dialog = this; }
+		hide() { this.$wrapper.trigger("hidden.bs.modal"); }
+	}
+	const frappe = {
+		utils: {escape_html: String}, user: {has_role: () => false},
+		ui: {Dialog, form: {on: (name, events) => { if (name === "Meal Planning Week") hooks = events; }}},
+		show_alert() {},
+		async call({method, args}) {
+			if (method.endsWith(".get_handoff")) return {message: state};
+			if (method.endsWith(".review_checks")) return {message: checks};
+			assert.ok(method.endsWith(".handoff"));
+			actions.push(args.action);
+			return {message: args.name};
+		},
+	};
+	const frm = {
+		doc: {name: "WEEK", modified: "v1", docstatus: 0, meals: [], company: "园所"},
+		fields_dict: {}, layout: {wrapper: element("<div>")}, perm: [{}],
+		is_dirty: () => false, is_new: () => false, set_intro() {}, add_custom_button: () => element("<button>"),
+		page: {set_primary_action: (label, callback) => { primary = {label, callback}; }},
+		reload_doc() {}, savesubmit: () => actions.push("publish"),
+	};
+	runInNewContext(readFileSync(resolve(__dirname, "../tongjianyun/doctype/meal_planning_week/meal_planning_week.js"), "utf8"),
+		{frappe, window: {cur_frm: frm}, $: element, __: String});
+	async function open(next, label) {
+		state = next;
+		hooks.refresh(frm);
+		await frm.__tjy_handoff_loading;
+		assert.equal(primary.label, label);
+		primary.callback();
+		await new Promise(resolve => setImmediate(resolve));
+	}
+	const planner = {can_send: true};
+	const reviewer = {can_review: true, pending: true, weight: true};
+	checks = {blocker: "2026-12-14 早餐尚未编排"};
+	await open(planner, "提交审核");
+	assert.equal(dialog.primary.attrs.disabled, true);
+	await dialog.options.primary_action();
+	dialog.hide();
+	checks = {meals: 25, foods: 45, automatic: true, rate: 89, estimated: true,
+		deviations: [{status: "低于下限"}], purchase: {demand: 45, issues: 0}};
+	await open(planner, "提交审核");
+	assert.equal(dialog.primary.attrs.disabled, false);
+	await dialog.options.primary_action();
+	await open(reviewer, "审核食谱");
+	await dialog.options.primary_action();
+	await open({...reviewer, reviewed: true}, "查看审核进度");
+	assert.equal(dialog.primary.attrs.disabled, true);
+	dialog.hide();
+	const ready = {...reviewer, reviewed: true, stock: true};
+	checks.purchase.stale = true;
+	await open(ready, "确认发布");
+	assert.equal(dialog.primary.attrs.disabled, true);
+	dialog.hide();
+	checks.purchase.stale = false;
+	await open(ready, "确认发布");
+	await dialog.options.primary_action();
+	assert.deepEqual(actions, ["send", "review", "publish"]);
+});
+
 test("native week shows the calendar and supports editing meals in order", async () => {
 	let hooks, dialog, initialized = false, saved, creating = true, intro, rejectSave = false, revision = 0;
 	const page = element("<div>");
@@ -176,7 +248,7 @@ test("native week shows the calendar and supports editing meals in order", async
 	assert.equal(page.all("<button>").filter((node) => node.attrs["aria-label"]).length, 25);
 	assert.ok(page.all("<span>").some((node) => node.content === "园所活动"));
 	assert.ok(page.all("<th>").some((node) => node.attrs["aria-current"] === "date"));
-	assert.deepEqual(assets, ["/assets/tongjianyun/css/weekly_menu_editor.css?v=meal-week-workbench-20261208.19.css"]);
+	assert.deepEqual(assets, ["/assets/tongjianyun/css/weekly_menu_editor.css?v=meal-week-review-20261212.1.css"]);
 	assert.equal(page.all("<progress>")[0].attrs.value, 1);
 	assert.equal(page.all("<progress>")[0].attrs.max, 25);
 	await page.all("<button>").find((node) => node.attrs["aria-label"] === `${days[1]} 午餐 未编排`).events.click();

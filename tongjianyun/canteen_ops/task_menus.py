@@ -11,7 +11,8 @@ from tongjianyun.canteen_ops.common import CANTEEN, TASK, WEEK, linked, lock_com
 OWNER = "custom_tjy_canteen"
 WEEK_FIELDS = ["name", "title", "week_start", "docstatus", OWNER, "raw_material_warehouse",
                "kitchen_warehouse", "material_request", "procurement_snapshot",
-               "kitchen_reconciled", "kitchen_reconciled_at", "review_pending", "review_return_note"]
+               "kitchen_reconciled", "kitchen_reconciled_at", "review_pending", "review_return_note",
+               "stock_reviewed", "requirement_weight_basis"]
 TASK_FIELDS = ["name", "canteen", "week_start", "docstatus", "meal_week", "menu_confirmed", "term_project"]
 
 

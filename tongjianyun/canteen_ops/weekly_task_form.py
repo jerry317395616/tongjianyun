@@ -46,6 +46,9 @@ def _service_days(task, term, menu):
 
 def _procurement(task, week):
     if week.docstatus != 1:
+        if week.review_pending:
+            ready = week.stock_reviewed and week.requirement_weight_basis == "采购毛重"
+            return {"status": "已核对，待发布" if ready else "待核对采购需求"}
         return {"status": "待食谱审核"}
     if week.material_request:
         request = frappe.db.get_value("Material Request", {"name": week.material_request, "company": task.company},

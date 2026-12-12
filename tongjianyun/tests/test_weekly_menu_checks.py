@@ -1,5 +1,6 @@
 from datetime import date
 
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -104,6 +105,26 @@ class TestWeeklyMenuChecks(TestCase):
         self.assertEqual(checks.conflicts(labels, {"critical": {"牛奶", "虾"}, "caution": {"虾", "鱼", "牛奶"}}),
                          (["牛奶"], ["虾"]))
 
+    def test_automatic_gross_weight_needs_a_published_recipe_and_valid_net_quantities(self):
+        from tongjianyun.meal_weights import published_weight_basis
+        from tongjianyun.standard_recipes import MARKER, NET_QTY, PUBLISHED, STATE
+
+        item = frappe._dict({"qty": 50, "uom": "g", NET_QTY: 45})
+        fields = {MARKER: 1, STATE: PUBLISHED}
+        bom = SimpleNamespace(docstatus=1, is_active=True, items=[item], get=fields.get)
+        plans = [SimpleNamespace(po_items=[frappe._dict(bom_no="BOM1")])]
+        with patch.object(frappe, "get_doc", return_value=bom):
+            self.assertTrue(published_weight_basis(plans))
+            for invalid in (None, 0, 51):
+                item[NET_QTY] = invalid
+                self.assertFalse(published_weight_basis(plans))
+            item[NET_QTY] = 50
+            self.assertTrue(published_weight_basis(plans))
+            fields[MARKER] = 0
+            self.assertFalse(published_weight_basis(plans))
+            fields[MARKER], fields[STATE] = 1, "草稿"
+            self.assertFalse(published_weight_basis(plans))
+
     def test_submission_rejects_missing_data_out_of_range_and_confirmed_allergens(self):
         metrics = [dict(metric(key, 1), label=label) for key, (label, _) in checks.NUTRIENTS.items()]
         standard = {"rows": [{"scope": "午餐", "key": "protein", "min": 1}]}
@@ -135,6 +156,15 @@ class TestWeeklyMenuChecks(TestCase):
                 {"date": self.day, "scope": "午餐", "label": "蛋白质", "status": "低于下限"})
             with self.assertRaisesRegex(frappe.ValidationError, "午餐 · 蛋白质低于下限"):
                 checks.check_submission("weekly menu")
+            checks.check_submission("weekly menu", for_review=True)
+            report["standard"] = {"template": True}
+            report["compliance"]["days"] = {}
+            checks.check_submission("weekly menu", for_review=True)
+            report["compliance"]["comparisons"][0]["status"] = "资料待补"
+            with self.assertRaisesRegex(frappe.ValidationError, "缺少蛋白质资料"):
+                checks.check_submission("weekly menu", for_review=True)
             report["allergies"].append(dict(date=self.day, slot="午餐", dish="虾仁", critical=["虾仁"]))
+            with self.assertRaisesRegex(frappe.ValidationError, "午餐 · 虾仁.*禁止共餐"):
+                checks.check_submission("weekly menu", for_review=True)
             with self.assertRaisesRegex(frappe.ValidationError, "午餐 · 虾仁.*禁止共餐"):
                 checks.check_submission("weekly menu")

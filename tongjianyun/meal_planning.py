@@ -54,9 +54,9 @@ def _login():
 		frappe.throw(_("请先登录。"), frappe.AuthenticationError)
 
 
-def _week(name, ptype="read"):
+def _week(name, ptype="read", *, lock=False):
 	_login()
-	doc = frappe.get_doc("Meal Planning Week", name)
+	doc = frappe.get_doc("Meal Planning Week", name, for_update=lock)
 	doc.check_permission(ptype)
 	if is_business_admin() and not can_manage(doc.company):
 		frappe.throw(_("该周食谱不在当前账号的园所范围内。"), frappe.PermissionError)
@@ -691,8 +691,13 @@ def update_meal_dishes(week_name, meal_date, meal_type, boms):
 
 
 @frappe.whitelist(methods=["POST"])
-def confirm_stock_review(name):
-	doc = _week(name)
+def confirm_stock_review(name, basis_hash=None, modified=None):
+	from tongjianyun.canteen_ops.menu_handoff import check_purchase_actor
+
+	doc = _week(name, lock=True)
+	check_purchase_actor(doc, stock=True)
+	if modified and str(doc.modified) != str(modified):
+		frappe.throw(_("食谱已更新，请刷新采购需求后重新核对。"))
 	if frappe.session.user != "Administrator" and not {
 		"System Manager",
 		"Purchase Manager",
@@ -707,12 +712,13 @@ def confirm_stock_review(name):
 	preview = get_procurement_preview(doc.name)
 	if preview.get("blockers"):
 		frappe.throw(_("请先处理采购需求预览中的阻断项。"))
-	with _managed():
-		doc.stock_reviewed = 1
-		doc.procurement_snapshot = frappe.as_json(
-			{"reviewed_basis_hash": preview["basis_hash"], "reviewed_at": str(now_datetime())}
-		)
-		doc.save(ignore_permissions=True)
+	if basis_hash and basis_hash != preview["basis_hash"]:
+		frappe.throw(_("库存、到货或采购需求已变化，请重新打开采购需求预览。"))
+	# Record only the checked supply basis. A normal draft save withdraws the menu from review.
+	review = _json(doc.procurement_snapshot)
+	review.update(reviewed_basis_hash=preview["basis_hash"], reviewed_at=str(now_datetime()),
+	              reviewed_by=frappe.session.user)
+	doc.db_set({"stock_reviewed": 1, "procurement_snapshot": frappe.as_json(review)})
 	return {"name": doc.name, "basis": "账面库存核对，未声明完成实物盘点"}
 
 
@@ -727,8 +733,10 @@ def submit_week(doc):
 		frappe.throw(_("周食谱经办人与原始创建记录不一致，不能审核。"), frappe.PermissionError)
 	if original_owner == frappe.session.user:
 		frappe.throw(_("周食谱经办人与审核人必须不同，请由另一名授权审核人员提交。"), frappe.PermissionError)
-	if not doc.meals or not doc.stock_reviewed:
-		frappe.throw(_("请先完整编排25餐并核对采购需求与账面库存。"))
+	if not doc.meals:
+		frappe.throw(_("请先完成本周餐次编排。"))
+	if not doc.stock_reviewed:
+		frappe.throw(_("发布前请在「采购需求预览」核对账面库存、待到货和采购分类。"))
 	verify_purchase_weight_basis(doc)
 	from tongjianyun.weekly_menu_checks import check_submission
 	from tongjianyun.preschool_nutrition import SNAPSHOT as nutrition_reference
@@ -780,7 +788,9 @@ def submit_week(doc):
 			plan.flags.ignore_permissions = True
 			plan.submit()
 		doc.procurement_snapshot = frappe.as_json(
-			{**prepared["snapshot"], "reviewed_at": review.get("reviewed_at")}
+			{**prepared["snapshot"], "reviewed_at": review.get("reviewed_at"),
+			 "reviewed_by": review.get("reviewed_by"),
+			 "menu_review": review.get("menu_review") or {"by": frappe.session.user, "at": str(now_datetime())}}
 		)
 		doc.status = "已审核"
 

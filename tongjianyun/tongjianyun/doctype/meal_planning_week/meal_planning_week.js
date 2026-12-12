@@ -1,7 +1,10 @@
 (() => {
 	const escape = (value) => frappe.utils.escape_html(String(value ?? ""));
 	const hasRole = (...roles) => roles.some((role) => frappe.user.has_role(role));
-	const canReviewStock = () => hasRole("System Manager", "Purchase Manager", "Stock Manager", "库存主管", "园务负责人");
+	const canReviewStock = (frm) => currentHandoff(frm)?.can_purchase ||
+		hasRole("System Manager", "Purchase Manager", "Stock Manager", "库存主管", "园务负责人");
+	const canConfirmWeight = (frm) => currentHandoff(frm)?.can_purchase ||
+		hasRole("System Manager", "Purchase Manager", "园务负责人");
 	const canCreateRequest = () => hasRole("System Manager", "Purchase Manager", "采购经办员");
 	const canDraftPurchase = () => hasRole("System Manager", "Purchase Manager", "采购经办员");
 	const canUseKitchen = () => hasRole("System Manager", "Stock Manager", "库存主管", "Stock User", "厨房经办员", "库存主管");
@@ -94,27 +97,143 @@
 		}
 	}
 
-    async function showHandoff(frm) {
-        const {name, modified} = frm.doc;
-        const {message:s} = await frappe.call({method:"tongjianyun.canteen_ops.menu_handoff.get_handoff", type:"GET", args:{name}});
-        if (frm.doc.name !== name || frm.doc.modified !== modified || frm.doc.docstatus !== 0 || frm.is_dirty()) return;
-        frm.__tjy_handoff = {name, modified, state:s};
-        if (!s) return;
-        const hint = s.pending ? "已送审，等待 " + s.reviewer + " 审核。" : s.note ? "请修改后重新送审。退回原因：" + s.note : "编排完成并核对库存后，由 " + s.planner + " 送审。";
-        frm.set_intro(escape(hint), s.pending ? "blue" : "orange");
-        const method = "tongjianyun.canteen_ops.menu_handoff.handoff";
-        if (s.can_send) {
-            const send = () => runAction(frm, null, method, {name, modified, action:"send"}, () => frm.reload_doc());
-            frm.__tjy_handoff.send = send;
-            frm.page.set_primary_action("送交食谱审核", send, "check");
-        } else if (!s.can_review && frm.toolbar.get_action_status() === "Submit") {
-            frm.page.clear_primary_action();
-        }
-        frm.layout.wrapper.trigger("tgy-week-handoff");
-        if (s.can_review) frm.add_custom_button("退回编排", () => frappe.prompt(
-            {fieldname:"reason",fieldtype:"Small Text",label:"退回原因",reqd:1},
-            ({reason}) => runAction(frm, null, method, {name, modified:frm.doc.modified, action:"return", reason}, () => frm.reload_doc()), "退回编排", "确认退回"));
-    }
+	const handoffApi = "tongjianyun.canteen_ops.menu_handoff.";
+
+	function currentHandoff(frm) {
+		const entry = frm.__tjy_handoff;
+		return entry?.name === frm.doc.name && entry.modified === frm.doc.modified ? entry.state : null;
+	}
+
+	function openChecklist(frm, state) {
+		ensureSaved(frm);
+		if (frm.__reviewDialog) return;
+		const {name, modified} = frm.doc;
+		const sending = state.can_send;
+		const publishing = !sending && state.stock && state.weight;
+		const waiting = !sending && state.reviewed && !publishing;
+		const current = () => window.cur_frm === frm && frm.doc.name === name &&
+			frm.doc.modified === modified && !frm.is_dirty() && frm.__reviewDialog === dialog;
+		const dialog = new frappe.ui.Dialog({
+			title: sending ? "提交食谱审核" : publishing ? "审核并发布周食谱" : waiting ? "查看审核进度" : "审核周食谱",
+			fields: [{fieldtype: "HTML", fieldname: "checks"}],
+			no_submit_on_enter: true,
+			primary_action_label: sending ? "确认提交审核" : publishing ? "确认发布" : "确认食谱审核",
+			primary_action() {
+				if (!current() || !ready || frm.__meal_action_running) return;
+				ready = false;
+				dialog.hide();
+				if (publishing) return frm.savesubmit();
+				return runAction(frm, null, handoffApi + "handoff", {
+					name, modified, action: sending ? "send" : "review",
+				}, async () => {
+					frappe.show_alert({indicator: "green", message: sending ? "已送审，相关待办已更新" : "食谱已审核，等待采购核对"});
+					await frm.reload_doc();
+				});
+			},
+			secondary_action_label: sending ? "返回修改" : "返回食谱",
+			secondary_action: () => dialog.hide(),
+		});
+		let ready = false;
+		frm.__reviewDialog = dialog;
+		dialog.$wrapper.one("hidden.bs.modal", () => {
+			if (frm.__reviewDialog === dialog) delete frm.__reviewDialog;
+			dialog.$wrapper.remove();
+		});
+		const root = dialog.fields_dict.checks.$wrapper.addClass("tgy-review-checklist");
+		const add = (tag, parent, label, cls) => $("<" + tag + ">", {class: cls || ""}).text(label).appendTo(parent);
+		function row(label, value, tone = "ok") {
+			const line = add("div", root, "", "tgy-check-line is-" + tone);
+			add("span", line, label);
+			add("strong", line, value);
+		}
+		function detail(label, action) {
+			add("button", root, label, "btn btn-xs btn-default").attr("type", "button").on("click", () => {
+				dialog.$wrapper.one("hidden.bs.modal", action);
+				dialog.hide();
+			});
+		}
+		function show(result) {
+			root.empty();
+			add("h4", root, frm.doc.title || name);
+			add("p", root, frm.doc.company, "text-muted");
+			if (result.blocker) {
+				add("p", root, result.blocker, "tgy-check-blocker");
+				detail("定位待处理项", () => frm.layout.wrapper.trigger("tgy-review-locate", [result.blocker]));
+				return;
+			}
+			add("h5", root, "食谱编排检查");
+			row("应供餐次与配方", result.meals + " 餐已核对");
+			row("必要营养资料", result.foods + " 种食材已核对");
+			row("过敏原检查", result.cautions ? result.cautions + " 项忌口提醒" : "无禁止共餐冲突", result.cautions ? "warn" : "ok");
+			const rate = result.rate == null ? "不适用" : result.rate + "%";
+			row("营养达标率", rate + (result.estimated ? " · 含估算" : ""), result.deviations.length ? "warn" : "ok");
+			if (result.deviations.length) {
+				const details = add("details", root, "", "tgy-check-details");
+				add("summary", details, "查看 " + result.deviations.length + " 项营养提醒");
+				for (const item of result.deviations) add("div", details, [item.date, item.label, item.status].join(" · "));
+			}
+			if (result.cautions) detail("查看忌口提醒", () => frm.layout.wrapper.trigger("tgy-review-locate", ["忌口"]));
+			add("h5", root, "采购准备");
+			const purchase = result.purchase;
+			row("采购需求", purchase.demand == null ? "待采购核对" : purchase.demand + " 种食材", "info");
+			if (purchase.issues) row("采购待处理项", purchase.issues + " 项", "warn");
+			row("账面库存", purchase.stale ? "库存或需求已变化，请重新核对" : result.stock ? "已核对" : "待核对",
+				purchase.stale ? "warn" : result.stock ? "ok" : "info");
+			row("采购毛重", result.automatic || state.automatic ? "已识别标准配方毛重" : result.weight ? "已确认" : "待人工确认",
+				result.automatic || result.weight ? "ok" : "info");
+			const recheck = purchase.stale || purchase.issues > 0;
+			if (!sending && (recheck || waiting)) detail("查看采购需求", () => frm.custom_buttons?.[__("采购需求预览")]?.trigger("click"));
+			const notice = sending ? "送审后，食谱审核与采购核对可同时办理。" :
+				publishing && recheck ? "请先重新核对采购需求，再发布周食谱。" :
+				publishing ? "发布时将再次检查配方、在园人数和最新库存。" :
+				waiting ? "食谱已审核，采购核对完成后由审核人发布。" : "可先完成食谱审核，采购核对完成后再发布。";
+			add("p", root, notice, "tgy-check-note");
+			const people = state.names || state;
+			add("small", root, "审核人 · " + people.reviewer + "　采购核对 · " + people.buyer, "text-muted");
+			ready = !waiting && !(publishing && recheck);
+			dialog.get_primary_btn().prop("disabled", !ready).toggle(ready);
+		}
+		async function load() {
+			root.text("正在核对餐次、配方、营养和过敏原…");
+			try {
+				const {message} = await frappe.call({method: handoffApi + "review_checks", type: "GET", args: {name, modified}});
+				if (current()) show(message);
+				else dialog.hide();
+			} catch {
+				if (!current()) return;
+				root.text("检查未完成，请刷新食谱后重试。");
+				detail("刷新食谱", () => frm.reload_doc());
+			}
+		}
+		dialog.show();
+		dialog.get_primary_btn().prop("disabled", true);
+		load();
+	}
+
+	async function showHandoff(frm) {
+		const {name, modified} = frm.doc;
+		const {message: state} = await frappe.call({method: handoffApi + "get_handoff", type: "GET", args: {name}});
+		if (frm.doc.name !== name || frm.doc.modified !== modified || frm.doc.docstatus !== 0 || frm.is_dirty()) return;
+		const entry = frm.__tjy_handoff = {name, modified, state};
+		if (!state) return;
+		const hint = state.pending ? (state.reviewed ? "已完成食谱审核" : "待食谱审核") + " · " +
+			(state.stock && state.weight ? "已完成采购核对，可由审核人发布。" : "请核对采购需求。") :
+			state.note ? "请修改后重新送审。退回原因：" + state.note : "请由本周编排人完成食谱后送审。";
+		frm.set_intro(escape(hint), state.pending ? "blue" : "orange");
+		if (state.can_send || state.can_review) {
+			entry.label = state.can_send ? "提交审核" : state.stock && state.weight ?
+				(state.reviewed ? "确认发布" : "审核并发布") : state.reviewed ? "查看审核进度" : "审核食谱";
+			entry.send = () => openChecklist(frm, state);
+			frm.page.set_primary_action(entry.label, entry.send, "check");
+		} else if (frm.toolbar.get_action_status() === "Submit") {
+			frm.page.clear_primary_action();
+		}
+		frm.layout.wrapper.trigger("tgy-week-handoff");
+		if (state.can_review) frm.add_custom_button("退回编排", () => frappe.prompt(
+			{fieldname:"reason",fieldtype:"Small Text",label:"退回原因",reqd:1},
+			({reason}) => runAction(frm, null, handoffApi + "handoff", {name, modified, action:"return", reason},
+				() => frm.reload_doc()), "退回编排", "确认退回"));
+	}
 
 	function requestAction(frm, button) {
 		if (frm.doc.material_request) {
@@ -158,7 +277,9 @@
 		if (frm.layout.tabs?.some(({ df }) => df.fieldname === "custom_tjy_week_basic_tab")) {
 			frm.layout.select_tab("custom_tjy_week_basic_tab");
 		}
-		const canReview = canReviewStock() && frm.doc.docstatus === 0 && frm.doc.meals?.length;
+		if (frm.__tjy_handoff_loading) await frm.__tjy_handoff_loading;
+		if (window.cur_frm !== frm || frm.doc.name !== preview.week_name || frm.is_dirty()) return;
+		const canReview = canReviewStock(frm) && frm.doc.docstatus === 0 && frm.doc.meals?.length;
 		const canRequest = frm.doc.docstatus === 1 && (frm.doc.material_request
 			? frappe.model.can_read("Material Request")
 			: canCreateRequest() && preview.request_scope?.eligible_count > 0 && !preview.blockers?.length);
@@ -166,24 +287,47 @@
 		frm.layout.wrapper.trigger("tgy-week-purchase", [preview]);
 		window.tjyProcurementPreview.render(wrapper, preview, canReview ? (button) => reviewStock(frm, button) : null,
 			canRequest ? (button) => requestAction(frm, button) : null);
+		if (frm.doc.docstatus === 0 && canConfirmWeight(frm) && frm.doc.requirement_weight_basis !== "采购毛重") {
+			const confirm = $("<button>", {type: "button", class: "btn btn-default btn-sm"})
+				.text("确认采购毛重口径").appendTo(wrapper.find(".tjy-proc-footer"));
+			confirm.on("click", () => confirmWeight(frm, confirm));
+		}
 		const card = wrapper.closest(".tgy-basic-procurement")[0] || wrapper.find(".tjy-proc-shell")[0];
 		card?.scrollIntoView({ block: "start" });
+	}
+
+	async function refreshPurchase(frm, name, message) {
+		frappe.show_alert({indicator: "green", message});
+		await frm.reload_doc();
+		if (window.cur_frm !== frm || frm.doc.name !== name || frm.is_dirty()) return;
+		const response = await frappe.call({method: previewMethod, args: {week_name: name}});
+		if (!response.exc) await openProcurementPreview(frm, response.message);
+	}
+
+	function confirmWeight(frm, button) {
+		const {name, modified} = frm.doc;
+		frappe.confirm("请核实所有配方用量均为清洗、去皮前的采购毛重。确认后按原用量计算，不再增加损耗。", () => {
+			if (window.cur_frm !== frm || frm.doc.name !== name) return;
+			return runAction(frm, button, "tongjianyun.meal_weights.confirm_requirement_weight_basis",
+				{week_name: name, basis: "采购毛重", modified}, () => refreshPurchase(frm, name, "已确认采购毛重"));
+		});
 	}
 
 	function reviewStock(frm, button) {
 		if (frm.__meal_action_running) return;
 		const name = frm.doc.name;
+		const {modified} = frm.doc;
 		const previewVisible = frm.fields_dict.procurement_html?.$wrapper.find(".tjy-proc-shell").is(":visible");
+		const seen = frm.__tgy_week_purchase;
+		if (!previewVisible || seen?.key !== name + "/" + modified || !seen.preview.basis_hash) {
+			return frm.custom_buttons?.[__("采购需求预览")]?.trigger("click");
+		}
 		frappe.confirm(
 			__("请确认已核对采购预览中的账面库存、待到货及采购分类。此操作只记录账面核对，不表示完成实物盘点。"),
 			() => {
 				if (window.cur_frm !== frm || frm.doc.name !== name) return;
-				return runAction(frm, button, "tongjianyun.meal_planning.confirm_stock_review", { name }, async () => {
-					await frm.reload_doc();
-					if (!previewVisible || window.cur_frm !== frm || frm.doc.name !== name) return;
-					const response = await frappe.call({ method: previewMethod, args: { week_name: name } });
-					if (!response.exc) await openProcurementPreview(frm, response.message);
-				});
+				return runAction(frm, button, "tongjianyun.meal_planning.confirm_stock_review",
+					{name, modified, basis_hash: seen.preview.basis_hash}, () => refreshPurchase(frm, name, "已核对账面库存"));
 			},
 			null,
 			__("确认核对"),
@@ -382,7 +526,7 @@
 			frm.set_intro(__("供餐人数来自教育管理的在园学生名册，属于计划人数。请核对各餐停餐调整，再预览采购需求并核对账面库存。"), "blue");
 			frm.$intro_message?.addClass("tgy-basic-intro");
 			if (frm.is_new()) return;
-			if (!frm.doc.docstatus) showHandoff(frm);
+			frm.__tjy_handoff_loading = !frm.doc.docstatus ? showHandoff(frm) : null;
 			if (!frm.doc.docstatus && editable(frm)) offerOnlineStart(frm);
 			if (editable(frm) && !(frm.doc.meals || []).length) {
 				actionButton(frm, "从上一周编排", "tongjianyun.meal_planning.initialize_week",
@@ -401,10 +545,7 @@
 				const button = frm.add_custom_button(__("配置厨房仓库"), () => configureKitchen(frm, button), __("厨房执行"));
 			}
 			if ((frm.doc.meals || []).length === 25 && frm.doc.requirement_weight_basis !== "采购毛重" && hasRole("System Manager", "Purchase Manager", "园务负责人")) {
-				const button = frm.add_custom_button(__("确认采购毛重口径"), () => {
-					frappe.confirm(__("仅当原食谱带量已确认是清洗、去皮前的采购毛重时确认。确认后按原表用量计算，不另加损耗系数。"), () => runAction(frm, button,
-						"tongjianyun.meal_weights.confirm_requirement_weight_basis", { week_name: frm.doc.name, basis: "采购毛重" }, async () => { await frm.reload_doc(); }));
-				}, __("采购操作"));
+				const button = frm.add_custom_button(__("确认采购毛重口径"), () => confirmWeight(frm, button), __("采购操作"));
 			}
 			if (hasRole("System Manager") && frm.doc.docstatus === 0 && frm.perm?.[0]?.share &&
 				frm.doc.meals?.some(meal => meal.production_plan && !Number(meal.service_suspended))) {
@@ -419,7 +560,7 @@
 			}
 			actionButton(frm, "采购需求预览", previewMethod,
 				() => ({ week_name: frm.doc.name }), (preview) => openProcurementPreview(frm, preview));
-			if (canReviewStock() && frm.doc.docstatus === 0 && frm.doc.meals?.length) {
+			if (canReviewStock(frm) && frm.doc.docstatus === 0 && frm.doc.meals?.length) {
 				const button = frm.add_custom_button(__("核对账面库存"), () => reviewStock(frm, button));
 			}
 			if (frm.doc.docstatus === 1) {

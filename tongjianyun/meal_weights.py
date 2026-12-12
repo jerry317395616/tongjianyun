@@ -1,4 +1,4 @@
-"""Confirm the human-defined recipe weight basis without inventing yield factors."""
+"""Record the procurement weight basis and verify it against the published recipes."""
 # ruff: noqa: RUF001
 
 from collections import defaultdict
@@ -21,43 +21,65 @@ def _number(value):
 	return number
 
 
-@frappe.whitelist(methods=["POST"])
-def confirm_requirement_weight_basis(week_name, basis="采购毛重"):
-	from tongjianyun.meal_planning import _digest, _json, _week
+def published_weight_basis(plans):
+	"""Only approved standard recipes define qty as gross weight in the same UOM as net."""
+	from tongjianyun.standard_recipes import MARKER, NET_QTY, PUBLISHED, STATE
 
-	week = _week(week_name)
+	names = {row.bom_no for plan in plans for row in plan.po_items}
+	if not names:
+		return False
+	for name in names:
+		bom = frappe.get_doc("BOM", name)
+		if not (bom.docstatus == 1 and bom.is_active and bom.get(MARKER)
+		        and bom.get(STATE) == PUBLISHED and bom.items):
+			return False
+		if any(not row.uom or not 0 < _number(row.get(NET_QTY)) <= _number(row.qty)
+		       for row in bom.items):
+			return False
+	return True
+
+
+def weight_evidence(week, *, automatic=False):
+	from tongjianyun.meal_planning import _digest, _json
+
+	baseline = _json(week.population_snapshot).get("recipe_hashes", {})
+	if len(week.meals) != 25 or len(baseline) != 25:
+		frappe.throw(_("请先完整初始化本周25个餐次，再确认食谱重量口径。"))
+	proof = {
+		"version": 1,
+		"week": week.name,
+		"company": week.company,
+		"basis": "采购毛重",
+		"meaning": "清洗去皮前毛重；现有配方数量不再增加清洗去皮损耗",
+		"source": "已发布标准配方毛重与可食净量" if automatic else "人工确认",
+		"confirmed_by": "系统自动识别" if automatic else frappe.session.user,
+		"confirmed_at": str(now_datetime()),
+		"baseline_recipe_hashes": baseline,
+	}
+	proof["proof_hash"] = _digest(proof)
+	return {"requirement_weight_basis": "采购毛重", "requirement_weight_snapshot": frappe.as_json(proof)}
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_requirement_weight_basis(week_name, basis="采购毛重", modified=None):
+	from tongjianyun.meal_planning import _json, _week
+
+	from tongjianyun.canteen_ops.menu_handoff import check_purchase_actor
+
+	week = _week(week_name, lock=True)
+	check_purchase_actor(week)
 	if not {"System Manager", "Purchase Manager"}.intersection(frappe.get_roles()) and not can_manage(week.company):
 		frappe.throw(_("需要采购负责人确认原食谱计量口径。"), frappe.PermissionError)
 	if basis != "采购毛重":
 		frappe.throw(_("本阶段仅接受已确认的清洗去皮前采购毛重；不自动推断净料率。"))
 	if week.docstatus == 2 or week.get("kitchen_reconciled"):
 		frappe.throw(_("已取消或已核销周不能重新确认计量口径。"))
-	frappe.db.sql("SELECT name FROM `tabMeal Planning Week` WHERE name=%s FOR UPDATE", (week.name,))
-	week.reload()
-	if week.docstatus == 2 or week.get("kitchen_reconciled"):
-		frappe.throw(_("已取消或已核销周不能重新确认计量口径。"))
-	population = _json(week.population_snapshot)
-	if len(week.meals) != 25 or len(population.get("recipe_hashes", {})) != 25:
-		frappe.throw(_("请先完整初始化本周25个餐次，再确认食谱重量口径。"))
-	previous = _json(week.get("requirement_weight_snapshot"))
-	if previous:
+	if modified and str(week.modified) != str(modified):
+		frappe.throw(_("食谱已更新，请刷新后重新确认采购毛重。"))
+	if _json(week.get("requirement_weight_snapshot")):
 		verify_purchase_weight_basis(week)
 		return {"name": week.name, "basis": basis, "already_confirmed": True}
-	proof = {
-		"version": 1,
-		"week": week.name,
-		"company": week.company,
-		"basis": basis,
-		"meaning": "清洗去皮前毛重；现有配方数量不再增加清洗去皮损耗",
-		"confirmed_by": frappe.session.user,
-		"confirmed_at": str(now_datetime()),
-		"baseline_recipe_hashes": population.get("recipe_hashes", {}),
-	}
-	proof["proof_hash"] = _digest(proof)
-	week.db_set(
-		{"requirement_weight_basis": basis, "requirement_weight_snapshot": frappe.as_json(proof)},
-		update_modified=True,
-	)
+	week.db_set(weight_evidence(week), update_modified=True)
 	return {"name": week.name, "basis": basis, "already_confirmed": False}
 
 

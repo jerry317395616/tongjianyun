@@ -160,14 +160,22 @@
 			link(source, weekType, menu.menu, menu.title || menu.menu);
 			text(source, "span", "twt-state", menuLabels[menu.docstatus]);
 			const handoff = data.handoff;
-            if (!approved && handoff) {
+            if (!approved && handoff?.pending && kind === "准备采购") {
+                const ready = handoff.weight && handoff.stock;
+                status.text(ready ? "已核对，待食谱发布" : "待核对采购需求");
+                text(body, "p", "twt-note", (handoff.stock ? "库存已核对" : "库存待核对") +
+                    " · " + (handoff.weight ? "采购毛重已确认" : "采购毛重待确认"));
+                button(actions, ready ? "查看采购需求" : "核对采购需求", () => weekSection(menu, "procurement"));
+            } else if (!approved && handoff) {
                 const planning = kind === "编排周食谱";
                 const reviewing = kind === "食谱审核";
                 completed = planning && handoff.pending;
                 status.text(handoff.pending ? (planning ? "已送审，等待审核人" : reviewing ? "待审核本周食谱" : "等待食谱审核通过") :
                     planning ? (handoff.note ? "已退回，请修改后重新送审" : "待完成编排并送审") : "等待编排人送审");
+                if (reviewing && handoff.reviewed) status.text(handoff.stock && handoff.weight ? "待发布" : "已审核，待采购核对");
                 if (handoff.note) text(body, "p", "twt-note", "退回原因 · " + handoff.note);
-                button(actions, planning && handoff.can_send ? "继续编排" : reviewing && handoff.can_review ? "审核本周食谱" : "查看周食谱",
+                const reviewLabel = handoff.reviewed ? (handoff.stock && handoff.weight ? "确认发布" : "查看审核进度") : "审核本周食谱";
+                button(actions, planning && handoff.can_send ? "继续编排" : reviewing && handoff.can_review ? reviewLabel : "查看周食谱",
                     () => planning && handoff.can_send ? openPlanningTask(doc.name) : open(weekType, menu.menu));
             } else if (!approved || ["食谱审核","编排周食谱"].includes(kind)) {
 				completed = approved;
