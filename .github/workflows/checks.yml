@@ -59,7 +59,8 @@ jobs:
       - name: Run Python tests on the disposable Frappe site
         run: |
           cd "$RUNNER_TEMP/tjy-bench/sites"
-          ../env/bin/python -m pip install pytest
+          # Use a recent SQLite parser for the nested procurement scope predicates.
+          ../env/bin/python -m pip install pytest --only-binary=pysqlite3 pysqlite3==0.6.2
           ../env/bin/python - <<'PY'
           import frappe
           import pytest

@@ -1,11 +1,17 @@
 """Exercise the actual permission predicates against linked and unrelated business records."""
 
-import sqlite3
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
 from tongjianyun import business_admin_scope as scope
+
+# Older system SQLite builds exhaust their parser stack on the RFQ permission
+# query. CI supplies a recent SQLite wheel for these in-memory fixtures only.
+try:
+    import pysqlite3 as sqlite3
+except ModuleNotFoundError:
+    import sqlite3
 
 
 class Doc(dict):
