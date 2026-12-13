@@ -40,6 +40,10 @@ def projection(state, step, review_pending=False):
     note = step.get("status") or ""
     if state == 2:
         return "已取消", None
+    if step.get("kind") == "准备采购" and not step.get("complete") and note in (
+        "申请已审核，待下单", "部分下单", "采购明细待核对", "采购申请待核对", "申请已停止或替代，待核对", "申请已取消",
+    ):
+        return "进行中", None
     if state == 1 or step.get("complete"):
         return "已完成", 100
     if review_pending:
@@ -55,7 +59,7 @@ def projection(state, step, review_pending=False):
 
 
 def stages_for(rows, monday):
-    result = {}
+    result, requests = {}, {}
     visible = term_projects._visible(TERM, (r.term_project for r in rows))
     for name in visible:
         term = linked(TERM, name)
@@ -71,6 +75,15 @@ def stages_for(rows, monday):
         for step in week["steps"]:
             kind = step["kind"]
             result[name, kind] = (step, bool(pending and kind == "食谱审核"))
+            if kind == "准备采购" and not step["complete"] and week["request"]:
+                requests[week["request"]] = step
+    if requests and frappe.has_permission("Material Request", "read"):
+        from tongjianyun.canteen_ops import request_progress
+        names = list(requests)
+        for start in range(0, len(names), 80):
+            for name, stage in request_progress.list_status(names[start:start + 80]).items():
+                if stage["group"] == "active":
+                    requests[name]["next_stage"] = stage["stage"]
     return result
 
 
@@ -117,7 +130,7 @@ def board(week=None, filters=None):
         step, pending = stages.get((row.term_project, row.task_kind), ({}, False))
         row.stage, row.percent = projection(row.docstatus, step, pending)
         row.modified = str(row.modified)
-        row.note = step.get("status")
+        row.note = step.get("next_stage") or step.get("status")
         row.site = labels.get(CANTEEN, {}).get(row.canteen, row.canteen)
         row.person = labels.get("User", {}).get(row.assigned_to, row.assigned_to)
         row.term_title = labels.get(TERM, {}).get(row.term_project, row.term_project)

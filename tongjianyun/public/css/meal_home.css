@@ -372,3 +372,11 @@ h2 .mh-icon {width:18px;height:18px;color:var(--green)}
   .mh-identity .mh-primary {font-size:12px;padding:5px}
   .mh-identity .mh-primary svg {display:none}
 }
+.mh-audit{border-top:1px solid var(--line);margin-top:12px}
+.mh-audit p,.mh-audit summary{font-size:13px;color:var(--muted);line-height:1.6}
+.mh-audit h3 small{font-size:12px;font-weight:500;color:var(--muted)}
+.mh-audit .mh-audit-item h4{justify-content:space-between;font-size:14px}
+.mh-audit-item>div{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.mh-audit-item button{flex-shrink:0}
+.mh-audit-ok summary{color:var(--green);cursor:pointer;padding:8px 0}
+@media(max-width:450px){.mh-audit-item>div{flex-wrap:wrap;gap:4px}.mh-audit h3{flex-wrap:wrap}}

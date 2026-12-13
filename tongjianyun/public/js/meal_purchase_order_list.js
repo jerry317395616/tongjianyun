@@ -74,6 +74,7 @@
 			const data=await api("board",keyQuery(v));
 			if(seq!==v.seq||!active()||current!==v)return;
 			if(v.query.offset && v.query.offset>=data.total){v.query.offset=Math.max(0,Math.floor((data.total-1)/v.query.limit)*v.query.limit);return load(v);}
+			if(v.query.supplier && v.data) data.suppliers={...v.data.suppliers,...data.suppliers};
 			v.data=data;
 			for(const row of data.rows)if(v.selected.has(row.name))v.selected.set(row.name,row);
 			for(const [key,options,label] of [["supplier",data.suppliers,"供应商"],["canteen",data.canteens,"食堂"]]){

@@ -47,6 +47,26 @@ def classes(site, day):
             and (not r.end_date or getdate(r.end_date) >= day)]
 
 
+def _attendance_summary(site, selected, today):
+    if selected > getdate(today) or not frappe.has_permission("Student", "read"):
+        return ""
+    from tongjianyun.canteen_ops import briefing, school_briefing
+
+    board = briefing.Brief(site, "school", selected)
+    groups, roster = school_briefing._roster(board)
+    if not roster:
+        return "未见当日在册学生，请核对归班资料"
+    school_briefing._attendance(board, groups, roster)
+    unknown = board.facts.get("学生考勤缺失或待核对")
+    if unknown is None:
+        return ""
+    parts = [f"在册 {len(roster)} 人"]
+    if "点名出勤" in board.facts:
+        parts.append(f"出勤 {board.facts['点名出勤']} 人")
+    parts.append(f"待核对 {unknown} 人" if unknown else "点名已核齐")
+    return " · ".join(parts)
+
+
 def dashboard(company, canteen, selected, today, dates):
     from tongjianyun.canteen_ops import briefing
 
@@ -89,6 +109,12 @@ def dashboard(company, canteen, selected, today, dates):
             elif frappe.has_permission(dt, "write", doc=r.name):
                 queue.add((dt, r.name), title, home_tasks.form(dt, r.name, "继续填写"),
                           detail=f"{selected} · {r.name}", date=selected, group="school")
+    if frappe.has_permission("Student Attendance", "read"):
+        summary = _attendance_summary(site, selected, today)
+        if summary:
+            result["class_note"] += " · " + summary
+        result["class_actions"].insert(0, dict(kind="list", doctype="Student Attendance", label="核对班级考勤",
+            filters={"date": str(selected), "student_batch": ["in", groups], "docstatus": ["<", 2]}))
     result.update(queue.result())
     result["completed"].sort(key=lambda row: row["at"], reverse=True)
     return result

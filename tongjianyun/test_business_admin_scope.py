@@ -28,7 +28,7 @@ class NativeBusinessScopeTests(TestCase):
         )
         for key, value in {
             "frappe": SimpleNamespace(db=fake_db),
-            "is_business_admin": lambda user: user == "business",
+            "is_school_user": lambda user: user == "business",
             "allowed_companies": lambda user: {"A"},
         }.items():
             guard = patch.object(scope, key, value)
@@ -340,7 +340,7 @@ class NativeBusinessScopeTests(TestCase):
         # Frappe normalizes higher-permlevel fields before before_validate;
         # ERPNext then erases the restriction rows unless the switch is on.
         with (
-            patch.object(scope, "is_business_admin", return_value=True),
+            patch.object(scope, "is_school_user", return_value=True),
             patch.object(scope, "allowed_companies", return_value={"A"}),
         ):
             form = Doc(doctype="Supplier", new=True, accounts=[], allowed_companies=[])

@@ -58,6 +58,8 @@ bench build --app tongjianyun
 
 安装完成后，在 Desk 打开 **膳食与食堂**。
 
+[园务和系统检查](docs/operations-checks.md)介绍开园资料核对、园务巡检、采购任务进度、供应商报价渠道和站点可用性检查。
+
 ## 如何与 Frappe 生态配合
 
 - **Frappe Framework** 提供 Desk、表单、角色和访问权限。园所可以按岗位配置账号可访问的范围。

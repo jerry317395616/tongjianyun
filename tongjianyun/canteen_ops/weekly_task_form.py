@@ -51,15 +51,22 @@ def _procurement(task, week):
             return {"status": "已核对，待发布" if ready else "待核对采购需求"}
         return {"status": "待食谱审核"}
     if week.material_request:
-        request = frappe.db.get_value("Material Request", {"name": week.material_request, "company": task.company},
-                                      ["name", "docstatus"], as_dict=True)
-        if request and request.docstatus != 2:
-            if not _readable("Material Request", request.name):
-                return {"status": "申请已提交" if request.docstatus else "待采购审核", "request": None}
-            return {"status": "申请已提交" if request.docstatus else "待采购审核", "request": request.name}
+        from tongjianyun.canteen_ops.procurement_state import request_states
+
+        states = request_states(task.company, [week.material_request])
+        complete, status = states.get(week.material_request, (False, "采购申请待核对"))
+        visible = week.material_request in states and _readable("Material Request", week.material_request)
+        result = dict(status=status, complete=complete, request=week.material_request if visible else None)
+        if visible and not complete:
+            from tongjianyun.canteen_ops.request_progress import detail
+            stage = detail(week.material_request)
+            if stage and stage["group"] == "active":
+                result.update(status=stage["stage"], next_step=stage["next_step"],
+                              inquiry=stage["links"]["inquiry"], pending_rows=stage["pending_rows"])
+        return result
     from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates
     if _covered_by_stock(week.procurement_snapshot) or confirmed_suspension_dates(week):
-        return {"status": "无需采购"}
+        return {"status": "无需采购", "complete": True}
     return {"status": "待生成申请"}
 
 

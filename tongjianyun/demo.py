@@ -97,10 +97,18 @@ def _project(site, start):
 def _school(site, start):
     company = site.company
     end = start + timedelta(days=90)
-    year = _insert("Academic Year", academic_year_name="青禾演示学年", company=company,
-                   year_start_date=start, year_end_date=end)
-    term = _insert("Academic Term", term_name="青禾演示学期", academic_year=year.name, company=company,
-                   term_start_date=start, term_end_date=end)
+    # Reuse the school's installed calendar when it already covers both service weeks.
+    last = start + timedelta(days=11)
+    year = frappe.db.get_value("Academic Year", {"company": company, "year_start_date": ["<=", start],
+        "year_end_date": [">=", last], "docstatus": ["<", 2]}, "name")
+    if not year:
+        year = _insert("Academic Year", academic_year_name="青禾演示学年", company=company,
+                       year_start_date=start, year_end_date=last).name
+    term = frappe.db.get_value("Academic Term", {"company": company, "academic_year": year,
+        "term_start_date": ["<=", start], "term_end_date": [">=", last], "docstatus": ["<", 2]}, "name")
+    if not term:
+        term = _insert("Academic Term", term_name="青禾演示学期", academic_year=year, company=company,
+                       term_start_date=start, term_end_date=last).name
     for gender in ("Male", "Female"):
         if not frappe.db.exists("Gender", gender):
             _insert("Gender", gender=gender)
@@ -114,7 +122,7 @@ def _school(site, start):
                     custom_student_batch=batch["name"])
     finally:
         frappe.set_user(owner)
-    return year.name, term.name
+    return year, term
 
 
 def _recipes(company):

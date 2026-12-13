@@ -229,7 +229,12 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
             elif r.task_kind == "准备采购" and frappe.has_permission(common.WEEK, "read", doc=menu.name):
                 from tongjianyun.canteen_ops.weekly_task_form import _procurement
                 purchase = _procurement(r, frappe.get_doc(common.WEEK,menu.name))
-                if purchase["status"] in ("申请已提交","无需采购","待采购审核"):
+                if purchase.get("complete") or purchase["status"] == "待采购审核":
+                    continue
+                if purchase.get("request"):
+                    q.add(("purchase-followup", purchase["request"]), purchase["status"],
+                          _form("Material Request", purchase["request"], "查看进度"), group="buying",
+                          date=r.due_date, deadline=True, detail=purchase.get("next_step") or "核对申请明细")
                     continue
             elif r.task_kind == "周核销" and menu:
                 if menu.kitchen_reconciled or ("kitchen-week", menu.name) in q.rows:
@@ -278,6 +283,12 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
 
 
 @frappe.whitelist(methods=["GET"])
+def system_health():
+    from tongjianyun.canteen_ops.system_status import snapshot
+    return snapshot()
+
+
+@frappe.whitelist(methods=["GET"])
 def dashboard(service_date=None, company=None, canteen=None, queue_scope="canteen"):
     common.require(queue_scope in ("all", "canteen"), "请选择有效的待办范围。")
     today = str(getdate())
@@ -309,6 +320,8 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     result = dict(sites=sites, companies=companies, queue_scope=queue_scope, today=today, date=str(selected), company=company, canteen=None,
                   rows=[], todos=[], waiting=[], completed=[], history_days=home_history.HISTORY_DAYS,
                   roles=home_tasks.role_labels(common.roles()), days=[], menu=None, note="当前账号暂无可查看的食堂。")
+    from tongjianyun.canteen_ops.system_status import can_view
+    result["can_monitor"] = can_view()
     certificates = credential_opening.snapshot(site, today)
     if opening_allowed and company and frappe.has_permission(common.CANTEEN, "create"):
         result["opening"] = home_opening.checklist(company, site, today, certificates=certificates)
@@ -316,6 +329,7 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
         result["opening"] = credential_opening.steps(site, certificates)
     if admin and company:
         result["coverage"] = home_opening.role_coverage(company, site)
+        result["can_inspect"] = opening_allowed
     if not site:
         return result
     common.linked(common.CANTEEN, site.name)

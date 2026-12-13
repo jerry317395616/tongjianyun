@@ -8,7 +8,7 @@
 	const badge=(s,c="")=>`<span class="wt-badge ${c}">${esc(s)}</span>`;
 	const kindNames={"编排周食谱":"营养食谱制定","食谱审核":"营养食谱审核","准备采购":"食材采购计划","逐餐供餐与日结":"逐餐供餐与日结","周核销":"厨房周核销","供餐方菜单公示":"供餐方菜单公示","到园成品交接":"到园成品交接"};
 	const groups={"编排周食谱":"食谱管理","食谱审核":"食谱管理","准备采购":"食材采购","逐餐供餐与日结":"供餐管理","周核销":"核销管理","供餐方菜单公示":"食谱公示","到园成品交接":"成品交接"};
-	const descriptions={"编排周食谱":"编排本周菜单并提交审核。","食谱审核":"复核本周食谱与营养搭配。","准备采购":"核对食材需求并跟进采购申请。","逐餐供餐与日结":"逐日核对供餐记录，完成厨房日结。","周核销":"复核本周厨房用料和日结记录。","供餐方菜单公示":"审核并公示供餐方提供的本周菜单。","到园成品交接":"按计划餐次确认成品到园交接。"};
+	const descriptions={"编排周食谱":"编排本周菜单并提交审核。","食谱审核":"复核本周食谱与营养搭配。","准备采购":"跟进申请、报价和订单，直至全部下单。","逐餐供餐与日结":"逐日核对供餐记录，完成厨房日结。","周核销":"复核本周厨房用料和日结记录。","供餐方菜单公示":"审核并公示供餐方提供的本周菜单。","到园成品交接":"按计划餐次确认成品到园交接。"};
 	const entries=[
 		["膳食制定","编排周食谱","chef-hat",WEEK],["食材采购","制定采购计划","shopping-cart","Material Request"],
 		["食材验收","核对到货入库","package-check","Tongjianyun Canteen Receiving"],["供餐准备","办理厨房供餐","utensils","Meal Kitchen Day"],
@@ -180,7 +180,8 @@
 		if(r.task_kind==="编排周食谱")items.push({label:"食谱送审",done:ok||h?.pending});
 		else {
 			items.push({label:"审核本周食谱",done:ok});
-			if(r.task_kind==="准备采购")items.push({label:p?.status||"核对采购需求",done:["申请已提交","无需采购"].includes(p?.status),link:p?.request&&record("Material Request",p.request,"查看申请")});
+			if(r.task_kind==="准备采购" && p?.inquiry)items.push({label:p.next_step||"跟进报价",done:false,link:record("Request for Quotation",p.inquiry,"跟进询价")});
+			if(r.task_kind==="准备采购")items.push({label:p?.status||"核对采购需求",done:Boolean(p?.complete),link:p?.request&&record("Material Request",p.request,"查看申请")});
 			if(r.task_kind==="周核销")items.push({label:"完成厨房周核销",done:!!c.reconciled_at});
 			if(r.task_kind==="逐餐供餐与日结")items.push({label:"核对计划供餐日及日结",done:r.docstatus===1});
 		}
@@ -192,7 +193,7 @@
 		const steps=[["创建任务","done",r.creation],["办理业务",finished||delivered?"done":checked||r.stage==="进行中"?"current":"",null],
 			["核对交付",finished?"done":delivered?"current":"",null],["任务办结",finished?"done":"",r.confirmed_at]];
 		const facts=[["任务类型",groups[r.task_kind]||r.task_kind],["优先级",r.priority||"未设置"],["负责人",r.person],["所属食堂",r.site],["截止日期",r.due_date],["学期项目",r.term_title]];
-		let deliverable=m.title||({ "编排周食谱":"送审周食谱","食谱审核":"已审核周食谱","准备采购":"已审核采购申请或库存核对记录","逐餐供餐与日结":"逐日厨房日结","周核销":"厨房周核销记录","供餐方菜单公示":"已公示的供餐菜单","到园成品交接":"到园交接记录"})[r.task_kind];
+		let deliverable=m.title||({ "编排周食谱":"送审周食谱","食谱审核":"已审核周食谱","准备采购":"已下单明细或库存核对记录","逐餐供餐与日结":"逐日厨房日结","周核销":"厨房周核销记录","供餐方菜单公示":"已公示的供餐菜单","到园成品交接":"到园交接记录"})[r.task_kind];
 		if(c.service||c.procurement||r.task_kind==="周核销")deliverable=c.service?"逐日厨房日结":c.procurement?(c.procurement.request||c.procurement.status):"厨房周核销记录";
 		const prerequisite=c.external?"本周园外供餐计划":["编排周食谱","供餐方菜单公示"].includes(r.task_kind)?"本周供餐安排":r.task_kind==="食谱审核"?"编排人提交本周食谱":r.task_kind==="周核销"?"本周厨房供餐及日结":"已审核的本周食谱";
 		const hist=d.history.map(h=>`<li><strong>${esc(h.text)}</strong><small>${esc(h.by||"")}　${esc(String(h.at).slice(0,16))}</small></li>`);

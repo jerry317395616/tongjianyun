@@ -18,3 +18,10 @@ class WeeklyTaskBoardTests(TestCase):
         self.assertEqual(projection(0, {"status": "待审核"}, True), ("待审核", None))
         self.assertEqual(projection(1, {}, True), ("已完成", 100))
         self.assertEqual(projection(2, {"complete": True}), ("已取消", None))
+
+    def test_reopen_live_procurement_without_rewriting_signed_history(self):
+        for status in ("部分下单", "申请已审核，待下单", "申请已取消"):
+            for state in (0, 1):
+                step = {"kind": "准备采购", "status": status, "complete": False}
+                self.assertEqual(projection(state, step), ("进行中", None))
+        self.assertEqual(projection(0, {"kind": "准备采购", "status": "已全部下单", "complete": True}), ("已完成", 100))

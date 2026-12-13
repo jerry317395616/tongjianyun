@@ -155,8 +155,11 @@ class WeeklyTask(Handler):
         submitted(week)
         if doc.task_kind == "准备采购":
             if week.material_request:
-                require(frappe.db.get_value("Material Request", {"name":week.material_request, "company":doc.company}, "docstatus") == 1,
-                        "请先由采购审核人提交本周的采购申请。")
+                from tongjianyun.canteen_ops.procurement_state import request_states
+
+                states = request_states(doc.company, [week.material_request], lock=True)
+                complete, status = states.get(week.material_request, (False, "采购申请待核对"))
+                require(complete, f"{status}。请核对本周申请，所有明细下单后再办结。")
             from tongjianyun.meal_procurement import get_procurement_preview
 
             from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates

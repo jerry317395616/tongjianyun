@@ -2,12 +2,14 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
+import frappe
+
 from tongjianyun.canteen_ops import purchasing
 
 
 class ReceivingReviewTests(TestCase):
     def setUp(self):
-        self.row = SimpleNamespace(idx=1, delivery_item="line", accepted_qty=0, reason="待现场核对")
+        self.row = frappe._dict(idx=1, delivery_item="line", accepted_qty=0, reason="待现场核对")
         doc = SimpleNamespace(company="园所", canteen="食堂", delivery="配送单", arrived_at="2026-11-27",
                               items=[self.row], photo=None, position=None, purchase_receipt=None, verified_delivery_note=None)
         self.handler = purchasing.Receiving(doc)

@@ -234,3 +234,72 @@ def create_supplier(company: str, supplier_name: str, supplier_type: str = "Comp
     doc.flags.tjy_opening_company = company
     doc.insert()
     return dict(name=doc.name, supplier_name=doc.supplier_name)
+
+
+@frappe.whitelist(methods=["GET"])
+def inspection(company, canteen=None):
+    """On-demand preflight for the selected school. Keep it off the first dashboard request."""
+    from tongjianyun import business_admin
+    common.permission(bool(company) and business_admin.is_business_admin() and can_manage(company))
+    common.permission(not common.allowed_values(common.CANTEEN))
+    common.linked("Company", company)
+    site = common.linked(common.CANTEEN, canteen) if canteen else None
+    common.permission(not site or (not site.disabled and site.company == company))
+    from tongjianyun.canteen_ops.quote_channels import portal_suppliers
+
+    day = str(getdate())
+    steps = []
+
+    def check(label, dt, filters, ok, missing):
+        if not frappe.db.exists("DocType", dt, cache=True) or not frappe.has_permission(dt, "read"):
+            return
+        rows = frappe.get_list(dt, filters=filters, fields=["name"], limit_page_length=1)
+        action = dict(kind="list", doctype=dt, filters=filters, label="核对")
+        steps.append(_step(label, "已找到" if rows else "待核对", ok if rows else missing, action, bool(rows)))
+
+    scope = {"company": company}
+    for label, dt, prefix in (("学年", "Academic Year", "year"), ("学期", "Academic Term", "term")):
+        if not frappe.db.exists("DocType", dt, cache=True) or not frappe.has_permission(dt, "read"):
+            continue
+        filters = {f"{prefix}_start_date": ["<=", day], f"{prefix}_end_date": [">=", day], "docstatus": ["<", 2]}
+        rows = frappe.get_list(dt, filters=filters, or_filters=[["company", "=", company],
+            ["company", "is", "not set"]], fields=["name"], limit_page_length=2)
+        detail = rows[0].name if len(rows)==1 else "当前日期有重叠，请核对适用范围。" if rows else "今天未匹配到记录，假期请核对下学期日期。"
+        action = _open(dt, rows[0], "查看") if len(rows)==1 else dict(kind="list", doctype=dt, label="核对", filters=scope)
+        steps.append(_step("当前"+label, "已匹配" if len(rows)==1 else "待核对", detail, action, len(rows)==1))
+
+    batch = "Student Batch Name"
+    if frappe.has_permission(batch, "read"):
+        groups = frappe.get_list(batch, filters={**scope, "disabled": 0}, fields=["name", "start_date", "end_date"],
+                                 limit_page_length=0)
+        active = [g.name for g in groups if (not g.start_date or str(g.start_date)<=day)
+                  and (not g.end_date or str(g.end_date)>=day)]
+        steps.append(_step("在读班级", "已有班级" if active else "待核对", f"今天可见 {len(active)} 个有效班级。",
+            dict(kind="list", doctype=batch, label="核对班级", filters=scope), bool(active)))
+        if active:
+            check("归班档案", "Student", {"enabled": 1, "custom_student_batch": ["in", active]},
+                  "已找到归班的启用档案，请按实际入离园人数复核。", "未见归入有效班级的启用档案。")
+    check("员工档案", "Employee", {**scope, "status": "Active"}, "已有在职员工。", "未见在职员工，请核对入职和园所。")
+    check("现金与银行科目", "Account", {**scope, "is_group": 0, "disabled": 0, "account_type": ["in", ["Bank", "Cash"]]},
+          "已找到现金或银行明细科目。", "未见可用现金或银行科目，请财务核对。")
+    if site and site.service_mode != "园外供餐":
+        stores = {site.raw_warehouse, site.kitchen_warehouse} - {None, ""}
+        usable = frappe.get_list("Warehouse", filters={**scope, "name": ["in", sorted(stores)], "disabled": 0,
+            "is_group": 0}, pluck="name", limit_page_length=2) if stores and frappe.has_permission("Warehouse","read") else []
+        ready = len(usable) == 2
+        steps.append(_step("原料仓与厨房仓", "已配置" if ready else "待核对",
+            "两个仓库均可用。" if ready else "未匹配两个可见的本园明细仓，请核对仓库及权限。", _open(common.CANTEEN, site, "查看食堂"), ready))
+        from tongjianyun.weekly_menu_checks import _standard
+        ref = _standard(site.name)
+        configured = bool(ref.get("template") or ref.get("rows"))
+        steps.append(_step("供餐营养标准", "已配置" if configured else "待核对",
+            ref.get("mode") or ("已设置自定义指标。" if configured else "请在周食谱的营养提醒中配置标准。"),
+            dict(kind="list", doctype=common.WEEK, label="周食谱", filters={**scope, "custom_tjy_canteen": site.name})
+            if frappe.has_permission(common.WEEK, "read") else None, configured))
+        suppliers = _suppliers(company)
+        if suppliers:
+            missing = sorted(set(suppliers)-portal_suppliers(suppliers))
+            steps.append(_step("供应商门户", "待核对" if missing else "已关联",
+                f"可见 {len(suppliers)} 家，{len(missing)} 家未关联启用的门户账号。邮件或线下报价请另行确认。",
+                dict(kind="list", doctype="Supplier", label="核对档案", filters={"name": ["in", missing or suppliers]}), not missing))
+    return dict(steps=steps, date=day)

@@ -739,23 +739,8 @@ def weekly_kitchen_tasks(q, weeks):
 
 
 def portal_gaps(inquiries):
-    """Return counts only. The caller has already scoped these RFQs to the current buyer."""
-    if not inquiries:
-        return {}
-    from tongjianyun.business_roles import SUPPLIER
-
-    missing = frappe.db.sql("""
-        SELECT vendor.parent, COUNT(DISTINCT vendor.supplier) AS missing
-        FROM `tabRequest for Quotation Supplier` vendor
-        WHERE vendor.parenttype='Request for Quotation' AND vendor.parent IN %(names)s
-          AND vendor.docstatus=1 AND NOT EXISTS (
-            SELECT 1 FROM `tabPortal User` link
-            JOIN `tabUser` account ON account.name=link.user AND account.enabled=1 AND account.user_type='Website User'
-            JOIN `tabHas Role` assigned ON assigned.parent=account.name AND assigned.parenttype='User'
-            WHERE link.parenttype='Supplier' AND link.parent=vendor.supplier AND assigned.role IN %(roles)s)
-        GROUP BY vendor.parent
-    """, {"names": tuple(inquiries), "roles": ("Supplier", SUPPLIER)}, as_dict=True)
-    return {row.parent: row.missing for row in missing}
+    from tongjianyun.canteen_ops.quote_channels import gaps
+    return gaps(inquiries)
 
 
 def dispatch_followups(q, site, assigned):
@@ -787,6 +772,7 @@ def dispatch_followups(q, site, assigned):
         if stage["group"] != "active":
             continue
         request = stage["name"]
+        q.rows.pop(("purchase-followup", request), None)
         links, action = stage["links"], stage["action"]
         rfq = rfqs.get(links["inquiry"])
         due = stage["schedule_date"]
@@ -807,9 +793,9 @@ def dispatch_followups(q, site, assigned):
                 due = min(getdate(cutoff), getdate(due)) if due else getdate(cutoff)
                 detail += f" · 报价截止 {str(cutoff)[:16]}"
             if gaps.get(rfq.name) and not closed:
-                detail += f" · {gaps[rfq.name]} 家未关联可用门户账号，请管理员核对供应商档案或确认线下报价"
+                detail += f" · {gaps[rfq.name]} 家缺少门户或可发送的邮件邀请，请核对报价渠道"
                 alert = True
-                next_step = "请管理员核对供应商门户关联，或与供应商确认线下报价渠道"
+                next_step = "核对供应商门户和邀请邮箱，或与供应商确认线下报价渠道"
                 if waiting:
                     title, waiting = "核对供应商报价渠道", False
             if not waiting:

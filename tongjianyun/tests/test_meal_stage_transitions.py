@@ -284,6 +284,12 @@ class DispatchFollowupTests(TestCase):
         self.assertEqual(self.queue(), {})
         self.visible.assert_not_called()
 
+    def test_dispatch_supersedes_only_its_weekly_followup(self):
+        rows = self.queue({("purchase-followup", "MR-1"): {}, ("purchase-followup", "MR-2"): {}})
+        self.assertNotIn(("purchase-followup", "MR-1"), rows)
+        self.assertIn(("purchase-followup", "MR-2"), rows)
+        self.assertIn((rp.RFQ, "RFQ-1"), rows)
+
     def test_unlinked_portal_requires_buyer_followup_without_auto_assignment(self):
         self.gaps.return_value = {"RFQ-1": 1}
         row = self.queue()[rp.RFQ, "RFQ-1"]

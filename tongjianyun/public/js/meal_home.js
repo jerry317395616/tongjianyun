@@ -125,6 +125,7 @@ function businessLinks() {
     !item.hidden && item.type==="Link" && ["DocType","Page","Report"].includes(item.link_type) && item.link_to);
   const ids=shortcuts.filter(([group])=>group.some(role=>roles.has(role))).flatMap(([, targets])=>targets);
   const buttons=[], seen=new Set();
+  if(model.topics?.campus) buttons.push(`<button type="button" class="mh-short" data-cmd="campus">${icon("checklist")}园务巡检</button>`);
   // Keep specialized workflows reachable for people who hold several roles.
   const extra = Object.keys(model.controls || {}).filter(k=>!["readiness","issues"].includes(k));
   for (const id of new Set([...ids,...extra,"flow","Tongjianyun Meal Weekly Task",...items.map(item=>item.link_to)])) {
@@ -163,7 +164,7 @@ function kpiBar(groups) {
     ["mine","我的待办","checklist",groups.mine.length,"green"],
     ["review","待我审核","shield",groups.review.length,"blue"],
     ["late","已逾期","clock",groups.late.length,"amber"],
-    issues?["issues","异常提醒","alert",null,"red"]:["alerts","食安与提醒","alert",groups.alerts.length,"red"],
+    issues?["issues","异常提醒","alert",null,"red"]:["alerts","业务提醒","alert",groups.alerts.length,"red"],
   ];
   return `<nav class="mh-kpis" aria-label="工作概览">${cards.map(([key,label,symbol,n,color])=>
     `<button type="button" class="mh-kpi mh-${color}" ${key==="issues"?
@@ -253,7 +254,7 @@ function queue({groups,area,areaLabels}) {
   const labels=model.class_only?{all:"全部草稿",done:"已提交"}:
     {all:"全部",mine:"待我办",review:"待审核",waiting:"等待中",done:"已完成"};
   if(groups.late.length || queueFilter==="late") labels.late="逾期";
-  if(groups.alerts.length || queueFilter==="alerts") labels.alerts="食安提醒";
+  if(groups.alerts.length || queueFilter==="alerts") labels.alerts="业务提醒";
   if(groups.history.length && taskArea==="all") labels.history="历史排期";
   if(!labels[queueFilter]) queueFilter="all";
   const tasks=groups[queueFilter].filter(matches);
@@ -262,7 +263,7 @@ function queue({groups,area,areaLabels}) {
   const displayed=tasks.slice(taskPage*size,taskPage*size+size);
   const filtered=taskQuery || taskArea!=="all";
   const empty=filtered?"没有匹配的任务":queueFilter==="done"?"暂无办结记录":model.class_only?"暂无可继续填写的草稿":
-    ({all:"暂无待处理任务",mine:"暂无待你办理的事项",review:"暂无待审核事项",waiting:"暂无等待中的事项",late:"暂无逾期事项",alerts:"暂无食安提醒"})[queueFilter];
+    ({all:"暂无待处理任务",mine:"暂无待你办理的事项",review:"暂无待审核事项",waiting:"暂无等待中的事项",late:"暂无逾期事项",alerts:"暂无业务提醒"})[queueFilter];
   return `<section class="mh-panel mh-todos" aria-label="工作任务">
     <div class="mh-panel-head"><h2>${icon("checklist")}${model.class_only?"班级任务":"工作任务"}</h2>
       ${queueFilter==="done" && !model.class_only?`<small>近 ${esc(model.history_days || 7)} 天及开园记录</small>`:""}
@@ -373,14 +374,53 @@ function drawer(title) {
   box.onclose=()=>box.remove();
   return box;
 }
+async function loadInspection(box, board) {
+  const area=box.querySelector("[data-inspect]");
+  if(!area)return;
+  area.innerHTML='<p role="status">正在核对本园配置…</p>';
+  try {
+    const {message}=await frappe.call({method:"tongjianyun.canteen_ops.home_opening.inspection",type:"GET",
+      args:{company:board.company,canteen:board.canteen||null}});
+    if(!box.open || model!==board)return;
+    const rows=message.steps || [], pending=rows.filter(r=>!r.done), done=rows.filter(r=>r.done);
+    const item=r=>`<article class="mh-audit-item"><h4>${esc(r.title)} ${pill(r.done?"已确认":"待核对")}</h4>
+      <div><p>${esc(r.detail)}</p>${r.action?actionButton(r.action,"mh-row-btn"):""}</div></article>`;
+    area.innerHTML=`<h3>基础资料 <small>${esc(message.date)} · 已匹配 ${done.length}/${rows.length}</small></h3>
+      ${pending.map(item).join("")}
+      ${done.length?`<details class="mh-audit-ok"><summary>查看已匹配的 ${done.length} 项</summary>${done.map(item).join("")}</details>`:""}
+      <p>按当前可见记录核对。缺少专岗、假期或采用线下报价的情况，请结合实际分工确认。</p>`;
+  }catch{
+    if(box.open)area.innerHTML='<p role="alert">基础资料暂未读取，请检查权限或稍后重试。</p><button type="button" class="mh-row-btn" data-inspect-retry>重新核对</button>';
+  }
+}
+async function showHealth() {
+  const box=drawer("系统运行检查"), body=box.querySelector(".mh-drawer-body");
+  body.innerHTML='<p role="status">正在读取服务状态…</p>';
+  box.showModal();
+  try {
+    const {message}=await frappe.call({method:"tongjianyun.canteen_ops.home.system_health",type:"GET"});
+    if(!box.open)return;
+    const rows=message.rows;
+    body.innerHTML=`<p>${esc(message.checked_at)} · 站点内部检查，外网访问需从站点外验证。</p>
+      ${rows.map(r=>`<article><h4>${esc(r.title)} <span class="mh-pill mh-${["需关注","待核对"].includes(r.state)?"amber":"green"}">${esc(r.state)}</span></h4><p>${esc(r.detail)}</p></article>`).join("")}`;
+  }catch{
+    body.innerHTML='<p role="alert">读取失败，请检查站点连接和系统管理员权限。</p>';
+  }
+  body.insertAdjacentHTML("beforeend",'<button type="button" class="mh-row-btn" data-recheck>重新检查</button>');
+  body.querySelector("[data-recheck]").onclick=()=>{box.close();showHealth();};
+}
 function showOpening() {
-  const box=drawer("开园准备与岗位检查");
+  const box=drawer("开园准备与岗位检查 · 本园");
   const opening=openingStatus();
   box.querySelector(".mh-drawer-body").innerHTML=`
     ${opening.steps.length?`<h3>开园准备 <small>已完成 ${opening.completed.length} / ${opening.steps.length} 项</small></h3>
     <ul class="mh-worklist">${opening.pending.map((r,i)=>queueRow(r,!i)).join("")}${opening.completed.map(completedRow).join("")}</ul>`:""}
+    ${model.can_inspect?'<section class="mh-audit" data-inspect aria-live="polite"></section>':""}
     ${roleChecks().replace('<details class="mh-coverage">','<details class="mh-coverage" open>')}`;
   box.showModal();
+  const board=model;
+  box.addEventListener("click",e=>{if(e.target.closest("[data-inspect-retry]"))loadInspection(box,board);});
+  loadInspection(box,board);
 }
 function showDay(date) {
   const board=model;
@@ -482,7 +522,7 @@ function openAssistant(initialTopic="today", initialDate=model.date) {
       selected=report.topic;
       date.value=report.date;
       dialog.querySelectorAll("[data-topic]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.topic===selected)));
-      const draft=["week","buy","menu","kitchen","safety","readiness","issues","forecast","accounts"].includes(selected);
+      const draft=["week","buy","menu","kitchen","safety","readiness","issues","forecast","accounts","campus"].includes(selected);
       run.textContent=draft?"生成草稿":"生成解读";
       body.innerHTML=`<h3>${esc(report.title)} <small>${esc(report.period)}</small> ${selected==="week"?'<button type="button" data-print-brief class="mh-link">打印图文周报</button>':""}</h3>
         <dl class="mh-numbers">${Object.entries(report.facts).map(([name,n])=>`<div><dt>${esc(name)}</dt><dd>${esc(n)}</dd></div>`).join("")}</dl>
@@ -561,13 +601,14 @@ function render() {
   const tasks=taskGroups(opening);
   const links=model.canteen?businessLinks():"";
   const noticeBar=notice(opening);
-  const config=!noticeBar && (opening.steps.length || model.coverage?.length);
+  const config=!noticeBar && (opening.steps.length || model.coverage?.length || model.can_inspect);
   root.innerHTML=`<div class="mh-board">
     <header class="mh-header"><h1>我的工作台</h1>${filters()}
       <div class="mh-identity">
         ${frappe.tjySuite?`<button type="button" class="mh-small" data-cmd="catalog" aria-label="全部功能">${icon("grid")}</button>`:""}
         ${model.topics && model.canteen?`<button type="button" class="mh-row-btn mh-primary" data-cmd="assistant">${icon("spark")}园务助手</button>`:""}
         ${config?`<button type="button" class="mh-small" data-cmd="opening" aria-label="开园准备与岗位检查" title="开园准备与岗位检查">${icon("school")}</button>`:""}
+        ${model.can_monitor?`<button type="button" class="mh-small" data-cmd="health" aria-label="系统运行检查" title="系统运行检查">${icon("chart")}</button>`:""}
         <button type="button" class="mh-small" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button>
       </div>
     </header>
@@ -775,6 +816,8 @@ root.addEventListener("click",event=>{
     case "refresh": return load({service_date:model.date},true,'[data-cmd="refresh"]');
     case "retry": return load({},true);
     case "reload-checks": delete model.snapshot;return hydrate(model);
+    case "health": return showHealth();
+    case "campus": return openAssistant("campus",model.date);
     case "assistant": return openAssistant();
     case "risk": return openAssistant("readiness",controlDay("readiness"));
     case "opening": return showOpening();

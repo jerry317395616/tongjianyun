@@ -184,7 +184,9 @@
 			} else if (kind === "准备采购" && data.procurement) {
 				const purchase = data.procurement;
 				status.text(purchase.status);
-				completed = ["申请已提交","无需采购"].includes(purchase.status);
+				if (purchase.pending_rows) text(body, "small", "twt-note", purchase.pending_rows + " 行待下单 · " + purchase.next_step);
+				completed = Boolean(purchase.complete);
+				if (purchase.inquiry) button(actions, "跟进询价", () => frappe.set_route(frappe.tjyMealDesk.inquiryLink(purchase.inquiry)));
 				if (purchase.request) button(actions, "打开采购申请", () => open("Material Request", purchase.request));
 				else button(actions, "查看采购需求", () => weekSection(menu, "procurement"));
 			} else if (kind === "周核销") {

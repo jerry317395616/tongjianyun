@@ -70,7 +70,7 @@
 				return frappe.set_route(href("material-request", row.name));
 			case "prepare_dispatch": {
 				const source = await frappe.xcall("tongjianyun.canteen_ops.ui.dispatch_source", {request: row.name}, "GET");
-				if (!source) return frappe.msgprint("请由能读取来源食谱的采购审核员下发。");
+				if (!source) return frappe.msgprint("请由能读取来源食谱且有下发权限的园务负责人或采购主管办理。");
 				const result = await frappe.xcall("tongjianyun.canteen_ops.purchasing.prepare_dispatch", source, "POST");
 				if (result.dispatch) return frappe.set_route(dispatchLink(result.dispatch));
 				break;
@@ -175,7 +175,7 @@
 			return ["采购受理人　" + row.dispatch_label, reject + btn("approve", "审核通过并下发", true)];
 		}
 		if (row.can_send) return ["如需修改，请打开原始表单", btn("send", "重新送审", true)];
-		if (row.stage === "待审核") return [row.owner === frappe.session.user ? "等待其他采购审核员审核" : "等待采购审核员审核",
+		if (row.stage === "待审核") return [row.owner === frappe.session.user ? "等待其他有审核权限的负责人审核" : "等待园务负责人或采购主管审核",
 			row.can_withdraw ? btn("withdraw", "撤回申请") : ""];
 		const p = row.progress;
 		if (row.docstatus !== 1 || p.group === "closed") return [row.stage, ""];

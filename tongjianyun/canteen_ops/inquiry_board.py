@@ -1,6 +1,7 @@
 """Buyer-facing meal RFQs and comparable supplier offers."""
 from collections import Counter, defaultdict
 from datetime import timedelta
+from types import SimpleNamespace
 
 import frappe
 from frappe.model import get_permitted_fields
@@ -49,7 +50,29 @@ def validate_rfq(doc, method=None):
         require(getdate(doc.get(CUTOFF)) >= getdate(doc.transaction_date), "报价截止时间不能早于询价日期。")
 
 
-def source_info(doc):
+class _InquirySummary(SimpleNamespace):
+    def get(self, key):
+        return getattr(self, key, None)
+
+
+def _page_docs(page):
+    # The parent page has already passed Desk permissions. Fetch only the columns used on the list.
+    if not page:
+        return
+    docs = {row.name: _InquirySummary(**row, items=[], suppliers=[]) for row in page}
+    for child, field, columns in (
+        ("Request for Quotation Item", "items", ["name", "item_code", "item_name", "material_request",
+            "material_request_item", "schedule_date", "stock_uom", "stock_qty"]),
+        ("Request for Quotation Supplier", "suppliers", ["supplier", "supplier_name"]),
+    ):
+        rows = frappe.get_all(child, filters={"parent": ["in", list(docs)], "parenttype": RFQ, "parentfield": field},
+                              fields=["parent", *columns], order_by="parent, idx")
+        for row in rows:
+            getattr(docs[row.parent], field).append(row)
+    yield from docs.values()
+
+
+def source_info(doc, *, summary=False):
     requests = sorted({l.material_request for l in doc.items if l.material_request})
     handoffs = (visible(DISPATCH, {"material_request": ["in", requests], "company": doc.company, "docstatus": 1},
                         ["name", "canteen", "material_request", "meal_adjustment"]) if requests else [])
@@ -71,7 +94,7 @@ def source_info(doc):
     canteens = visible(CANTEEN, {"name": ["in", sorted(sites)], "company": doc.company}, ["name", "canteen_name"]) if sites else []
     site = canteens[0] if len(canteens) == 1 else None
     return frappe._dict(source=source, canteen=site.name if site else None, site=site.canteen_name if site else doc.company,
-                        requests=sorted({d.material_request for d in handoffs if frappe.has_permission(purchasing.REQUEST,"read",doc=d.material_request)}))
+                        requests=[] if summary else sorted({d.material_request for d in handoffs if frappe.has_permission(purchasing.REQUEST,"read",doc=d.material_request)}))
 
 
 def buyer_access():
@@ -215,10 +238,11 @@ def project(doc, info, detailed=False):
         for q in quotes:
             q.recommended = q.name == recommended
         r.update(dict(quotes=sorted(quotes,key=lambda q:(not q.recommended,q.amount is None,q.amount or 0,q.name)),
-            lines=[dict(code=l.item_code,title=l.item_name or l.item_code,qty=l.qty,unit=l.uom,date=l.schedule_date) for l in doc.items],
+            lines=[dict(code=l.item_code, title=l.item_name or l.item_code, qty=l.qty, unit=l.uom,
+                        factor=l.conversion_factor, date=l.schedule_date) for l in doc.items],
             orders=[p.name for p in po_links], requests=info.requests, source_order=doc.custom_tjy_source_order,
             invited=[dict(name=s.supplier,title=s.supplier_name or s.supplier,emailed=bool(s.email_sent),
-                          mail_enabled=bool(s.email_id and s.send_email)) for s in doc.suppliers],closed=bool(doc.get(CLOSED)), award=next((q.name for q in quotes if q.name==doc.get(AWARD)),None),
+                          mail_enabled=bool((s.email_id or "").strip() and s.send_email)) for s in doc.suppliers],closed=bool(doc.get(CLOSED)), award=next((q.name for q in quotes if q.name==doc.get(AWARD)),None),
             writable=doc.has_permission("write"), manage=doc.has_permission("write") and meal_purchasing._can_review(doc.company),
             can_submit=doc.docstatus==0 and doc.has_permission("submit"),can_order=frappe.has_permission(PO,"create"),
             phase=4 if po_links or stage=="已完成" else 3 if quotes and any(q.approved for q in quotes) else 2 if doc.docstatus==1 else 0))
@@ -256,11 +280,12 @@ def board(filters=None, search="", canteen=None, source=None, start=None, end=No
     rows, sites, counts, trends, alerts = [], {}, Counter(), {}, {}
     total = cursor = 0
     while True:
-        page = frappe.get_list(RFQ, filters=scope, fields=["name"], order_by="transaction_date desc, creation desc, name desc",
+        page = frappe.get_list(RFQ, filters=scope, fields=["name", "company", "subject", "title", "schedule_date",
+                               "transaction_date", "docstatus", "custom_tjy_source_order", CUTOFF, CLOSED, AWARD, RULE],
+                               order_by="transaction_date desc, creation desc, name desc",
                                limit_start=cursor, limit_page_length=80)
-        for entry in page:
-            doc = frappe.get_doc(RFQ,entry.name)
-            info = source_info(doc)
+        for doc in _page_docs(page):
+            info = source_info(doc, summary=True)
             if not info:
                 continue
             site = info.canteen or doc.company
@@ -301,7 +326,19 @@ def board(filters=None, search="", canteen=None, source=None, start=None, end=No
 
 @frappe.whitelist()
 def detail(name):
-    return project(*inquiry(name), detailed=True)
+    from tongjianyun.canteen_ops.quote_channels import channel, portal_suppliers
+
+    doc, info = inquiry(name)
+    result = project(doc, info, detailed=True)
+    invited = {s.supplier for s in doc.suppliers if s.supplier}
+    portals = portal_suppliers(invited)
+    answered = {q.supplier for q in result.quotes}
+    readable = {r.name for r in visible("Supplier", {"name": ["in", sorted(invited)]}, ["name"])} if invited else set()
+    for row, raw in zip(result.invited, doc.suppliers, strict=True):
+        row["readable"] = raw.supplier in readable
+        row["channel"] = channel(portal=raw.supplier in portals, email=bool((raw.email_id or "").strip()),
+                                 enabled=raw.send_email, sent=raw.email_sent, answered=raw.supplier in answered)
+    return result
 
 
 @frappe.whitelist(methods=["POST"])
@@ -361,8 +398,8 @@ def invite(name):
     quotes, _ = offers(doc)
     answered = {q.supplier for q in quotes}
     # Native sending also creates the supplier's portal contact. Only include unsent, configured recipients.
-    pending = [s for s in doc.suppliers if s.send_email and s.email_id and not s.email_sent and s.supplier not in answered]
-    require(pending,"没有待发送的邮件邀请。已提交的询价可由受邀供应商在门户查看。")
+    pending = [s for s in doc.suppliers if s.send_email and (s.email_id or "").strip() and not s.email_sent and s.supplier not in answered]
+    require(pending,"没有可发送的邀请。请在询价详情核对受邀供应商的门户账号和邮箱。")
     pending_names = {row.name for row in pending}
     for row in doc.suppliers:
         if row.name not in pending_names:

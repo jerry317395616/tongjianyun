@@ -144,6 +144,9 @@ def board(filters=None, search="", supplier=None, canteen=None, start=None, end=
     for field, op, value in [("schedule_date", ">=", start), ("schedule_date", "<=", end)]:
         if value:
             scope.append([ORDER, field, op, getdate(value)])
+    if supplier:
+        require(isinstance(supplier, str), "请选择供应商。")
+        scope.append([ORDER, "supplier", "=", supplier])
     offset = max(0, cint(offset))
     limit = cint(limit) if cint(limit) in (10, 20, 50, 100) else 20
     search = str(search or "").strip().casefold()

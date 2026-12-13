@@ -49,7 +49,7 @@ def _week_steps(week, confirmed, request, day_count):
         return [(False, "待审核")] * 4
     reconciled = bool(week.kitchen_reconciled and week.kitchen_reconciled_at)
     if request is not None:
-        purchase = (request == 1, "申请已审核" if request == 1 else "待采购审核")
+        purchase = request
     elif _covered_by_stock(week.procurement_snapshot):
         purchase = (True, "无需采购")
     else:
@@ -75,9 +75,8 @@ def _progress(term, schedule):
     weeks = {day: menu for day, (menu, _) in matches.items() if menu}
     week_names = [row.name for row in weeks.values()]
     requests = [row.material_request for row in weeks.values() if row.material_request]
-    active_requests = dict(frappe.get_all(_REQUEST, filters={
-        "name": ["in", requests], "company": term.company, "docstatus": ["<", 2],
-    }, fields=["name", "docstatus"], as_list=True)) if requests else {}
+    from tongjianyun.canteen_ops.procurement_state import request_states
+    active_requests = request_states(term.company, requests)
     days = defaultdict(list)
     if week_names:
         for day in frappe.get_all(DAY, filters={
@@ -93,8 +92,12 @@ def _progress(term, schedule):
         allowed = task_dates(frappe.get_doc(WEEK, week.name) if week and week.docstatus == 1 else None, service["days"])
         kitchen_days = [day for day in days[week.name] if getdate(day.meal_date) in allowed] if week else []
         confirmed = {getdate(day.meal_date) for day in kitchen_days if day.docstatus == 1}
+        purchase = active_requests.get(request)
+        if week and week.material_request and not purchase:
+            purchase = (False, "采购申请待核对")
+        stages = _week_steps(week, confirmed, purchase, len(allowed))
         steps = [{"kind": kind, "due": service["due"][kind], "complete": complete, "status": status}
-                 for kind, (complete, status) in zip(KINDS, _week_steps(week, confirmed, active_requests.get(request), len(allowed)), strict=True)]
+                 for kind, (complete, status) in zip(KINDS, stages, strict=True)]
         if week and week.docstatus == 1 and not allowed and not request:
             from tongjianyun.canteen_ops.service_calendar import confirmed_suspension_dates
             if confirmed_suspension_dates(frappe.get_doc(WEEK, week.name)):

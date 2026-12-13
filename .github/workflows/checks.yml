@@ -67,7 +67,7 @@ jobs:
           frappe.init(site="tjy-demo.test", sites_path=".")
           frappe.connect()
           try:
-              raise SystemExit(pytest.main(["-q", "../apps/tongjianyun/tongjianyun/tests"]))
+              raise SystemExit(pytest.main(["-q", "../apps/tongjianyun/tongjianyun"]))
           finally:
               frappe.db.rollback()
               frappe.destroy()

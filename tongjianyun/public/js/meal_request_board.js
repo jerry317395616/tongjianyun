@@ -88,6 +88,7 @@
 			if(v.query.offset && v.query.offset>=data.total) {
 				v.query.offset=Math.max(0,Math.floor((data.total-1)/v.query.limit)*v.query.limit); return load(v);
 			}
+			if(v.query.applicant && v.data) data.applicants={...v.data.applicants,...data.applicants};
 			v.data=data;
 			for(const r of data.rows) if(v.selected.has(r.name)) v.selected.set(r.name,r);
 			options(v,"canteen",data.canteens,"园所 / 食堂"); options(v,"applicant",data.applicants,"申请人");
@@ -116,7 +117,7 @@
 			return `<tr data-row="${esc(r.name)}" aria-selected="${v.id===r.name||v.selected.has(r.name)}"><td><input type="checkbox" data-row-check value="${esc(r.name)}" aria-label="选择 ${esc(r.name)}" ${v.selected.has(r.name)?"checked":""}></td>
 				<td class="rq-name">${btn("open",esc(title(r)),"db-link",id(r.name))}<small>${esc(r.name)}</small></td><td>${pill(r.source)}</td>
 				<td class="rq-site">${esc(r.company)}<small>${esc(r.canteen_title||"")}</small></td><td>${esc(r.transaction_date)}</td><td>${esc(r.schedule_date||"—")}</td>
-				<td>${r.total} 项</td><td>${money(r.estimate,r.currency)}</td><td>${pill(r.stage)}</td><td><small>${r.done} / ${r.total} 项　${pct}%</small><progress value="${pct}" max="100"></progress></td>
+				<td>${r.food_count} 种<small>${r.total} 行</small></td><td>${money(r.estimate,r.currency)}</td><td>${pill(r.stage)}${r.next_stage?`<small title="待下单 ${Number(r.pending_rows)} 行">${esc(r.next_stage)}</small>`:""}</td><td><small>${r.done} / ${r.total} 项　${pct}%</small><progress value="${pct}" max="100"></progress></td>
 				<td>${r.issues.length?`<span class="db-issue" title="${esc(r.issues.join("、"))}">${esc(r.issues.join("、"))}</span>`:"—"}</td>
 				<td>${btn("open",r.reviewable?"审核":"查看","po-handle",id(r.name))}</td></tr>`;
 		}).join("");

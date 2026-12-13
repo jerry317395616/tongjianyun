@@ -8,12 +8,12 @@ from frappe.utils import flt, getdate
 from tongjianyun.business_admin import ROLE as BUSINESS_ADMIN
 from tongjianyun.business_admin import allowed_companies
 from tongjianyun.canteen_ops import purchasing
+from tongjianyun.canteen_ops.procurement_state import EPSILON, outstanding as _outstanding
 from tongjianyun.canteen_ops.common import DISPATCH, WEEK
 from tongjianyun import meal_purchasing
 
 MR, RFQ, QUOTE, PO = purchasing.REQUEST, purchasing.RFQ, purchasing.QUOTE, purchasing.ORDER
 ROLES = {"Purchase Manager", "System Manager", "采购经办员"}
-EPSILON = 1e-8
 
 
 def _parents(doctype, names, fields):
@@ -39,10 +39,6 @@ def _by(rows, key):
     for row in rows:
         grouped[row.get(key)].append(row)
     return grouped
-
-
-def _outstanding(row):
-    return flt(row.stock_qty) - max(flt(row.ordered_qty), flt(row.received_qty))
 
 
 def _outstanding_rows(lines):
@@ -108,48 +104,48 @@ def _select(request, lines, week, dispatches, inquiries, quotes, quote_lines, or
         step, group, next_step, role, action = 0, "closed", "查看申请记录", "", None
     elif request.docstatus == 0:
         stage = "待审核并下发"
-        step, group, next_step, role, action = 0, "active", "审核通过并下发", "采购审核员", "request" if can_submit else None
+        step, group, next_step, role, action = 0, "active", "审核通过并下发", "园务负责人或采购主管", "request" if can_submit else None
     elif requested and not remaining:
         stage = "已下单"
-        step, group, next_step, role, action = 5, "done", "查看订单与配送", "采购员", "order" if open_order else None
+        step, group, next_step, role, action = 5, "done", "查看订单与配送", "采购经办员", "order" if open_order else None
     elif draft_order:
         order_name = draft_order.name
         priced = all(row.supplier_quotation for row in order_lines if row.parent == order_name)
         if frappe.parse_json(draft_order.custom_meal_quote_snapshot or "{}").get("confirmed"):
-            status, next_step, role = "待提交", "提交采购订单", "采购审核员"
+            status, next_step, role = "待提交", "提交采购订单", "园务负责人或采购主管"
             action = "draft_order" if order_name in caps["orders_submit"] else None
         elif priced:
-            status, next_step, role = "待复核", "复核订单草稿", "另一位采购审核员"
+            status, next_step, role = "待复核", "复核订单草稿", "另一位有复核权限的负责人"
             action = "draft_order" if order_name in caps["orders_review"] else None
         else:
-            status, next_step, role = "待应用报价", "应用供应商报价", "采购员"
+            status, next_step, role = "待应用报价", "应用供应商报价", "采购经办员"
             action = "draft_order" if order_name in caps["orders_edit"] else None
         stage = ("部分已下单 · " if partial else "订单草稿 · ") + status
         step, group = 4, "active"
     elif ready:
         stage = "部分已下单 · 可继续下单" if partial else "报价已确认 · 待下单"
-        step, group, next_step, role, action = 4, "active", "生成采购订单草稿", "采购员", "make_order" if can_make else None
+        step, group, next_step, role, action = 4, "active", "生成采购订单草稿", "采购经办员", "make_order" if can_make else None
     elif waiting:
         stage = "部分已下单 · 待审核余量报价" if partial else "报价已报送 · 待审核"
-        step, group, next_step, role, action = 3, "active", "审核供应商报价", "采购审核员", "review_quote" if can_review else None
+        step, group, next_step, role, action = 3, "active", "审核供应商报价", "园务负责人或采购主管", "review_quote" if can_review else None
     elif partial or confirmed:
         stage = "部分已下单" if partial else "报价已确认 · 待核对"
-        step, group, next_step, role, action = 3, "active", "核对剩余明细与报价", "采购员", "review_inquiry" if inquiry else None
+        step, group, next_step, role, action = 3, "active", "核对剩余明细与报价", "采购经办员", "review_inquiry" if inquiry else None
     elif active_inquiry:
         stage = "等待供应商报价"
-        step, group, next_step, role, action = 2, "active", "跟进供应商报价", "采购员", "inquiry" if inquiry else None
+        step, group, next_step, role, action = 2, "active", "跟进供应商报价", "采购经办员", "inquiry" if inquiry else None
     elif inquiries:
         stage = "询价草稿 · 待提交"
-        step, group, next_step, role, action = 2, "active", "提交食材询价", "采购员", "inquiry" if inquiry and inquiry.name in caps["rfqs_submit"] else None
+        step, group, next_step, role, action = 2, "active", "提交食材询价", "采购经办员", "inquiry" if inquiry and inquiry.name in caps["rfqs_submit"] else None
     elif dispatch and dispatch.docstatus == 1:
         stage = "已下发 · 待询价"
-        step, group, next_step, role, action = 2, "active", "生成食材询价单", "采购员", "make_inquiry" if can_quote else None
+        step, group, next_step, role, action = 2, "active", "生成食材询价单", "采购经办员", "make_inquiry" if can_quote else None
     elif dispatch:
         stage = "下发草稿 · 待确认"
-        step, group, next_step, role, action = 1, "active", "确认采购下发", "采购审核员", "dispatch" if dispatch.name in caps["dispatches_submit"] else None
+        step, group, next_step, role, action = 1, "active", "确认采购下发", "园务负责人或采购主管", "dispatch" if dispatch.name in caps["dispatches_submit"] else None
     else:
         stage = "申请已提交 · 待下发"
-        step, group, next_step, role, action = 1, "active", "下发食堂采购", "采购审核员", "prepare_dispatch" if can_dispatch else None
+        step, group, next_step, role, action = 1, "active", "下发食堂采购", "园务负责人或采购主管", "prepare_dispatch" if can_dispatch else None
 
     chosen_review = next((row.name for row in waiting if row.name in caps["review"]), None)
     return {

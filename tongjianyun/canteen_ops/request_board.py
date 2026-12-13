@@ -110,6 +110,7 @@ def project(rows, detailed=False):
     canteens = by_name(CANTEEN, {w.custom_tjy_canteen for w in weeks.values() if w.custom_tjy_canteen},
                        ["name", "canteen_name", "company"])
     received, arrived, exceptions, docs = fulfilment(names)
+    applicants = {owner: frappe.utils.get_fullname(owner) for owner in {r.owner for r in rows}}
     today = getdate()
     for r in rows:
         items = lines[r.name]
@@ -122,9 +123,11 @@ def project(rows, detailed=False):
         r.canteen = site.name if site and site.company == r.company else None
         r.canteen_title = site.canteen_name if r.canteen else None
         r.source = "单餐变更" if r.custom_meal_adjustment else "食谱计划"
-        r.applicant = frappe.utils.get_fullname(r.owner)
+        r.applicant = applicants[r.owner]
         r.currency = frappe.get_cached_value("Company", r.company, "default_currency")
         r.total = len(items)
+        r.food_count = len({l.item_code for l in items if l.item_code})
+        r.pending_rows = len(request_progress._outstanding_rows(items))
         r.estimate = sum(flt(l.amount) or flt(l.rate) * flt(l.qty) for l in items) if items and all(
             flt(l.rate) > 0 for l in items) else None
         qty_received = {l.name: max(received[l.name], flt(l.received_qty)) for l in items}
@@ -166,6 +169,11 @@ def board(filters=None, search="", canteen=None, applicant=None, source=None, st
             and f[1] in allowed for f in filters), "请使用采购申请筛选条件。")
     scope = [*filters, [MR, "material_request_type", "=", "Purchase"]]
     require(not (start and end) or getdate(start) <= getdate(end), "结束日期不能早于开始日期。")
+    if applicant:
+        require(isinstance(applicant, str), "请选择申请人。")
+        scope.append([MR, "owner", "=", applicant])
+    if source in ("单餐变更", "食谱计划"):
+        scope.append([MR, "custom_meal_adjustment", "is", "set" if source == "单餐变更" else "not set"])
     for op, value in [(">=", start), ("<=", end)]:
         if value:
             scope.append([MR, "schedule_date", op, getdate(value)])
@@ -205,6 +213,14 @@ def board(filters=None, search="", canteen=None, applicant=None, source=None, st
         if len(page) < 100:
             break
         cursor += len(page)
+    # Resolve the next step only for the displayed page. Keep the existing tabs and exports stable.
+    active = [row for row in rows if row.pending_rows and row.stage in ("已通过", "已下单", "部分到货")]
+    follow_up = {p["name"]: p for p in request_progress._progress(active)}
+    for row in active:
+        current = follow_up.get(row.name)
+        if current and current["group"] == "active":
+            row.next_stage = current["stage"]
+            row.pending_rows = current["pending_rows"]
     return dict(rows=rows, total=total, counts=counts, canteens=sites, applicants=people,
                 export=frappe.has_permission(MR, "export"), create=frappe.has_permission(MR, "create"))
 

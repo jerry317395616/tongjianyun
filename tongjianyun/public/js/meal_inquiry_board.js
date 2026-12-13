@@ -119,7 +119,7 @@
 	}
 	async function open(v,name,focus=true,pane="报价对比") {
 		const seq=++v.detailSeq;
-		v.id=name;v.detail=null;v.pane=pane;v.material=0;
+		v.id=name;v.detail=null;v.pane=pane;v.material=0;v.originalLines=false;
 		const drawer=v.$.addClass("db-open").find("aside").prop("hidden",false).html(drawerHead()+'<div class="db-calm">正在读取询价…</div>');
 		if(focus)drawer[0].focus({preventScroll:true});if(v.data)render(v);
 		try {
@@ -136,7 +136,7 @@
 			return `<tr class="${q.name===v.offer?"iq-selected":""}"><td>${esc(q.supplier_name||q.supplier)}<small>${btn("quote-doc",esc(q.name),"db-link",attr(q.name))}</small></td>
 				<td>${cash(q.amount,d.currency)}<small>${q.covered}/${d.total} 项</small></td><td>${diff==null?"—":(diff>0?"+":"")+diff.toFixed(1)+"%"}</td><td>${q.score??"—"}</td>
 				<td>${q.name===d.award?badge("已选定"):q.recommended?badge("推荐"):!q.approved?"待审核":!q.current?"已过期":"已审核"}</td><td><input type="radio" name="offer" aria-label="选择 ${esc(q.supplier_name||q.supplier)} 报价" value="${esc(q.name)}" ${v.offer===q.name?"checked":""}></td></tr>`;
-		}).join("")+pending.map(s=>`<tr><td>${esc(s.title)}</td><td colspan="5">等待报价</td></tr>`).join("");
+		}).join("")+pending.map(s=>`<tr><td>${esc(s.title)}</td><td colspan="5">${esc(s.channel||"等待报价")}</td></tr>`).join("");
 		const item=d.materials[v.material];
 		const change=item?.mean && item.low!=null?100*(item.low/item.mean-1):null;
 		return `<section class="iq-section"><header><h3>供应商报价对比 <small>（共 ${d.count} 家）</small></h3>${btn("rules",icon("settings")+" 评审规则"+(canRule?"设置":""),"iq-light")}</header>
@@ -146,6 +146,39 @@
 		<section class="iq-section"><header><h3>价格趋势与参考</h3></header>${item?`<label class="iq-material">食材 <select data-material>${d.materials.map((x,i)=>`<option value="${i}" ${i===v.material?"selected":""}>${esc(x.title)}（${esc(__(x.unit||""))}）</option>`).join("")}</select></label>
 		<div class="iq-price-grid"><div>${graph(item)}</div><dl><div><dt>本次最低价</dt><dd>${cash(item.low,d.currency)}</dd></div><div><dt>近三月均价</dt><dd>${cash(item.mean,d.currency)}</dd></div><div><dt>较历史均价</dt><dd>${change==null?"—":(change>0?"+":"")+change.toFixed(1)+"%"}</dd></div></dl></div>`:"暂无食材明细"}</section>`;
 	}
+	function quoteChannels(d) {
+		if(d.closed || d.docstatus===2 || d.award || d.orders.length || d.overdue) return "";
+		const unresolved=d.invited.filter(s=>["缺少门户和邮箱","未启用邮件邀请"].includes(s.channel));
+		if(!unresolved.length)return "";
+		return `<section class="iq-channel" aria-label="报价渠道提醒"><strong>${icon("triangle-alert")} ${unresolved.length} 家供应商需核对报价渠道</strong>
+			<p>尚无可用门户或可发送的邮件邀请。请核对供应商门户用户、询价邮箱，或确认线下报价方式。</p>
+			${unresolved.map(s=>`<div><span>${esc(s.title)} · ${esc(s.channel)}</span>${s.readable?btn("supplier-doc","查看档案","db-link",attr(s.name)):""}</div>`).join("")}</section>`;
+	}
+	function groupLines(lines) {
+		const grouped=new Map();
+		for(const line of lines) {
+			const key=JSON.stringify([line.code,line.unit,line.factor]);
+			if(!grouped.has(key)) grouped.set(key,{...line,sum:0,rows:[]});
+			const group=grouped.get(key);
+			group.sum+=Number(line.qty);
+			group.rows.push(line);
+		}
+		return [...grouped.values()];
+	}
+	function materialLines(v,d) {
+		const groups=groupLines(d.lines);
+		const quantity=value=>Number(value).toLocaleString("zh-CN",{maximumFractionDigits:9});
+		const unit=l=>esc(__(l.unit||""));
+		const summary=groups.map(g=>`<details class="iq-ingredient"><summary>
+			<span>${esc(g.title)} <small>${esc(g.code)} · ${g.rows.length} 行</small></span>
+			<b>${quantity(g.sum)} ${unit(g)}</b></summary>
+			${g.rows.map(r=>`<div><time>${fmt(r.date)}</time><span>${quantity(r.qty)} ${unit(r)}</span></div>`).join("")}</details>`).join("");
+		const rows=v.originalLines?`<div class="iq-scroll"><table class="db-lines"><thead><tr><th>食材</th><th>询价数量</th><th>单位</th><th>需求日期</th></tr></thead>
+			<tbody>${d.lines.map(l=>`<tr><td>${esc(l.title)}<small>${esc(l.code)}</small></td><td>${quantity(l.qty)}</td><td>${unit(l)}</td><td>${fmt(l.date)}</td></tr>`).join("")}</tbody></table></div>`:summary;
+		return `<section class="iq-section"><header><h3>${groups.length} 组食材 · ${d.lines.length} 行</h3>
+			${btn("line-mode",v.originalLines?"按食材汇总":"查看原始行","iq-light")}</header>
+			<p class="db-calm">${v.originalLines?"按原询价顺序展示。":"相同编码、单位和换算率合并展示，展开查看各日需求。"}</p>${rows}</section>`;
+	}
 	function draw(v) {
 		const d=v.detail, steps=["创建询价","邀请报价","收集报价","评审比价","确定结果"];
 		const links=d.orders.map(n=>btn("order-doc",esc(n)+" ›","db-link",attr(n))).join("");
@@ -154,23 +187,23 @@
 		if(v.pane==="基本信息") {
 			const facts=[["园所",d.company],["食堂",d.site],["申请来源",d.source],["询价日期",d.date],["需求日期",d.need],["报价截止",d.deadline||"未设置"],["比价规则",d.rule],["报价进度",d.received+" / "+d.count+" 家"]];
 			body=`<section class="iq-section"><h3>基本信息</h3><dl class="iq-facts">${facts.map(([k,x])=>`<div><dt>${k}</dt><dd>${esc(x||"—")}</dd></div>`).join("")}</dl></section>
-				<section class="iq-section"><h3>受邀供应商</h3>${d.invited.map(s=>`<p>${esc(s.title)}　<small>${d.quotes.some(q=>q.supplier===s.name)?"已报价":s.emailed?"邀请已发送":"待报价"}</small></p>`).join("")||"尚未选择供应商"}</section>
+				<section class="iq-section"><h3>受邀供应商</h3>${d.invited.map(s=>`<p>${esc(s.title)}　<small>${esc(s.channel||"待报价")}</small></p>`).join("")||"尚未选择供应商"}</section>
 				<section class="iq-section"><h3>关联单据</h3>${links}${d.requests.map(n=>btn("request-doc",esc(n)+" ›","db-link",attr(n))).join("")}${d.source_order&&!d.orders.includes(d.source_order)?btn("order-doc",esc(d.source_order)+" ›","db-link",attr(d.source_order)):""}</section>`;
 		}
-		if(v.pane==="食材明细")body=`<section class="iq-section"><h3>食材明细（${d.total} 项）</h3><table class="db-lines"><thead><tr><th>食材</th><th>询价数量</th><th>单位</th><th>需求日期</th></tr></thead><tbody>${d.lines.map(l=>`<tr><td>${esc(l.title)}<small>${esc(l.code)}</small></td><td>${flt(l.qty)}</td><td>${esc(__(l.unit||""))}</td><td>${fmt(l.date)}</td></tr>`).join("")}</tbody></table></section>`;
+		if(v.pane==="食材明细")body=materialLines(v,d);
 		if(v.pane==="流程记录")body=`<section class="iq-section"><h3>流程记录</h3><ol class="iq-history">${d.history.map(h=>`<li><strong>${esc(h.label)}</strong><time>${fmt(h.at)}</time><small>${esc(h.ref)}</small></li>`).join("")}</ol></section>`;
 		const live=d.docstatus===1&&!d.closed,write=!frappe.boot.read_only;
 		const q=d.quotes.find(x=>x.name===v.offer);
 		const review=write && live && q?.reviewable && !d.award;
 		const award=write && live && d.manage && !d.orders.length && q?.approved && q.current && q.amount!=null && d.award!==q.name;
-		const invite=write && live && !d.overdue && !d.orders.length && d.writable && d.received<d.count;
+		const invite=write && live && !d.overdue && !d.orders.length && !d.award && d.writable && d.invited.some(s=>s.mail_enabled&&!s.emailed&&s.channel!=="已报价");
 		const actions=(invite?btn("invite","邀请供应商报价"):"")+(review?btn("review","审核该报价","primary"):"")+
 			(award?btn("award","确定评审结果","primary"):"")+(d.orders.length?btn("related","查看采购订单","primary"):
 			(write && live && d.can_order && d.award?btn("convert","生成采购订单","primary"):""))+
 			(d.docstatus===0?btn("form","编辑询价","primary"):"")+btn("more-actions","更多操作 ⌄");
 		v.$.find("aside").html(drawerHead()+`<div class="db-drawer-body"><h2>${esc(d.name)} ${badge(d.stage)}</h2><p class="iq-title">${esc(d.title)}</p>
 			<ol class="db-steps">${steps.map((s,i)=>`<li class="${i<=d.phase?"done":""}" ${i===d.phase?'aria-current="step"':""}><i>${i<=d.phase?"✓":""}</i>${s}<time>${esc(String(d.step_dates?.[i]||"").slice(5,16))}</time></li>`).join("")}</ol>
-			<nav class="iq-panes" aria-label="详情内容">${paneNames.map(p=>btn("pane",p+(p==="流程记录"?" ("+d.history.length+")":""),p===v.pane?"iq-current":"",`data-pane="${p}" aria-pressed="${p===v.pane}"`)).join("")}</nav>${body}</div>
+			${quoteChannels(d)}<nav class="iq-panes" aria-label="详情内容">${paneNames.map(p=>btn("pane",p+(p==="流程记录"?" ("+d.history.length+")":""),p===v.pane?"iq-current":"",`data-pane="${p}" aria-pressed="${p===v.pane}"`)).join("")}</nav>${body}</div>
 			<footer class="db-drawer-actions">${actions}</footer>`);
 	}
 
@@ -243,7 +276,7 @@
 			}
 			entries.push({d,label:choice||d.title});
 		}
-		if(!entries.length) return frappe.msgprint(({invite:"没有待发送的邮件邀请。已提交询价可由受邀供应商在门户查看。",review:"没有可审核的供应商报价。已审核报价可在详情中选定评审结果。",convert:"所选询价没有可转单的已选定报价。请先在报价对比中确定评审结果。"})[kind]||"所选询价没有当前账号可办理的项目。");
+		if(!entries.length) return frappe.msgprint(({invite:"没有可发送的邀请。请在询价详情核对受邀供应商的门户账号和邮箱。",review:"没有可审核的供应商报价。已审核报价可在详情中选定评审结果。",convert:"所选询价没有可转单的已选定报价。请先在报价对比中确定评审结果。"})[kind]||"所选询价没有当前账号可办理的项目。");
 		const fields=entries.map(({d,label},i)=>({fieldname:"pick_"+i,fieldtype:"Check",label:esc(d.name+" · "+label),default:1}));
 		if(kind==="convert")fields.push({fieldname:"arrival",fieldtype:"Date",label:"已过需用日期的预计到货日",description:"含逾期明细时填写供应商确认的到货日。"});
 		if(kind==="invite")fields.unshift({fieldname:"notice",fieldtype:"HTML",options:"将向下列受邀供应商发送询价邮件。"});
@@ -295,11 +328,13 @@
 			case "export":case "export-selected":return exportRows(v,cmd==="export-selected");
 			case "unselect":v.picked.clear();return render(v);
 			case "prev":case "next":v.q.offset+=v.q.limit*(cmd==="next"?1:-1);return load(v);
+			case "line-mode":v.originalLines=!v.originalLines;return draw(v);
 			case "pane":v.pane=b.dataset.pane;return draw(v);
 			case "rules":return rules(v);
 			case "more-actions":return moreActions(v);
 			case "related":if(d.orders.length===1)return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(d.orders[0]));v.pane="基本信息";return draw(v);
 			case "form":return frappe.set_route(frappe.tjyMealDesk.inquiryLink(d.name));
+			case "supplier-doc":if(d.invited.some(s=>s.readable&&s.name===b.dataset.name))return frappe.set_route("Form","Supplier",b.dataset.name);return;
 			case "quote-doc":return frappe.set_route("Form","Supplier Quotation",b.dataset.name);
 			case "request-doc":return frappe.set_route("/desk/膳食与食堂/material-request/"+encodeURIComponent(b.dataset.name));
 			case "order-doc":return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(b.dataset.name));
@@ -316,7 +351,7 @@
 	async function refresh(list){
 		if(!active()){detach();return;}
 		await Promise.all(["delivery_board","meal_purchase_order_list","meal_inquiry_board"].map(name=>{
-			const p="/assets/tongjianyun/css/"+name+".css";return frappe.assets.load_asset(p,p+"?v=20261209.inquiry2");
+			const p="/assets/tongjianyun/css/"+name+".css";return frappe.assets.load_asset(p,p+"?v=20261213.channels");
 		}));
 		if(!active())return;
 		const v=views.get(list)||mount(list);

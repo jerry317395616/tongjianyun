@@ -24,6 +24,7 @@ TOPICS = {
     "kitchen": ("供餐日结", (c.DAY,), "起草本日供餐与日结交接清单，指出待核对事项。"),
     "safety": ("食品安全", (c.SAMPLE,), "起草留样与整改检查清单，不要把缺记录解释为安全或违规。"),
     "school": ("班级与园务", ("Student Batch Name", "Student"), "列出班级名册与就餐人数核对步骤，不推断学生个人情况。"),
+    "campus": ("园务巡检", (), "按班级、人员、收费、付款和资产归纳待核对事项，列出岗位和下一步。只使用已列数字，不推测缺勤、欠费原因或付款结论。"),
     "accounts": ("对账与结算", (c.STATEMENT,), "起草月度对账核对清单，区分未对账、暂缓、发票与实际结算，不能据此直接付款。"),
     "cost": ("月度成本", (c.DAY, "Stock Ledger Entry"), "比较两个月每餐成本、人次和损耗。仅给有数据支持的差异，原因推测应列为待核实。"),
 }
@@ -31,6 +32,7 @@ WORDS = {
     "readiness": "供餐准备|准备情况|开餐|正常供餐|准备好|明日简报|明天能否供餐",
     "issues": "异常中心|异常处理|处理异常|异常跟进|风险清单|有哪些异常|有什么异常",
     "forecast": "库存预测|补充采购|补缺|安排.*配送|配送计划|供应商评[分价]|[七7]天.*(库存|备料|采购)",
+    "campus": "园务巡检|园务核对|欠费|收费单|应付到期|到期应付|资产调拨|付款草稿",
     "accounts": "对账|票款|应付|付款|发票|结算",
     "cost": "成本|财务|收支|月报|损耗|餐费",
     "delivery": "配送|迟到|延迟|验收|履约",
@@ -53,6 +55,8 @@ def permitted(topic):
                 and (topic == "today" or frappe.has_permission("Student", "read")))
     if topic not in TOPICS or not all(frappe.has_permission(dt, "read") for dt in TOPICS[topic][1]):
         return False
+    if topic == "campus":
+        return frappe.session.user == "Administrator" or bool(c.roles().intersection((*roles.ADMIN_ROLES, roles.FINANCE)))
     if topic == "forecast":
         from tongjianyun.canteen_ops import supply_outlook
         return supply_outlook.is_allowed()
@@ -252,7 +256,7 @@ class Brief:
             readable = home_tasks.visible(rp.RFQ, {"company": self.site.company, "name": ["in", list(pending)], "docstatus": 1})
             gaps = home_tasks.portal_gaps([r.name for r in readable])
             self.facts["需核对报价渠道的询价单"] = len(gaps)
-            self.lines.extend(f"{name} · {count} 家供应商未关联可用门户账号，请核对账号或确认线下报价渠道"
+            self.lines.extend(f"{name} · {count} 家供应商需核对门户或邀请邮箱，也可确认线下报价方式"
                               for name, count in sorted(gaps.items())[:8])
         if frappe.has_permission(flow.ORDER, "read"):
             alerts = list(reports.price_alerts(self.site, reports.Context(self.scope)))
@@ -335,6 +339,10 @@ class Brief:
         from tongjianyun.canteen_ops import school_briefing
 
         school_briefing.populate(self)
+
+    def campus(self):
+        from tongjianyun.canteen_ops import campus_review
+        campus_review.populate(self)
 
     def accounts(self):
         start = self.day.replace(day=1)
