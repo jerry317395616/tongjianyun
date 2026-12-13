@@ -7,11 +7,9 @@
 - 向 `develop` 提交 PR，附上验证步骤。界面改动可附演示截图，涉及权限、数据迁移或业务状态的变更请附相应的验证结果。
 
 ```sh
-python -m pip install -e . pytest
-python -m pytest -q tongjianyun/tests
 node --test tongjianyun/tests/*.test.cjs
 ```
 
-在 Frappe 站点内验证新行为和原有业务，具体环境见[安装文档](docs/install.md)。童健云使用现有的 Frappe 权限和 ERPNext 单据。优先通过应用的钩子、DocType 和表单布局实现扩展。
+Python 测试需要已连接的 Frappe 测试站点，运行步骤见[持续集成配置](.github/workflows/checks.yml)。在隔离站点内验证新行为和原有业务，具体环境见[安装文档](docs/install.md)。童健云使用现有的 Frappe 权限和 ERPNext 单据。优先通过应用的钩子、DocType 和表单布局实现扩展。
 
 涉及账号越权、数据泄露和漏洞的报告请走[安全渠道](SECURITY.md)。

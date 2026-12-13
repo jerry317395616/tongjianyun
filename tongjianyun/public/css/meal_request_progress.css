@@ -138,19 +138,3 @@
 	.tjy-rp-detail footer .rp-tools span{flex:1}
 }
 [data-theme=dark] .tjy-rp-detail{--rp-ink:#e8f4ea;--rp-muted:#b7c9be;--rp-line:#364a40;--rp-paper:#18221e;--rp-green:#8cddab;--rp-light:#25392e;--rp-hover:#203128}
-.tjy-rp-native{--rp-muted:var(--text-muted,#586c62);--rp-border:#dce7df}
-.tjy-meal-desk .tjy-rp-native .list-row-head{background:var(--fg-hover-color,#eff4ef);border-bottom:1px solid var(--rp-border);color:var(--text-color,#1c3d31)}
-.tjy-meal-desk .tjy-rp-native .list-row{min-height:73px}
-.tjy-rp-native .list-row:hover{background:var(--fg-hover-color,#f5f8f5)}
-.tjy-rp-native .list-subject a{font-size:13px;font-weight:680}
-.tjy-rp-native .list-row-col[data-fieldname="status_field"]:has(.tjy-rp-business-status) > :not(.tjy-rp-business-status),
-.tjy-rp-native .level-right > .visible-xs:has(.tjy-rp-business-status) > .filterable{display:none}
-.tjy-rp-business-status{min-width:0;display:grid;justify-items:start;gap:2px;text-align:left;overflow:hidden}
-.tjy-rp-business-status .tjy-rp-badge{justify-self:start;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 8px;font-size:11px}
-.tjy-rp-row-next,.tjy-rp-row-count{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.35}
-.tjy-rp-row-next{color:var(--text-color,#1c3d31)}
-.tjy-rp-row-count{color:var(--rp-muted);font-variant-numeric:tabular-nums}
-@media(max-width:767px){.tjy-rp-native .level-right > .visible-xs{max-width:142px}
-.tjy-rp-native .level-right .tjy-rp-business-status{justify-items:end;text-align:right}
-.tjy-rp-native .level-right .tjy-rp-business-status .tjy-rp-badge{justify-self:end}
-.tjy-rp-native .level-right .tjy-rp-row-next{white-space:normal}}

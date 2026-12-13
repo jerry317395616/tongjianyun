@@ -2,7 +2,7 @@ const tjyRecipeReviewRoute = "dish-recipe-review";
 frappe.pages[tjyRecipeReviewRoute].on_page_load = (wrapper) => {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: "标准菜品配方审核", single_column: true });
 	const esc = (s) => frappe.utils.escape_html(String(s ?? ""));
-	const pending = "待审核", published = "已发布", pageSize = 20;
+	const pending = "待审核", pageSize = 20;
 	const rpc = async (method, args) => (await frappe.call({
 		method: "tongjianyun.recipe_publication." + method, type: "POST", args
 	})).message;

@@ -1,80 +1,38 @@
-/* Local to the weekly task ListView and Form. Desk owns navigation and record actions. */
-:is(.twt-list-page, .twt-form-page) {
+/* Weekly task form. The list uses weekly_task_board.css. */
+.twt-form-page {
 	--twt-ink: #193c31;
 	--twt-green: #23634c;
 	--twt-muted: #586d63;
 	--twt-line: #dce6de;
 	--twt-light: #edf4ee;
 	--twt-paper: var(--card-bg, #fff);
-	--twt-selected: #dfede3;
-	--twt-banner: #edf2e6;
 }
-.twt-list-page > .tjy-overview, .twt-form-page > .tjy-overview { display: none; }
-.twt-list-head { margin: 10px 0 0; color: var(--twt-ink); }
-.twt-banner, .twt-form-head {
+.twt-form-page > .tjy-overview { display: none; }
+.twt-form-head {
 	border: 1px solid var(--twt-line);
 	border-radius: 16px;
 	color: var(--twt-ink);
 	overflow: hidden;
 }
-.twt-banner {
-	padding: clamp(18px, 2vw, 29px);
-	background-color: var(--twt-banner);
-	background-image: linear-gradient(92deg, var(--twt-banner) 31%, transparent 83%), url("/assets/tongjianyun/images/weekly-menu-banner.webp");
-	background-position: center, right center;
-	background-size: 100% 100%, auto 112%;
-	background-repeat: no-repeat;
-}
-.twt-banner h2, .twt-form-head h2 {
+.twt-form-head h2 {
 	font-size: clamp(22px, 1.9vw, 30px);
 	line-height: 1.3;
 	color: var(--twt-ink);
 	letter-spacing: -.035em;
 	margin: 0 0 6px;
 }
-.twt-banner p, .twt-form-head p, .twt-empty p { font-size: 13px; line-height: 1.65; color: var(--twt-muted); margin: 0; }
-.twt-period, .twt-context { font-size: 12px; color: var(--twt-muted); margin-bottom: 8px; }
-.twt-period, .twt-list-title, .twt-shortcuts, .twt-actions, .twt-context, .twt-source, .twt-empty-actions {
+.twt-form-head p { font-size: 13px; line-height: 1.65; color: var(--twt-muted); margin: 0; }
+.twt-context { font-size: 12px; color: var(--twt-muted); margin-bottom: 8px; }
+.twt-actions, .twt-context, .twt-source {
 	display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
-.twt-banner .twt-period { display: inline-flex; width: fit-content; justify-content: flex-start; font-variant-numeric: tabular-nums; }
-.twt-list-page .tjy-view-choices[aria-label="按任务筛选"] .tjy-view-choice:not([value=""]) { display: none; }
-.twt-list-head svg, .twt-empty-icon svg { --icon-stroke: currentColor; }
-.twt-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0 18px; }
-.twt-stage, .twt-shortcut, .twt-action {
+.twt-action {
 	border: 1px solid var(--twt-line); background: var(--twt-paper); color: var(--twt-ink); font: inherit;
 	display: inline-flex; align-items: center; gap: 7px; line-height: 1.4; cursor: pointer;
 }
-.twt-stage {
-	text-align: start; border-radius: 12px; padding: 13px clamp(8px, 1vw, 16px); gap: 10px;
-	min-height: 70px; min-width: 0;
-}
-.twt-icon, .twt-empty-icon { display: inline-grid; place-items: center; flex: none; }
-.twt-stage .twt-icon {
-	width: 34px; height: 34px; border-radius: 10px; background: var(--twt-light); color: var(--twt-green);
-}
-.twt-stage[data-tone="buy"] .twt-icon { background: #faf0dd; color: #875a1c; }
-.twt-stage[data-tone="serve"] .twt-icon { background: #e9f1f5; color: #376281; }
-.twt-stage[data-tone="close"] .twt-icon { background: #f0edf6; color: #6c5784; }
-.twt-filter-copy { display: grid; gap: 3px; }
-.twt-filter-copy > span { font-size: 13px; font-weight: 600; }
-.twt-filter-copy small, .twt-list-title small { font-size: 12px; color: var(--twt-muted); font-weight: 400; }
-.twt-stage[aria-pressed=true], .twt-shortcut[aria-pressed=true] {
-	background: var(--twt-selected); border-color: var(--twt-green); box-shadow: inset 0 0 0 1px var(--twt-green);
-}
-.twt-list-tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 2px 0 12px; }
-.twt-list-title h3, .twt-empty h3 { color: var(--twt-ink); font-size: 17px; line-height: 1.4; margin: 0; }
-.twt-shortcut, .twt-action { padding: 6px 12px; min-height: 34px; justify-content: center; border-radius: 8px; }
-.twt-stage:hover:enabled, .twt-shortcut:hover:enabled, .twt-secondary:hover { border-color: var(--twt-green); }
-.twt-stage:disabled, .twt-shortcut:disabled { opacity: .60; cursor: default; }
-:is(.twt-list-head,.twt-work,.twt-empty) :is(button,a):focus-visible { outline: 2px solid var(--twt-green); outline-offset: 3px; }
-.twt-list-page .no-result:has(.twt-empty) {
-	height: auto !important; min-height: 200px; padding: 26px 14px; border: 1px dashed var(--twt-line); border-radius: 12px;
-}
-.twt-empty { display: grid; justify-items: center; text-align: center; gap: 8px; }
-.twt-empty-icon { width: 40px; height: 40px; border-radius: 13px; background: var(--twt-light); color: var(--twt-green); }
-.twt-empty-actions { justify-content: center; }
-.twt-empty > .twt-action { margin-top: 4px; }
+.twt-action { padding: 6px 12px; min-height: 34px; justify-content: center; border-radius: 8px; }
+.twt-secondary:hover { border-color: var(--twt-green); }
+.twt-work :is(button,a):focus-visible { outline: 2px solid var(--twt-green); outline-offset: 3px; }
 .twt-form-head { display: flex; align-items: center; gap: 18px; padding: clamp(16px,2vw,26px); background: linear-gradient(108deg,var(--twt-light),var(--twt-paper)); }
 .twt-form-lead { flex: 1; min-width: 0; }
 .twt-date-tile { flex: none; display: grid; text-align: center; width: 62px; border: 1px solid var(--twt-line); border-radius: 10px; background: var(--twt-paper); overflow: hidden; }
@@ -108,23 +66,12 @@
 .twt-state { font-size: 11px; border-radius: 6px; padding: 2px 6px; background: var(--twt-light); color: var(--twt-muted); }
 .twt-day .twt-state { background: var(--twt-paper); }
 .twt-day .twt-done { font-weight: 650; color: var(--twt-ink); }
-[data-theme="dark"] :is(.twt-list-page,.twt-form-page) {
+[data-theme="dark"] .twt-form-page {
 	--twt-ink: #e1efe8; --twt-green: #38785c; --twt-muted: #bacbc1; --twt-line: #405349;
-	--twt-light: #24372d; --twt-selected: #2c4336; --twt-banner: #24372d;
-}
-[data-theme="dark"] .twt-banner { background-image: linear-gradient(90deg,var(--twt-banner) 36%,rgba(23,39,28,.48)),url("/assets/tongjianyun/images/weekly-menu-banner.webp"); }
-[data-theme="dark"] .twt-stage .twt-icon, [data-theme="dark"] .twt-empty-icon { background: var(--twt-selected); color: var(--twt-ink); }
-@media (max-width: 1050px) {
-	.twt-stages { grid-template-columns: repeat(2,minmax(0,1fr)); }
+	--twt-light: #24372d;
 }
 @media (max-width: 650px) {
-	.twt-banner { background-size: 100% 100%, auto 88%; background-position: center, right -60px bottom; }
-	.twt-banner p { max-width: 62%; }
-	.twt-shortcut, .twt-action { min-height: 42px; }
-	.twt-stages { gap: 7px; margin: 9px 0 14px; }
-	.twt-stage { padding: 9px; min-height: 64px; gap: 7px; }
-	.twt-stage .twt-icon { width: 26px; height: 30px; }
-	.twt-shortcuts { gap: 5px; }
+	.twt-action { min-height: 42px; }
 	.twt-form-head { gap: 12px; flex-wrap: wrap; }
 	.twt-date-tile { width: 52px; }
 	.twt-deadline { flex: 1 0 100%; display: flex; align-items: baseline; gap: 7px; padding: 8px 0 0; border: 0; border-top: 1px solid var(--twt-line); }

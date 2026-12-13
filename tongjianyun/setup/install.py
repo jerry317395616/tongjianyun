@@ -25,12 +25,6 @@ def after_migrate():
 	ensure_dingtalk_employee_field()
 
 
-def ensure_unified_navigation():
-	from tongjianyun.setup.unified_navigation import ensure_unified_navigation as configure
-
-	return configure()
-
-
 def after_app_install(app_name):
 	if app_name == "wiki":
 		install_translation_bundle()

@@ -17,7 +17,6 @@
 	const types=["早餐","早点","午餐","午点","晚餐"], tabs=["供餐记录","供餐统计分析","剩余食物分析","异常记录台账"];
 	const initial=()=>({text:"",service:"",stage:"",issues:"",meal:"",site:"",from:"",to:""});
 	const hasMeal=m=>m.planned_headcount>0||m.actual_headcount>0;
-	const filteredMeals=(v,r)=>r.meals.filter(m=>!v.f.meal||m.meal_type===v.f.meal);
 	function rows(v,chip=true) {
 		const f=v.f,q=f.text.trim().toLowerCase();
 		return v.data.rows.filter(r=>(!f.site||r.site===f.site)&&(!f.from||r.meal_date>=f.from)&&(!f.to||r.meal_date<=f.to)

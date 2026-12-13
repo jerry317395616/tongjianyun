@@ -270,7 +270,6 @@ def purchasing_checks(result, week, links, external):
 
 def assess(doc, site):
     from tongjianyun.canteen_ops.service_flow import weekly_links, RECEIPT
-    from tongjianyun.canteen_ops.outside_meals import evidence
     from tongjianyun.canteen_ops.service_calendar import effective_dates, confirmed_suspension_dates, online_dates
     from tongjianyun.canteen_ops.week_execution_scope import historical_pending, historical_proof
     from tongjianyun.meal_kitchen import verify_week_kitchen_reconciled

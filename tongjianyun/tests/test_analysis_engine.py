@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from tongjianyun.analysis_engine import analyze
 
@@ -24,6 +25,7 @@ class AnalysisEngineTests(unittest.TestCase):
             analyze([self.row()], ["2026-06-23"])
 
     def test_representative_nutrient_values_are_removed(self):
-        import tongjianyun.nutrition_profiles as profiles
-        self.assertFalse(hasattr(profiles, "CATEGORY_PROFILES"))
+        root = Path(__file__).parents[1]
+        for legacy in ("nutrition_profiles.py", "nutrition_reference.py"):
+            self.assertFalse((root / legacy).exists(), legacy)
         self.assertNotIn("nutrients", analyze([], ["2026-06-22"]))

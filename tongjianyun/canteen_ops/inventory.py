@@ -9,7 +9,7 @@ from frappe.utils import cint, getdate
 
 from tongjianyun.canteen_ops.common import (
     CANTEEN, LOT_MOVEMENT, RECEIVING, ZERO, Handler, active_policy, decimal, linked,
-    lock_company, locked_rows, permission, require, roles,
+    lock_company, locked_rows, permission, require,
 )
 
 STOCK = "Stock Entry"

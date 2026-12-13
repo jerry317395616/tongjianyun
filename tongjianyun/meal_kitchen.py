@@ -801,41 +801,6 @@ def _assert_global_source_balance(day, candidate):
 		_fail("厨房原始领用已被其他日期使用，本次合计不能超过原量。")
 
 
-def get_kitchen_carry_available(company, kitchen_warehouse, as_of=None, lock=False):
-	"""Internal source balance evidence; kitchen stock is never raw shared stock."""
-	if lock:
-		from tongjianyun.meal_stock_claims import lock_claim_scope
-
-		lock_claim_scope(company)
-	rows = frappe.db.sql(
-		"SELECT d.name FROM `tabMeal Kitchen Day` d WHERE d.company=%s AND d.kitchen_warehouse=%s "
-		"AND d.docstatus<2 AND d.meal_date<=%s AND (d.docstatus=1 OR EXISTS(SELECT s.name "
-		"FROM `tabStock Entry` s WHERE s.custom_meal_kitchen_day=d.name AND s.docstatus=1)) "
-		"ORDER BY d.meal_date DESC,d.name DESC LIMIT 1" + (" FOR UPDATE" if lock else ""),
-		(company, kitchen_warehouse, as_of or today()),
-		as_dict=True,
-	)
-	if not rows:
-		return {
-			"company": company,
-			"kitchen_warehouse": kitchen_warehouse,
-			"sources": [],
-			"totals": {},
-			"owner_day": None,
-		}
-	day = frappe.get_doc("Meal Kitchen Day", rows[0].name, for_update=lock)
-	day.check_permission("read")
-	facts = _ledger(day, lock=lock, verify_sle=True)
-	return {
-		"company": company,
-		"kitchen_warehouse": kitchen_warehouse,
-		"owner_day": day.name,
-		"current_owner_week": day.meal_week,
-		"sources": _carry_sources(facts, day.meal_week),
-		"totals": {code: _text(row["balance_qty"]) for code, row in facts["totals"].items()},
-	}
-
-
 def _verify_sle(day, facts, lock=False):
 	names = [entry.name for entry in facts["entries"]]
 	if not names:

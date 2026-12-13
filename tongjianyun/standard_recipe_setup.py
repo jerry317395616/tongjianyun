@@ -116,12 +116,6 @@ def install():
     frappe.clear_cache()
 
 
-def install_guide_note():
-    note = next(field for field in FIELDS["BOM"] if field["fieldname"] == GUIDE_NOTE)
-    create_custom_fields({"BOM": [dict(note, module="Tongjianyun")]})
-    _install_bom_layout()
-
-
 def _install_bom_layout():
     _save_layout("BOM", LAYOUT, {
         "item": {"label": "菜品物料"},

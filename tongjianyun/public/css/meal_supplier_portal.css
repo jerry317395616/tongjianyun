@@ -119,7 +119,6 @@ th:nth-child(5), td:nth-child(5) { padding-inline: 6px; }
 .price { width: 100%; min-height: 31px; border: 1px solid #d6e4d9; border-radius: 6px; background: #fafdfa; padding: 4px 8px; text-align: right; font-size: 13px; font-weight: 680; color: #2b523d; font-variant-numeric: tabular-nums; }
 .price::placeholder { color: #8b9b8e; font-size: 11px; font-weight: 500; text-align: center; }
 .price.blank { background: #fff; border-style: dashed; }
-.amount-missing { color: #839087; }
 .table-page { min-height: 48px; padding: 9px 18px; display: flex; justify-content: space-between; align-items: center; gap: 9px; color: #617668; font-size: 11px; }
 .pagination { display: flex; gap: 4px; align-items: center; }
 .page-button { min-width: 25px; height: 25px; display: grid; place-items: center; background: #fff; border: 1px solid var(--line); border-radius: 5px; color: #4e6a5b; font-size: 11px; }

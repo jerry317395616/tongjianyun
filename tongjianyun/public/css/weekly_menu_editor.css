@@ -1609,11 +1609,6 @@ body.tgy-week-reference-intro:has(.tgy-week-workbench-pane.active) .layout-main-
     text-align: left;
 }
 
-
-.tgy-wb-day-energy small.is-out-of-range {
-    color: #a34113;
-}
-
 .tgy-portion-modal .modal-dialog {
 	width:min(860px, calc(100% - 28px)); max-width:none; margin:14px auto;
 	min-height:calc(100% - 28px);

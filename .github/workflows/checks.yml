@@ -20,11 +20,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
-        with:
-          python-version: '3.14'
-      - run: python -m pip install -e . pytest
-      - run: python -m pytest -q tongjianyun/tests
       - run: node --test tongjianyun/tests/*.test.cjs
 
   frappe:
@@ -61,3 +56,19 @@ jobs:
           TJY_DB_PORT: '13306'
           TJY_REDIS_URL: redis://127.0.0.1:16379
         run: bash scripts/check-site.sh "$RUNNER_TEMP/tjy-bench"
+      - name: Run Python tests on the disposable Frappe site
+        run: |
+          cd "$RUNNER_TEMP/tjy-bench/sites"
+          ../env/bin/python -m pip install pytest
+          ../env/bin/python - <<'PY'
+          import frappe
+          import pytest
+
+          frappe.init(site="tjy-demo.test", sites_path=".")
+          frappe.connect()
+          try:
+              raise SystemExit(pytest.main(["-q", "../apps/tongjianyun/tongjianyun/tests"]))
+          finally:
+              frappe.db.rollback()
+              frappe.destroy()
+          PY

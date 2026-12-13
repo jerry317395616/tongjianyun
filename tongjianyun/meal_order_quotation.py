@@ -2,7 +2,6 @@
 from collections import defaultdict
 
 import frappe
-from frappe import _
 from frappe.permissions import get_role_permissions
 from frappe.utils import getdate
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields

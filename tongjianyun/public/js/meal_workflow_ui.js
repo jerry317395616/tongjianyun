@@ -173,7 +173,7 @@
 		displayChoices(frm,title);
 		const sections=formSections(frm,p);
 		const allowed=(p.actions || []).filter(label=>frm.custom_buttons?.[__(label)]?.[0]?.isConnected);
-		for (const {section,head,hint} of sections) {
+		for (const {section,hint} of sections) {
 			if (!hint) continue;
 			section.classList.add("tjy-work-section");
 			const body=section.querySelector(":scope > .section-body");

@@ -7,7 +7,6 @@
 	const publication = "Tongjianyun Meal Publication", arrangement = "Tongjianyun Meal Diet Arrangement";
 	const delivery = "Tongjianyun Meal Delivery Handover";
 	const read = async (method, args) => (await frappe.call({method:prefix+method, args, type:"GET"})).message;
-	const open = (type, name) => frappe.set_route("Form", type, name);
 	const scope = doc => ({company:doc.company,canteen:doc.canteen,student_group:doc.student_group,service_date:doc.service_date});
 	for (const type of [safety,opinion,feedback,handover,publication,arrangement,delivery]) {
 		frappe.ui.form.on(type,{setup(frm) {

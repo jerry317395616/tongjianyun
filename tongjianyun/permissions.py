@@ -81,17 +81,3 @@ def achievement_permission(doc, user=None, permission_type=None):
 	if _is_manager(user):
 		return True
 	return permission_type == "read" and doc.user == user
-
-
-def user_query(user=None):
-	user = user or frappe.session.user
-	if _is_manager(user):
-		return ""
-	return f"`user` = {_escape(user)}"
-
-
-def user_permission(doc, user=None, permission_type=None):
-	user = user or frappe.session.user
-	if _is_manager(user):
-		return True
-	return doc.user == user

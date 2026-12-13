@@ -935,46 +935,6 @@ def _same_procurement_business_basis(frozen, current):
 	return business(frozen) == business(current)
 
 
-def _other_stock_commitments(week, *, for_update=False):
-	"""Do not allocate the same unissued stock independently to consecutive weeks.
-
-	A completed request or receipt does not prove kitchen consumption. This first
-	phase intentionally requires a separate reconciliation before another frozen
-	week can procure; ordinary draft menu editing remains available.
-	"""
-	other_weeks = (
-		frappe.db.sql(
-			"SELECT name,procurement_snapshot FROM `tabMeal Planning Week` WHERE company=%s AND docstatus=1 AND name!=%s FOR UPDATE",
-			(week.company, week.name),
-			as_dict=True,
-		)
-		if for_update
-		else frappe.get_all(
-			WEEK_DOCTYPE,
-			filters={"company": week.company, "docstatus": 1, "name": ["!=", week.name]},
-			fields=["name", "procurement_snapshot"],
-		)
-	)
-	result = []
-	for other in other_weeks:
-		try:
-			snapshot = json.loads(other.procurement_snapshot or "{}")
-		except (ValueError, TypeError):
-			snapshot = {}
-		if snapshot.get("rows"):
-			try:
-				from tongjianyun.meal_kitchen import verify_week_kitchen_reconciled
-
-				proof = verify_week_kitchen_reconciled(other.name)
-				if not proof or proof.get("reconciled") is not True:
-					result.append(other.name)
-			except Exception:
-				# Fail closed: only independently revalidated SE/SLE, purchasing
-				# and native PP closure evidence releases an earlier commitment.
-				result.append(other.name)
-	return result
-
-
 @frappe.whitelist()
 def get_procurement_preview(week_name):
 	"""Read-only dated demand and stock allocation for an authorized meal week."""

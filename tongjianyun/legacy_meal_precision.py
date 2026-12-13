@@ -15,10 +15,6 @@ def apply_precision(doc):
     return doc
 
 
-def new_target(doctype):
-    return apply_precision(frappe.new_doc(doctype))
-
-
 def before_validate(doc, method=None):
     if doc.doctype == "Material Request":
         linked = str(doc.title or "").startswith("童健云食谱采购 · ")

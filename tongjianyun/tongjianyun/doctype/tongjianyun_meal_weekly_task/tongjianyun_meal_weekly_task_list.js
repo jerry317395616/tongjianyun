@@ -1,5 +1,5 @@
 (() => {
-	const TYPE="Tongjianyun Meal Weekly Task", TERM="Tongjianyun Meal Term Project", WEEK="Meal Planning Week";
+	const TYPE="Tongjianyun Meal Weekly Task", WEEK="Meal Planning Week";
 	const api=(method,args)=>frappe.xcall("tongjianyun.canteen_ops.weekly_task_board."+method,args,"POST");
 	const views=new WeakMap(),active=()=>frappe.get_route()[0]==="List"&&frappe.get_route()[1]===TYPE;
 	const esc=x=>frappe.utils.escape_html(String(x??""));
