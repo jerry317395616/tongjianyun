@@ -4,29 +4,36 @@ from datetime import date, timedelta
 import frappe
 from frappe.utils import getdate, today
 
-from tongjianyun.canteen_ops.common import CANTEEN, WEEK
+from tongjianyun.business_roles import BUYER, DIRECTOR, HEALTH, KITCHEN, STOCK
+from tongjianyun.canteen_ops.common import CANTEEN, TERM, WEEK
 from tongjianyun.canteen_ops.meal_operations import CHECKS, SAFETY
+from tongjianyun.canteen_ops.menu_handoff import handoff
+from tongjianyun.canteen_ops.service_flow import prepare_week
+from tongjianyun.canteen_ops.warehouse_setup import provision_company
 from tongjianyun.dish_library import DEFAULT_DISH_GROUP
-from tongjianyun.ingredient_library import MARKER as INGREDIENT
+from tongjianyun.education_meal_classes import create_meal_class
+from tongjianyun.ingredient_library import REFERENCE_FIELD
 from tongjianyun.ingredient_library_setup import ensure_food_masters
 from tongjianyun.item_group_cleanup import remove_unused_presets
 from tongjianyun.meal_planning import SLOTS, SLOT_FIELDS, confirm_stock_review
 from tongjianyun.meal_procurement import create_material_request
 from tongjianyun.meal_weights import confirm_requirement_weight_basis
-from tongjianyun.standard_recipes import CATEGORY, DISH, DISH_CATEGORY, MARKER, set_review_pending
+from tongjianyun.preschool_nutrition import standard
+from tongjianyun.standard_recipes import CATEGORY, DISH, DISH_CATEGORY, MARKER, NET_QTY, set_review_pending
+from tongjianyun.weekly_menu_checks import STANDARD
 from tongjianyun.weekly_menu_editor import initialize, save_meal
 
 COMPANY = "青禾溪畔示范幼儿园"
 OTHER_COMPANY = "青禾林间示范幼儿园"
-PLANNER = "planner@tongjianyun.invalid"
-READER = "canteen-reader@tongjianyun.invalid"
+READER = "canteen-reader@example.com"
+# Packaged food reference, expected group, gross kg and edible percentage.
 MENUS = (
-    ("主食", "小米南瓜粥", ("小米", "小米、黄米", 0.022), ("南瓜", "茄果、瓜菜类", 0.035)),
-    ("饮品", "温牛奶", ("牛奶", "液态乳", 0.150)),
-    ("荤菜", "胡萝卜鸡丁饭", ("鸡胸肉", "鸡", 0.047), ("胡萝卜", "根菜类", 0.032),
-     ("大米", "稻米", 0.052)),
-    ("水果", "苹果块", ("苹果", "仁果类", 0.085)),
-    ("汤羹", "番茄蛋花汤", ("番茄", "茄果、瓜菜类", 0.050), ("鸡蛋", "鸡蛋", 0.024)),
+    ("主食", "小米南瓜粥", ("nlc:301", "小米、黄米", 0.022, 100), ("nlc:426", "茄果、瓜菜类", 0.035, 85)),
+    ("饮品", "温牛奶", ("nlc:916", "液态乳", 0.150, 100)),
+    ("荤菜", "胡萝卜鸡丁饭", ("nlc:880", "鸡", 0.047, 100), ("nlc:381", "根菜类", 0.032, 97),
+     ("nlc:281", "稻米", 0.052, 100)),
+    ("水果", "苹果块", ("nlc:613", "仁果类", 0.085, 76)),
+    ("汤羹", "番茄蛋花汤", ("nlc:405", "茄果、瓜菜类", 0.050, 97), ("nlc:981", "鸡蛋", 0.024, 88)),
 )
 
 
@@ -45,10 +52,11 @@ def _insert(doctype, **fields):
 def _site(company, abbreviation):
     if not frappe.db.exists("Company", company):
         _insert("Company", company_name=company, abbr=abbreviation, default_currency="CNY", country="China")
-    raw = _insert("Warehouse", warehouse_name="食堂原料仓", company=company)
-    kitchen = _insert("Warehouse", warehouse_name="厨房周转仓", company=company)
+    _user(company, f"director-{abbreviation.lower()}@example.com", DIRECTOR)
+    stores = provision_company(company)["warehouses"]
     return _insert(CANTEEN, company=company, canteen_name="园本食堂", region="青禾市", district="清溪区",
-                   raw_warehouse=raw.name, kitchen_warehouse=kitchen.name, service_mode="自主经营")
+                   raw_warehouse=stores["原料仓"], kitchen_warehouse=stores["厨房仓"], service_mode="自主经营",
+                   **{STANDARD: frappe.as_json(standard("全日制"))})
 
 
 def _setup_erp(current):
@@ -70,51 +78,56 @@ def _setup_erp(current):
     frappe.clear_document_cache("System Settings", "System Settings")
 
 
-def _user(email, name, *roles):
-    return _insert("User", email=email, first_name=name, send_welcome_email=0, user_type="System User",
-                   roles=[{"role": role} for role in roles])
+def _user(company, email, role):
+    user = _insert("User", email=email, first_name=f"演示{role}", send_welcome_email=0,
+                   user_type="System User", roles=[{"role": role}])
+    _insert("User Permission", user=user.name, allow="Company", for_value=company, apply_to_all_doctypes=1)
+    return user.name
 
 
-def _school(company, start):
+def _project(site, start):
+    return _insert(TERM, project_title="青禾演示供餐", company=site.company, canteen=site.name,
+                   from_date=start, to_date=start + timedelta(days=11), responsible_user=site.manager,
+                   menu_planner=_user(site.company, "planner@example.com", HEALTH), menu_reviewer=site.manager,
+                   procurement_owner=_user(site.company, "buyer@example.com", BUYER),
+                   kitchen_owner=_user(site.company, "kitchen@example.com", KITCHEN),
+                   week_close_owner=_user(site.company, "stock@example.com", STOCK)).submit()
+
+
+def _school(site, start):
+    company = site.company
     end = start + timedelta(days=90)
     year = _insert("Academic Year", academic_year_name="青禾演示学年", company=company,
                    year_start_date=start, year_end_date=end)
     term = _insert("Academic Term", term_name="青禾演示学期", academic_year=year.name, company=company,
                    term_start_date=start, term_end_date=end)
-    category = _insert("Fee Category", category_name="示范活动费")
-    receivable = frappe.db.get_value("Company", company, "default_receivable_account")
-    fees = _insert("Fee Term", fee_term_name="示范活动收费规则", company=company,
-                   term_type="Session Based Fees", receivable_account=receivable,
-                   fee_components=[{"fees_category": category.name, "value": 100}])
-    scale = _insert("Grading Scale", grading_scale_name="示范活动评价标准", company=company,
-                    intervals=[{"grade_code": "参与", "minimum_percentage": 0, "maximum_percentage": 100}])
-    template = _insert("Grade Template", template_name="示范活动评价规则", company=company,
-                       academic_year=year.name, academic_term=term.name, weightage_type="Attendance Weightage",
-                       attendance_weights=[{"attendance_type": "Present", "weightage": 100}])
-    course = _insert("Course", course_name="幼儿园活动", course_abbreviation="QH-ACT", company=company,
-                     evaluation_type="Normal", short_description="示范园班级活动", fee_term=fees.name,
-                     default_grading_scale=scale.name, grade_templates=[{"grade_template": template.name}])
-    batch = _insert("Student Batch Name", batch_name="青禾青苗班", company=company, course=course.name,
-                    start_date=start, end_date=end)
-    for number in range(1, 13):
-        _insert("Student", first_name=f"演示幼儿 {number:02}", joining_date=start,
-                email_address=f"student-{number:02}@tongjianyun.invalid", custom_student_batch=batch.name)
+    for gender in ("Male", "Female"):
+        if not frappe.db.exists("Gender", gender):
+            _insert("Gender", gender=gender)
+    owner = frappe.session.user
+    try:
+        frappe.set_user(site.manager)
+        batch = create_meal_class(company, "青禾青苗班", start, end)
+        for number in range(1, 13):
+            _insert("Student", first_name=f"演示幼儿 {number:02}", joining_date=start,
+                    date_of_birth=start - timedelta(days=4 * 365 + 30), gender="Male" if number % 2 else "Female",
+                    custom_student_batch=batch["name"])
+    finally:
+        frappe.set_user(owner)
     return year.name, term.name
 
 
 def _recipes(company):
-    ingredients = {}
     plans = {}
     for index, (slot, (category, name, *rows)) in enumerate(zip(SLOTS, MENUS), 1):
         items = []
-        for ingredient, group, quantity in rows:
-            if ingredient not in ingredients:
-                item = _insert("Item", item_code=f"QH-FOOD-{len(ingredients) + 1:02}", item_name=ingredient,
-                               item_group=group, stock_uom="Kg", is_stock_item=1,
-                               is_purchase_item=1, is_sales_item=0, custom_meal_procurement_policy="采购",
-                               **{INGREDIENT: 1})
-                ingredients[ingredient] = item.name
-            items.append({"item_code": ingredients[ingredient], "qty": quantity, "rate": 10, "uom": "Kg"})
+        for reference, group, quantity, edible in rows:
+            code = frappe.db.get_value("Item", {REFERENCE_FIELD: reference, "item_group": group,
+                                                "stock_uom": "Kg", "disabled": 0}, "name")
+            if not code:
+                frappe.throw(f"请检查内置食材 {reference} 的分类与单位。")
+            items.append({"item_code": code, "qty": quantity, NET_QTY: round(quantity * edible / 100, 6),
+                          "rate": 10, "uom": "Kg"})
         dish = _insert("Item", item_code=f"QH-DISH-{index:02}", item_name=name, item_group=DEFAULT_DISH_GROUP,
                        stock_uom="份", is_stock_item=1, is_purchase_item=0, is_sales_item=0,
                        **{DISH: 1, DISH_CATEGORY: category, SLOT_FIELDS[slot]: 1})
@@ -126,10 +139,11 @@ def _recipes(company):
     return plans
 
 
-def _week(site, start, year, term, recipes):
+def _week(site, project, start, year, term, recipes):
+    prepare_week(site.name, start, project.name)
     admin = frappe.session.user
     try:
-        frappe.set_user(PLANNER)
+        frappe.set_user(project.menu_planner)
         doc = _insert(WEEK, company=site.company, custom_tjy_canteen=site.name, week_start=start,
                       academic_year=year, academic_term=term,
                       raw_material_warehouse=site.raw_warehouse, kitchen_warehouse=site.kitchen_warehouse)
@@ -140,20 +154,26 @@ def _week(site, start, year, term, recipes):
             result = save_meal(doc.name, str(row.meal_date), row.meal_type, modified,
                                frappe.as_json([recipes[row.meal_type]]))
             modified = result["modified"]
+        handoff(doc.name, doc.reload().modified, "send")
+        frappe.set_user(project.procurement_owner)
         confirm_requirement_weight_basis(doc.name)
         confirm_stock_review(doc.name)
+        frappe.set_user(project.menu_reviewer)
+        handoff(doc.name, doc.reload().modified, "review")
+        return doc.reload().submit()
     finally:
         frappe.set_user(admin)
-    return doc.reload().submit()
 
 
 def _existing_data():
+    filters = {"company": COMPANY, "material_request": ["is", "set"]}
+    week = frappe.db.get_value(WEEK, filters, ["name", "material_request"], as_dict=True) or {}
     return {
         "company": COMPANY,
         "canteen": frappe.db.get_value(CANTEEN, {"company": COMPANY}, "name"),
-        "meal_week": frappe.db.get_value(WEEK, {"company": COMPANY}, "name"),
+        "meal_week": week.get("name"),
         "safety_check": frappe.db.get_value(SAFETY, {"company": COMPANY}, "name"),
-        "purchase_request": frappe.db.get_value(WEEK, {"company": COMPANY}, "material_request"),
+        "purchase_request": week.get("material_request"),
     }
 
 
@@ -167,20 +187,23 @@ def seed():
         return result
 
     current = getdate(today())
+    frappe.flags.mute_emails = True
     _setup_erp(current)
     ensure_food_masters()
     remove_unused_presets()
     site = _site(COMPANY, "QHT")
     _site(OTHER_COMPANY, "QHL")
-    _user(PLANNER, "演示保健与食品安全员", "System Manager", "Manufacturing User")
-    _user(READER, "演示食堂安全员", "保健与食品安全员")
-    for doctype, name in (("Company", site.company), (CANTEEN, site.name)):
-        _insert("User Permission", user=READER, allow=doctype, for_value=name, apply_to_all_doctypes=1)
+    _user(site.company, READER, HEALTH)
+    _insert("User Permission", user=READER, allow=CANTEEN, for_value=site.name, apply_to_all_doctypes=1)
 
-    start = current + timedelta(days=7 - current.weekday())
-    year, term = _school(site.company, start)
-    week = _week(site, start, year, term, _recipes(site.company))
-    create_material_request(week.name)
+    # Today's safety check and next week's unexpired purchasing demand need separate service weeks.
+    start = current - timedelta(days=current.weekday())
+    project = _project(site, start)
+    year, term = _school(site, start)
+    recipes = _recipes(site.company)
+    _week(site, project, start, year, term, recipes)
+    following = _week(site, project, start + timedelta(days=7), year, term, recipes)
+    create_material_request(following.name)
 
     _insert(SAFETY, company=site.company, canteen=site.name, service_date=current, period="日管控",
             checks=[{"control": control, "result": "正常"} for control in CHECKS["日管控"]]).submit()
@@ -195,7 +218,7 @@ def verify():
         raise RuntimeError("The demo seed did not finish.")
     from tongjianyun.ingredient_library import ingredient_groups
 
-    expected_groups = {group for _, _, *rows in MENUS for _, group, _ in rows}
+    expected_groups = {group for _, _, *rows in MENUS for _, group, _, _ in rows}
     if not expected_groups.issubset(ingredient_groups()):
         raise RuntimeError("The standard ingredient categories need a parent group.")
     week = frappe.get_doc(WEEK, data["meal_week"])
