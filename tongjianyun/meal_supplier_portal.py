@@ -13,7 +13,6 @@ from frappe.utils import cint, flt, getdate, nowdate
 from frappe.website.utils import build_response
 from erpnext.accounts.party import get_party_account_currency
 from erpnext.buying.doctype.request_for_quotation.mapper import create_supplier_quotation, get_quotable_rfq
-from erpnext.controllers.website_list_for_contact import get_parents_for_user
 
 from tongjianyun.business_roles import SUPPLIER
 from tongjianyun.meal_order_quotation import ORDER_FIELD
@@ -31,7 +30,11 @@ def _suppliers(user=None):
         return []
     if frappe.get_cached_value("User", user, "user_type") != "Website User":
         return []
-    names = get_parents_for_user("Supplier", user)
+    # ERPNext releases differ on whether get_parents_for_user accepts an explicit user.
+    # The login redirect must resolve the incoming identity, even before the session switches.
+    names = frappe.get_all("Portal User", filters={
+        "parenttype": "Supplier", "parentfield": "portal_users", "user": user,
+    }, pluck="parent")
     if not names:
         return []
     return frappe.get_all("Supplier", filters={"name": ["in", names], "disabled": 0},

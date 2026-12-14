@@ -31,7 +31,7 @@ def _verify_supplier(company, admin, extra):
     if not frappe.db.exists("Role", "Suite User"):
         frappe.get_doc(dict(doctype="Role", role_name="Suite User", desk_access=0)).insert(ignore_permissions=True)
     frappe.set_user(admin)
-    fields = dict(name="供应商", username="gongyingshang", roles=[r.SUPPLIER])
+    fields = dict(name="供应商", username="qa_portal_vendor", roles=[r.SUPPLIER])
     reject(api.create_account, company, fields)
     reject(api.create_account, company, dict(fields, association="other"))
     assert not frappe.db.exists("User", {"username": fields["username"]})
@@ -53,7 +53,9 @@ def _verify_supplier(company, admin, extra):
                               as_list=True)) == {("Company", company), ("Supplier", supplier.name)}
     assert portal_suppliers([supplier.name]) == {supplier.name}
     assert [s.name for s in meal_supplier_portal._suppliers(user)] == [supplier.name]
+    assert not meal_supplier_portal._suppliers(admin)
     frappe.set_user(user)
+    assert [s.name for s in meal_supplier_portal._suppliers()] == [supplier.name]
     reject(api.workspace, company)
     frappe.set_user(admin)
 
