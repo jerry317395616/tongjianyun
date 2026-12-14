@@ -130,7 +130,7 @@ def scoped_query(doctype):
             return " and ".join(clauses)
         if companies or assigned.intersection(SCHOOL_ROLES):
             clauses = [_in(f"{table}.company", companies)]
-            if OPERATION_STAFF & assigned and doctype in (CANTEEN, FINDING, SAMPLE, COMPANION):
+            if assigned.intersection(SCHOOL_ROLES) and (doctype == CANTEEN or frappe.get_meta(doctype).has_field("canteen")):
                 sites = allowed_values(CANTEEN, user)
                 if sites:
                     key = "name" if doctype == CANTEEN else "canteen"
@@ -152,7 +152,7 @@ def scoped_permission(doc, user=None, permission_type=None, **kwargs):
             return False
     elif (companies or assigned.intersection(SCHOOL_ROLES)) and doc.company not in companies:
         return False
-    if OPERATION_STAFF & assigned and doc.doctype in (CANTEEN, FINDING, SAMPLE, COMPANION):
+    if assigned.intersection(SCHOOL_ROLES) and (doc.doctype == CANTEEN or frappe.get_meta(doc.doctype).has_field("canteen")):
         sites = allowed_values(CANTEEN, user)
         if sites and (doc.name if doc.doctype == CANTEEN else doc.canteen) not in sites:
             return False

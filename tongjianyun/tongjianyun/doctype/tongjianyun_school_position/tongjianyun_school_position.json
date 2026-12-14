@@ -1,0 +1,47 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun School Position",
+ "module": "Tongjianyun",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "园所",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "title",
+   "label": "岗位名称",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "role_set",
+   "label": "角色组合",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "restrictions",
+   "label": "操作限制",
+   "fieldtype": "Long Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "title",
+  "role_set",
+  "restrictions"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

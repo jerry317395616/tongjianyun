@@ -1,0 +1,53 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Account Log",
+ "module": "Tongjianyun",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "园所",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "actor",
+   "label": "操作人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "target_account",
+   "label": "对象",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "operation",
+   "label": "操作",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "summary",
+   "label": "变更内容",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "actor",
+  "target_account",
+  "operation",
+  "summary"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

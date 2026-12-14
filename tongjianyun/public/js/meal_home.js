@@ -411,6 +411,12 @@ async function showHealth() {
   body.insertAdjacentHTML("beforeend",'<button type="button" class="mh-row-btn" data-recheck>重新检查</button>');
   body.querySelector("[data-recheck]").onclick=()=>{box.close();showHealth();};
 }
+async function showAccounts(view="users") {
+  if(!model.can_manage_accounts)return;
+  const scope={company:model.company,canteen:model.canteen,service_date:model.date};
+  await frappe.require(["/assets/tongjianyun/css/school_accounts.css","/assets/tongjianyun/js/school_accounts.js"]);
+  return frappe.tjyAccounts({company:scope.company,view,review:showRoles,refresh:()=>load(scope,true)});
+}
 async function showRoles() {
   const scope={company:model.company,canteen:model.canteen};
   const box=drawer("岗位与权限管理");
@@ -619,6 +625,7 @@ function render() {
         ${frappe.tjySuite?`<button type="button" class="mh-small" data-cmd="catalog" aria-label="全部功能">${icon("grid")}</button>`:""}
         ${model.topics && model.canteen?`<button type="button" class="mh-row-btn mh-primary" data-cmd="assistant">${icon("spark")}园务助手</button>`:""}
         ${config?`<button type="button" class="mh-small" data-cmd="opening" aria-label="开园准备与岗位检查" title="开园准备与岗位检查">${icon("school")}</button>`:""}
+        ${model.can_manage_accounts?`<button type="button" class="mh-row-btn" data-cmd="accounts" aria-label="用户管理">${icon("people")}用户管理</button>`:""}
         ${model.can_review_roles?`<button type="button" class="mh-small" data-cmd="roles" aria-label="岗位与权限管理" title="岗位与权限管理">${icon("people")}</button>`:""}
         ${model.can_monitor?`<button type="button" class="mh-small" data-cmd="health" aria-label="系统运行检查" title="系统运行检查">${icon("chart")}</button>`:""}
         <button type="button" class="mh-small" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button>
@@ -637,6 +644,7 @@ function render() {
   frappe.tjySuite?.bind({board:model,host:root,user:viewer,open(kind,key){
     if(kind==="control" && model.controls?.[key]) return openControl(key);
     if(kind==="topic" && model.topics?.[key]) return openAssistant(key, controlDay(key));
+    if(kind==="accounts")return showAccounts(key);
     if(kind==="desk" && key==="roles")return showRoles();
     if(kind==="desk" && key==="opening")return showOpening();
     if(kind==="desk" && key==="flow")return frappe.tjyMealDesk.openServiceFlow({canteen:model.canteen,week:model.date,act});
@@ -831,6 +839,7 @@ root.addEventListener("click",event=>{
     case "refresh": return load({service_date:model.date},true,'[data-cmd="refresh"]');
     case "retry": return load({},true);
     case "reload-checks": delete model.snapshot;return hydrate(model);
+    case "accounts": return showAccounts();
     case "roles": return showRoles();
     case "health": return showHealth();
     case "campus": return openAssistant("campus",model.date);

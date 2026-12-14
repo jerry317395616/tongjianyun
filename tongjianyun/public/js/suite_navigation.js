@@ -159,6 +159,9 @@
             if(!block){block={title:group,rows:[]};entry.blocks.push(block);}
             block.rows.push({label,run:()=>open(kind,key)});
         };
+        if(board.can_manage_accounts)areas.push({name:"系统管理",symbol:"settings",blocks:[{title:"本园管理",
+            rows:[["用户管理","users"],["岗位与权限","positions"],["权限检查","review"],["离职交接","handover"],["操作日志","history"]]
+                .map(([label,key])=>({label,run:()=>open("accounts",key)}))}]});
         if(board.can_review_roles)add(SCHOOL,"园历与设置","岗位与权限管理","roles","desk");
         if(board.opening||board.coverage?.length)add(WORK,"今日工作","开园与岗位检查","opening","desk");
         if(board.canteen&&!board.class_only)add(FOOD,"膳食计划","供餐全流程","flow","desk");
@@ -283,10 +286,13 @@
         const rows=list=>list.map(r=>linkHTML(r)).join("");
         surface.innerHTML=`<div class="ts-bar"><button type="button" data-all>${icon("layout-grid")}全部功能</button>
           </div>
+          ${binding?.board.can_manage_accounts&&binding.user===frappe.session.user&&binding.host.isConnected?`<div class="ts-bar"><button type="button" data-school-admin>${icon("users")}系统管理</button></div>`:""}
           <nav aria-label="常用功能">
           ${peers.length?`<h4>${esc(other.title)}</h4>${rows(peers)}`:""}
           <h4>常用</h4>${rows(links)}</nav>`;
         surface.querySelector("[data-all]").onclick=()=>modal(area);
+        const admin=surface.querySelector("[data-school-admin]");
+        if(admin)admin.onclick=()=>{if(inHome())binding.open("accounts","users");};
     }
     function schedule(){
         if(listener)return;
@@ -320,7 +326,7 @@
     }
     frappe.tjySuite={
         explain,
-        open:modal,bind:context=>{binding=context;},
+        open:modal,bind:context=>{binding=context;mount(true);},
     };
     if(typeof module!=="undefined"&&module.exports)module.exports={catalog,common,sections};
     if(typeof document!=="undefined"){

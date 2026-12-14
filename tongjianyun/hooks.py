@@ -1,4 +1,5 @@
 """ERP-backed meal reports and the standard recipe library."""
+from tongjianyun.account_policy import DOCUMENTS as _POLICY_DOCUMENTS
 from tongjianyun.archive import LEGACY_DOCTYPES as _LEGACY_DOCTYPES
 from tongjianyun.canteen_ops.common import MANAGED as _CANTEEN_DOCTYPES, PERMISSION_QUERIES as _CANTEEN_QUERIES
 from tongjianyun.canteen_ops.meal_operations import TYPES as _MEAL_RECORDS
@@ -17,7 +18,7 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261214.roles.js",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261214.accounts.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261213.3.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261213.3.js"]
 app_include_css = ["/assets/tongjianyun/css/suite_navigation.css?v=20261213.4",
@@ -332,4 +333,13 @@ for _source, _hooks in {
 }.items():
     doc_events[_source] = _combine_hooks(doc_events.get(_source, {}), {
         event: f"tongjianyun.canteen_ops.credential_opening.{handler}" for event, handler in _hooks.items()
+    })
+
+# Additional per-account limits only subtract from native role grants.
+has_permission = _combine_hooks(has_permission, dict.fromkeys(
+    _POLICY_DOCUMENTS, "tongjianyun.account_policy.document_access"))
+for _source in _POLICY_DOCUMENTS:
+    doc_events[_source] = _combine_hooks(doc_events.get(_source, {}), {
+        _event: "tongjianyun.account_policy.enforce"
+        for _event in ("before_validate", "before_update_after_submit")
     })

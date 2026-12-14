@@ -5,6 +5,7 @@ import frappe
 from frappe.utils import today
 
 from tongjianyun import business_roles as r
+from tongjianyun.account_policy import blocked
 from tongjianyun.business_admin import allowed_companies, is_business_admin
 from tongjianyun.canteen_ops import common as c
 from tongjianyun.role_controls import conflicts
@@ -173,7 +174,7 @@ def overview(company: str, canteen: str | None = None):
             reasons.add("角色停用或未安装")
         for u in people:
             missing = [label for dt, label, action in checks if dt not in installed
-                       or not frappe.has_permission(dt, action, user=u.name)]
+                       or not frappe.has_permission(dt, action, user=u.name) or dt + "." + action in blocked(u.name)]
             if role == r.TEACHER and not batches.intersection(limits[u.name][BATCH]):
                 missing.append("未授权有效班级")
             if clashes[u.name]:

@@ -313,6 +313,8 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
         companies = sorted(allowed_companies())
     if opening_allowed:
         companies = [r.name for r in _list("Company", {"name": site_filters["company"]}, ["name"])]
+    elif frappe.session.user == "Administrator":
+        companies = [r.name for r in _list("Company", {}, ["name"])]
     default = frappe.defaults.get_user_default("Company")
     if company:
         common.permission(company in companies)
@@ -327,6 +329,10 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     from tongjianyun.canteen_ops.system_status import can_view
     result["can_monitor"] = can_view()
     result["can_review_roles"] = bool(company and (admin or result["can_monitor"]))
+    from tongjianyun.business_roles import ADMIN
+    result["can_manage_accounts"] = bool(company and (
+        result["can_monitor"] or (opening_allowed and ADMIN in common.roles()
+        and not any(common.allowed_values(dt) for dt in ("Warehouse", "Student Batch Name")))))
     certificates = credential_opening.snapshot(site, today)
     if opening_allowed and company and frappe.has_permission(common.CANTEEN, "create"):
         result["opening"] = home_opening.checklist(company, site, today, certificates=certificates)

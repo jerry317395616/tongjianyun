@@ -41,6 +41,7 @@ printf '%s\n' "$before"
 bench --site "$site" execute tongjianyun.tests.verify_role_upgrade.verify
 bench --site "$site" migrate
 bench --site "$site" execute tongjianyun.tests.verify_role_upgrade.verify
+bench --site "$site" execute tongjianyun.tests.verify_accounts.verify
 check_food_groups
 food_after="$(bench --site "$site" execute tongjianyun.tests.test_food_reference_import.installed_profiles)"
 if [[ "$food_before" != "$food_after" ]]; then

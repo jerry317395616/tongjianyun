@@ -50,7 +50,10 @@ def eligible(company, kind, user):
     schools = allowed_values("Company", user)
     if company not in schools and (schools or "System Manager" not in assigned):
         return False
+    from tongjianyun.account_policy import blocked
     _, required, doctype, action = RULES[kind]
+    if doctype + "." + action in blocked(user):
+        return False
     return bool(required & assigned and frappe.has_permission(TASK, "read", user=user)
                 and frappe.has_permission(doctype, action, user=user))
 

@@ -1,0 +1,72 @@
+/* Dedicated user management surface, independent of Desk's document grid. */
+dialog.tjy-acct {
+    --ac-green:#216a43;--ac-line:#dce7df;--ac-text:#18332a;--ac-muted:#60746c;
+    width:min(1260px,96vw);height:min(860px,94dvh);max-width:100vw;max-height:100dvh;
+    padding:0;color:var(--ac-text);background:#f6f9f7;border:0;border-radius:16px;
+    box-shadow:0 24px 86px #112b2240;overflow:hidden;font-size:14px;text-align:left;
+}
+.tjy-acct[open] {display:flex;flex-direction:column}
+.tjy-acct::backdrop {background:rgba(13,36,27,.36)}
+.tjy-acct header,.tjy-acct nav,.tjy-acct footer,.tjy-acct .ac-top,.tjy-acct .ac-tools {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tjy-acct header,.tjy-acct nav,.tjy-acct footer {background:white;padding:12px 22px;border-bottom:1px solid var(--ac-line)}
+.tjy-acct header strong {font-size:18px}
+.tjy-acct header span,.tjy-acct p,.tjy-acct small,.tjy-acct .ac-tools span {color:var(--ac-muted);line-height:1.65}
+.tjy-acct header button,.tjy-acct #ac-total {margin-left:auto}
+.tjy-acct button,.tjy-acct input:not([type=checkbox]),.tjy-acct select,.tjy-acct textarea {
+    background:white;color:var(--ac-text);border:1px solid var(--ac-line);font:inherit;min-height:36px;
+    border-radius:8px;padding:6px 12px;max-width:100%;min-width:0;
+}
+.tjy-acct button {white-space:nowrap;cursor:pointer;font-weight:550}
+.tjy-acct button:hover,.tjy-acct button.ac-selected {background:#e7f4eb;color:var(--ac-green);border-color:#a9d2b6}
+.tjy-acct button.ac-primary {color:white;background:var(--ac-green);border-color:var(--ac-green)}
+.tjy-acct button.ac-primary:hover {background:#155737}
+.tjy-acct .ac-link,.tjy-acct nav button {border-color:transparent;color:var(--ac-green)}
+.tjy-acct button:disabled,.tjy-acct[aria-busy=true] button {opacity:.54;cursor:default}
+.tjy-acct :focus-visible {outline:2px solid #328557;outline-offset:1px}
+.tjy-acct input[type=checkbox] {width:16px;height:16px;vertical-align:middle;accent-color:var(--ac-green);margin:0 5px 0 0}
+.tjy-acct main {display:flex;flex-direction:column;padding:18px 24px;gap:14px;min-height:0;overflow:auto}
+.tjy-acct h2,.tjy-acct h3,.tjy-acct h4 {margin:0 auto 0 0;color:inherit;letter-spacing:0}
+.tjy-acct h2 {font-size:21px}
+.tjy-acct h3 {font-size:17px}
+.tjy-acct h4 {font-size:15px;margin:12px 0 6px}
+.tjy-acct small {display:block;font-size:12px}
+.tjy-acct p {margin:4px 0}
+.tjy-acct .ac-tools input {width:min(310px,100%)}
+.tjy-acct .ac-scroll,.tjy-acct section {overflow:auto;background:white;border:1px solid var(--ac-line);border-radius:12px}
+.tjy-acct .ac-scroll {flex:auto;min-height:155px}
+.tjy-acct table {width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.tjy-acct th,.tjy-acct td {border:0;border-bottom:1px solid #eef2ef;padding:12px;text-align:left;vertical-align:middle;overflow-wrap:anywhere}
+.tjy-acct th {position:sticky;top:0;background:#edf4ef;color:#435b50;font-weight:600;white-space:nowrap;z-index:1}
+.tjy-acct main table {min-width:760px}
+.tjy-acct #ac-list td:first-child {width:32px}
+.tjy-acct #ac-list td:nth-child(2) {width:26%}
+.tjy-acct #ac-list td:nth-child(4) {width:25%}
+.tjy-acct tbody tr:hover {background:#f2f9f4}
+.tjy-acct em {display:inline-block;background:#edf5ef;color:var(--ac-green);font-style:normal;padding:3px 7px;border-radius:5px;margin:2px}
+.tjy-acct .ac-ok {color:var(--ac-green)}
+.tjy-acct .ac-attn {color:#aa5118}
+.tjy-acct .ac-counts,.tjy-acct .ac-cards,.tjy-acct .ac-checks,.tjy-acct .ac-split {display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tjy-acct .ac-counts {grid-template-columns:repeat(4,minmax(0,1fr))}
+.tjy-acct .ac-counts button {min-height:48px}
+.tjy-acct .ac-cards {grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.tjy-acct section {padding:16px;overflow-wrap:anywhere}
+.tjy-acct section p {min-height:48px}
+.tjy-acct aside:not([hidden]) {position:absolute;inset:0 0 0 auto;display:flex;flex-direction:column;width:min(100%,540px);background:white;z-index:4;box-shadow:-9px 0 30px #082d231a,0 0 0 150vw #18342c38}
+.tjy-acct .ac-edit {overflow:auto;flex:auto;padding:10px 22px 20px}
+.tjy-acct label,.tjy-acct summary {display:block;font-size:13px;color:var(--ac-text);margin:6px 0;cursor:pointer}
+.tjy-acct summary {display:list-item}
+.tjy-acct .ac-checks label {padding:7px;margin:0;background:#f5f8f6;border-radius:6px}
+.tjy-acct .ac-edit input:not([type=checkbox]),.tjy-acct .ac-edit select,.tjy-acct textarea {display:block;width:100%;margin-top:5px}
+.tjy-acct footer {justify-content:flex-end;border-top:1px solid var(--ac-line)}
+.tjy-acct .ac-matrix td,.tjy-acct .ac-matrix th {padding:8px 4px;text-align:center}
+.tjy-acct .ac-matrix td:first-child,.tjy-acct .ac-matrix th:first-child {text-align:left}
+.tjy-acct .ac-message:not(:empty) {padding:8px 20px;background:#e3f5e9;color:#206341}
+.tjy-acct .ac-message.bad:not(:empty) {position:absolute;inset:58px 0 auto auto;max-width:min(500px,100%);z-index:5;background:#fff2e7;color:#a52c18;pointer-events:none}
+@media(max-width:680px){
+    dialog.tjy-acct {width:100vw;height:100dvh;border-radius:0}
+    .tjy-acct main,.tjy-acct nav,.tjy-acct header,.tjy-acct footer,.tjy-acct .ac-edit {padding:10px 12px}
+    .tjy-acct nav {flex-wrap:nowrap;overflow:auto;flex:none}
+    .tjy-acct .ac-counts {grid-template-columns:repeat(2,1fr);gap:6px}
+    .tjy-acct .ac-counts button {min-height:34px;padding:4px}
+    .tjy-acct .ac-top h2 {font-size:17px}
+}

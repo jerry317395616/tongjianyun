@@ -1,0 +1,79 @@
+"""Integration checks against a throwaway demo only. Never sends mail."""
+import frappe
+
+from tongjianyun import account_policy as p, business_roles as r, demo, school_accounts as api
+
+
+def reject(fn, *args):
+    try:
+        fn(*args)
+    except (frappe.PermissionError, frappe.ValidationError):
+        frappe.clear_messages()
+        return
+    raise AssertionError("Unexpected account access")
+
+
+def verify():
+    demo._require_demo()
+    company = demo.COMPANY
+    admin, staff = "qa-delegated@example.com", "qa-employee@example.com"
+    initial = frappe.session.user
+    extra = ["qa-role-first@example.com", "qa-role-second@example.com"]
+    try:
+        frappe.flags.mute_emails = True
+        demo._user(company, admin, r.ADMIN)
+        frappe.set_user(admin)
+        assert not frappe.has_permission("User", "write", doc="buyer@example.com")
+        assert "System Manager" not in frappe.get_roles()
+        board = api.workspace(company)
+        reject(api.workspace, demo.OTHER_COMPANY)
+        site = next(iter(board["options"]["sites"]))
+        teacher = {"name": "测试教师", "email": staff, "roles": [r.TEACHER]}
+        reject(api.save_account, company, teacher)
+        for role in [r.ADMIN, r.DIRECTOR, "System Manager"]:
+            reject(api.save_account, company, dict(teacher, roles=[role]))
+        reject(api.save_account, company, dict(teacher, roles=[r.BUYER, r.RECEIVER], sites=[site]))
+        reject(api.save_account, company, dict(teacher, roles=[r.BUYER], sites=["unrelated"]))
+        reject(api.save_account, company, dict(teacher, roles=[r.BUYER], sites=[site], new_password="invalid"))
+        profile = p.save_template(company, "测试询价", [r.BUYER], ["Request for Quotation.submit"])
+        assert api.save_account(company, dict(teacher, roles=[r.BUYER], sites=[site], template=profile,
+                                            disabled=["Request for Quotation.submit"])) == staff
+        def current():
+            return next(x for x in api.workspace(company)["users"] if x["name"] == staff)
+        row = current()
+        assert not row["locked"] and row["roles"] == [r.BUYER] and row["sites"] == [site]
+        assert not frappe.db.get_value("User", staff, "send_welcome_email")
+        assert "Request for Quotation.submit" in p.blocked(staff)
+        assert not p.document_access(frappe._dict(doctype="Request for Quotation"), staff, "submit")
+        assert p.document_access(frappe._dict(doctype="Request for Quotation"), staff, "read")
+        reject(api.set_active, company, admin, "", 0)
+        reject(api.set_active, company, "director-qht@example.com", "", 0)
+        reject(api.set_active, company, staff, "stale", 0)
+        reject(api.save_account, company, dict(teacher, roles=["System Manager"]), staff, row["version"])
+        updates = {"name": "测试教师", "roles": [r.TEACHER], "classes": [next(iter(board["options"]["classes"]))]}
+        api.save_account(company, updates, staff, row["version"])
+        row = current()
+        assert row["roles"] == [r.TEACHER] and not row["sites"] and row["classes"] == updates["classes"]
+        assert not p.blocked(staff)
+        api.set_active(company, staff, row["version"], 0)
+        assert not current()["enabled"]
+        api.set_active(company, staff, current()["version"], 1)
+        assert current()["enabled"]
+        assert len(api.history(company)) >= 5
+        updates = [{"data": {"name": "替岗", "email": mail, "roles": [r.BUYER], "sites": [site]}} for mail in extra]
+        assert api.batch(company, updates) == 2
+        handoff = next(d for d in api.workspace(company)["checks"] if d["user"] == "buyer@example.com")
+        reject(api.transfer, company, handoff["user"], handoff["project"], handoff["kind"], staff, handoff["modified"])
+        result = api.transfer(company, handoff["user"], handoff["project"], handoff["kind"], extra[0], handoff["modified"])
+        assert result["changed"][handoff["kind"]] > 0
+        assert not frappe.db.exists("Email Queue Recipient", {"recipient": ["in", [staff, *extra]]})
+        frappe.set_user(staff)
+        reject(api.workspace, company)
+        reject(api.history, company)
+        reject(p.save_template, company, "越权", [r.OFFICE], [])
+    finally:
+        frappe.set_user(initial)
+        frappe.db.rollback()
+        for user in (admin, staff, *extra):
+            frappe.clear_cache(user=user)
+    return "Delegated accounts verified"

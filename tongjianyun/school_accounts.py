@@ -1,0 +1,477 @@
+"""Delegated account management. No write permission on User or Role is exposed to the school."""
+import hashlib
+import json
+import re
+from collections import defaultdict
+
+import frappe
+from frappe.utils import today, validate_email_address
+
+from tongjianyun import account_policy as p
+from tongjianyun import business_roles as r
+from tongjianyun.canteen_ops import common as c
+from tongjianyun.role_controls import conflicts
+
+BATCH = p.SCOPE["classes"]
+LIMITS = ("Company", *p.SCOPE.values(), "Supplier", "Employee")
+STAFF_FIELDS = ["name", "full_name", "first_name", "mobile_no", "enabled", "user_type", "modified"]
+BASIC = {"name", "phone", "email", "roles", *p.SCOPE, "disabled", "template", "employee", "association"}
+PORTAL = {r.PARENT, r.SUPPLIER}
+LIMIT_LABELS = {"sites": "食堂", "classes": "班级", "warehouses": "仓库"}
+
+
+def _records(dt, filters, fields):
+    if not frappe.db.exists("DocType", dt):
+        return []
+    return frappe.get_all(dt, filters=filters, fields=fields, order_by="name")
+
+
+def _options(company):
+    canteens = _records(c.CANTEEN, {"company": company, "disabled": 0}, ["name", "canteen_name"])
+    batches = _records(BATCH, {"company": company, "disabled": 0}, ["name", "start_date", "end_date"])
+    warehouses = _records("Warehouse", {"company": company, "is_group": 0, "disabled": 0}, ["name"])
+    employees = _records("Employee", {"company": company, "status": "Active", "user_id": ["is", "not set"]},
+                         ["name", "employee_name"])
+    return dict(
+        sites={d.name: d.canteen_name or d.name for d in canteens},
+        classes={d.name: d.name for d in batches if (not d.start_date or str(d.start_date) <= today())
+                 and (not d.end_date or str(d.end_date) >= today())},
+        warehouses={d.name: d.name for d in warehouses},
+        employees={e.name: e.employee_name for e in employees},
+    )
+
+
+def _parties(company):
+    # Only parties exclusively affiliated with this school may receive a portal login.
+    from tongjianyun.business_admin_scope import Record, _supplier_write
+    predicate = _supplier_write(Record("Supplier", "s"), {company})
+    suppliers = frappe.db.sql(f"SELECT s.name, s.supplier_name FROM `tabSupplier` s "
+                              f"WHERE s.disabled=0 AND {predicate} ORDER BY s.supplier_name")
+    guardians = []
+    if frappe.db.exists("DocType", "Guardian") and frappe.db.has_column("Student", "custom_student_batch"):
+        guardians = frappe.db.sql("""
+            SELECT g.name, g.guardian_name FROM `tabGuardian` g
+            JOIN `tabStudent Guardian` sg ON sg.guardian=g.name AND sg.parenttype='Student' AND sg.parentfield='guardians'
+            JOIN `tabStudent` s ON s.name=sg.parent
+            LEFT JOIN `tabStudent Batch Name` b ON b.name=s.custom_student_batch
+            WHERE COALESCE(g.user,'')=''
+            GROUP BY g.name, g.guardian_name
+            HAVING COUNT(*)=SUM(CASE WHEN b.company=%s THEN 1 ELSE 0 END)
+               AND MAX(CASE WHEN s.enabled=1 AND b.disabled=0 THEN 1 ELSE 0 END)=1
+            ORDER BY g.guardian_name
+        """, (company,))
+    return {r.SUPPLIER: dict(suppliers), r.PARENT: dict(guardians)}
+
+
+def _members(company, account=None):
+    query = {"allow": "Company", "for_value": company, "apply_to_all_doctypes": 1}
+    if account:
+        query["user"] = account
+    ids = set(frappe.get_all("User Permission", filters=query, pluck="user")) - {"Administrator", "Guest"}
+    if not ids:
+        return {}
+    grants = defaultdict(list)
+    for item in frappe.get_all("User Permission", filters={"user": ["in", list(ids)]},
+                               fields=["name", "user", "allow", "for_value", "apply_to_all_doctypes",
+                                       "applicable_for", "hide_descendants", "modified"]):
+        grants[item.user].append(item)
+    # A role change would affect all schools. Never offer a multi-company identity.
+    ids = {n for n in ids if {d.for_value for d in grants[n] if d.allow == "Company"} == {company}}
+    if not ids:
+        return {}
+    people = {row.name: row for row in _records("User", {"name": ["in", list(ids)]}, STAFF_FIELDS)}
+    assigned = defaultdict(set)
+    for row in _records("Has Role", {"parenttype": "User", "parent": ["in", list(ids)]}, ["parent", "role"]):
+        assigned[row.parent].add(row.role)
+    policies = {row.account: row for row in _records(p.POLICY, {"account": ["in", list(ids)]},
+                                                    ["name", "account", "company", "position", "restrictions", "modified"])}
+    profiles = set(frappe.get_all("User Role Profile", filters={"parenttype": "User", "parent": ["in", list(ids)]},
+                                  pluck="parent")) if frappe.db.exists("DocType", "User Role Profile") else set()
+    employees = defaultdict(list)
+    for emp in _records("Employee", {"user_id": ["in", list(ids)]}, ["name", "company", "user_id", "status"]):
+        employees[emp.user_id].append(emp)
+    for name, row in people.items():
+        limits = grants[name]
+        policy = policies.get(name)
+        current = assigned[name]
+        web = current & PORTAL
+        restricted = (name == frappe.session.user or name in profiles or not current
+                      or bool(current - set(p.MANAGED) - PORTAL)
+                      or (web and len(current) != 1)
+                      or (not web and any(d.allow == "Supplier" for d in limits))
+                      or row.user_type != ("Website User" if web else "System User")
+                      or any(e.company != company for e in employees[name])
+                      or any(d.allow not in LIMITS or not d.apply_to_all_doctypes or d.applicable_for for d in limits)
+                      or (policy and policy.company != company))
+        row.locked = bool(restricted)
+        row.departed = any(e.status == "Left" for e in employees[name])
+        row.employee = next((e.name for e in employees[name] if e.company == company and e.status == "Active"), None)
+        row.roles = sorted(current & set(r.APP_ROLES))
+        row.portal = bool(web)
+        row.limits = limits
+        for key, dt in p.SCOPE.items():
+            row[key] = sorted(d.for_value for d in limits if d.allow == dt)
+        row.template = policy.position if policy and not row.locked else ""
+        row.disabled = json.loads(policy.restrictions) if policy and not row.locked else []
+        row.version = hashlib.sha256(repr((str(row.modified), sorted(current), policy and str(policy.modified),
+                                     sorted((d.name, str(d.modified)) for d in limits))).encode()).hexdigest()
+    return people
+
+
+def _target(company, user, version):
+    p.require(isinstance(user, str) and user and user not in ("Administrator", "Guest", frappe.session.user), denied=True)
+    p.require(frappe.db.exists("User Permission", {"user": user, "allow": "Company", "for_value": company,
+                                                    "apply_to_all_doctypes": 1}), denied=True)
+    doc = frappe.get_doc("User", user, for_update=True)
+    row = _members(company, user).get(user)
+    p.require(row and not row.locked and not doc.role_profiles and not doc.role_profile_name, denied=True)
+    p.require(row.version == version, "账号授权已改变，请刷新后重试。")
+    return doc, row
+
+
+def _public(row):
+    return {key: row.get(key) for key in ("name", "full_name", "first_name", "enabled", "user_type", "roles",
+            "locked", "portal", "departed", "version", *p.SCOPE, "template", "disabled")} | {
+        "phone": row.mobile_no if not row.locked else "", "employee": row.employee if not row.locked else None,
+        "conflicts": sorted(conflicts(row.roles)),
+    }
+
+
+@frappe.whitelist(methods=["GET"])
+def workspace(company: str):
+    p.authorize(company)
+    people = _members(company)
+    return dict(company=company, users=[_public(row) for row in people.values()],
+                roles=[dict(id=role, label=r.LABELS.get(role, role), duty=r.DUTIES[role])
+                       for role in (*p.MANAGED, *r.PORTAL_ROLES)],
+                options=_options(company), parties=_parties(company), matrix=p.matrix(),
+                templates=p.templates(company), checks=_work(company, people), drafts=_drafts(company, people))
+
+
+@frappe.whitelist(methods=["GET"])
+def history(company: str, start: int = 0):
+    p.authorize(company)
+    return frappe.get_all(p.LOG, filters={"company": company}, fields=["actor", "operation", "target_account",
+                          "summary", "creation"], order_by="creation desc, name desc",
+                          limit_start=max(start, 0), limit_page_length=30)
+
+
+def _choice(company, data):
+    selected = p.check_roles(data.get("roles"), portal=True)
+    limits = p.validate_limits(data.get("disabled", []), selected)
+    template = data.get("template") or ""
+    if template:
+        p.require(isinstance(template, str) and any(t["id"] == template and t["roles"] == selected
+                  and t["disabled"] == limits for t in p.templates(company)), "模板已更新，请重新选择。")
+    scope = {key: p.names(data.get(key, [])) for key in p.SCOPE}
+    options = _options(company)
+    for key, values in scope.items():
+        p.require(set(values) <= set(options[key]), f"请选择本园有效的{LIMIT_LABELS[key]}。")
+    if r.TEACHER in selected:
+        p.require(scope["classes"], "班级教师必须分配有效班级。")
+    if r.STOCK in selected:
+        p.require(scope["warehouses"], "请为库管员指定仓库。")
+    if set(selected) & {r.KITCHEN, r.STOCK, r.BUYER, r.RECEIVER, r.SAFETY, r.HEALTH}:
+        p.require(scope["sites"], "请指定负责的食堂。")
+    return selected, scope, limits, template
+
+
+def _scope_grants(user, scope, existing=()):
+    wanted = {(dt, name) for dt, values in scope.items() for name in values}
+    for row in existing:
+        if row.allow not in scope:
+            continue
+        key = row.allow, row.for_value
+        if key in wanted and (row.hide_descendants or row.allow != "Warehouse"):
+            wanted.remove(key)
+        else:
+            frappe.delete_doc("User Permission", row.name, ignore_permissions=True)
+    for dt, name in sorted(wanted):
+        frappe.get_doc(dict(doctype="User Permission", user=user, allow=dt, for_value=name,
+                            hide_descendants=1, apply_to_all_doctypes=1)).insert(ignore_permissions=True)
+    frappe.cache.hdel("user_permissions", user)
+
+
+def _policy(company, user, disabled, template):
+    prior = frappe.db.get_value(p.POLICY, {"account": user}, ["name", "company"], as_dict=True)
+    p.require(not prior or prior.company == company, denied=True)
+    if prior or disabled or template:
+        doc = frappe.get_doc(p.POLICY, prior.name) if prior else frappe.new_doc(p.POLICY)
+        doc.update(dict(account=user, company=company, position=template, restrictions=frappe.as_json(disabled)))
+        doc.save(ignore_permissions=True)
+    frappe.flags.setdefault("tjy_account_limits", {}).pop(user, None)
+
+
+def _basic(data):
+    name, phone = data.get("name"), data.get("phone") or ""
+    p.require(isinstance(name, str) and 1 <= len(name.strip()) <= 60 and not re.search(r"[<>\r\n]", name), "请填写有效姓名。")
+    p.require(isinstance(phone, str) and (not phone or re.fullmatch(r"\+?[0-9 -]{6,24}", phone)), "请核对手机号码。")
+    return name.strip(), phone
+
+
+def _link(company, user, selected, data):
+    employee = data.get("employee")
+    if set(selected) & PORTAL:
+        party = data.get("association")
+        role = selected[0]
+        p.require(not employee and isinstance(party, str) and party in _parties(company)[role],
+                  "请选择本园可关联的门户档案。")
+        if role == r.PARENT:
+            g = frappe.get_doc("Guardian", party, for_update=True)
+            p.require(not g.email_address or g.email_address.strip().lower() == user, "请使用监护人档案中的邮箱。")
+            p.require(not g.user, "监护人已关联账号。")
+            g.user = user
+            g.save(ignore_permissions=True)
+        else:
+            supplier = frappe.get_doc("Supplier", party, for_update=True)
+            p.require(party in _parties(company)[role], denied=True)
+            supplier.append("portal_users", {"user": user})
+            supplier.save(ignore_permissions=True)
+            _scope_grants(user, {"Supplier": [party]})
+    elif employee:
+        p.require(isinstance(employee, str) and employee in _options(company)["employees"], "请核对在岗员工。")
+        emp = frappe.get_doc("Employee", employee, for_update=True)
+        p.require(not emp.user_id and emp.company == company and emp.status == "Active", denied=True)
+        p.require(not emp.company_email or emp.company_email.lower() == user, "请使用员工档案中的工作邮箱。")
+        emp.user_id = user
+        emp.save(ignore_permissions=True)
+
+
+def _work(company, people):
+    """One row per project and duty. Never reassign a signed business document."""
+    from tongjianyun.canteen_ops.term_assignments import RULES
+    grouped = defaultdict(int)
+    for row in _records(c.TASK, {"company": company, "docstatus": 0},
+                        ["term_project", "assigned_to", "task_kind", "canteen"]):
+        if row.assigned_to in people and row.task_kind in RULES:
+            grouped[row.assigned_to, row.term_project, row.task_kind, row.canteen] += 1
+    projects = {d.name: d for d in _records(c.TERM, {"company": company, "docstatus": 1},
+                                          ["name", "modified", "separate_week_tasks"])}
+    output = []
+    for (user, term, kind, site), count in grouped.items():
+        project = projects.get(term)
+        if not project:
+            continue
+        required = RULES[kind][1]
+        candidates = [ident for ident, row in people.items() if ident != user and row.enabled and not row.departed
+                      and required.intersection(row.roles) and (not row.sites or site in row.sites)]
+        output.append(dict(user=user, project=term, kind=kind, count=count, site=site, candidates=candidates,
+                           modified=str(project.modified), separate=bool(project.separate_week_tasks)))
+    return output
+
+
+def _check_duties(company, row, remaining, sites=None):
+    from tongjianyun.canteen_ops.term_assignments import RULES
+    if not row or not row.enabled:
+        return
+    duties = _work(company, {row.name: row})
+    for item in duties:
+        required = RULES[item["kind"]][1]
+        if not required.intersection(remaining) or (sites and item["site"] not in sites):
+            frappe.throw("请先交接未提交的「" + item["kind"] + "」任务，再调整岗位或食堂范围。")
+    removed = set(row.roles) - set(remaining)
+    if removed and removed.intersection({r.BUYER, r.RECEIVER, r.STOCK}):
+        people = _members(company)
+        p.require(not any(d["user"] == row.name for d in _drafts(company, people)),
+                  "请先在离职交接中转交采购、配送及验收草稿。")
+    if removed:
+        others = [u for u in _members(company).values() if u.name != row.name and u.enabled and not u.departed]
+        for role in removed.intersection({r.STOCK, r.FINANCE}):
+            dt = c.RECEIVING if role == r.STOCK else "Tongjianyun Weekly Meal Service"
+            action = "submit" if role == r.STOCK else "write"
+            p.require(any(role in u.roles and dt + "." + action not in p.blocked(u.name)
+                          and frappe.has_permission(dt, action, user=u.name) for u in others), f"请先配置另一名「{r.LABELS[role]}」接替关键流程。")
+
+
+def _summary(row):
+    if not row:
+        return "无"
+    parts = ["启用" if row.enabled else "停用", "、".join(row.roles)]
+    for key, label in LIMIT_LABELS.items():
+        if row[key]:
+            parts.append(label + " " + "、".join(row[key]))
+    if row.disabled:
+        parts.append("限制 " + "、".join(row.disabled))
+    return " · ".join(parts)
+
+
+def _persist(company, data, *, user=None, version=None):
+    p.require(isinstance(data, dict) and set(data) <= BASIC, "仅允许设置姓名、手机、关联档案、业务岗位及其范围。")
+    selected, scope, disabled, template = _choice(company, data)
+    name, phone = _basic(data)
+    web = bool(set(selected) & PORTAL)
+    old = None
+    if not user:
+        email = data.get("email")
+        p.require(isinstance(email, str) and email.strip() == email and len(email) <= 140
+                  and re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+", email)
+                  and validate_email_address(email), "请输入有效的登录邮箱。")
+        user = email.lower()
+        p.require(not frappe.db.exists("User", user) and not frappe.db.exists("User Permission", {"user": user}),
+                  "此邮箱不可用于新建账号，请核对或联系系统管理员。")
+        doc = frappe.new_doc("User")
+        doc.update(dict(email=user, user_type="Website User" if web else "System User", enabled=1))
+    else:
+        doc, old = _target(company, user, version)
+        p.require(not old.departed and old.enabled, "请核对在职状态及账号启用情况。")
+        p.require(not old.portal and not web and not data.get("association") and not data.get("employee")
+                  and not data.get("email"), "修改门户身份、关联档案或登录邮箱需由系统管理员核对。")
+        _check_duties(company, old, selected, scope["sites"])
+    if not web:
+        p.require(not data.get("association"), "园内账号不可绑定门户档案。")
+    p.require(not web or (not any(scope.values()) and not template and not disabled), "门户账号不能分配园内数据范围。")
+    doc.update(dict(first_name=name, mobile_no=phone, send_welcome_email=0))
+    doc.flags.no_welcome_mail = True
+    doc.set("roles", [{"role": role} for role in selected])
+    doc.save(ignore_permissions=True)
+    p.require(doc.name == user and set(selected) == {d.role for d in doc.roles}
+              and doc.user_type == ("Website User" if web else "System User"), "系统账号类型或角色不一致。")
+    grants = {dt: scope[key] for key, dt in p.SCOPE.items()}
+    if not old:
+        grants["Company"] = [company]
+    _scope_grants(user, grants, old.limits if old else ())
+    if not old:
+        _link(company, user, selected, data)
+    _policy(company, user, disabled, template)
+    frappe.clear_cache(user=user)
+    saved = _members(company, user).get(user)
+    p.require(saved and set(saved.roles) == set(selected), "无法验证本园账号授权。")
+    p.audit(company, user, "修改账号与权限" if old else "新建账号", _summary(old) + " → " + _summary(saved))
+    return user
+
+
+@frappe.whitelist(methods=["POST"])
+def save_account(company: str, data, user: str = "", version: str = ""):
+    p.authorize(company, lock=True)
+    return _persist(company, frappe.parse_json(data), user=user, version=version)
+
+
+@frappe.whitelist(methods=["POST"])
+def batch(company: str, changes):
+    """All or nothing. Never send email from imports or bulk assignments."""
+    p.authorize(company, lock=True)
+    changes = frappe.parse_json(changes)
+    p.require(isinstance(changes, list) and 0 < len(changes) <= 50, "每批请提交 1 至 50 个账号。")
+    processed = []
+    for i, change in enumerate(changes, 1):
+        p.require(isinstance(change, dict) and set(change) <= {"user", "version", "data"}, "请核对导入列。")
+        user = change.get("user")
+        data = change.get("data")
+        p.require(isinstance(data, dict) and not data.get("association") and not data.get("employee"),
+                  "批量操作仅支持普通园内账号。")
+        p.require(not user or (isinstance(user, str) and user not in processed), f"第 {i} 行存在重复账号。")
+        processed.append(_persist(company, change.get("data"), user=user, version=change.get("version")))
+    return len(processed)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_active(company: str, user: str, version: str, enabled: int):
+    p.authorize(company, lock=True)
+    doc, row = _target(company, user, version)
+    p.require(enabled in (0, 1) and enabled != row.enabled, "账号状态有变化，请刷新。")
+    if enabled:
+        p.require(frappe.db.get_value(p.LOG, {"company": company, "target_account": user,
+                                             "operation": ["in", ["启用账号", "停用账号"]]},
+                                     "operation", order_by="creation desc") == "停用账号",
+                  "由系统管理员停用的账号，请由系统管理员核实后重新启用。")
+        p.require(not row.departed, "离职人员须先核对员工档案。")
+        if not row.portal:
+            _choice(company, {**_public(row), "template": ""})
+    else:
+        _check_duties(company, row, [])
+    doc.enabled = enabled
+    doc.flags.no_welcome_mail = True
+    doc.send_welcome_email = 0
+    doc.save(ignore_permissions=True)
+    frappe.clear_cache(user=user)
+    p.audit(company, user, "启用账号" if enabled else "停用账号", _summary(row))
+
+
+@frappe.whitelist(methods=["POST"])
+def send_reset(company: str, user: str, version: str):
+    """Triggered by a separate explicit confirmation. No credentials returned."""
+    from frappe.core.doctype.user.user import reset_password
+    p.authorize(company, lock=True)
+    doc, row = _target(company, user, version)
+    p.require(row.enabled and not row.departed and doc.email == user, "请先核对账号状态和登录邮箱。")
+    p.require(frappe.db.exists("Email Account", {"default_outgoing": 1, "awaiting_password": 0}),
+              "请先配置默认发件邮箱。")
+    reset_password(user)
+    p.audit(company, user, "请求密码重置", "通过系统邮件流程处理，送达情况请核对邮件队列。")
+
+
+@frappe.whitelist(methods=["POST"])
+def transfer(company: str, user: str, project: str, kind: str, successor: str, modified: str):
+    from tongjianyun.canteen_ops import term_assignments as ta
+    p.authorize(company, lock=True)
+    members = _members(company)
+    p.require(user in members and successor in members and user != successor and kind in ta.RULES, denied=True)
+    other = members[successor]
+    p.require(other.enabled and not other.departed and ta.RULES[kind][1].intersection(other.roles), denied=True)
+    p.require(frappe.db.exists(c.TERM, {"name": project, "company": company, "docstatus": 1}), denied=True)
+    term = frappe.get_doc(c.TERM, project, for_update=True)
+    p.require(ta.assignee(term, kind) == user and (not other.sites or term.canteen in other.sites),
+              "项目负责人或食堂范围已变化，请核对学期项目。")
+    rows = c.locked_rows(c.TASK, {"term_project": project, "company": company, "task_kind": kind, "docstatus": 0},
+                         ["assigned_to"])
+    p.require(rows and all(d.assigned_to in (user, successor) for d in rows),
+              "任务涉及其他经办人，请从学期项目逐项核对。")
+    result = ta.transfer(project, {kind: successor}, modified)
+    p.audit(company, user, "周任务交接", f"{project} · {kind} → {successor} · 转交 {result['changed'][kind]} 项")
+    return result
+
+
+# Transfer work, not document ownership or the historical signatures used for review.
+PURCHASING = ("Material Request", "Request for Quotation", "Purchase Order",
+              "Tongjianyun Canteen Delivery", "Tongjianyun Canteen Receiving")
+
+
+def _drafts(company, people):
+    by_doc = defaultdict(dict)
+    for dt in PURCHASING:
+        if not frappe.has_permission(dt, "read"):
+            continue
+        rows = frappe.get_list(dt, filters={"company": company, "docstatus": 0},
+                               fields=["name", "owner", "modified"], limit_page_length=0)
+        by_doc[dt] = {d.name: d for d in rows}
+    tasks = defaultdict(list)
+    for item in _records("ToDo", {"reference_type": ["in", list(PURCHASING)], "status": "Open",
+                                   "allocated_to": ["in", list(people)]} if people else {"name": ""},
+                         ["name", "allocated_to", "reference_name", "reference_type"]):
+        tasks[item.reference_type, item.reference_name].append(item)
+    drafts = []
+    for dt, docs in by_doc.items():
+        for name, doc in docs.items():
+            links = tasks.get((dt, name))
+            assignees = {t.allocated_to for t in links} if links else {doc.owner}
+            for user in assignees.intersection(people):
+                drafts.append(dict(user=user, doctype=dt, name=name, title=p.DOCUMENTS[dt], modified=str(doc.modified)))
+    return drafts
+
+
+@frappe.whitelist(methods=["POST"])
+def transfer_draft(company: str, user: str, successor: str, doctype: str, name: str, modified: str):
+    p.authorize(company, lock=True)
+    people = _members(company)
+    p.require(doctype in PURCHASING and user in people and successor in people and user != successor, denied=True)
+    next_user = people[successor]
+    p.require(next_user.enabled and not next_user.departed and not next_user.portal, denied=True)
+    p.require(frappe.db.exists(doctype, {"name": name, "company": company, "docstatus": 0}), denied=True)
+    doc = frappe.get_doc(doctype, name, for_update=True)
+    doc.check_permission("read")
+    p.require(doc.company == company and not doc.docstatus and str(doc.modified) == modified, "单据已改变，请刷新。")
+    p.require(frappe.has_permission(doctype, "write", doc=doc, user=successor)
+              and doctype + ".write" not in p.blocked(successor), "接替人没有该单据的办理权限。", denied=True)
+    active = c.locked_rows("ToDo", {"reference_type": doctype, "reference_name": name, "status": "Open"},
+                           ["name", "allocated_to"])
+    p.require(any(t.allocated_to == user for t in active) if active else doc.owner == user, "请核对原负责人。")
+    for todo in active:
+        if todo.allocated_to == user:
+            task = frappe.get_doc("ToDo", todo.name)
+            task.status = "Cancelled"
+            task.save(ignore_permissions=True)
+    if not any(t.allocated_to == successor for t in active):
+        frappe.get_doc(dict(doctype="ToDo", reference_type=doctype, reference_name=name, allocated_to=successor,
+                             assigned_by=frappe.session.user, status="Open",
+                             description="接续办理本园" + p.DOCUMENTS[doctype])).insert(ignore_permissions=True)
+    p.audit(company, user, "办理人交接", f"{p.DOCUMENTS[doctype]} {name} → {successor}")
