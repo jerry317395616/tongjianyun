@@ -78,7 +78,7 @@
             <div data-tab="0">
               ${d.withdrawal?`<p>撤回原因　${esc(d.withdrawal)}</p>`:""}
               <section><h4>${d.state?"公示信息":"发布前检查"}</h4><div class="tp-checks"></div></section>
-              <section><h4>公开供餐信息</h4>${fields(d,!d.editable)}
+              <section><h4>公开供餐信息</h4>${!d.editable&&!d.state?"<p>当前为只读预览。请由保健医生或获授权的园务负责人核对发布。</p>":""}${fields(d,!d.editable)}
               ${d.suppliers.length?`<p>关联订单供应商（仅园内参考）　${esc(d.suppliers.join("、"))}</p>`:""}
               ${d.editable?'<small>请按本周实际情况核对来源与添加剂说明。此处内容将对持码人公开。</small>':""}</section>
               <section><h4>供餐菜单</h4>${dates.map(day=>`<details><summary>${day}　${new Set(d.meals.filter(m=>m.date===day).map(m=>m.slot)).size} 餐</summary>
@@ -196,7 +196,7 @@
             return `<tr><td>${btn("detail",title+" · "+r.week,"link",index)}<small>${esc(r.title||r.meal_week||"园外供餐")}</small></td>
                 <td>${esc(r.site)}<small>${esc(r.company)}</small></td><td><em class="s${statuses.indexOf(r.status)}">${r.status}</em></td>
                 <td>${esc(r.at||"—")}</td><td>${r.version?"V"+r.version:"—"}</td><td>${live||r.views?r.views:"—"}</td>
-                <td>${data.can_feedback?r.feedback:"—"}</td><td>${btn("detail",live||r.status==="已撤回"?"查看":"核对","link",index)}${live?btn("share","分享","link",index):""}</td></tr>`;
+                <td>${data.can_feedback?r.feedback:"—"}</td><td>${btn("detail",live||r.status==="已撤回"||!data.create?"查看":"核对","link",index)}${live?btn("share","分享","link",index):""}</td></tr>`;
         }).join("")||'<tr><td colspan="8" class="tp-empty">暂无匹配的公示，请核对筛选条件或先完成周食谱审核。</td></tr>';
         $(".tp-count").textContent="共 "+rows.length+" 份公示";
         $(".tp-page").textContent=q.page+" / "+pages;

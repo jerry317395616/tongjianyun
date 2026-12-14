@@ -124,7 +124,7 @@
         await frappe.require(["/assets/tongjianyun/css/publication_board.css?v=20261214.3.css",
             "/assets/tongjianyun/css/family_menu.css?v=20261214.3.css",
             "/assets/tongjianyun/js/family_menu_card.js?v=20261214.3.js",
-            "/assets/tongjianyun/js/publication_board.js?v=20261214.3.js"]);
+            "/assets/tongjianyun/js/publication_board.js?v=20261214.4.js"]);
         return frappe.tjyPublication;
     }
 

@@ -116,7 +116,7 @@ def board():
             item["title"] = titles.get(item["meal_week"])
     existing = {(r.canteen, str(r.week_start)) for r in rows if r.docstatus != 2}
     create = bool(frappe.has_permission(ops.PUBLIC, "create"))
-    if create and labels and frappe.has_permission(c.WEEK, "read"):
+    if (create or _manager()) and labels and frappe.has_permission(c.WEEK, "read"):
         weeks = c.records(c.WEEK, {"custom_tjy_canteen": ["in", list(labels)], "docstatus": 1},
                           ["name", "company", "week_start", "custom_tjy_canteen", "title"])
         for week in weeks:
@@ -141,10 +141,17 @@ def _get(name, meal_week, lock=False):
         week = c.submitted(c.linked(c.WEEK, meal_week, lock=lock))
         site = site_for_user(week.custom_tjy_canteen)
         c.require(site.service_mode != "园外供餐" and week.company == site.company, "请核对供餐食堂。")
-        action = pending_publication(site, week.week_start, week.name)
-        c.require(action and action.get("kind") == "new", "请刷新列表，核对是否已有公示或缺少新建权限。")
+        if _manager() and not frappe.has_permission(ops.PUBLIC, "create"):
+            scope = dict(company=site.company, canteen=site.name, week_start=str(week.week_start))
+            c.require(not frappe.db.exists(ops.PUBLIC, dict(scope, docstatus=["<", 2])), "请刷新并查看已有公示。")
+            defaults = dict(**scope, meal_week=week.name)
+        else:
+            action = pending_publication(site, week.week_start, week.name)
+            c.require(action and action.get("kind") == "new", "请刷新列表，核对是否已有公示或缺少新建权限。")
+            defaults = action["defaults"]
         doc = frappe.new_doc(ops.PUBLIC)
-        doc.update({**action["defaults"], **data.defaults(site)})
+        doc.update({**defaults, **data.defaults(site)})
+        c.permission(ops.permitted(doc))
     c.permission(doc.company == site.company and site.name == doc.canteen)
     return doc, site
 
@@ -190,6 +197,8 @@ def detail(name: str = "", meal_week: str = ""):
 
 @frappe.whitelist(methods=["POST"])
 def save(info, digest: str, name: str = "", meal_week: str = "", version: str = "", publish: int = 0):
+    if not name:
+        c.permission(frappe.has_permission(ops.PUBLIC, "create"))
     doc, site = _get(name, meal_week)
     c.lock_company(site.company)
     doc, site = _get(name, meal_week, lock=True)

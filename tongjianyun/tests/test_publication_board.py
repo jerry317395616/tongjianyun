@@ -84,3 +84,12 @@ def test_input_never_assigns_internal_fields():
     with pytest.raises(frappe.ValidationError):
         board._info({"public_key": "supplied-by-client"})
     frappe.clear_messages()
+
+
+def test_readonly_manager_cannot_persist_a_virtual_publication():
+    with (patch.object(frappe, "has_permission", return_value=False),
+          patch.object(board, "_get") as load):
+        with pytest.raises(frappe.PermissionError):
+            board.save({}, "preview", meal_week="approved-week", publish=1)
+        load.assert_not_called()
+    frappe.clear_messages()
