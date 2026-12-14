@@ -197,12 +197,17 @@ class Brief:
         self.period = f"{self.start} 至 {self.start + DAY * 6}"
         from tongjianyun.canteen_ops import weekly_progress
         site, monday, rows, facts, steps, mine, waiting = flow._week_evidence(self.site.name, self.start)
-        progress = weekly_progress.project(rows, facts, steps, mine, waiting, monday, str(getdate()),
-                                           site.service_mode == "园外供餐")
+        progress = weekly_progress.for_site(self.site, monday, rows, facts, steps, mine, waiting)
         for node in progress["nodes"]:
             if node["state"] == "unknown":
                 continue
             title = node["title"]
+            if node["key"] == "supplier":
+                self.facts["可见配送供应商数"] = node["supplier_count"]
+                self.facts["已到货批次"] = node.get("done", 0)
+                self.facts["待到货批次"] = node.get("total", 0) - node.get("done", 0)
+            if node["key"] == "order":
+                self.facts["询价已报价家次"] = sum(q["replies"] for q in node["inquiries"])
             self.lines.append(f'{title} · {node["label"]} · {node["role"]}')
             if node["state"] == "done":
                 self.facts[title + "已完成"] = 1

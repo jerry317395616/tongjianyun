@@ -291,7 +291,7 @@ async function loadWeekProgress(board) {
   if(!panel)return;
   try {
     if(!board.weekProgress)board.weekProgress=Promise.all([
-      frappe.require("/assets/tongjianyun/js/weekly_progress.js?v=20261214.2.js"),
+      frappe.require("/assets/tongjianyun/js/weekly_progress.js?v=20261214.6.js"),
       frappe.call({method:"tongjianyun.canteen_ops.weekly_progress.snapshot",type:"GET",
         args:{canteen:board.canteen,week:board.date},silent:true})
     ]);
@@ -500,19 +500,19 @@ function showDay(date) {
   read(date);
 }
 
-async function openControl(view,date=controlDay(view)) {
+async function openControl(view,date=controlDay(view),tab) {
   const board=model;
   if(!board.controls?.[view]) return frappe.show_alert("当前岗位暂无法打开该功能");
   const component={forecast:"supply_outlook",director:"director_board",station:"kitchen_station"}[view];
   const scripts=view==="station"?[component]:["operations_center",component].filter(Boolean);
-  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261213.4.${ext}`;
+  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261214.6.${ext}`;
   try {
     await frappe.require(scripts.flatMap(file=>[asset(file,"js"),asset(file,"css")]));
     if(board!==model || !root.isConnected) return;
     const {canteen,controls,topics}=board;
     if(view==="station") return await frappe.tjyKitchenStation.open({canteen,date,act});
     const site=board.sites.find(s=>s.name===canteen)?.canteen_name || board.company;
-    await frappe.tjyOperations.open({view,date,canteen,site,controls,topics,act,askAI:openAssistant});
+    await frappe.tjyOperations.open({view,date,canteen,site,controls,topics,tab,act,askAI:openAssistant});
   } catch (err) {
     if(err instanceof Error) console.error(err);
     frappe.show_alert({message:"打开未完成，请刷新工作台后重试",indicator:"orange"});
@@ -740,7 +740,7 @@ function openClassDialog(company) {
   return dialog.show();
 }
 async function act(a) {
-  if(a.kind==="control") return openControl(a.view,a.date);
+  if(a.kind==="control") return openControl(a.view,a.date,a.tab);
   if(a.kind==="week-flow") return frappe.tjyMealDesk.openServiceFlow({...a,act});
   if(a.kind==="report") return frappe.set_route("query-report",a.report,a.filters);
   if(a.kind==="opening-new") {

@@ -134,7 +134,7 @@
     };
   }
 
-  async function open({view,date,canteen,site,controls,act,askAI,topics}) {
+  async function open({view,date,canteen,site,controls,act,askAI,topics,tab}) {
     if(!modules[view] || !controls[view] || document.querySelector(".oc-board[open]")) return;
     const [module,method]=modules[view];
     const box=document.createElement("dialog");
@@ -169,7 +169,7 @@
         const data=await call(method,options);
         if(!live()) return;
         const settings={body,data,canteen,call,refresh,act,esc,ask,close,openAction,askAI:t=>askAI(t,day)};
-        if(view==="forecast") frappe.tjySupplyOutlook.render(settings);
+        if(view==="forecast") frappe.tjySupplyOutlook.render({...settings,tab});
         else if(view==="director") frappe.tjyDirectorBoard.render(settings);
         else if(view==="settlement") settlement(settings);
         else checkList({...settings,issues:view==="issues"});

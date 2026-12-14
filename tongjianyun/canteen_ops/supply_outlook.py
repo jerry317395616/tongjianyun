@@ -9,7 +9,7 @@ from frappe.utils import getdate
 
 from tongjianyun import business_roles, meal_kitchen, meal_procurement as procurement
 from tongjianyun.business_admin import allowed_companies
-from tongjianyun.canteen_ops import common as c, home_tasks, inventory, purchasing, service_flow, supply_scores
+from tongjianyun.canteen_ops import common as c, home_tasks, inventory, purchasing, service_flow, supply_scores, supplier_progress
 from tongjianyun.canteen_ops.service_calendar import effective_dates, online_dates
 from tongjianyun.canteen_ops.task_menus import WeekMenus
 from tongjianyun.canteen_ops.week_preparation import _buyer
@@ -102,6 +102,55 @@ def _issued(site, week, open_days, moves):
     return prepared
 
 
+def _commitments(site, context, today):
+    # Only match the original order line. Its conversion factor converts the delivery UOM to stock UOM.
+    sources = {i.name: i for i in context["purchase_orders"] if i.purchase_order}
+    promised = defaultdict(list)
+    if not sources or not frappe.has_permission(c.DELIVERY, "read"):
+        return promised
+    scope = dict(company=site.company, canteen=site.name, docstatus=("<", 2),
+                 purchase_order=("in", sorted({i.purchase_order for i in sources.values()})),
+                 expected_on=(">=", today), progress=("in", supplier_progress.STAGES))
+    visible = [b for b in home_tasks.visible(c.DELIVERY, scope, ["name", "purchase_order", "expected_on", "progress"])
+               if frappe.has_permission(c.DELIVERY, "read", doc=b.name)]
+    recorded = home_tasks.deliveries_with_receipts(site, [b.name for b in visible], 1)
+    batches = {b.name: b for b in visible if b.name not in recorded}
+    lines = supplier_progress._children(c.DELIVERY, list(batches.values()), ["order_item", "item_code", "quantity"])
+    for name, items in lines.items():
+        batch = batches[name]
+        for line in items:
+            row = sources.get(line.order_item)
+            if not row or batch.purchase_order != row.purchase_order or row.item_code != line.item_code:
+                continue
+            qty = c.decimal(line.quantity) * c.decimal(row.conversion_factor or 1)
+            if qty > 0:
+                promised[row.name].append(dict(date=getdate(batch.expected_on), qty=qty, status=batch.progress))
+    for values in promised.values():
+        values.sort(key=lambda d: (d["date"], -supplier_progress.STAGES.index(d["status"])))
+    return promised
+
+
+def _incoming(pool, commitments, need, day):
+    # The original PO allocation remains authoritative. Shipment evidence only describes that allocation.
+    before = [s["qty"] for s in pool]
+    expected = procurement._take(pool, need, day)
+    amounts = defaultdict(lambda: ZERO)
+    for original, order in zip(before, pool):
+        used = original - order["qty"]
+        for batch in commitments.get(order["source"], []):
+            if used <= ZERO:
+                break
+            if batch["date"] > day:
+                continue
+            take = min(batch["qty"], used)
+            amounts[batch["status"]] += take
+            batch["qty"] -= take
+            used -= take
+    confirmed = sum(amounts.values(), ZERO)
+    return expected, dict(confirmed=float(confirmed), unconfirmed=float(expected - confirmed),
+                          transit=float(amounts["配送"]), arrived=float(amounts["到货"]))
+
+
 def _allocate(week, needs, prepared, stock, context, today, notes):
     """Allocate each unit once, with the same verified PO/MR pools as native procurement."""
     warehouse = week.raw_material_warehouse
@@ -132,7 +181,7 @@ def _allocate(week, needs, prepared, stock, context, today, notes):
             stock["free_used"][key] += used - owned
             physical[key] = physical.get(key, ZERO) - used
             need = required - issued - used
-            expected = procurement._take(orders[key], need, day)
+            expected, status = _incoming(orders[key], context.get("commitments", {}), need, day)
             requested = procurement._take(requests[key], need - expected, day)
             # An unopened suggestion is not supply. Rounding surplus offsets later
             # suggested purchases, but never hides a real uncovered requirement.
@@ -151,7 +200,7 @@ def _allocate(week, needs, prepared, stock, context, today, notes):
                                required=float(required), available=float(issued + used), issued=float(issued),
                                expected=float(expected), requested=float(requested), surplus=float(carried),
                                shortage=float(shortage), purchase_qty=float(quantity) if quantity is not None else None,
-                               purchase_uom=uom, review=not factor))
+                               purchase_uom=uom, review=not factor, **status))
     return result
 
 
@@ -175,6 +224,7 @@ def _forecast(site, weeks, start, end, today, days, notes):
     for week, needs, open_days, ingredients in plans:
         sources = [{"native": dict(item_code=code, warehouse=site.raw_warehouse)} for code in sorted(ingredients)]
         context = procurement._load_context(week, sources)
+        context["commitments"] = _commitments(site, context, today)
         prepared = _issued(site, week, open_days, moves)
         rows.extend(_allocate(week, needs, prepared, stock, context, today, notes))
     return [row for row in rows if row["date"] >= str(start)]
@@ -290,13 +340,15 @@ def _facts(days, rows, suppliers, deliveries):
         "需用食材品种": len({r["item_code"] for r in rows}),
         "预测缺口天数": sum(bool(d["shortages"]) for d in days),
         "预测缺口品种": len({r["item_code"] for r in rows if r["shortage"]}),
+        "已接单未入库行": sum(bool(r.get("confirmed")) for r in rows),
+        "待确认配送行": sum(bool(r.get("unconfirmed")) for r in rows),
         "依赖预计到货行": sum(d["expected"] for d in days),
         "依赖已提交申请行": sum(d["requested"] for d in days),
         "采购单位待核对行": sum(d["review"] for d in days),
         "待配送订单": len({d["order"] for d in deliveries}),
         "按日待送批次": len(deliveries),
         "近90天有评分供应商": sum(s["score"] is not None for s in suppliers),
-        "近90天五项依据齐全供应商": sum(all(s["samples"].values()) for s in suppliers),
+        "近90天五项依据齐全供应商": sum(all(s["samples"].get(k) for k in supply_scores.DEFAULT_WEIGHTS) for s in suppliers),
     }
 
 
@@ -306,11 +358,12 @@ def preview(canteen, date=None, weights=None):
     today = getdate()
     factors = supply_scores.weights(weights)
     weeks = list(_weeks(site, start, end))
-    days = {day: dict(date=str(day), status="暂无已审核食谱", items=0, shortages=0, expected=0, requested=0, review=0)
+    days = {day: dict(date=str(day), status="暂无已审核食谱", items=0, shortages=0, expected=0, requested=0, review=0, unconfirmed=0)
             for day in (start + i * DAY for i in range(7))}
     notes = [
         "按已审核食谱和生效变更逐日分配。可用量为当日已领和未过期的可追溯库存，日结和过去日期不重复扣减。",
         "预计到货与已提交未下单申请按需用日抵扣，均未计入实物。采购单位向上取整，预计余量仅抵扣本周后续建议。",
+        "预计到货中仅按对应订单行统计需用日前已接单、在途和到货待验量。未确认量可能缺少可见批次，须跟进。",
         "申请按完整供餐周核算。每张订单仅可创建最早待送日的配送草稿，发货后可继续安排余下日期。",
         "近90天按可见记录评分。完整报价与同次询价中位价比较，质量按实收合格率，数量按送足率，"
         "准时按有到货时间的批次，异常按已登记处理结果的比例。缺失指标不计入总分。",
@@ -320,7 +373,7 @@ def preview(canteen, date=None, weights=None):
         day = days[getdate(row["date"])]
         day["items"] += 1
         day["shortages"] += int(row["shortage"] > 0)
-        for key in ("expected", "requested", "review"):
+        for key in ("expected", "requested", "review", "unconfirmed"):
             day[key] += int(bool(row[key]))
     for day in days.values():
         if day["status"] == "待备料":

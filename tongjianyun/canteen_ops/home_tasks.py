@@ -278,11 +278,18 @@ def buying_tasks(q, site, weeks):
                     group="buying", date=row.transaction_date, priority=11, detail=f"{row.supplier} · {row.name}",
                 )
     if not common.restricted_supplier() and frappe.has_permission(common.DELIVERY, "create"):
+        from frappe.utils import now_datetime
+        from tongjianyun.canteen_ops import supplier_progress
+        rule = supplier_progress.policy(site.name)
+        now = now_datetime()
         # Include the first shipment as well as subsequent delivery dates.
         batches = visible(common.DELIVERY, {"company": site.company, "canteen": site.name, "docstatus": ("<", 2)},
-                          ["name", "purchase_order", "progress", "docstatus", "expected_on"])
+                          ["name", "purchase_order", "progress", "docstatus", "expected_on", "creation",
+                           "resolved_issue_key"])
         shipped = {b.purchase_order for b in batches if b.docstatus == 1}
         pending = {b.purchase_order: b for b in batches if not b.docstatus and b.progress != "拒接"}
+        refused = {b.purchase_order for b in batches if b.progress == "拒接" and not b.resolved_issue_key
+                   and frappe.has_permission(common.DELIVERY, "read", doc=b.name)}
         orders = visible(po, {"company": site.company, "custom_meal_week": ("in", names), "docstatus": 1,
                               "per_received": ("<", 100), "status": ("not in", list(purchasing.FINAL_ORDER_STATES))},
                          ["name", "supplier", "schedule_date", "owner"])
@@ -298,16 +305,21 @@ def buying_tasks(q, site, weeks):
                 continue
             batch = pending.get(row.name)
             if batch:
-                q.add((common.DELIVERY, batch.name), "跟进配送批次", form(common.DELIVERY, batch.name, "查看批次"),
-                      group="buying", date=batch.expected_on, deadline=True, priority=14,
-                      waiting=str(batch.expected_on) > q.today, waiting_for="等供应商",
+                if not frappe.has_permission(common.DELIVERY, "read", doc=batch.name):
+                    continue
+                late = supplier_progress.delayed(batch, supplier_progress.deadlines(batch, rule), now)
+                q.add((common.DELIVERY, batch.name), late or "跟进配送批次", form(common.DELIVERY, batch.name, "查看批次"),
+                      group="buying", date=batch.expected_on, deadline=True, priority=8 if late else 14,
+                      alert=bool(late), waiting=not late and str(batch.expected_on) > q.today, waiting_for="等供应商",
                       detail=f"{batch.name} · {batch.progress} · 预计 {batch.expected_on} 到货")
                 continue
             remaining = list(purchasing.remaining_delivery_items(doc))
             if remaining:
                 expected, lines = purchasing.next_delivery(remaining, row.schedule_date)
-                q.add((po, row.name), "安排剩余食材配送" if row.name in shipped else "安排首批食材配送",
+                title = "安排剩余食材配送" if row.name in shipped else "安排首批食材配送"
+                q.add((po, row.name), "供应商拒接，重新安排配送" if row.name in refused else title,
                       form(po, row.name, "安排配送"), group="buying", date=expected, deadline=True, priority=10,
+                      alert=row.name in refused,
                       detail=f"{row.name} · {row.supplier} · {expected} 需送 {len(lines)} 行，共余 {len(remaining)} 行",
                       context={"title": "本批待配送明细", "rows": [
                           (item.item_name or item.item_code, f"{qty.normalize():f} {frappe._(item.uom or '')}")

@@ -2,9 +2,9 @@
 from datetime import timedelta
 
 import frappe
-from frappe.utils import flt, getdate
+from frappe.utils import flt, get_datetime, now_datetime
 
-from tongjianyun.canteen_ops import class_desk, common as c, home_tasks
+from tongjianyun.canteen_ops import class_desk, common as c, home_tasks, supplier_progress
 from tongjianyun.canteen_ops import meal_operations as ops, service_flow as flow
 
 # A task can contribute to one node only. Other work may run in parallel.
@@ -13,7 +13,8 @@ INDOOR = (
     ("publish", "审核公示", "园务负责人", ("审核食谱与公示",)),
     ("request", "采购申请", "库管 · 采购", ("库存核对与采购申请",)),
     ("order", "询价下单", "采购员", ("下单与供应商报价",)),
-    ("delivery", "配送验收", "验收 · 库管", ("分批配送与验收入库",)),
+    ("supplier", "供应商配送", "供应商 · 采购", ("分批配送与验收入库",)),
+    ("delivery", "验收入库", "验收 · 库管", ("验收入库",)),
     ("serve", "供餐日结", "厨房 · 库管", ("厨房执行与日结", "随餐登记")),
     ("close", "核销归档", "库管 · 会计", ("本周核验", "对账与财务")),
 )
@@ -53,6 +54,47 @@ def _ratio(node, done, total, unit, *, complete=True):
     _mark(node, state, f"{done}/{total} {unit}")
 
 
+def _split_shipping(steps):
+    # Preserve the full service tracker for other callers. Split its evidence for the compact timeline.
+    title = "分批配送与验收入库"
+    original = steps[title]
+    for supplier, key, name, owner, instruction in (
+        (True, title, "配送安排", "供应商 · 采购员", "核对接单、备货、分拣和发货记录，跟进未送达批次。"),
+        (False, "验收入库", "现场验收与入库", "验收员 · 库管员", "核对实到数量、质量和票证，复核验收后确认入库。"),
+    ):
+        records = [r for r in original["records"] if (r["doctype"] == c.DELIVERY) == supplier]
+        tracking = dict(people=[], planned=min((r["planned"] for r in records if r.get("planned")), default=None),
+                        attention=any(r.get("reason") for r in records), next_step=instruction)
+        steps[key] = dict(title=name, role=owner, instruction=instruction, tracking=tracking, status="",
+                          records=records, actions=original.get("actions", []) if supplier else [])
+
+
+def _suppliers(node, rows, now):
+    groups = supplier_progress.grouped(rows, now)
+    node["suppliers"] = groups
+    node["supplier_count"] = sum(bool(g["supplier"]) for g in groups)
+    batches = [b for g in groups for b in g["batches"]]
+    active = [b for b in batches if b["status"] != "拒接"]
+    arrived = sum(b["arrived"] for b in active)
+    planned = {b["order"] for b in active}
+    unplanned = [o for g in groups for o in g["orders"] if o["remaining"] or (
+        o["remaining"] is None and o["name"] not in planned and flt(o["received"]) < 100)]
+    if active:
+        _ratio(node, arrived, len(active), "批到货", complete=not unplanned)
+    elif unplanned:
+        _mark(node, "pending", "待安排配送")
+    elif not groups and (rows[flow.RFQ] or rows[flow.ORDER]):
+        _mark(node, "later", "待确认订单")
+        node["groups"][0]["tracking"]["next_step"] = "未见已确认订单，可先在询价下单中核对报价和订单审批。"
+    elif groups and not batches:
+        _mark(node, "active", "核对到货记录")
+    for batch in batches:
+        if batch["risks"]:
+            node["issues"].append(batch["name"] + " · " + "、".join(batch["risks"]))
+    if unplanned and active and arrived == len(active):
+        _mark(node, "active", "仍有待送食材")
+
+
 def _shipping(node, rows, facts):
     orders = [d for d in rows[flow.ORDER] if d.docstatus == 1]
     batches = [d for d in rows[c.DELIVERY] if d.get("progress") != "拒接"]
@@ -68,7 +110,7 @@ def _shipping(node, rows, facts):
         node["issues"].append(f'本周有 {facts["拒收记录"]} 行拒收记录，请核对处理结果。')
 
 
-def _evidence(nodes, rows, facts, external):
+def _evidence(nodes, rows, facts, external, now):
     menu = next(iter(rows[c.WEEK]), None)
     parent = next(iter(rows[flow.SERVICE]), None)
     published = any(d.docstatus == 1 for d in rows[ops.PUBLIC])
@@ -103,11 +145,25 @@ def _evidence(nodes, rows, facts, external):
         _ratio(nodes["order"], sum(d.docstatus == 1 for d in orders), len(orders), "单确认", complete=not unplaced)
         if orders and unplaced and nodes["order"]["done"] == len(orders):
             _mark(nodes["order"], "active", "需求未全下单")
+        invitations = facts.get("inquiries", [])
+        nodes["order"]["inquiries"] = invitations
         if not orders and (rows[flow.RFQ] or rows[flow.QUOTE]):
-            _mark(nodes["order"], "active", "询价中")
+            total = sum(len(q["suppliers"]) for q in invitations if q["submitted"])
+            replies = sum(q["replies"] for q in invitations if q["submitted"])
+            label = "询价待提交" if invitations and not total else "询价中"
+            _mark(nodes["order"], "active", f"{replies}/{total} 已报价" if total else label)
+        _suppliers(nodes["supplier"], rows, now)
         _shipping(nodes["delivery"], rows, facts)
+        supplier = nodes["supplier"]
+        if supplier.get("total") and nodes["delivery"]["state"] == "pending":
+            nodes["delivery"]["label"] = "待验收入库" if supplier["done"] else "待到货"
+        if supplier["state"] == "later" and nodes["delivery"]["state"] == "unknown":
+            _mark(nodes["delivery"], "later", "待到货")
+        if supplier["state"] == "done" and nodes["delivery"]["state"] == "active" and (
+                nodes["delivery"].get("done") == supplier.get("total")):
+            _mark(supplier, "active", "核对补送")
         if facts.get("库存覆盖") and not any(rows[dt] for dt in (flow.REQUEST, flow.ORDER, flow.RFQ, c.DELIVERY)):
-            for key in ("request", "order", "delivery"):
+            for key in ("request", "order", "supplier", "delivery"):
                 _mark(nodes[key], "skip", "库存覆盖")
         _ratio(nodes["serve"], *facts.get("供餐日", (0, 0)), "天日结")
 
@@ -131,7 +187,8 @@ def _evidence(nodes, rows, facts, external):
         _mark(close, "active", "已核销")
     if close["state"] == "unknown" and any(rows[dt] for dt in (c.STATEMENT, flow.INVOICE, c.VOUCHER)):
         _mark(close, "active", "财务核对中")
-    for dt, key in ((flow.REQUEST, "request"), (flow.ORDER, "order"), (c.DELIVERY, "delivery")):
+    for dt, key in ((flow.REQUEST, "request"), (flow.ORDER, "order"), (c.DELIVERY, "supplier"), (flow.ORDER, "supplier"),
+                    (c.RECEIVING, "delivery"), (c.DELIVERY, "delivery"), (flow.ORDER, "delivery")):
         if key in nodes and dt in facts.get("partial", ()) and nodes[key]["state"] == "done":
             _mark(nodes[key], "active", "可见单据已办")
     if rows[ops.SAFETY]:
@@ -146,12 +203,12 @@ def _task_location(task, pairs, external):
     if source not in pairs:
         return None
     dt = source[0]
-    if action["kind"] in ("handover", "handovers"):
+    if action["kind"] in ("handover", "handovers", "receive"):
         return "delivery"
     if action["kind"] in ("kitchen", "sample"):
         return "serve"
     if dt == flow.ORDER and ("配送" in task["title"] or "到货" in task["title"]):
-        return "delivery"
+        return "delivery" if external else "supplier"
     if dt == c.WEEK:
         if action.get("item") == "inquiry":
             return "order"
@@ -183,7 +240,7 @@ def _finish(node, today):
             if ref.get("overdue") or ref["doctype"] == c.FINDING:
                 if ref.get("reason"):
                     issues.append(ref["reason"])
-            if ref["doctype"] == c.DELIVERY and ref.get("reason"):
+            if ref["doctype"] == c.DELIVERY and ref.get("reason") and not node.get("suppliers"):
                 if "拒接" in ref["reason"] or (ref.get("planned") or today) < today:
                     issues.append(ref["reason"])
     for task in node["mine"] + node["waiting"]:
@@ -220,13 +277,20 @@ def _result(nodes, monday):
 def project(rows, facts, steps, mine, waiting, monday, today, external):
     by_title = {s["title"]: s for s in steps}
     stages = OUTSIDE if external else INDOOR
+    if not external:
+        _split_shipping(by_title)
     nodes = {spec[0]: _node(spec, by_title) for spec in (*stages, SAFETY)}
-    _evidence(nodes, rows, facts, external)
+    _evidence(nodes, rows, facts, external, facts.get("now") or get_datetime(today))
     if not external:
         for group in nodes["order"]["groups"]:
             for ref in group["records"]:
                 if ref["doctype"] == flow.ORDER and ref.get("overdue") and ref.get("reason"):
-                    nodes["delivery"]["issues"].append(ref["name"] + " · " + ref["reason"])
+                    batches = [b for g in nodes["supplier"]["suppliers"] for b in g["batches"]
+                               if b["order"] == ref["name"] and b["status"] != "拒接"]
+                    unplanned = any(o["remaining"] for g in nodes["supplier"]["suppliers"] for o in g["orders"]
+                                    if o["name"] == ref["name"])
+                    key = "delivery" if not unplanned and batches and all(b["arrived"] for b in batches) else "supplier"
+                    nodes[key]["issues"].append(ref["name"] + " · " + ref["reason"])
     pairs = {}
     for key, node in nodes.items():
         for group in node["groups"]:
@@ -283,4 +347,12 @@ def snapshot(canteen: str, week: str):
         return _classes(canteen, flow.monday_of(week))
     c.permission(frappe.session.user == "Administrator" or frappe.get_cached_value("User", frappe.session.user, "user_type") == "System User")
     site, monday, rows, facts, steps, mine, waiting = flow._week_evidence(canteen, week)
-    return project(rows, facts, steps, mine, waiting, monday, str(getdate()), site.service_mode == "园外供餐")
+    return for_site(site, monday, rows, facts, steps, mine, waiting)
+
+
+def for_site(site, monday, rows, facts, steps, mine, waiting):
+    external = site.service_mode == "园外供餐"
+    now = now_datetime()
+    if not external:
+        facts = dict(facts, now=now, inquiries=supplier_progress.enrich(rows, site))
+    return project(rows, facts, steps, mine, waiting, monday, str(now.date()), external)

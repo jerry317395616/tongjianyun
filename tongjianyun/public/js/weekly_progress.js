@@ -10,6 +10,7 @@ frappe.tjyWeekProgress = ({panel, board, data, esc, icon, act, openAssistant}) =
     const main = nodes.filter(n=>n!==safety);
     const tones = {done:"已完成",active:"进行中",pending:"待处理",later:"未开始",issue:"有异常",skip:"无需办理",unknown:"暂无可见记录"};
     const owner = n => n.owners.length?n.owners.join("、"):n.role;
+    const caption = n => n.supplier_count ? n.supplier_count+" 家供应商" : owner(n);
     const isCurrent = board.days.some(d=>d.date===board.today);
     const range = date => date.slice(5).replace("-","/");
     const advice = n => n.issues[0] || n.mine[0]?.title || n.waiting[0]?.waiting_for || n.waiting[0]?.title ||
@@ -21,7 +22,7 @@ frappe.tjyWeekProgress = ({panel, board, data, esc, icon, act, openAssistant}) =
         aria-haspopup="dialog" ${n===current?'aria-current="step"':""} title="${esc([n.title,n.label,owner(n)].join(" · "))}">
         <i aria-hidden="true">${n.state==="done"?"✓":n.state==="issue"?"!":n.state==="skip"?"–":i+1}</i>
         <strong>${esc(n.title)}${n.mine.length?'<b>待我</b>':""}</strong>
-        <span>${esc(n.state==="skip"?"无需采购":n.label)}</span><small>${esc(owner(n))}</small>
+        <span>${esc(n.state==="skip"?"无需采购":n.label)}</span><small>${esc(caption(n))}</small>
     </button>`;
     const weekTitle = board.class_only?"班级周进度":isCurrent?"本周业务进度":"供餐周进度";
     const task = current.mine[0];
@@ -65,23 +66,62 @@ frappe.tjyWeekProgress = ({panel, board, data, esc, icon, act, openAssistant}) =
         const jobs=(title,items)=>!items.length?"":`<section><h3>${title} · ${items.length}</h3><ul>${items.map(t=>`<li>
             <div><strong>${esc(t.title)}</strong><small>${esc([t.date,t.waiting_for,t.detail].filter(Boolean).join(" · "))}</small></div>
             ${button(t.action.label || "查看",t.action)}</li>`).join("")}</ul></section>`;
+        const form = (doctype,name,label=name) => button(label,{kind:"form",doctype,name});
+        const inquiries = (node.inquiries||[]).map(q=>`<section>
+            <h3>供应商报价 <small>已报价 ${q.replies} / ${q.suppliers.length} 家</small></h3>
+            <p>${form("Request for Quotation",q.name)} ${q.closed?"已关闭":q.deadline?"截止 "+esc(q.deadline.slice(0,16)):""}</p>
+            <ul>${q.suppliers.map(s=>`<li><div><strong>${esc(s.supplier)}</strong>
+            ${s.orders.map(o=>form("Purchase Order",o)).join(" ")}</div><span>${esc(s.status)}</span></li>`).join("")}</ul>
+        </section>`).join("");
+        const batch = b => `<article class="wp-batch">
+            <div>${form("Tongjianyun Canteen Delivery",b.name)}<b>${esc(b.status)}</b></div>
+            <small>${esc([b.order,b.planned&&"预计 "+b.planned,b.late_arrival&&"晚于预计日到货",b.stocked?"已入库":b.received?"已验收":b.arrived?"待核对入库":""].filter(Boolean).join(" · "))}</small>
+            ${b.status==="拒接" ? `<p>${esc(b.reason||"请核对拒接记录")}</p>` :
+            `<div class="wp-steps">${b.timeline.map(t=>`<div class="${t.done?"is-done":""}">
+                <i aria-hidden="true">${t.done?"✓":""}</i>${esc(t.label)}
+                <small>${t.at?esc(t.at.slice(5,10)+" "+t.at.slice(11)):t.done?"已完成":"待完成"}</small>
+            </div>`).join("")}</div>
+            ${b.timeline.filter(t=>t.due&&!t.done).map(t=>`<small>${t.label==="已接单"?"接单":"发货"}期限 ${esc(t.due)}</small>`).join("")}`}
+            ${b.risks.length?`<p class="wp-warning">${esc(b.risks.join(" · "))}，请核对处理或补送安排</p>`:b.resolved?"<small>异常已登记处理</small>":""}
+            ${b.items.length?`<details><summary>配送明细 · ${b.items.length} 行</summary><ul>
+                ${b.items.map(i=>`<li><div>${esc(i.title)}<small>${i.accepted==null?"":esc("实收 "+i.accepted+" · 拒收 "+i.rejected)}</small></div>
+                    <span>${esc(i.qty+" "+i.uom)}</span></li>`).join("")}</ul></details>`:""}</article>`;
+        const partners = !node.suppliers?.length?"":`<section class="wp-partners">
+            <h3>配送跟踪 <small>${node.supplier_count} 家供应商 · ${node.total||0} 个有效批次</small></h3>
+            ${node.suppliers.map((s,index)=>`<details class="wp-partner" ${!index?"open":""}>
+                <summary><strong>${esc(s.supplier||"供应商信息不可见")}</strong>
+                    <span>${s.alerts?`<b class="wp-warning">${s.alerts} 批异常</b> · `:""}${s.total?`到货 ${s.arrived}/${s.total}`:"未见有效批次"}</span></summary>
+                ${s.orders.map(o=>`<div class="wp-order">${form("Purchase Order",o.name)}
+                    ${o.planned?`<span>预计 ${esc(o.planned.slice(5))}</span>`:""}
+                    ${o.received!=null?`<span>收货 ${esc(Number(o.received).toFixed(1).replace(/\.0$/,""))}%</span>`:""}
+                    ${o.remaining?`<small>${o.remaining} 行待安排配送或补送</small>`:""}
+                    ${o.contact?`<small>订单联系人　${esc(o.contact)}</small>`:""}</div>`).join("")}
+                ${s.batches.map(batch).join("")}</details>`).join("")}
+            <small>拒接批次单独列出。到货以登记为准，实际入库请查看验收入库节点。</small></section>`;
+        const outlook = board.controls?.forecast && node.key==="supplier" ?
+            `<div class="wp-tools">${button("核对备料缺口",{kind:"control",view:"forecast",date:data.week},"mh-row-btn")}
+            ${button("近 90 天履约",{kind:"control",view:"forecast",date:data.week,tab:"score"},"mh-row-btn")}</div>`:"";
         const group = g => `<section><h3>${esc(g.title)}<small>${esc(g.role)}</small></h3>
             <p>${esc(g.instruction)}</p>
             ${node.state==="skip"?"":(g.actions||[]).map(a=>button(a.label,a,"mh-row-btn")).join(" ")}
-            ${g.records.length?`<details open><summary>可见记录 · ${g.records.length}</summary><ul>${g.records.map(record).join("")}</ul></details>`:
+            ${g.records.length?`<details ${partners||inquiries?"":"open"}><summary>可见记录 · ${g.records.length}</summary><ul>${g.records.map(record).join("")}</ul></details>`:
             '<small>暂无可见原单</small>'}</section>`;
         const first=node.mine[0]?.action;
+        const primary=node.key==="supplier"&&first?.doctype==="Tongjianyun Canteen Delivery"
+            ? "跟进 "+first.name : first?.label||"立即办理";
         dialog.innerHTML=`<header><div><h2>${esc(node.title)}详情</h2><span>${esc(board.sites.find(s=>s.name===board.canteen)?.canteen_name)} · ${data.week} 至 ${data.end}</span></div>
             <button type="button" aria-label="关闭详情" data-dismiss>×</button></header>
             <div class="wp-body"><div class="wp-summary" data-state="${node.state}">
             <h3>${tones[node.state]}${node.label!==tones[node.state]?" · "+esc(node.label):""}</h3>
-            ${node.total?`<progress value="${node.done}" max="${node.total}"></progress><p>${node.done} / ${node.total} ${esc(node.unit)}</p>`:""}
+            ${node.total?`<progress value="${node.done}" max="${node.total}"></progress>${node.label.includes("/")?"":`<p>${node.done} / ${node.total} ${esc(node.unit)}</p>`}`:""}
             <p>${node.owners.length?"责任人":"责任岗位"}　${esc(owner(node))}${node.planned?"　计划 "+esc(node.planned):""}</p>
             ${node.issues.length?node.issues.map(t=>`<p class="wp-warning">${esc(t)}</p>`).join(""):`<p>${esc(advice(node))}</p>`}</div>
+            ${node.key==="supplier"&&node.label==="待确认订单"?'<div class="wp-tools"><button class="mh-row-btn" data-order type="button">查看询价下单</button></div>':""}
+            ${outlook}${inquiries}${partners}
             ${jobs("待我处理",node.mine)}${jobs("等待交接",node.waiting)}${node.groups.map(group).join("")}
             <small>仅统计当前食堂和供餐周内可查看的关联记录。没有可见记录时无法判断是否办结。</small></div>
             <footer>${board.class_only?"":'<button type="button" class="mh-row-btn" data-full>供餐全流程</button>'}
-            ${first?button(first.label||"立即办理",first,"mh-row-btn mh-primary"):'<button type="button" class="mh-row-btn mh-primary" data-dismiss>返回工作台</button>'}</footer>`;
+            ${first?button(primary,first,"mh-row-btn mh-primary"):'<button type="button" class="mh-row-btn mh-primary" data-dismiss>返回工作台</button>'}</footer>`;
         panel.append(dialog);
         dialog.addEventListener("close",()=>dialog.remove(),{once:true});
         dialog.onclick=e=>{
@@ -89,6 +129,7 @@ frappe.tjyWeekProgress = ({panel, board, data, esc, icon, act, openAssistant}) =
             const b=e.target.closest("button");
             if(!b)return;
             dialog.close();
+            if(b.hasAttribute("data-order"))return detail(nodes.find(n=>n.key==="order"));
             if(b.hasAttribute("data-full"))return frappe.tjyMealDesk.openServiceFlow({canteen:board.canteen,week:data.week,act});
             if(b.hasAttribute("data-open"))return run(commands[Number(b.dataset.open)]);
         };

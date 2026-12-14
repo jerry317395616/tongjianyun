@@ -3,6 +3,7 @@
 	"use strict";
 	const tabs = {stock:"库存预测", buy:"采购补缺", ship:"分日配送", score:"供应商评价"};
 	const metrics = {price:"报价合理性", quality:"质量", on_time:"准时", quantity:"数量", resolution:"异常处理"};
+	const indicators = {...metrics, response:"报价响应率", acceptance:"按时接单率"};
 	const views = new WeakMap();
 	const fmt = new Intl.NumberFormat("zh-CN", {maximumFractionDigits:9});
 	const qty = n => n == null ? "—" : fmt.format(n);
@@ -12,10 +13,10 @@
 	const unit = u => u && typeof __ === "function" ? __(u) : u || "";
 	const distinct = rows => new Set(rows.map(r => r.item_code)).size;
 
-	function render({body, data, canteen, call, refresh, act, esc, ask, close}) {
+	function render({body, data, canteen, tab, call, refresh, act, esc, ask, close}) {
 		const {days, rows, shortages, deliveries, suppliers, drafts, weights} = data;
 		const previous = views.get(body);
-		const state = {canteen, tab:previous?.canteen === canteen ? previous.tab : "stock",
+		const state = {canteen, tab:previous?.canteen === canteen ? previous.tab : tab==="score"?"score":"stock",
 			day:"", gaps:shortages.length > 0, search:"", busy:false};
 		views.set(body, state);
 		const root = document.createElement("section");
@@ -81,7 +82,9 @@
 			results.innerHTML = table("逐日食材预测",["食材","需用日","单位","需用量","可用量","预计到货","已申请","缺口","建议采购"],
 				shown.map(r=>`<tr>${item(r)}<td>${esc(dateLabel(r.date))}</td><td>${esc(unit(r.uom))}</td>
 					<td>${qty(r.required)}</td><td>${qty(r.available)}${r.issued?`<small>含已领 ${qty(r.issued)}</small>`:""}</td>
-					<td>${qty(r.expected)}</td><td>${qty(r.requested)}</td><td>${r.shortage?tag(qty(r.shortage),"is-bad"):"0"}</td>
+					<td>${qty(r.expected)}
+						${r.confirmed?`<small>已接单 ${qty(r.confirmed)}，其中在途 ${qty(r.transit)}、到货待验 ${qty(r.arrived)}</small>`:""}
+						${r.unconfirmed?`<small>${tag("待确认 "+qty(r.unconfirmed),"is-warn")}</small>`:""}</td><td>${qty(r.requested)}</td><td>${r.shortage?tag(qty(r.shortage),"is-bad"):"0"}</td>
 					<td>${amount(r.purchase_qty,r.purchase_uom)}${r.surplus?`<small>预计余量抵 ${amount(r.surplus,r.uom)}</small>`:""}</td></tr>`).join(""));
 		}
 
@@ -117,15 +120,16 @@
 				<div class="so-weights">${Object.entries(metrics).map(([key,label])=>`<label>${label}（%）
 					<input type="number" min="0" max="100" step="any" required data-so-weight="${key}" value="${esc(String(weights[key]))}"></label>`).join("")}</div>
 				<div class="oc-row so-end"><span data-so-sum aria-live="polite"></span>${button("reset",0,"还原")}${button("apply",0,"重新评分",true)}</div></div>
-				${suppliers.length ? table("供应商近90天评价",["供应商","批次","综合分","权重覆盖",...Object.values(metrics)],
+				${suppliers.length ? table("供应商近90天评价",["供应商","批次","综合分","权重覆盖",...Object.values(indicators)],
 					suppliers.map(s=>`<tr><th scope="row">${esc(s.supplier)}</th><td>${s.batches}</td><td><b>${qty(s.score)}</b></td>
-						<td>${pct(s.coverage)}</td>${Object.keys(metrics).map(k=>`<td>${qty(s[k])}${s.samples[k]?`<small>${s.samples[k]} 个样本</small>`:""}</td>`).join("")}</tr>`).join("")) :
+						<td>${pct(s.coverage)}</td>${Object.keys(indicators).map(k=>`<td>${k in metrics?qty(s[k]):pct(s[k])}${s.samples[k]?`<small>${s.samples[k]} 个样本</small>`:""}</td>`).join("")}</tr>`).join("")) :
 					empty("近 90 天暂无可见的配送批次或可比较的供应商报价。")}
-				<p class="oc-muted">各项满分 100。缺少依据时显示“—”，综合分只按有数据的权重计算。请结合样本数和权重覆盖率比较。</p>
+				<p class="oc-muted">报价响应率和按时接单率单列展示，不计入综合分。其他各项满分 100。缺少依据时显示“—”，综合分只按有数据的权重计算。请结合样本数和权重覆盖率比较。</p>
 				<details class="oc-card"><summary>查看评分依据</summary>
 					<p>报价按同次询价中至少两家已提交的完整报价比较。低于或等于中位价得 100 分，高于中位价按中位价除以报价计算。</p>
 					<p>质量按验收明细的合格量占实到量比例计算。数量按实到量占应到量比例计算，实到量包含拒收量。</p>
-					<p>准时按已记录到货时间的批次计算。异常处理按有异常记录的批次中已登记处理结果的比例计算。</p></details>`;
+					<p>准时按已记录到货时间的批次计算。异常处理按有异常记录的批次中已登记处理结果的比例计算。</p>
+					<p>报价响应率按已截止、定标或关闭询价中的已提交报价统计，每家每单只计一次。按时接单率仅统计有约定时限和实际接单时间的批次。</p></details>`;
 			checkWeights();
 		}
 

@@ -26,7 +26,7 @@ def progress(rows=None, facts=None, *, outside=False, todo=None, records=None):
 
 def test_does_not_infer_work_from_unreadable_or_missing_documents():
     _, nodes = progress()
-    assert len(nodes) == 8
+    assert len(nodes) == 9
     assert all(n["state"] == "unknown" for n in nodes.values())
     _, nodes = progress({flow.REQUEST: [row("mr")]}, {"partial": {flow.REQUEST}})
     assert nodes["request"]["state"] != "done"
@@ -59,7 +59,7 @@ def test_parallel_order_delivery_and_daily_completion():
 
 def test_stock_skip_needs_positive_evidence_and_no_new_purchases():
     _, nodes = progress(facts={"库存覆盖": True})
-    assert all(nodes[k]["state"] == "skip" for k in ("request", "order", "delivery"))
+    assert all(nodes[k]["state"] == "skip" for k in ("request", "order", "supplier", "delivery"))
     _, nodes = progress({flow.REQUEST: [row("adjustment", 0)]}, {"库存覆盖": True})
     assert nodes["request"]["state"] == "pending"
 
@@ -83,7 +83,7 @@ def test_task_uses_same_document_and_specific_stage():
 def test_issue_is_attached_to_delivery_instead_of_other_parallel_nodes():
     record = dict(doctype=c.DELIVERY, name="late", reason="已过预计到货日", planned="2026-12-14")
     focus, nodes = progress(records={"分批配送与验收入库": [record]}, facts={"供餐日": (1, 4)})
-    assert focus == "delivery" and nodes["delivery"]["issues"]
+    assert focus == "supplier" and nodes["supplier"]["issues"]
     assert nodes["serve"]["state"] == "active"
 
 
@@ -118,7 +118,7 @@ def test_overdue_order_is_delivery_risk_and_not_duplicate_approval_work():
     focus, nodes = progress({flow.ORDER: [row("PO", per_received=10)]},
                             records={"下单与供应商报价": [ref]},
                             todo=[dict(title="安排剩余食材配送", action=action)])
-    assert focus == "delivery" and nodes["delivery"]["state"] == "issue"
+    assert focus == "supplier" and nodes["supplier"]["state"] == "issue"
     assert nodes["order"]["state"] == "done" and not nodes["order"]["mine"]
 
 
@@ -126,3 +126,88 @@ def test_return_reason_is_shown_at_the_reopened_step():
     _, nodes = progress({flow.SERVICE: [row("service", 0, workflow_state="周食谱编排中", return_reason="补充说明")]})
     assert nodes["plan"]["state"] == "issue"
     assert nodes["close"]["state"] != "issue"
+
+
+def test_arrival_does_not_post_receipt_or_count_rejected_batches():
+    docs = {flow.ORDER: [row("PO", supplier="A", per_received=0, contact_display="经办")],
+            c.DELIVERY: [row("B1", supplier="A", purchase_order="PO", progress="到货"),
+                         row("B2", supplier="A", purchase_order="PO", progress="分拣", submitted=0),
+                         row("B3", supplier="B", purchase_order="hidden", progress="拒接", submitted=0)]}
+    _, nodes = progress(docs)
+    s = nodes["supplier"]
+    assert (s["supplier_count"], s["total"], s["done"]) == (2, 2, 1)
+    assert nodes["delivery"]["done"] == 0
+    assert s["state"] == "issue" and s["suppliers"][0]["supplier"] == "B"
+    assert "hidden" not in str(s)
+    assert s["suppliers"][1]["orders"][0]["contact"] == "经办"
+    assert [n["done"] for n in s["suppliers"][1]["batches"][0]["timeline"]] == [True] * 3 + [False] * 2
+
+
+def test_partial_shipment_is_not_full_fulfilment_and_receiving_task_is_not_duplicated():
+    order = row("PO", supplier="A", per_received=0, lines=[row("L", item_name="大米", qty=8, received_qty=0)])
+    batch = row("B", supplier="A", purchase_order="PO", progress="到货",
+                lines=[row("i", order_item="L", quantity=3, uom="kg")])
+    result = progress({flow.ORDER: [order], c.DELIVERY: [batch]},
+                      todo=[dict(title="核对到货配送", action=dict(kind="receive", delivery="B"))],
+                      records={"分批配送与验收入库": [dict(doctype=c.DELIVERY, name="B")]})
+    focus, nodes = result
+    assert focus == "delivery" and nodes["delivery"]["mine"] and not nodes["supplier"]["mine"]
+    assert nodes["supplier"]["state"] == "active"
+    assert nodes["supplier"]["suppliers"][0]["orders"][0]["remaining"] == 1
+    assert not nodes["delivery"]["groups"][0]["records"]
+
+
+def test_invisible_batches_never_promote_a_complete_week():
+    docs = {c.DELIVERY: [row("B", progress="到货")],
+            c.RECEIVING: [row("R", delivery="B", purchase_receipt="P")]}
+    _, nodes = progress(docs, {"partial": {c.DELIVERY}})
+    assert nodes["supplier"]["state"] != "done" and nodes["delivery"]["state"] != "done"
+
+
+def test_deadlines_are_optional_and_not_retroactive():
+    from datetime import datetime
+    sp = wp.supplier_progress
+    b = row("B", creation="2026-12-14 09:00:00", progress="待接单", expected_on=DAY)
+    now = datetime(2026, 12, 15, 8)
+    rule = dict(accept_hours=3, dispatch_by="07:00", effective_from=DAY)
+    assert not sp.deadlines(b, rule) and not sp.delayed(b, {}, now)
+    rule["effective_from"] = "2026-12-14"
+    limits = sp.deadlines(b, rule)
+    assert sp.delayed(b, limits, now) == "接单超时"
+    b.progress = "分拣"
+    assert sp.delayed(b, limits, now) == "发货超时"
+    b.progress = "配送"
+    assert not sp.delayed(b, limits, now)
+
+
+def test_invitations_and_orders_require_a_document_link_not_just_matching_supplier():
+    sp = wp.supplier_progress
+    docs = {flow.RFQ: [row("RFQ")], flow.QUOTE: [row("Q", supplier="A")],
+            flow.ORDER: [row("PO", supplier="A"), row("other", supplier="B")]}
+    with patch.object(sp, "_children", side_effect=[
+            {"RFQ": [row("a", supplier="A"), row("b", supplier="B")]},
+            {"Q": [row("l", request_for_quotation="RFQ")]},
+            {"PO": [row("i", supplier_quotation="Q")], "other": [row("k")]}]):
+        result, = sp.inquiries(docs)
+    assert result["replies"] == 1
+    assert result["suppliers"][0]["orders"] == ["PO"]
+    assert not result["suppliers"][1]["orders"]
+
+
+def test_inquiry_only_has_a_useful_next_step_without_inventing_a_delivery():
+    facts = {"inquiries": [dict(submitted=True, replies=1, suppliers=["A", "B"])]}
+    _, nodes = progress({flow.RFQ: [row("Q")]}, facts)
+    assert nodes["order"]["label"] == "1/2 已报价"
+    assert nodes["supplier"]["label"] == "待确认订单"
+    assert not nodes["supplier"]["suppliers"] and not nodes["supplier"]["issues"]
+    assert nodes["delivery"]["label"] == "待到货"
+
+
+def test_arrival_can_be_confirmed_by_receiving_even_before_supplier_records_it():
+    docs = {c.DELIVERY: [row("B", progress="配送", supplier="A", expected_on="2026-12-14")],
+            c.RECEIVING: [row("R", delivery="B", arrived_at=DAY + " 06:00:00")]}
+    _, nodes = progress(docs)
+    batch = nodes["supplier"]["suppliers"][0]["batches"][0]
+    assert batch["arrived"] and batch["late_arrival"]
+    assert batch["timeline"][-1]["at"] == DAY + " 06:00"
+    assert nodes["supplier"]["done"] == 1 and nodes["delivery"]["done"] == 0

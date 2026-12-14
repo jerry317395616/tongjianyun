@@ -242,3 +242,24 @@ class OutlookActionTests(TestCase):
             db.get_value.return_value = "D1"
             self.assertFalse(outlook.create_delivery("site", DAY, "PO", first["fingerprint"])["created"])
             create.assert_called_once_with("PO")
+
+
+def test_committed_quantity_is_order_line_scoped_and_never_reused_or_treated_as_inventory():
+    orders = [dict(date=DAY, qty=Decimal(6), source="L")]
+    promises = {"L": [dict(date=DAY, qty=Decimal(2), status="配送"),
+                      dict(date=LATER, qty=Decimal(1), status="到货")],
+                "unrelated": [dict(date=DAY, qty=Decimal(8), status="配送")]}
+    expected, first = outlook._incoming(orders, promises, Decimal(4), DAY)
+    assert expected == 4 and first == dict(confirmed=2, unconfirmed=2, transit=2, arrived=0)
+    expected, last = outlook._incoming(orders, promises, Decimal(3), LATER)
+    assert expected == 2 and last == dict(confirmed=1, unconfirmed=1, transit=0, arrived=1)
+
+
+def test_response_samples_count_each_invitee_once_and_never_change_the_weighted_score():
+    samples = defaultdict(lambda: defaultdict(list))
+    scores._responses(["A", "A", "B"], {"A", "C"}, samples)
+    assert samples["A"]["response"] == [100] and samples["B"]["response"] == [0]
+    assert "C" not in samples
+    assert scores._score("B", 0, samples["B"], scores.DEFAULT_WEIGHTS)["score"] is None
+    samples["B"]["on_time"] = [100]
+    assert scores._score("B", 1, samples["B"], scores.DEFAULT_WEIGHTS)["score"] == 100

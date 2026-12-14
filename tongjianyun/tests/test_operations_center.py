@@ -80,19 +80,26 @@ class OperationsTests(TestCase):
 
     def test_delivery_risk_follows_due_date_and_only_submitted_arrivals_count(self):
         self.read.side_effect = lambda dt, perm: dt == c.DELIVERY
+        from tongjianyun.canteen_ops import supplier_progress
         with (patch.object(briefing, "permitted", return_value=False),
+              patch.object(oc, "now_datetime", return_value=datetime(2026, 12, 14, 12)),
+              patch.object(oc.flow, "readable") as readable,
+              patch.object(supplier_progress, "enrich"),
               patch.object(oc, "staff_checks", return_value=[]),
               patch.object(oc.home_tasks, "visible") as visible):
             for offset, status, progress, expected in (
                 (-1, 1, "待配送", oc.BLOCKED), (0, 1, "待配送", oc.REVIEW), (1, 1, "待配送", oc.LATER),
-                (-1, 0, "到货", oc.BLOCKED), (-1, 1, "到货", oc.READY), (0, None, None, oc.REVIEW),
+                (-1, 0, "到货", oc.BLOCKED), (-1, 1, "到货", oc.REVIEW), (0, None, None, oc.REVIEW),
             ):
                 day = TODAY + offset * oc.DAY
-                visible.return_value = [] if status is None else [frappe._dict(docstatus=status, progress=progress)]
+                batches = [] if status is None else [frappe._dict(name="B", docstatus=status, progress=progress,
+                                                                 expected_on=day)]
+                visible.side_effect = lambda dt, filters: batches if dt == c.DELIVERY else []
+                readable.return_value = {c.DELIVERY: batches, c.RECEIVING: []}
                 row, = oc.checks(SITE, day)
                 self.assertEqual((row["key"], row["state"]), ("delivery", expected))
                 filters = dict(company="A", canteen="A1", expected_on=str(day), docstatus=["<", 2])
-                self.assertEqual(visible.call_args.args[1], filters)
+                visible.assert_any_call(c.DELIVERY, filters)
                 self.assertEqual(row["action"]["filters"], filters)
 
     def test_external_meal_plan_includes_actual_handover_risk(self):

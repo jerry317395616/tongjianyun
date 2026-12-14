@@ -112,6 +112,8 @@ def staff_checks(site, day):
 def forecast_check(line):
     if line["shortages"]:
         return BLOCKED, f'{line["shortages"]} 行仍有缺口，先核对采购申请和到货计划。'
+    if line.get("unconfirmed"):
+        return REVIEW, f'{line["unconfirmed"]} 行预计到货尚未匹配足量、按期的接单批次，请核对供应商和补送安排。'
     if line["review"]:
         return REVIEW, f'{line["review"]} 行计量或资料待核对。'
     if line["requested"] or line["expected"]:
@@ -127,6 +129,33 @@ def _overview(site, day):
     load = home._external if site.service_mode == "园外供餐" else home._internal
     days, menu, note, closed = load(site, flow.monday_of(day), [str(day)], str(getdate()))
     return days[str(day)], menu, note, str(day) in closed
+
+
+def _delivery_check(site, day, filters):
+    from tongjianyun.canteen_ops import supplier_progress
+    names = [r.name for r in home_tasks.visible(c.DELIVERY, filters)]
+    receipts = home_tasks.visible(c.RECEIVING, dict(company=site.company, canteen=site.name,
+                                    delivery=("in", names), docstatus=1)) if names else []
+    rows = flow.readable({c.DELIVERY: names, c.RECEIVING: [r.name for r in receipts]}, tracking=True)
+    rows.update({flow.ORDER: [], flow.RFQ: [], flow.QUOTE: []})
+    supplier_progress.enrich(rows, site, summary=True)
+    groups = supplier_progress.grouped(rows, now_datetime())
+    batches = [b for g in groups for b in g["batches"]]
+    pending = sum(not b["arrived"] and b["status"] != "拒接" for b in batches)
+    waiting = sum(b["arrived"] and not b["stocked"] for b in batches)
+    risks = Counter(risk for b in batches for risk in b["risks"])
+    state = REVIEW
+    if risks or (pending and day < getdate()):
+        state = BLOCKED
+    elif pending and day > getdate():
+        state = LATER
+    elif batches and all(b["stocked"] for b in batches):
+        state = READY
+    note = (f"可见 {len(batches)} 批，{pending} 批待到货，{waiting} 批到货待核对入库。"
+            if batches else "未见该日配送批次，请结合库存确认是否需要配送。")
+    if risks:
+        note += "、".join(f"{key} {count} 批" for key, count in risks.items()) + "，请跟进处置或补送。"
+    return check("delivery", "供应商配送", state, note, roles.BUYER, _list(c.DELIVERY, "查看批次", filters))
 
 
 def checks(site, day):
@@ -200,11 +229,7 @@ def checks(site, day):
                                 source or next(iter(summary["sources"]), week_link)))
     if indoor and frappe.has_permission(c.DELIVERY, "read"):
         filters = dict(base, expected_on=str(day), docstatus=["<", 2])
-        rows = home_tasks.visible(c.DELIVERY, filters, ["name", "docstatus", "progress"])
-        pending = sum(not r.docstatus or r.progress != "到货" for r in rows)
-        state = REVIEW if not rows else (BLOCKED if day < getdate() else LATER if day > getdate() else REVIEW) if pending else READY
-        note = f"可见 {len(rows)} 批，其中 {pending} 批尚未登记到货。" if rows else "未见该日配送批次，请结合库存确认是否需要配送。"
-        result.append(check("delivery", "供应商配送", state, note, roles.BUYER, _list(c.DELIVERY, "查看批次", filters)))
+        result.append(_delivery_check(site, day, filters))
     if frappe.has_permission(ops.DIET, "read"):
         filters = dict(base, from_date=["<=", str(day)], to_date=[">=", str(day)], docstatus=1)
         plans = home_tasks.visible(ops.DIET, filters)

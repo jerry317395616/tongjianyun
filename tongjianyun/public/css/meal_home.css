@@ -415,7 +415,7 @@ h2 .mh-icon {width:18px;height:18px;color:var(--green)}
 .mh-progress [data-state=issue] {--wp-tone:var(--red);--wp-bg:var(--rose)}
 .wp-safety {padding:3px 9px;border-radius:6px;font-size:12px;font-weight:560;color:var(--wp-tone);background:var(--wp-bg)}
 .wp-safety:hover {box-shadow:inset 0 0 0 1px var(--wp-tone)}
-.wp-node {position:relative;flex:1 0 108px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:23px 20px 17px 17px;justify-items:center;align-items:center;border-radius:9px;scroll-snap-align:center}
+.wp-node {position:relative;flex:1 0 84px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:23px 20px 17px 17px;justify-items:center;align-items:center;border-radius:9px;scroll-snap-align:center}
 .wp-node:hover {background:var(--wp-bg)}
 .wp-node::before,.wp-node::after {position:absolute;content:"";top:11px;height:2px;background:var(--line);width:calc(50% - 15px)}
 .wp-node::before {left:0}
@@ -438,6 +438,22 @@ h2 .mh-icon {width:18px;height:18px;color:var(--green)}
 .mh-week:has([data-cmd=fold][aria-expanded=false]) {padding-bottom:0}
 .mh-week:has([data-cmd=fold][aria-expanded=false]) .mh-days {display:none}
 .wp-drawer {width:min(496px,100vw);font-size:14px}
+.wp-tools,.wp-order,.wp-batch>div:first-child {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.wp-tools {justify-content:flex-start;gap:8px;margin:12px 0}
+.wp-partner {border:1px solid var(--line);border-radius:10px;margin:10px 0;overflow:hidden}
+.wp-body .wp-partner>summary {background:var(--tint);padding:12px;margin:0;cursor:pointer;font-size:14px}
+.wp-partner>summary span {float:right;font-weight:500;font-size:12px}
+.wp-order,.wp-batch {border-top:1px solid var(--line);padding:10px 12px;font-size:13px}
+.wp-order small {width:100%}
+.wp-batch b {color:var(--green);font-size:12px}
+.wp-steps {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:12px 0 6px;text-align:center;color:var(--muted);font-size:12px}
+.wp-steps div {position:relative}
+.wp-steps i {position:relative;display:grid;place-items:center;color:var(--panel);border:1px solid var(--line);width:16px;height:16px;border-radius:50%;background:var(--panel);font-style:normal;line-height:1;margin:0 auto 6px}
+.wp-steps div:not(:last-child)::before {content:"";position:absolute;top:7px;left:50%;width:100%;height:2px;background:var(--line)}
+.wp-steps .is-done {color:var(--green);font-weight:600}
+.wp-steps .is-done i,.wp-steps div.is-done:has(+.is-done)::before {background:var(--green);border-color:var(--green)}
+.wp-steps small {font-size:11px;font-weight:400;max-width:5em;margin-inline:auto}
+.wp-drawer footer .mh-primary {max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wp-drawer header button {font-size:24px;width:32px}
 .wp-body {overflow:auto;overscroll-behavior:contain;padding:16px 20px;overflow-wrap:anywhere}
 .wp-summary {background:var(--wp-bg);color:var(--wp-tone);border-radius:12px;padding:14px 16px}
@@ -461,7 +477,10 @@ h2 .mh-icon {width:18px;height:18px;color:var(--green)}
 }
 @container meal-home (max-width:820px) {
   .wp-head {gap:6px}
-  .wp-node {flex-basis:88px}
+  .wp-node {flex-basis:75px}
+  .wp-node strong {font-size:12px}
+  .wp-node b {position:absolute;top:2px;right:2px}
+  .wp-node small,.wp-node span {font-size:11px}
   .wp-head .wp-report {display:none}
 }
 @container meal-home (max-width:649px) {

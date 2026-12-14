@@ -38,9 +38,12 @@ EXTRA_FIELDS = {
 TRACK_FIELDS = {
     c.TERM: ("responsible_user",), c.TASK: ("due_date", "confirmed_at"),
     c.WEEK: ("kitchen_reconciled", "kitchen_reconciled_at", "review_pending"),
-    c.DAY: ("approved_at", "approved_by"), c.DELIVERY: ("expected_on",),
+    c.DAY: ("approved_at", "approved_by"), c.DELIVERY: ("expected_on", "progress_at", "progress_note", "purchase_order",
+                                                        "creation", "resolved_issue_key"),
     c.RECEIVING: ("delivery", "received_at", "arrived_at", "inspector", "purchase_receipt"),
-    REQUEST: ("per_ordered",), ORDER: ("schedule_date", "status"),
+    REQUEST: ("per_ordered",), ORDER: ("schedule_date", "status", "contact_display", "contact_mobile"),
+    RFQ: ("custom_tjy_source_order", "custom_tjy_quote_deadline", "custom_tjy_awarded_quote", "custom_tjy_inquiry_closed"),
+    QUOTE: ("supplier", "status"),
     ops.DELIVERY: ("receiver", "arrived_at"), ops.HANDOVER: ("received_by", "confirmed_at"),
     c.SAMPLE: ("operator", "sampled_at", "disposed_at"),
     c.FINDING: ("assigned_to", "due_date"), c.STATEMENT: ("supplier_confirmed_at",),
@@ -558,8 +561,8 @@ def _week_evidence(canteen, week):
     if links[REQUEST] or links[ORDER]:
         milestones["库存覆盖"] = False
     # Missing link permissions must never turn partial evidence into a completed batch.
-    for dt in (REQUEST, ORDER, c.DELIVERY):
-        if rows[dt] and len(rows[dt]) < len(links[dt]):
+    for dt in (REQUEST, ORDER, c.DELIVERY, c.RECEIVING):
+        if len(rows[dt]) < len(links[dt]):
             milestones.setdefault("partial", set()).add(dt)
     return site, monday, rows, milestones, steps, mine, waiting
 

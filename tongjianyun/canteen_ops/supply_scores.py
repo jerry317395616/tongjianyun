@@ -6,9 +6,9 @@ from datetime import timedelta
 from statistics import mean, median
 
 import frappe
-from frappe.utils import getdate
+from frappe.utils import getdate, get_datetime
 
-from tongjianyun.canteen_ops import common as c, delivery_board, home_tasks, inquiry_board, purchasing
+from tongjianyun.canteen_ops import common as c, delivery_board, home_tasks, inquiry_board, purchasing, supplier_progress
 
 DEFAULT_WEIGHTS = {"price": 30, "quality": 30, "on_time": 20, "quantity": 10, "resolution": 10}
 
@@ -33,10 +33,17 @@ def _score(supplier, batches, samples, factors):
     values = {k: mean(samples[k]) if samples.get(k) else None for k in factors}
     basis = sum(factors[k] for k, value in values.items() if value is not None)
     total = sum(factors[k] * value for k, value in values.items() if value is not None)
+    for key in ("response", "acceptance"):
+        values[key] = mean(samples[key]) if samples.get(key) else None
     return dict(supplier=supplier, batches=batches, coverage=round(basis, 2),
                 score=round(total / basis, 1) if basis else None,
-                samples={k: len(samples.get(k, [])) for k in factors},
+                samples={k: len(samples.get(k, [])) for k in values},
                 **{k: round(v, 1) if v is not None else None for k, v in values.items()})
+
+
+def _responses(invited, responded, samples):
+    for supplier in set(invited) - {None, ""}:
+        samples[supplier]["response"].append(100 if supplier in responded else 0)
 
 
 def _prices(site, period, samples):
@@ -52,13 +59,25 @@ def _prices(site, period, samples):
             continue
         quotes, lines = inquiry_board.offers(doc)
         amounts = {}
+        replies = set()
         for quote in sorted(quotes, key=lambda q: (q.creation, q.name)):
             if (quote.docstatus != 1 or quote.status in ("Stopped", "Cancelled")
                     or not frappe.has_permission(purchasing.QUOTE, "read", doc=quote.name)):
                 continue
+            replies.add(quote.supplier)
             _, total = inquiry_board.basket(doc.items, lines[quote.name])
             if total and total > 0:
                 amounts[quote.supplier] = total
+        if getattr(doc, "suppliers", None) and not inquiry_board.accepting(doc):
+            # Do not penalise suppliers for an unreadable quotation.
+            linked = purchasing.native_parents("Supplier Quotation Item", "request_for_quotation", [doc.name],
+                                               purchasing.QUOTE)
+            submitted = set(frappe.get_all(purchasing.QUOTE, filters={"name": ["in", list(linked)],
+                            "docstatus": 1, "company": site.company, "status": ["not in", ["Stopped", "Cancelled"]]},
+                            pluck="name")) if linked else set()
+            if submitted.issubset({q.name for q in quotes if q.docstatus == 1 and
+                                   frappe.has_permission(purchasing.QUOTE, "read", doc=q.name)}):
+                _responses((s.supplier for s in doc.suppliers), replies, samples)
         if len(amounts) >= 2:
             reference = median(amounts.values())
             for supplier, amount in amounts.items():
@@ -88,9 +107,18 @@ def evaluate(site, factors, today):
     samples = defaultdict(lambda: defaultdict(list))
     _prices(site, period, samples)
     scope = dict(company=site.company, canteen=site.name)
-    batches = [d for d in home_tasks.visible(c.DELIVERY, dict(scope, expected_on=period, docstatus=("<", 2)),
+    visible = [d for d in home_tasks.visible(c.DELIVERY, dict(scope, expected_on=period, docstatus=("<", 2)),
                                             delivery_board.FIELDS)
-               if (d.docstatus == 1 or d.progress == "拒接") and frappe.has_permission(c.DELIVERY, "read", doc=d.name)]
+               if frappe.has_permission(c.DELIVERY, "read", doc=d.name)]
+    rule = supplier_progress.policy(site.name)
+    if rule:
+        times = supplier_progress.events(visible)
+        for delivery in visible:
+            due = supplier_progress.deadlines(delivery, rule).get("已接单")
+            at = times[delivery.name].get("已接单")
+            if due and at:
+                samples[delivery.supplier]["acceptance"].append(100 if get_datetime(at) <= due else 0)
+    batches = [d for d in visible if d.docstatus == 1 or d.progress == "拒接"]
     receipts = {}
     if batches:
         filters = dict(scope, delivery=("in", [b.name for b in batches]), docstatus=1)
