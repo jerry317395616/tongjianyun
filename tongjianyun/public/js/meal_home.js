@@ -414,7 +414,7 @@ async function showHealth() {
 async function showAccounts(view="users") {
   if(!model.can_manage_accounts)return;
   const scope={company:model.company,canteen:model.canteen,service_date:model.date};
-  await frappe.require(["/assets/tongjianyun/css/school_accounts.css","/assets/tongjianyun/js/school_accounts.js"]);
+  await frappe.require(["/assets/tongjianyun/css/school_accounts.css?v=20261214.names.css","/assets/tongjianyun/js/school_accounts.js?v=20261214.names.js"]);
   return frappe.tjyAccounts({company:scope.company,view,review:showRoles,refresh:()=>load(scope,true)});
 }
 async function showRoles() {

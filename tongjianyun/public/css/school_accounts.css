@@ -39,8 +39,14 @@ dialog.tjy-acct {
 .tjy-acct th {position:sticky;top:0;background:#edf4ef;color:#435b50;font-weight:600;white-space:nowrap;z-index:1}
 .tjy-acct main table {min-width:760px}
 .tjy-acct #ac-list td:first-child {width:32px}
-.tjy-acct #ac-list td:nth-child(2) {width:26%}
-.tjy-acct #ac-list td:nth-child(4) {width:25%}
+.tjy-acct #ac-list td:nth-child(2) {width:14%}
+.tjy-acct #ac-list td:nth-child(3) {width:19%}
+.tjy-acct #ac-list td:nth-child(4) {white-space:nowrap;font-variant-numeric:tabular-nums}
+.tjy-acct #ac-list td:nth-child(6) {width:20%}
+.tjy-acct .ac-hint {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tjy-acct .ac-hint button {font-size:12px;padding:2px;min-height:24px}
+.tjy-acct input[aria-invalid=true] {border-color:#cc692b}
+.tjy-acct input[readonly] {background:#f5f8f6}
 .tjy-acct tbody tr:hover {background:#f2f9f4}
 .tjy-acct em {display:inline-block;background:#edf5ef;color:var(--ac-green);font-style:normal;padding:3px 7px;border-radius:5px;margin:2px}
 .tjy-acct .ac-ok {color:var(--ac-green)}
@@ -68,5 +74,6 @@ dialog.tjy-acct {
     .tjy-acct nav {flex-wrap:nowrap;overflow:auto;flex:none}
     .tjy-acct .ac-counts {grid-template-columns:repeat(2,1fr);gap:6px}
     .tjy-acct .ac-counts button {min-height:34px;padding:4px}
+    .tjy-acct .ac-edit .ac-split {grid-template-columns:1fr;gap:0}
     .tjy-acct .ac-top h2 {font-size:17px}
 }

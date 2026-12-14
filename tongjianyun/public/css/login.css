@@ -128,6 +128,17 @@
   width: auto;
   margin: 0;
 }
+.tjy-login .tjy-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: -8px 0;
+  font-size: 13px;
+  color: #43594e;
+  cursor: pointer;
+  align-self: flex-start;
+}
+.tjy-login .tjy-remember input { accent-color: var(--tjy-green); margin: 0; }
 .tjy-login a { color: #07654f; }
 .tjy-login a[href="#forgot"] { font-size: 13px; line-height: 22px; font-weight: 500; }
 .tjy-login a:hover { text-decoration: underline; }

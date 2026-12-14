@@ -13,13 +13,15 @@ def get_context(context):
     context.title = "登录童健云" if chinese else _("Login to {0}").format(app_title)
     context.app_name = app_title
     context.logo = app_logo_url
-    # Keep all enabled account identifiers discoverable when the site accepts several.
-    if chinese and context.login_label == _("Email"):
-        context.login_name_placeholder = "请输入账号"
+    if chinese:
+        from tongjianyun.account_login import methods
+        enabled = methods()
+        identifiers = [name for name, active in (("用户名", enabled["username"]), ("手机号", enabled["mobile"]),
+                                                ("邮箱", True)) if active]
+        context.login_name_placeholder = "请输入" + " / ".join(identifiers)
+        context.login_label = "登录账号"
     else:
         context.login_name_placeholder = context.login_label
-    if chinese:
-        context.login_label = "账号"
     context.password_placeholder = "请输入密码" if chinese else _("Enter your password")
     context.show_password_label = "显示密码" if chinese else _("Show Password")
     context.hide_password_label = "隐藏密码" if chinese else _("Hide Password")

@@ -1,5 +1,9 @@
 """Integration checks against a throwaway demo only. Never sends mail."""
+from unittest.mock import patch
+
 import frappe
+
+from tongjianyun import account_login as login
 
 from tongjianyun import account_policy as p, business_roles as r, demo, school_accounts as api
 
@@ -61,7 +65,36 @@ def verify():
         assert current()["enabled"]
         assert len(api.history(company)) >= 5
         updates = [{"data": {"name": "替岗", "email": mail, "roles": [r.BUYER], "sites": [site]}} for mail in extra]
+        updates[1]["data"]["username"] = "qa_staff_2"
         assert api.batch(company, updates) == 2
+        assert frappe.db.get_value("User", extra[1], "username") == "qa_staff_2"
+        assert not login.preview(company, username="QA_STAFF_2")["available"]
+        reject(api.setup_link, company, staff, current()["version"])
+        reject(login.preview, demo.OTHER_COMPANY, "张三")
+        reject(api.create_account, company, {"name": "无名", "roles": [r.OFFICE]})
+        with patch.object(login, "methods", return_value=dict(password=True, username=True, mobile=True)):
+            username = login.preview(company, "测试教务")["username"]
+            fields = dict(name="测试教务", username=username, roles=[r.OFFICE])
+            issued = api.create_account(company, fields)
+            assert issued["seconds"] > 0 and issued["path"].startswith("/update-password?key=")
+            created = next(u for u in api.workspace(company)["users"] if u["username"] == username)
+            internal = created["name"]
+            extra.append(internal)
+            assert login.internal(internal) and not created["email"]
+            assert frappe.db.exists("Email Unsubscribe", dict(email=internal, global_unsubscribe=1))
+            assert login.preview(company, "测试教务")["username"] != username
+            reject(api.create_account, company, dict(fields, email="qa-other@example.com"))
+            reject(api.send_reset, company, internal, created["version"])
+            replaced = api.setup_link(company, internal, created["version"])
+            assert issued["path"] != replaced["path"]
+            assert not any("key=" in d.summary for d in api.history(company))
+            plain = api.create_account(company, dict(fields, username="qa_optional_pw",
+                                                      email="qa-optional@example.com"), "password")
+            extra.append("qa-optional@example.com")
+            assert len(plain["password"]) == 24 and "path" not in plain
+            created = next(u for u in api.workspace(company)["users"] if u["username"] == username)
+            api.set_active(company, internal, created["version"], 0)
+            assert not frappe.db.get_value("User", internal, "reset_password_key")
         handoff = next(d for d in api.workspace(company)["checks"] if d["user"] == "buyer@example.com")
         reject(api.transfer, company, handoff["user"], handoff["project"], handoff["kind"], staff, handoff["modified"])
         result = api.transfer(company, handoff["user"], handoff["project"], handoff["kind"], extra[0], handoff["modified"])
@@ -70,6 +103,8 @@ def verify():
         frappe.set_user(staff)
         reject(api.workspace, company)
         reject(api.history, company)
+        reject(login.preview, company, '张三')
+        reject(login.employee_contact, company, 'staff')
         reject(p.save_template, company, "越权", [r.OFFICE], [])
     finally:
         frappe.set_user(initial)

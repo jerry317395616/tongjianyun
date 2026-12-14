@@ -316,7 +316,7 @@ permission_query_conditions = _combine_hooks(permission_query_conditions, _NATIV
 has_permission = _combine_hooks(has_permission, _SCHOOL_HAS_PERMISSION)
 has_permission = _combine_hooks(has_permission, _NATIVE_HAS_PERMISSION)
 doc_events["User"] = _combine_hooks(doc_events.get("User", {}), {
-    "validate": "tongjianyun.role_controls.validate_user",
+    "validate": ["tongjianyun.role_controls.validate_user", "tongjianyun.account_login.check_user"],
     "on_update": "tongjianyun.canteen_ops.flow_assistant.sync_user",
 })
 doc_events["Supplier"] = _combine_hooks(doc_events.get("Supplier", {}), {
@@ -343,3 +343,7 @@ for _source in _POLICY_DOCUMENTS:
         _event: "tongjianyun.account_policy.enforce"
         for _event in ("before_validate", "before_update_after_submit")
     })
+
+doc_events["Email Queue"] = _combine_hooks(doc_events.get("Email Queue", {}), {
+    "before_insert": "tongjianyun.account_login.block_internal_mail",
+})

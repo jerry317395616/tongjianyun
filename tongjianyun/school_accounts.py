@@ -7,15 +7,15 @@ from collections import defaultdict
 import frappe
 from frappe.utils import today, validate_email_address
 
-from tongjianyun import account_policy as p
+from tongjianyun import account_policy as p, account_login as login
 from tongjianyun import business_roles as r
 from tongjianyun.canteen_ops import common as c
 from tongjianyun.role_controls import conflicts
 
 BATCH = p.SCOPE["classes"]
 LIMITS = ("Company", *p.SCOPE.values(), "Supplier", "Employee")
-STAFF_FIELDS = ["name", "full_name", "first_name", "mobile_no", "enabled", "user_type", "modified"]
-BASIC = {"name", "phone", "email", "roles", *p.SCOPE, "disabled", "template", "employee", "association"}
+STAFF_FIELDS = ["name", "username", "full_name", "first_name", "mobile_no", "enabled", "user_type", "modified"]
+BASIC = {"name", "username", "phone", "email", "roles", *p.SCOPE, "disabled", "template", "employee", "association"}
 PORTAL = {r.PARENT, r.SUPPLIER}
 LIMIT_LABELS = {"sites": "食堂", "classes": "班级", "warehouses": "仓库"}
 
@@ -130,8 +130,9 @@ def _target(company, user, version):
 
 
 def _public(row):
-    return {key: row.get(key) for key in ("name", "full_name", "first_name", "enabled", "user_type", "roles",
+    return {key: row.get(key) for key in ("name", "username", "full_name", "first_name", "enabled", "user_type", "roles",
             "locked", "portal", "departed", "version", *p.SCOPE, "template", "disabled")} | {
+        "email": "" if login.internal(row.name) else row.name,
         "phone": row.mobile_no if not row.locked else "", "employee": row.employee if not row.locked else None,
         "conflicts": sorted(conflicts(row.roles)),
     }
@@ -141,7 +142,7 @@ def _public(row):
 def workspace(company: str):
     p.authorize(company)
     people = _members(company)
-    return dict(company=company, users=[_public(row) for row in people.values()],
+    return dict(company=company, login=login.methods(), users=[_public(row) for row in people.values()],
                 roles=[dict(id=role, label=r.LABELS.get(role, role), duty=r.DUTIES[role])
                        for role in (*p.MANAGED, *r.PORTAL_ROLES)],
                 options=_options(company), parties=_parties(company), matrix=p.matrix(),
@@ -286,7 +287,7 @@ def _check_duties(company, row, remaining, sites=None):
 def _summary(row):
     if not row:
         return "无"
-    parts = ["启用" if row.enabled else "停用", "、".join(row.roles)]
+    parts = ["启用" if row.enabled else "停用", row.username or "未设置用户名", "、".join(row.roles)]
     for key, label in LIMIT_LABELS.items():
         if row[key]:
             parts.append(label + " " + "、".join(row[key]))
@@ -295,21 +296,27 @@ def _summary(row):
     return " · ".join(parts)
 
 
-def _persist(company, data, *, user=None, version=None):
-    p.require(isinstance(data, dict) and set(data) <= BASIC, "仅允许设置姓名、手机、关联档案、业务岗位及其范围。")
+def _persist(company, data, *, user=None, version=None, password=None):
+    p.require(isinstance(data, dict) and set(data) <= BASIC, "仅允许设置姓名、用户名、联系方式、关联档案、业务岗位及其范围。")
     selected, scope, disabled, template = _choice(company, data)
     name, phone = _basic(data)
     web = bool(set(selected) & PORTAL)
     old = None
     if not user:
-        email = data.get("email")
-        p.require(isinstance(email, str) and email.strip() == email and len(email) <= 140
-                  and re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+", email)
-                  and validate_email_address(email), "请输入有效的登录邮箱。")
-        user = email.lower()
+        email = data.get("email", "")
+        p.require(isinstance(email, str), "请核对邮箱。")
+        email = email.strip().lower()
+        if email:
+            p.require(len(email) <= 140 and not login.internal(email)
+                      and re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+", email)
+                      and validate_email_address(email), "请输入有效的电子邮箱。")
+        user = email or login.stand_in(phone)
         p.require(not frappe.db.exists("User", user) and not frappe.db.exists("User Permission", {"user": user}),
                   "此邮箱不可用于新建账号，请核对或联系系统管理员。")
         doc = frappe.new_doc("User")
+        doc.flags.tjy_internal_account = not email
+        if password:
+            doc.new_password = password
         doc.update(dict(email=user, user_type="Website User" if web else "System User", enabled=1))
     else:
         doc, old = _target(company, user, version)
@@ -320,11 +327,12 @@ def _persist(company, data, *, user=None, version=None):
     if not web:
         p.require(not data.get("association"), "园内账号不可绑定门户档案。")
     p.require(not web or (not any(scope.values()) and not template and not disabled), "门户账号不能分配园内数据范围。")
-    doc.update(dict(first_name=name, mobile_no=phone, send_welcome_email=0))
+    username = login.resolve(data, name, old)
+    doc.update(dict(first_name=name, username=username, mobile_no=phone or None, send_welcome_email=0))
     doc.flags.no_welcome_mail = True
     doc.set("roles", [{"role": role} for role in selected])
     doc.save(ignore_permissions=True)
-    p.require(doc.name == user and set(selected) == {d.role for d in doc.roles}
+    p.require(doc.name == user and doc.username == username and set(selected) == {d.role for d in doc.roles}
               and doc.user_type == ("Website User" if web else "System User"), "系统账号类型或角色不一致。")
     grants = {dt: scope[key] for key, dt in p.SCOPE.items()}
     if not old:
@@ -344,6 +352,43 @@ def _persist(company, data, *, user=None, version=None):
 def save_account(company: str, data, user: str = "", version: str = ""):
     p.authorize(company, lock=True)
     return _persist(company, frappe.parse_json(data), user=user, version=version)
+
+
+@frappe.whitelist(methods=["POST"])
+def create_account(company: str, data, delivery: str = "setup"):
+    """One new account only. Never return a credential for an existing email."""
+    p.authorize(company, lock=True)
+    p.require(delivery in ("setup", "password", "mail"), "请选择激活方式。")
+    data = frappe.parse_json(data)
+    p.require(isinstance(data, dict) and data.get("username"), "请填写用户名。")
+    if delivery == "mail":
+        p.require(data.get("email") and frappe.db.exists("Email Account", {"default_outgoing": 1, "awaiting_password": 0}),
+                  "请填写真实邮箱并配置站点发件邮箱。")
+    secret = login.random_password() if delivery == "password" else None
+    user = _persist(company, data, password=secret)
+    doc = frappe.get_doc("User", user)
+    result = dict(username=doc.username, delivery=delivery)
+    if delivery == "setup":
+        result.update(login.first_setup(doc))
+    elif delivery == "password":
+        result["password"] = secret
+    elif delivery == "mail":
+        doc.validate_reset_password()
+        doc.send_welcome_mail_to_user()
+    return result
+
+
+@frappe.whitelist(methods=["POST"])
+def setup_link(company: str, user: str, version: str):
+    """Only for delegated, app-created accounts without a deliverable email."""
+    p.authorize(company, lock=True)
+    doc, row = _target(company, user, version)
+    p.require(row.enabled and not row.departed and login.internal(user) and doc.email == user and
+              frappe.db.exists(p.LOG, {"company": company, "target_account": user, "operation": "新建账号"}),
+              denied=True)
+    result = login.first_setup(doc)
+    p.audit(company, user, "签发一次性设置链接", "由管理员核对本人身份后当面交付。")
+    return dict(username=doc.username, delivery="setup", **result)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -393,7 +438,7 @@ def send_reset(company: str, user: str, version: str):
     from frappe.core.doctype.user.user import reset_password
     p.authorize(company, lock=True)
     doc, row = _target(company, user, version)
-    p.require(row.enabled and not row.departed and doc.email == user, "请先核对账号状态和登录邮箱。")
+    p.require(row.enabled and not row.departed and doc.email == user and not login.internal(user), "请先核对账号状态和登录邮箱。")
     p.require(frappe.db.exists("Email Account", {"default_outgoing": 1, "awaiting_password": 0}),
               "请先配置默认发件邮箱。")
     reset_password(user)
