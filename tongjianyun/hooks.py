@@ -320,6 +320,7 @@ permission_query_conditions = _combine_hooks(permission_query_conditions, _NATIV
 has_permission = _combine_hooks(has_permission, _SCHOOL_HAS_PERMISSION)
 has_permission = _combine_hooks(has_permission, _NATIVE_HAS_PERMISSION)
 doc_events["User"] = _combine_hooks(doc_events.get("User", {}), {
+    "before_validate": "tongjianyun.school_accounts.limit_new_account_roles",
     "validate": ["tongjianyun.role_controls.validate_user", "tongjianyun.account_login.check_user"],
     "on_update": "tongjianyun.canteen_ops.flow_assistant.sync_user",
 })

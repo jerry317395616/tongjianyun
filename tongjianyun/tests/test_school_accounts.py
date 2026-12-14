@@ -1,6 +1,6 @@
 """Boundaries for delegated accounts and school-specific action restrictions."""
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import frappe
 
@@ -8,6 +8,43 @@ from tongjianyun import account_policy as p, business_roles as r, school_account
 
 
 class SchoolAccountTests(TestCase):
+    def test_automatic_role_is_removed_only_on_the_delegated_new_document(self):
+        for role in (r.SUPPLIER, r.PARENT, r.OFFICE):
+            doc = Mock()
+            doc.is_new.return_value = True
+            rows = [frappe._dict(role=name) for name in (role, "Suite User", "unexpected")]
+            doc.get.return_value = rows
+            doc.remove.side_effect = rows.remove
+            other = Mock()
+
+            def save(**kwargs):
+                api.limit_new_account_roles(other)
+                api.limit_new_account_roles(doc)
+                raise frappe.ValidationError("stop")
+
+            doc.save.side_effect = save
+            api.limit_new_account_roles(doc)
+            doc.remove.assert_not_called()
+            with self.assertRaises(frappe.ValidationError):
+                api._save_user(doc)
+            self.assertEqual([r.role for r in rows], [role, "unexpected"])
+            self.assertIsNone(api._DELEGATED_INSERT.get())
+            other.remove.assert_not_called()
+            doc.is_new.return_value = False
+            rows.append(frappe._dict(role="Suite User"))
+            with self.assertRaises(frappe.ValidationError):
+                api._save_user(doc)
+            self.assertEqual(rows[-1].role, "Suite User")
+
+    def test_portal_binding_is_validated_before_creating_an_identity(self):
+        with (patch.object(api, "_choice", return_value=([r.SUPPLIER], {}, [], "")),
+              patch.object(api, "_parties", return_value={r.SUPPLIER: {"A": "本园供应商"}}),
+              patch.object(api.login, "stand_in") as internal):
+            for invalid in ({}, {"association": []}, {"association": "B"}, {"association": "A", "employee": "E"}):
+                with self.assertRaises(frappe.ValidationError):
+                    api._persist("园所", dict(name="供应商", username="vendor", roles=[r.SUPPLIER], **invalid))
+            internal.assert_not_called()
+
     def test_sensitive_and_mixed_roles_cannot_be_delegated(self):
         for selection in ([r.ADMIN], [r.DIRECTOR], ["System Manager"], ["Stock Manager"],
                           [r.KITCHEN, r.STOCK], [r.TEACHER, r.PARENT], [r.PARENT, r.SUPPLIER]):

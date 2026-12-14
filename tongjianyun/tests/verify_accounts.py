@@ -17,6 +17,47 @@ def reject(fn, *args):
     raise AssertionError("Unexpected account access")
 
 
+def _verify_supplier(company, admin, extra):
+    from frappe.core.doctype.user.user import User
+
+    from tongjianyun import meal_supplier_portal
+    from tongjianyun.canteen_ops.quote_channels import portal_suppliers
+
+    frappe.set_user("Administrator")
+    group = frappe.db.get_value("Supplier Group", {"is_group": 0}, "name")
+    supplier = frappe.get_doc(dict(doctype="Supplier", supplier_name="测试门户供应商", supplier_type="Company",
+                              supplier_group=group, restrict_to_companies=1,
+                              allowed_companies=[dict(company=company)])).insert(ignore_permissions=True)
+    if not frappe.db.exists("Role", "Suite User"):
+        frappe.get_doc(dict(doctype="Role", role_name="Suite User", desk_access=0)).insert(ignore_permissions=True)
+    frappe.set_user(admin)
+    fields = dict(name="供应商", username="gongyingshang", roles=[r.SUPPLIER])
+    reject(api.create_account, company, fields)
+    reject(api.create_account, company, dict(fields, association="other"))
+    assert not frappe.db.exists("User", {"username": fields["username"]})
+    original = User.before_insert
+
+    def add_suite_role(doc):
+        original(doc)
+        doc.append("roles", {"role": "Suite User"})
+
+    with patch.object(User, "before_insert", add_suite_role):
+        result = api.create_account(company, dict(fields, association=supplier.name))
+    assert result["path"].startswith("/update-password?key=")
+    user = frappe.db.get_value("User", {"username": fields["username"]}, "name")
+    extra.append(user)
+    assert login.internal(user)
+    doc = frappe.get_doc("User", user)
+    assert doc.user_type == "Website User" and [d.role for d in doc.roles] == [r.SUPPLIER]
+    assert set(frappe.get_all("User Permission", filters={"user": user}, fields=["allow", "for_value"],
+                              as_list=True)) == {("Company", company), ("Supplier", supplier.name)}
+    assert portal_suppliers([supplier.name]) == {supplier.name}
+    assert [s.name for s in meal_supplier_portal._suppliers(user)] == [supplier.name]
+    frappe.set_user(user)
+    reject(api.workspace, company)
+    frappe.set_user(admin)
+
+
 def verify():
     demo._require_demo()
     company = demo.COMPANY
@@ -73,6 +114,7 @@ def verify():
         reject(login.preview, demo.OTHER_COMPANY, "张三")
         reject(api.create_account, company, {"name": "无名", "roles": [r.OFFICE]})
         with patch.object(login, "methods", return_value=dict(password=True, username=True, mobile=True)):
+            _verify_supplier(company, admin, extra)
             username = login.preview(company, "测试教务")["username"]
             fields = dict(name="测试教务", username=username, roles=[r.OFFICE])
             issued = api.create_account(company, fields)

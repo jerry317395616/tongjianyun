@@ -31,14 +31,28 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
     const masked=phone=>phone?(phone.length>=8?phone.slice(0,3)+"****"+phone.slice(-4):"****"+phone.slice(-2)):"—";
     const roleName=id=>roles[id]||id;
     const selectedValues=key=>all(`input[data-group="${key}"]:checked`).map(el=>el.value);
+    function errorMessage(error){
+        const source=error?.responseJSON || error;
+        let entries=source?._server_messages || source?.messages;
+        try{
+            if(typeof entries==="string")entries=JSON.parse(entries);
+            if(Array.isArray(entries)){
+                for(const entry of entries){
+                    const info=typeof entry==="string"?JSON.parse(entry):entry;
+                    if(info?.message&&!info.alert&&!/Traceback|@accounts\.tongjianyun\.test/.test(info.message))
+                        return info.message;
+                }
+            }
+        }catch{}
+        if(error instanceof Error && error.message && !error.message.includes("Traceback"))return error.message;
+        return error?.status===403?"当前账号无权执行此操作，请核对本园管理权限。":"操作未完成，请刷新后重试。";
+    }
     const guard=async fn=>{
         if(busy)return;
         busy=true;box.setAttribute("aria-busy","true");message();
         try{await fn();}
         catch(e){
-            let msg=e?.message;
-            try{msg=JSON.parse(JSON.parse(e._server_messages)[0]).message;}catch{}
-            message(msg&&!msg.includes("Traceback")?msg:"操作未完成，请核对权限和输入后重试。",true);
+            message(errorMessage(e),true);
         }finally{busy=false;box.removeAttribute("aria-busy");}
     };
     const scopeLabel=u=>[...u.classes,...u.sites.map(v=>data.options.sites[v]||v),...u.warehouses].join("、")||
@@ -133,16 +147,45 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         pane.hidden=false;
         pane.innerHTML=`<header><strong>${esc(title)}</strong>${btn("back","返回")}</header><div class="ac-edit">${html}</div><footer>${buttons}</footer>`;
         $("main").inert=true;$("nav").inert=true;
-        $(".ac-edit input:not([disabled])")?.focus();
+        $('.ac-edit input:not([disabled],[type="radio"])')?.focus();
     }
     function back(){
         clearTimeout(edit?.timer);
         $("aside").hidden=true;$("aside").innerHTML="";$("main").inert=false;$("nav").inert=false;edit=null;message();
     }
+    const identity=()=>$('input[name="ac-kind"]:checked')?.value || "";
+    function chooseIdentity(role){
+        const external=portal(role);
+        $("#ac-staff").hidden=external;
+        const employee=$("#ac-employee");
+        if(employee){
+            employee.closest("label").hidden=external;
+            if(external&&employee.value){
+                employee.value="";
+                employeeContact(employee);
+            }
+        }
+        const area=$("#ac-association");
+        area.hidden=!external;
+        area.replaceChildren();
+        message();
+        const save=$('aside [data-move="save"]');
+        save.disabled=false;
+        if(!external)return;
+        const label=role==="家长"?"监护人":"供应商";
+        const records=data.parties[role]||{};
+        const available=Object.keys(records).length>0;
+        const note=available?(role==="家长"?"请使用监护人档案中的邮箱。":"仅可办理关联供应商的询价、配送和对账业务。"):
+            (role==="家长"?"暂无可关联的监护人，请先核对本园学生和监护人档案。":
+             "暂无可关联的供应商，请先在供应商档案中启用供应商，并将适用园所限定为本园。");
+        area.innerHTML=`<label>关联${label} <b>*</b>
+            <select id="ac-party" required aria-describedby="ac-party-note" ${available?"":"disabled"}>
+                <option value="">请选择本园${label}档案</option>${opts(records)}
+            </select></label><small id="ac-party-note" class="${available?"":"ac-attn"}">${note}</small>`;
+        save.disabled=!available;
+    }
     function renderScopes(selected,values){
-        const party=selected.find(portal);
-        $("#ac-scopes").innerHTML=party?
-          `<h4>${party==="家长"?"关联监护人":"关联供应商"} *</h4><select id="ac-party"><option value="">请选择本园档案</option>${opts(data.parties[party])}</select>`:
+        $("#ac-scopes").innerHTML=
           [["classes","班级",selected.includes("班级教师")],["sites","负责食堂",selected.some(id=>["采购经办员","现场验收员","库存主管","厨房经办员","保健与食品安全员","食品安全员"].includes(id))],["warehouses","仓库",selected.includes("库存主管")]]
           .map(([k,t,must])=>`<details ${must||values[k]?.length?"open":""}><summary>${t} ${must?"*":"（可选）"}</summary>${checks(k,data.options[k],values[k])}</details>`).join("");
     }
@@ -197,7 +240,7 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         try{
             values=await rpc("employee_contact",{employee});
         }finally{el.disabled=false;}
-        if(!el.isConnected||employee!==el.value)return;
+        if(!el.isConnected||employee!==el.value||identity())return;
         edit.contact=values;
         fields.forEach((f,i)=>{if(f.value===before[i])f.value=values[f.id.slice(3)];});
         if(!edit.manual)suggest(false);
@@ -223,7 +266,7 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         const preset=kind==="template", bulk=kind==="bulk", user=source.name;
         edit={kind,source,revision:0,manual:Boolean(user&&source.username)};
         const disabled=source.locked||source.portal||source.departed||user&&!source.enabled;
-        const rowRoles=Object.fromEntries(data.roles.filter(r=>!portal(r.id)||kind==="new").map(r=>[r.id,r.label]));
+        const rowRoles=Object.fromEntries(data.roles.filter(r=>!portal(r.id)).map(r=>[r.id,r.label]));
         const text=(id,title,value="",type="text")=>`<label>${title}<input type="${type}" id="ac-${id}" autocomplete="off" value="${esc(value)}"></label>`;
         const buttons=user&&!source.locked?btn("activate",source.enabled?"停用账号":"启用账号","",user)+
             (source.enabled&&!source.departed?btn("reset",source.email?"重置密码":"签发设置链接","",user):""):"";
@@ -236,6 +279,10 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         open(preset?"岗位模板":bulk?"批量增加岗位":user?"管理用户":"新建用户",`
           ${preset?text("title","本园模板名称 *",source.title):bulk?`<p>将为选定的 ${chosen.size} 人增加岗位，保留现有权限与范围。范围缺失或兼岗冲突时整批取消。</p>`:`
             <h4>基本信息 · ${esc(company)}</h4>
+            ${kind==="new"?`<div class="ac-kind" role="radiogroup" aria-label="账号类型">
+              <label><input type="radio" name="ac-kind" value="" checked>园内员工</label>
+              ${data.roles.filter(r=>portal(r.id)).map(r=>`<label><input type="radio" name="ac-kind" value="${esc(r.id)}">${esc(r.label)}</label>`).join("")}
+            </div><div id="ac-association" hidden></div>`:""}
             ${!user&&Object.keys(data.options.employees).length?`<label>关联在岗员工（可选）<select id="ac-employee"><option value="">暂不关联</option>${opts(data.options.employees)}</select></label>`:""}
             <div class="ac-split">${text("name","姓名 *",source.first_name)}${text("username","用户名 *",source.username)}</div>
             <div class="ac-hint"><small id="ac-note" role="status">${user?"修改用户名会改变该用户的登录方式。":"按姓名推荐拼音，可手动修改。"}</small>${btn("suggest","按姓名生成","ac-link")}</div>
@@ -247,12 +294,12 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
               <option value="password">生成安全密码 · 仅显示一次</option>
               <option value="mail">发送激活邮件 · 需要真实邮箱</option>
             </select></label><small id="ac-delivery-note">保存后复制链接，核对身份后交给本人。系统不会发送邮件。</small>`}
-            <label>套用岗位模板<select id="ac-template"><option value="">手动配置</option>${opts(templateOptions,source.template)}</select></label>`}
+            <div id="ac-staff"><label>套用岗位模板<select id="ac-template"><option value="">手动配置</option>${opts(templateOptions,source.template)}</select></label>`}
           <h4>岗位分配 *</h4>${checks("roles",rowRoles,source.roles)}
-          <small>管理员与园长由系统管理员授权。供应商和家长使用独立网站账号。</small>
+          <small>管理员与园长由系统管理员授权。</small>
           ${!preset&&!bulk?'<h4>数据范围</h4><small>带星号的范围必选。其余留空时沿用岗位在本园的可见范围。</small><div id="ac-scopes"></div>':""}
           <div id="ac-rights"></div>
-          ${!bulk?btn("restore","恢复标准岗位权限","ac-link"):""}`,
+          ${!bulk?btn("restore","恢复标准岗位权限","ac-link"):""}${!preset&&!bulk?"</div>":""}`,
           buttons+btn("save",preset?"保存模板":bulk?"确认增加岗位":user?"保存修改":"保存并启用","ac-primary"));
         refreshRoles(source);
         if(bulk)$("#ac-rights").hidden=true;
@@ -281,7 +328,15 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         });
     }
     async function save(){
-        const selected=selectedValues("roles"), s=edit.source;
+        const party=identity(), s=edit.source;
+        const selected=party?[party]:selectedValues("roles");
+        if(party&&!$("#ac-party").value){
+            const field=$("#ac-party");
+            field.setAttribute("aria-invalid","true");
+            field.focus();
+            field.scrollIntoView({block:"nearest"});
+            throw Error(party==="家长"?"请选择要关联的监护人档案。":"请选择要关联的供应商档案。");
+        }
         if(!selected.length)throw Error("请至少选择一个岗位");
         if(edit.kind==="template"){
             return rpc("save_template",{title:$("#ac-title").value,role_set:selected,disabled:getLimits(),template:s.id||"",modified:s.modified||""});
@@ -292,20 +347,26 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
                 roles:[...new Set([...u.roles,...selected])],disabled:u.disabled}}));
             return rpc("batch",{changes});
         }
-        const payload={name:$("#ac-name").value,phone:$("#ac-phone").value,roles:selected,
-            disabled:getLimits(),template:$("#ac-template").value,
-            sites:selectedValues("sites"),classes:selectedValues("classes"),warehouses:selectedValues("warehouses")};
+        const payload={name:$("#ac-name").value,phone:$("#ac-phone").value,roles:selected};
+        if(!payload.name.trim()){
+            $("#ac-name").focus();
+            throw Error("请填写姓名。");
+        }
+        if(!party)Object.assign(payload,{disabled:getLimits(),template:$("#ac-template").value,
+            sites:selectedValues("sites"),classes:selectedValues("classes"),warehouses:selectedValues("warehouses")});
         let username=$("#ac-username").value.trim();
         if(!edit.manual&&!username&&payload.name.trim()){
             username=(await rpc("preview",{name:payload.name})).username;
-            if(edit.manual||$("#ac-name").value!==payload.name)throw Error("账号资料已变化，请核对后重新保存。");
+            if(edit.manual||identity()!==party||$("#ac-name").value!==payload.name)throw Error("账号资料已变化，请核对后重新保存。");
             $("#ac-username").value=username;
         }
         if(!username)throw Error("请填写用户名");
         payload.username=username;
         if(s.name&&s.username&&username!==s.username&&!window.confirm("修改后请通知本人使用新用户名 "+username+" 登录。是否继续？"))return null;
         if(!s.name){
-            Object.assign(payload,{email:$("#ac-email").value.trim(),employee:$("#ac-employee")?.value||"",association:$("#ac-party")?.value});
+            payload.email=$("#ac-email").value.trim();
+            if(party)payload.association=$("#ac-party").value;
+            else payload.employee=$("#ac-employee")?.value||"";
             const delivery=$("#ac-delivery").value;
             if(delivery==="mail"){
                 if(!payload.email)throw Error("发送激活邮件需要填写真实邮箱");
@@ -337,6 +398,8 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
     box.addEventListener("change",e=>{
         const el=e.target;
         if(el.id==="ac-username"&&el.value!==edit.source.username)el.value=el.value.trim().toLowerCase();
+        if(el.name==="ac-kind")chooseIdentity(el.value);
+        if(el.id==="ac-party"){el.removeAttribute("aria-invalid");message();}
         if(el.id==="ac-employee")guard(()=>employeeContact(el));
         if(el.id==="ac-delivery")$("#ac-delivery-note").textContent={
             setup:"保存后复制链接，核对身份后交给本人。系统不会发送邮件。",
@@ -353,7 +416,6 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
             table();
         }
         if(el.dataset.group==="roles"){
-            if(el.checked)all('[data-group="roles"]').forEach(x=>{if(x!==el&&(portal(x.value)||portal(el.value)))x.checked=false;});
             if($("#ac-template"))$("#ac-template").value="";
             refreshRoles();
         }

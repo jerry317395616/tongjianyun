@@ -3,9 +3,10 @@ import hashlib
 import json
 import re
 from collections import defaultdict
+from contextvars import ContextVar
 
 import frappe
-from frappe.utils import today, validate_email_address
+from frappe.utils import now_datetime, today, validate_email_address
 
 from tongjianyun import account_policy as p, account_login as login
 from tongjianyun import business_roles as r
@@ -17,7 +18,28 @@ LIMITS = ("Company", *p.SCOPE.values(), "Supplier", "Employee")
 STAFF_FIELDS = ["name", "username", "full_name", "first_name", "mobile_no", "enabled", "user_type", "modified"]
 BASIC = {"name", "username", "phone", "email", "roles", *p.SCOPE, "disabled", "template", "employee", "association"}
 PORTAL = {r.PARENT, r.SUPPLIER}
+_DELEGATED_INSERT = ContextVar("tjy_delegated_user_insert", default=None)
 LIMIT_LABELS = {"sites": "食堂", "classes": "班级", "warehouses": "仓库"}
+
+
+def limit_new_account_roles(doc, method=None):
+    """Suite adds its own role on before_insert, before User determines Desk access."""
+    if doc is not _DELEGATED_INSERT.get() or not doc.is_new():
+        return
+    for row in list(doc.get("roles") or []):
+        if row.role == "Suite User":
+            doc.remove(row)
+
+
+def _save_user(doc):
+    # This identity never comes from request data. It does not apply to nested inserts or edits.
+    if not doc.is_new():
+        return doc.save(ignore_permissions=True)
+    token = _DELEGATED_INSERT.set(doc)
+    try:
+        return doc.save(ignore_permissions=True)
+    finally:
+        _DELEGATED_INSERT.reset(token)
 
 
 def _records(dt, filters, fields):
@@ -210,24 +232,35 @@ def _basic(data):
     return name.strip(), phone
 
 
+def _check_party(company, role, data):
+    label = "供应商" if role == r.SUPPLIER else "监护人"
+    party = data.get("association")
+    p.require(not data.get("employee"), "门户账号不能关联园内员工。")
+    p.require(isinstance(party, str) and party.strip(), f"请选择要关联的{label}档案。")
+    p.require(party in _parties(company)[role], f"所选{label}档案已不可用，请刷新并重新选择本园档案。")
+
+
 def _link(company, user, selected, data):
     employee = data.get("employee")
     if set(selected) & PORTAL:
         party = data.get("association")
         role = selected[0]
-        p.require(not employee and isinstance(party, str) and party in _parties(company)[role],
-                  "请选择本园可关联的门户档案。")
         if role == r.PARENT:
             g = frappe.get_doc("Guardian", party, for_update=True)
+            _check_party(company, role, data)
             p.require(not g.email_address or g.email_address.strip().lower() == user, "请使用监护人档案中的邮箱。")
             p.require(not g.user, "监护人已关联账号。")
             g.user = user
             g.save(ignore_permissions=True)
         else:
             supplier = frappe.get_doc("Supplier", party, for_update=True)
-            p.require(party in _parties(company)[role], denied=True)
-            supplier.append("portal_users", {"user": user})
-            supplier.save(ignore_permissions=True)
+            _check_party(company, role, data)
+            # Add only the locked supplier's portal link. Saving the entire supplier would
+            # also try to grant ERPNext's broader Supplier role and relink contacts.
+            link = supplier.append("portal_users", {"user": user})
+            link.insert(ignore_permissions=True)
+            supplier.db_set("modified", now_datetime())
+            frappe.clear_document_cache("Supplier", party)
             _scope_grants(user, {"Supplier": [party]})
     elif employee:
         p.require(isinstance(employee, str) and employee in _options(company)["employees"], "请核对在岗员工。")
@@ -303,6 +336,8 @@ def _persist(company, data, *, user=None, version=None, password=None):
     web = bool(set(selected) & PORTAL)
     old = None
     if not user:
+        if web:
+            _check_party(company, selected[0], data)
         email = data.get("email", "")
         p.require(isinstance(email, str), "请核对邮箱。")
         email = email.strip().lower()
@@ -331,9 +366,11 @@ def _persist(company, data, *, user=None, version=None, password=None):
     doc.update(dict(first_name=name, username=username, mobile_no=phone or None, send_welcome_email=0))
     doc.flags.no_welcome_mail = True
     doc.set("roles", [{"role": role} for role in selected])
-    doc.save(ignore_permissions=True)
-    p.require(doc.name == user and doc.username == username and set(selected) == {d.role for d in doc.roles}
-              and doc.user_type == ("Website User" if web else "System User"), "系统账号类型或角色不一致。")
+    _save_user(doc)
+    p.require(doc.name == user and doc.username == username, "账号或用户名发生变化，请重新核对。")
+    p.require(set(selected) == {d.role for d in doc.roles}
+              and doc.user_type == ("Website User" if web else "System User"),
+              "保存后的账号类型或岗位与所选不符，请联系系统管理员核对自动分配的角色。")
     grants = {dt: scope[key] for key, dt in p.SCOPE.items()}
     if not old:
         grants["Company"] = [company]
@@ -343,7 +380,7 @@ def _persist(company, data, *, user=None, version=None, password=None):
     _policy(company, user, disabled, template)
     frappe.clear_cache(user=user)
     saved = _members(company, user).get(user)
-    p.require(saved and set(saved.roles) == set(selected), "无法验证本园账号授权。")
+    p.require(saved and not saved.locked and set(saved.roles) == set(selected), "无法验证本园账号授权。")
     p.audit(company, user, "修改账号与权限" if old else "新建账号", _summary(old) + " → " + _summary(saved))
     return user
 
