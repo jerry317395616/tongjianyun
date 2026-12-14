@@ -80,7 +80,7 @@ const dayLabels = ["周一","周二","周三","周四","周五","周六","周日
 const dateLabel = day => day ? `${Number(day.slice(5,7))}月${Number(day.slice(8,10))}日` : "";
 const stateTone = state => ({"已确认":"good","已日结":"good","已接收":"good","已确认零供餐":"good","供餐中":"current","已编排":"planned","待交接":"amber","待确认":"amber","待编排":"amber","待核对":"risk","已拒收":"risk","部分拒收":"risk"})[state] || "quiet";
 const pill = state => `<span class="mh-pill mh-${stateTone(state)}"><i></i>${esc(state)}</span>`;
-let model, requestId=0, queueFilter="all", taskArea="all", taskQuery="", taskPage=0, actions=[], weekFolded=false;
+let model, requestId=0, queueFilter="all", taskArea="all", taskQuery="", taskPage=0, actions=[], weekFolded=null;
 function actionButton(action, style="mh-link", prefix="",suffix="") {
   if (!action) return '<span class="mh-dash">—</span>';
   const id=actions.push(action)-1;
@@ -284,16 +284,34 @@ function dateShift(iso, days) {
   d.setUTCDate(d.getUTCDate()+days);
   return d.toISOString().slice(0,10);
 }
+async function loadWeekProgress(board) {
+  const panel=root.querySelector(".mh-progress");
+  if(!panel)return;
+  try {
+    if(!board.weekProgress)board.weekProgress=Promise.all([
+      frappe.require("/assets/tongjianyun/js/weekly_progress.js?v=20261214.1.js"),
+      frappe.call({method:"tongjianyun.canteen_ops.weekly_progress.snapshot",type:"GET",
+        args:{canteen:board.canteen,week:board.date},silent:true})
+    ]);
+    const [,res]=await board.weekProgress;
+    if(!panel.isConnected || board!==model || viewer!==frappe.session.user)return;
+    frappe.tjyWeekProgress({panel,board,data:res.message,icon,esc,act,openAssistant});
+  } catch {
+    if(!panel.isConnected || board!==model || viewer!==frappe.session.user)return;
+    panel.innerHTML='<div class="wp-head">本周进度暂时无法读取<button type="button" class="mh-link" data-cmd="retry-week">重试</button></div>';
+  }
+  fit();
+}
 function calendar() {
   if(!model.days?.length || model.class_only) return "";
+  const folded=weekFolded ?? (globalThis.innerHeight<890);
   const tiles=model.days.map((d,i)=>`<button type="button" data-date="${esc(d.date)}" aria-haspopup="dialog" class="mh-day ${d.date===model.date?"mh-selected":""}"
     aria-label="${esc(d.date+" "+dayLabels[i]+" "+d.status)}"><span>${dayLabels[i]} <b>${d.date.slice(5).replace("-","/")}</b>
     ${d.date===model.today?'<i class="mh-now">今</i>':""}</span>${pill(d.status)}</button>`).join("");
   return `<section class="mh-panel mh-week"><div class="mh-panel-head"><h2>${icon("calendar")}供餐日历</h2>
     <small>${dateLabel(model.days[0].date)} – ${dateLabel(model.days.at(-1).date)}</small>
-    <div class="mh-week-actions"><button type="button" data-move="-7" aria-label="上一周">${icon("chevron")}上周</button>
-      <button type="button" data-cmd="week">本周</button><button type="button" data-move="7" aria-label="下一周">下周${icon("chevron")}</button>
-      <button type="button" data-cmd="fold" aria-label="展开或收起供餐日历" aria-expanded="${!weekFolded}">${icon("down")}</button></div></div>
+    <div class="mh-week-actions">
+      <button type="button" data-cmd="fold" aria-label="展开或收起供餐日历" aria-expanded="${!folded}">${icon("down")}</button></div></div>
     <div class="mh-days">${tiles}</div></section>`;
 }
 
@@ -632,6 +650,7 @@ function render() {
       </div>
     </header>
     ${noticeBar}
+    ${model.canteen&&model.days?.length?'<section class="mh-panel mh-progress" aria-label="供餐周进度"><div class="wp-head">正在核对本周业务进度…</div></section>':""}
     ${model.office_links?.length?"":kpiBar(tasks.groups)}
     ${model.class_only?`<strong class="mh-class">${esc(model.class_note)}</strong>`:""}
     ${model.office_links?.length?`<section class="mh-panel rc-office"><h2>本园工作</h2>
@@ -651,6 +670,7 @@ function render() {
   }});
   fit();
   hydrate(model);
+  loadWeekProgress(model);
   const day=root.querySelector(".mh-day.mh-selected");
   if(day) day.parentElement.scrollLeft=Math.max(0,day.offsetLeft-(day.parentElement.clientWidth-day.offsetWidth)/2);
   const active=root.querySelector('.mh-queue-tab[aria-pressed="true"]');
@@ -824,8 +844,9 @@ root.addEventListener("click",event=>{
   }
   const cmd=el.dataset.metric || el.dataset.cmd;
   switch(cmd) {
+    case "retry-week": delete model.weekProgress;return loadWeekProgress(model);
     case "fold":
-      weekFolded=!weekFolded;
+      weekFolded=el.getAttribute("aria-expanded")==="true";
       el.setAttribute("aria-expanded",String(!weekFolded));
       fit();
       return;

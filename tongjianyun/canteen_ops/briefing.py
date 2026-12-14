@@ -16,7 +16,7 @@ TOPICS = {
     "issues": ("异常跟进", ("Tongjianyun Canteen",), "起草岗位跟进清单，区分核实、整改和复核，不把待核实事项视为违规。"),
     "forecast": ("七天预测", ("Tongjianyun Canteen",), "根据七天库存与已申请覆盖情况，起草补缺与配送跟进步骤。"),
     "today": ("我的工作", (), "按紧急程度整理当前待办，说明谁需要跟进。"),
-    "week": ("膳食周报", (c.TASK,), "起草本周膳食工作简报，区分已提交、草稿和后续交接。"),
+    "week": ("膳食周报", (c.TASK,), "起草本周膳食简报，区分已提交、草稿、待我办理、等待交接和风险。按环节列出下一步，不能推断没有数据的环节。"),
     "menu": ("食谱与营养", (c.WEEK, "Production Plan"), "起草一份减少重复菜品的周食谱调整建议。资料不足时只给编排步骤，须由保健员核对。"),
     "stock": ("供餐备料", (c.WEEK, "Production Plan", "Bin"), "判断供餐备料风险，区分已申请、预计到货和实物库存，列出核对顺序。"),
     "buy": ("采购跟进", ("Material Request", c.DISPATCH), "起草采购跟进清单和简短的询价跟进文案，禁止承诺价格或交期。"),
@@ -195,7 +195,20 @@ class Brief:
 
     def week(self):
         self.period = f"{self.start} 至 {self.start + DAY * 6}"
-        rows = flow.readable(flow.weekly_links(self.site, self.start))
+        from tongjianyun.canteen_ops import weekly_progress
+        site, monday, rows, facts, steps, mine, waiting = flow._week_evidence(self.site.name, self.start)
+        progress = weekly_progress.project(rows, facts, steps, mine, waiting, monday, str(getdate()),
+                                           site.service_mode == "园外供餐")
+        for node in progress["nodes"]:
+            if node["state"] == "unknown":
+                continue
+            title = node["title"]
+            self.lines.append(f'{title} · {node["label"]} · {node["role"]}')
+            if node["state"] == "done":
+                self.facts[title + "已完成"] = 1
+            for category, label in (("mine", "待我办理"), ("waiting", "等待交接"), ("issues", "提醒")):
+                if node[category]:
+                    self.facts[title + label] = len(node[category])
         for dt, label in ((c.WEEK, "周食谱"), (c.TASK, "周任务"), (flow.REQUEST, "申请"), (flow.ORDER, "订单"),
                           (c.DELIVERY, "配送"), (c.RECEIVING, "验收"), (c.DAY, "厨房日结"), (c.SAMPLE, "留样")):
             if frappe.has_permission(dt, "read"):
