@@ -170,6 +170,8 @@ def _fingerprint(site, report):
     facts = [frappe.session.user, site.company, site.name, report["topic"], report["date"],
              report["period"], report["facts"]]
     # A replacement week with identical totals must invalidate the old preview.
+    if report.get("basis"):
+        facts.append(report["basis"])
     if report["topic"] == "menu":
         facts.append(sorted({a["name"] for a in report.get("sources", ())
                              if a.get("doctype") == c.WEEK and a.get("name")}))
@@ -203,7 +205,11 @@ def generate(canteen, topic, date, fingerprint):
               "数据或权限已更新，请重新查看依据后生成。")
 
     # Never accept prompts, identifiers, credentials or destinations from the browser.
-    prompt = briefing.prompt(report)
+    return _launch(site, topic, date, report, fingerprint, briefing.prompt(report))
+
+
+def _launch(site, topic, date, report, fingerprint, prompt):
+    c.require(_configured(), "智能解读暂不可用，请管理员核对 Flow 配置。")
     limit = str(frappe.conf.get("tjy_flow_daily_limit", 50))
     c.require(limit.isdecimal() and len(limit) <= 9 and int(limit) > 0, "智能解读额度未启用，仍可查看业务依据。")
     key = _key("launch")
@@ -252,7 +258,11 @@ def result(run):
         doc.reload()
         check_binding()
     if doc.status == "Completed" and doc.output and doc.output.strip():
-        fresh = briefing.describe(site, topic, date)
+        if isinstance(date, dict) and "quotation" in date:
+            from tongjianyun.canteen_ops import quotation_review
+            fresh = quotation_review.report(site, date["quotation"])
+        else:
+            fresh = briefing.describe(site, topic, date)
         c.require(_fingerprint(site, fresh) == fingerprint,
                   "生成期间数据或权限有变化，请重新查询，避免使用过期解读。")
         return {"status": "Completed", "text": doc.output[:6000], "run": run}

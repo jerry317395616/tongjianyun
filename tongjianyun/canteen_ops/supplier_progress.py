@@ -90,6 +90,9 @@ def inquiries(rows):
         return []
     invitations = _children(flow.RFQ, rfqs, ["supplier"], "suppliers")
     quotes = {q.name: q for q in rows[flow.QUOTE] if q.get("status") not in ("Stopped", "Cancelled")}
+    from tongjianyun.canteen_ops.quotation_review import returned
+    pending = [q.name for q in quotes.values() if not q.docstatus]
+    back = returned(pending) if pending else set()
     replies = defaultdict(list)
     for name, lines in _children(flow.QUOTE, list(quotes.values()), ["request_for_quotation"]).items():
         q = quotes[name]
@@ -107,7 +110,8 @@ def inquiries(rows):
                 o.name == doc.get("custom_tjy_source_order")
                 or any(i.supplier_quotation in valid for i in order_quotes[o.name]))]
             status = ("已下单" if any(o.docstatus == 1 for o in orders) else "订单待确认" if orders else
-                      "已选定" if awarded in valid else "已报价" if valid else "报价待审核" if bids else
+                      "已选定" if awarded in valid else "已报价" if valid else
+                      "待供应商重报" if bids and all(q.name in back for q in bids) else "报价待审核" if bids else
                       "尚未发起" if not doc.docstatus else "未见报价")
             partners.append(dict(supplier=supplier, status=status, replied=bool(valid),
                                  orders=[o.name for o in orders]))

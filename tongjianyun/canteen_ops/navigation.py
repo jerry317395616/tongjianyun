@@ -83,6 +83,7 @@ GROUPS = (
     )),
     ("采购验收", "truck", (("DocType", "Material Request", "采购申请", "list-checks"),
                        ("DocType", "Request for Quotation", "食材询价", "file-text"),
+                       ("Page", "meal-quote-review", "供应商报价审核", "list-checks"),
                        ("DocType", "Purchase Order", "采购订单", "shopping-cart"))
      + _links(2, 3) + _links(3, 0, 2, 3)),
     ("今日供餐", "calendar-days", _links(1, 1, 2) + _links(4, 3, 4) + (

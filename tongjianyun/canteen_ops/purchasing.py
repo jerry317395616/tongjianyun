@@ -175,6 +175,8 @@ def validate_meal_quote_submission(doc, method=None):
             require(not rfq.get("custom_tjy_inquiry_closed") and not rfq.get("custom_tjy_awarded_quote"),
                     "询价已关闭或已确定评审结果。")
         valid_quote_date(doc.valid_till)
+        from tongjianyun.canteen_ops.quotation_review import check_submission
+        check_submission(doc)
 
 
 def request_quotations(company, requests):

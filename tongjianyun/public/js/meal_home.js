@@ -105,7 +105,7 @@ function filters() {
 }
 // Never generate a general Desk route for a shortcut hidden by the sidebar.
 const shortcuts = [
-  [["园务负责人","童健云管理员","System Manager"],["director","flow","Meal Planning Week","forecast","station"]],
+  [["园务负责人","童健云管理员","System Manager"],["director","flow","meal-quote-review","Meal Planning Week","forecast","station"]],
   [["保健与食品安全员"],["Meal Planning Week","Weekly Recipe Nutrition Analysis","Tongjianyun Food Sample","Tongjianyun Meal Safety Check","Tongjianyun Canteen Finding","Tongjianyun Meal Diet Arrangement","Tongjianyun Weekly Menu"]],
   [["食品安全员"],["Tongjianyun Meal Safety Check","Tongjianyun Canteen Finding","Tongjianyun Canteen Credential","Tongjianyun Canteen Training","Tongjianyun Food Sample"]],
   [["出纳"],["Tongjianyun Canteen Reconciliation","Purchase Invoice","Payment Entry"]],
@@ -119,7 +119,7 @@ const shortcuts = [
 const shortcutIcons = {director:"chart",flow:"flow",forecast:"box",station:"kitchen",settlement:"bill",
   "Meal Planning Week":"book","Tongjianyun Meal Weekly Task":"calendar","Tongjianyun Canteen Delivery":"truck",
   "Tongjianyun Canteen Receiving":"box","Tongjianyun Food Sample":"sample","Meal Kitchen Day":"spoon",
-  "Purchase Order":"cart","Material Request":"checklist","Request for Quotation":"bill","Tongjianyun Canteen Stock Count":"checklist"};
+  "meal-quote-review":"checklist","Purchase Order":"cart","Material Request":"checklist","Request for Quotation":"bill","Tongjianyun Canteen Stock Count":"checklist"};
 function businessLinks() {
   const familyLink=`<button type="button" class="mh-short" data-cmd="family-menu">${icon("book")}食谱公示</button>`;
   if(model.class_only) return (model.class_actions.length?familyLink:"")+model.class_actions.map(a=>actionButton(a,"mh-short",icon("book"))).join("");
@@ -766,6 +766,7 @@ async function act(a) {
     if(a.doctype==="Meal Planning Week" && a.view==="preparation") {
       frappe.tjy_week_task_destination={name:a.name,section:"preparation",item:a.item};
     }
+    if(a.doctype==="Supplier Quotation")return frappe.set_route("meal-quote-review",{quotation:a.name});
     if(a.doctype==="Request for Quotation") return frappe.set_route(frappe.tjyMealDesk.inquiryLink(a.name));
     if(a.doctype==="Purchase Order") return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(a.name));
     if(a.doctype==="Tongjianyun Weekly Meal Service" && a.view==="stock") frappe.tjyWeeklyStockTarget=a.name;

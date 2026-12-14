@@ -1,7 +1,6 @@
 (() => {
 	const type = "Request for Quotation";
 	const layoutName = "膳食食材询价";
-	const comparison = "Tongjianyun Canteen Quotation Comparison";
 	const supplierType = "Request for Quotation Supplier";
 	const itemType = "Request for Quotation Item";
 	const text = (parent, tag, css, value) => $("<" + tag + ">", {class: css, text: value}).appendTo(parent);
@@ -180,10 +179,8 @@
 		if (doc.docstatus === 1) {
 			const received = suppliers.filter(row => row.quote_status === "Received").length;
 			text(view.action, "strong", "tjy-inquiry-response", received + " / " + suppliers.length + " 家已报价");
-			if (frappe.model.can_read("Supplier Quotation")) primary("查看食材报价对比", () => {
-				frappe.route_options = {quotation_request: doc.name, company: doc.company};
-				return frappe.set_route("query-report", comparison);
-			});
+			if (frappe.model.can_read("Supplier Quotation")) primary("供应商报价审核", () =>
+				frappe.set_route("meal-quote-review", {inquiry:doc.name}));
 			return;
 		}
 		if (doc.docstatus === 2) {

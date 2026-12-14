@@ -137,6 +137,8 @@ def dashboard(supplier, tab):
     invitations = _invitations(supplier)
     names = [row.name for row in invitations]
     quotations = _quotations(supplier, names)
+    from tongjianyun.canteen_ops.quotation_review import returned
+    back = returned([q.name for q in quotations.values() if not q.docstatus])
     drafts = set(frappe.get_all(DRAFT, filters={"supplier": supplier, "request_for_quotation": ["in", names]},
                                 pluck="request_for_quotation")) if names else set()
     pending, sent = [], []
@@ -146,7 +148,11 @@ def dashboard(supplier, tab):
         row.pop("custom_tjy_inquiry_closed", None)
         row.url = _address(supplier, rfq=row.name)
         if existing := quotations.get(row.name):
-            row.state = "园方已确认" if existing.docstatus == 1 else "已报送"
+            if existing.name in back and open_for_bids:
+                row.state = "退回待修改"
+                pending.append(row)
+                continue
+            row.state = "园方已确认" if existing.docstatus == 1 else "已退回" if existing.name in back else "已报送"
             row.quote = existing.name
             row.updated = existing.modified
             sent.append(row)
@@ -227,13 +233,25 @@ def quote_details(name, supplier):
     validity = draft.valid_till if draft else None
     min_validity = _minimum_validity()
     can_supply_validity = False
+    correction = None
     if existing:
         doc = frappe.get_doc("Supplier Quotation", existing.name)
         validity = doc.valid_till
         min_validity = _minimum_validity(doc.transaction_date)
-        can_supply_validity = _can_supply_validity(doc, name)
+        from tongjianyun.canteen_ops.quotation_review import revision
+        correction = revision(doc)
+        can_supply_validity = not correction and _can_supply_validity(doc, name)
         rates = {row.request_for_quotation_item: format(flt(row.rate), f".{precision}f") for row in doc.items
                  if row.request_for_quotation == name}
+        if correction:
+            draft = _read_draft(name, supplier)
+            if draft:
+                rates = json.loads(draft.rates_json or "{}")
+                validity = draft.valid_till
+                notes = draft.notes
+            else:
+                notes = frappe.utils.strip_html(doc.terms or "")
+            existing = None
     rows = [{"id": row.name, "number": f"R{row.idx:03}", "code": row.item_code,
              "label": row.item_name or row.item_code, "qty": flt(row.qty),
              "raw_unit": row.uom, "factor": flt(row.conversion_factor),
@@ -245,18 +263,28 @@ def quote_details(name, supplier):
             "valid_till": str(validity or ""), "min_valid_till": str(min_validity),
             "can_supply_validity": can_supply_validity and not rfq.get("custom_tjy_inquiry_closed"),
             "ended": not accepting(rfq), "deadline": rfq.get("custom_tjy_quote_deadline"),
-            "state": "园方已确认" if existing and existing.docstatus else "已报送" if existing
+            "correction": correction,
+            "state": "退回待修改" if correction else "园方已确认" if existing and existing.docstatus else "已报送" if existing
                      else "询价已结束" if not accepting(rfq) else "报价草稿" if draft else "待报价",
             "overdue": sum(1 for row in rows if row["schedule"] and row["schedule"] < str(rfq.transaction_date))}
 
 
 @frappe.whitelist(methods=["POST"])
-def save_quote(name, supplier, prices, revision=0, notes="", send=0, valid_till=None):
+def save_quote(name, supplier, prices, revision=0, notes="", send=0, valid_till=None, correction=None):
     _records, supplier = _supplier_scope(supplier)
     rfq = _rfq(name, supplier, lock=True)
     existing = _quotations(supplier, [name], lock=True).get(name)
+    from tongjianyun.canteen_ops import quotation_review as review
+    original = None
     if existing:
-        return {"quote": existing.name}
+        original = frappe.get_doc("Supplier Quotation", existing.name, for_update=True)
+        change = review.revision(original)
+        if not change:
+            return {"quote": existing.name}
+        if change["token"] != correction or original.supplier != supplier:
+            frappe.throw("报价已更新，请刷新后核对园方退回意见。")
+    elif correction:
+        frappe.throw("原报价状态已变化，请刷新后再试。")
     draft = _read_draft(name, supplier, lock=True)
     from tongjianyun.canteen_ops.inquiry_board import accepting
     if not accepting(rfq):
@@ -285,6 +313,12 @@ def save_quote(name, supplier, prices, revision=0, notes="", send=0, valid_till=
     if cint(send):
         if len(items) != len(cleaned) or not items:
             frappe.throw("请填写所有食材的单价后再报送。")
+        if original:
+            _checked_validity(valid_till, required=True, transaction_date=original.transaction_date)
+            quotation = review.resubmit(original, rfq, cleaned, validity, notes)
+            if draft:
+                draft.delete(ignore_permissions=True)
+            return {"quote": quotation}
         quotation = create_supplier_quotation({
             "name": rfq.name, "supplier": supplier, "currency": currency,
             "terms": escape(notes).replace("\n", "<br>"),

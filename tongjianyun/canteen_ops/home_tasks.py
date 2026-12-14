@@ -270,11 +270,15 @@ def buying_tasks(q, site, weeks):
     if submitted_inquiries and frappe.has_permission(purchasing.QUOTE, "submit"):
         parents = purchasing.native_parents("Supplier Quotation Item", "request_for_quotation", submitted_inquiries,
                                             purchasing.QUOTE)
+        from tongjianyun.canteen_ops.quotation_review import returned
+        back = returned(parents)
         for row in visible(purchasing.QUOTE, {"company": site.company, "docstatus": 0, "name": ("in", parents)},
                            ["name", "supplier", "transaction_date"]) if parents else []:
             if frappe.has_permission(purchasing.QUOTE, "submit", doc=row.name):
                 q.add(
-                    (purchasing.QUOTE, row.name), "核对供应商食材报价", form(purchasing.QUOTE, row.name, "审核供应商报价"),
+                    (purchasing.QUOTE, row.name), "等待供应商重报" if row.name in back else "核对供应商食材报价",
+                    form(purchasing.QUOTE, row.name, "查看退回意见" if row.name in back else "审核供应商报价"),
+                    waiting=row.name in back, waiting_for="等供应商重新报送",
                     group="buying", date=row.transaction_date, priority=11, detail=f"{row.supplier} · {row.name}",
                 )
     if not common.restricted_supplier() and frappe.has_permission(common.DELIVERY, "create"):

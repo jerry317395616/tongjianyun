@@ -140,7 +140,7 @@
 	}
 	function showProgress(frm, view) {
 		const info = view.invitation;
-		const quotes = (info.quotes || []).map(q => `<p>${link("Supplier Quotation", q.name, q.name)} · ${q.docstatus === 1 ? (q.usable ? "已提交" : "请与供应商确认有效期，重新取得有效报价") : "草稿，待审核"}</p>`).join("");
+		const quotes = (info.quotes || []).map(q => `<p><a href="/desk/膳食与食堂/meal-quote-review?quotation=${encodeURIComponent(q.name)}">${esc(q.name)}</a> · ${q.docstatus === 1 ? (q.usable ? "已提交" : "请与供应商确认有效期，重新取得有效报价") : "草稿，待审核"}</p>`).join("");
 		const html = `<div class="mpo-invite"><div class="mpo-vendor"><small>供应商</small><strong>${esc(view.doc.supplier_name || view.doc.supplier)}</strong></div><h4>询价单</h4><p>${link("Request for Quotation", info.name, info.name)} · ${info.submitted ? "已提交" : "草稿"}</p>
 			<h4>供应商报价</h4>${quotes || `<p>${info.outdated ? "本单的供应商或采购明细与询价单有差异，请打开原询价单核对后重新邀请。" : info.submitted ? "等待供应商登录门户填写单价。" : "打开询价单，核对联系人并提交后即可邀请报价。"}</p>`}
 			${info.portal_url ? '<button type="button" class="mpo-btn mpo-copy">复制供应商报价链接</button>' : ""}</div>`;

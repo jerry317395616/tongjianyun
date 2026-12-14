@@ -116,7 +116,7 @@
 
 	const requestProgress = async () => {
 		const path = "/assets/tongjianyun/js/meal_request_progress.js";
-		await frappe.assets.load_asset(path, path + "?v=20261212.approve1");
+		await frappe.assets.load_asset(path, path + "?v=20261214.review");
 		return frappe.tjyRequestProgress;
 	};
 

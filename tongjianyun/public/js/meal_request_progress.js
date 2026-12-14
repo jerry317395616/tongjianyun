@@ -5,7 +5,7 @@
 	const detailForms = new WeakMap();
 	const txt = value => frappe.utils.escape_html(String(value ?? ""));
 	const href = (type, name) => ROOT + type + "/" + encodeURIComponent(name);
-	const quoteLink = name => "/desk/buying/supplier-quotation/" + encodeURIComponent(name);
+	const quoteLink = name => "/desk/膳食与食堂/meal-quote-review?quotation=" + encodeURIComponent(name);
 	const dispatchLink = name => href("tongjianyun-canteen-purchase-dispatch", name);
 	const api = (method, args, type = "GET") => frappe.xcall(endpoint + method, args, type);
 	const fmtDate = value => value ? frappe.datetime.str_to_user(value) : "—";

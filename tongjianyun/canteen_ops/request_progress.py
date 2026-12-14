@@ -81,7 +81,8 @@ def _select(request, lines, week, dispatches, inquiries, quotes, quote_lines, or
     draft_names = {row.name for row in orders if row.docstatus == 0}
     reserved = {row.material_request_item for row in order_lines if row.parent in draft_names}
     confirmed = [row for row in quotes if row.docstatus == 1]
-    waiting = [row for row in quotes if row.docstatus == 0]
+    back = [row for row in quotes if row.name in caps.get("returned", ())]
+    waiting = [row for row in quotes if row.docstatus == 0 and row not in back]
     active_inquiry = next((row for row in inquiries if row.docstatus == 1), None)
     inquiry = next((row for row in inquiries if row.name in visible[RFQ]), None)
     quote = next((row for row in [*confirmed, *waiting] if row.name in visible[QUOTE]), None)
@@ -128,6 +129,9 @@ def _select(request, lines, week, dispatches, inquiries, quotes, quote_lines, or
     elif waiting:
         stage = "部分已下单 · 待审核余量报价" if partial else "报价已报送 · 待审核"
         step, group, next_step, role, action = 3, "active", "审核供应商报价", "园务负责人或采购主管", "review_quote" if can_review else None
+    elif back:
+        stage, step, group = "等待供应商重新报价", 3, "active"
+        next_step, role, action = "核对退回意见，等待供应商重报", "采购经办员", "review_inquiry" if inquiry else None
     elif partial or confirmed:
         stage = "部分已下单" if partial else "报价已确认 · 待核对"
         step, group, next_step, role, action = 3, "active", "核对剩余明细与报价", "采购经办员", "review_inquiry" if inquiry else None
@@ -198,7 +202,9 @@ def _progress(requests):
     reviewer = bool({"Purchase Manager", "System Manager"} & roles)
     companies = allowed_companies() if BUSINESS_ADMIN in roles else set()
     draft_orders = [row for row in order_docs.values() if row.docstatus == 0 and row.name in visible[PO]]
-    caps = {"order": frappe.has_permission(PO, "create"),
+    from tongjianyun.canteen_ops.quotation_review import returned
+    caps = {"returned": returned([name for name in visible[QUOTE] if not quote_docs[name].docstatus]),
+            "order": frappe.has_permission(PO, "create"),
             "dispatch": frappe.has_permission(DISPATCH, "create") and frappe.has_permission(WEEK, "read"),
             "inquiry": frappe.has_permission(RFQ, "create"),
             "submit": capable(MR, (row.name for row in requests if row.docstatus == 0 and row.owner != frappe.session.user

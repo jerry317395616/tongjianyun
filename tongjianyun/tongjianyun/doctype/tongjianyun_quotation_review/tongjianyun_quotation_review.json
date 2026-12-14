@@ -1,0 +1,59 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Quotation Review",
+ "module": "Tongjianyun",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "field_order": [
+  "quotation",
+  "inquiry",
+  "operation",
+  "note",
+  "evidence"
+ ],
+ "fields": [
+  {
+   "fieldname": "quotation",
+   "label": "报价单号",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "inquiry",
+   "label": "询价单号",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "operation",
+   "label": "操作",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 0
+  },
+  {
+   "fieldname": "note",
+   "label": "审核意见",
+   "fieldtype": "Small Text",
+   "reqd": 0,
+   "search_index": 0
+  },
+  {
+   "fieldname": "evidence",
+   "label": "核对明细",
+   "fieldtype": "Long Text",
+   "reqd": 0,
+   "search_index": 0
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}

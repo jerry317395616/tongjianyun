@@ -97,7 +97,7 @@
 		v.$.find(".iq-trend").html(`<strong>近期食材价格</strong>${d.trend?`<small>${esc(d.trend.title)} · ${esc(d.trend.currency)}</small>`:""}${graph(d.trend,true)}`);
 		v.$.find(".iq-alerts").html(`<strong>${icon("triangle-alert")} 价格波动 <b>${d.alerts.length}</b></strong>${d.alerts.length?d.alerts.slice(0,2).map(a=>btn("open",esc(a.title)+" ↑ "+a.pct.toFixed(1)+"%","db-link",attr(a.name))).join(""):'<small>暂无可核实的上涨记录</small>'}`);
 		v.$.find(".db-tabs").html([...tabs,...["草稿","已截止"].filter(s=>d.counts[s]||q.stage===s)].map(s=>btn("stage",`${s} <b>${d.counts[s]||0}</b>`,q.stage===s?"po-active":"",`data-stage="${s}" aria-pressed="${q.stage===s}"`)).join(""));
-		v.$.find(".po-bulk").html(`<span>${n?`已选择 <b>${n}</b> 项 ${btn("unselect","取消选择","db-link")}`:"选择询价以批量办理"}</span><div>${readOnly?"":[["invite","邀请供应商报价"],["review","批量评审"],["convert","批量转采购订单"],["close-rfq","批量关闭"]].map(([c,l])=>btn("bulk-"+c,l,"",n?"":"disabled")).join("")}${d.export?btn("export-selected","导出","",n?"":"disabled"):""}</div>`);
+		v.$.find(".po-bulk").html(`<span>${n?`已选择 <b>${n}</b> 项 ${btn("unselect","取消选择","db-link")}`:"选择询价以批量办理"}</span><div>${readOnly?"":[["invite","邀请供应商报价"],["convert","批量转采购订单"],["close-rfq","批量关闭"]].map(([c,l])=>btn("bulk-"+c,l,"",n?"":"disabled")).join("")}${d.export?btn("export-selected","导出","",n?"":"disabled"):""}</div>`);
 		const heads=["询价编号 / 询价名称","食堂","需求日期","报价截止","报价进度","最低报价 / 预估节省","状态","操作"];
 		const rows=d.rows.map(r=>`<tr data-row="${esc(r.name)}" aria-selected="${v.id===r.name||v.picked.has(r.name)}"><td><input type="checkbox" data-row-pick aria-label="选择 ${esc(r.name)}" value="${esc(r.name)}" ${v.picked.has(r.name)?"checked":""}></td>
 			<td class="iq-name">${btn("open",esc(r.name),"db-link",attr(r.name))}<small>${esc(r.title)}</small></td><td title="${esc(r.site)}">${esc(r.site)}</td><td>${fmt(r.need)}</td>
@@ -135,7 +135,7 @@
 			const diff=d.reference>0&&q.amount!=null?(q.amount/d.reference-1)*100:null;
 			return `<tr class="${q.name===v.offer?"iq-selected":""}"><td>${esc(q.supplier_name||q.supplier)}<small>${btn("quote-doc",esc(q.name),"db-link",attr(q.name))}</small></td>
 				<td>${cash(q.amount,d.currency)}<small>${q.covered}/${d.total} 项</small></td><td>${diff==null?"—":(diff>0?"+":"")+diff.toFixed(1)+"%"}</td><td>${q.score??"—"}</td>
-				<td>${q.name===d.award?badge("已选定"):q.recommended?badge("推荐"):!q.approved?"待审核":!q.current?"已过期":"已审核"}</td><td><input type="radio" name="offer" aria-label="选择 ${esc(q.supplier_name||q.supplier)} 报价" value="${esc(q.name)}" ${v.offer===q.name?"checked":""}></td></tr>`;
+				<td>${q.name===d.award?badge("已选定"):q.recommended?badge("推荐"):q.returned?"待重报":!q.approved?"待审核":!q.current?"已过期":"已审核"}</td><td><input type="radio" name="offer" aria-label="选择 ${esc(q.supplier_name||q.supplier)} 报价" value="${esc(q.name)}" ${v.offer===q.name?"checked":""}></td></tr>`;
 		}).join("")+pending.map(s=>`<tr><td>${esc(s.title)}</td><td colspan="5">${esc(s.channel||"等待报价")}</td></tr>`).join("");
 		const item=d.materials[v.material];
 		const change=item?.mean && item.low!=null?100*(item.low/item.mean-1):null;
@@ -198,7 +198,7 @@
 		const award=write && live && d.manage && !d.orders.length && q?.approved && q.current && q.amount!=null && d.award!==q.name;
 		const invite=write && live && !d.overdue && !d.orders.length && !d.award && d.writable && d.invited.some(s=>s.mail_enabled&&!s.emailed&&s.channel!=="已报价");
 		const actions=(invite?btn("invite","邀请供应商报价"):"")+(review?btn("review","审核该报价","primary"):"")+
-			(award?btn("award","确定评审结果","primary"):"")+(d.orders.length?btn("related","查看采购订单","primary"):
+			(award?btn("award","前往比价选商","primary"):"")+(d.orders.length?btn("related","查看采购订单","primary"):
 			(write && live && d.can_order && d.award?btn("convert","生成采购订单","primary"):""))+
 			(d.docstatus===0?btn("form","编辑询价","primary"):"")+btn("more-actions","更多操作 ⌄");
 		v.$.find("aside").html(drawerHead()+`<div class="db-drawer-body"><h2>${esc(d.name)} ${badge(d.stage)}</h2><p class="iq-title">${esc(d.title)}</p>
@@ -251,7 +251,7 @@
 	}
 	async function process(v,kind,bulk=false) {
 		const rows=bulk?[...v.picked.values()]:[v.detail],entries=[];
-		const labels={invite:"发送报价邀请",review:"审核供应商报价",award:"确定评审结果",convert:"转采购订单","close-rfq":"关闭询价","reopen-rfq":"重新开启询价"};
+		const labels={invite:"发送报价邀请",convert:"转采购订单","close-rfq":"关闭询价","reopen-rfq":"重新开启询价"};
 		for(const row of rows) {
 			const d=row.quotes?row:await api("detail",{name:row.name});
 			let choice;
@@ -259,15 +259,6 @@
 				const names=d.invited.filter(s=>s.mail_enabled&&!s.emailed&&!d.quotes.some(q=>q.supplier===s.name)).map(s=>s.title);
 				if(!d.writable || d.docstatus!==1 || d.closed || d.overdue || d.orders.length || !names.length)continue;
 				choice=names.join("、");
-			} else if(kind==="review" || kind==="award") {
-				if(d.docstatus!==1||d.closed||d.orders.length)continue;
-				const bids=d.quotes.filter(q=>kind==="review"?q.reviewable&&!d.award:q.approved&&q.current&&q.amount!=null&&d.manage);
-				if(!bids.length)continue;
-				if(bulk) {
-					for(const q of bids)entries.push({d,q,label:q.supplier_name||q.supplier});
-					continue;
-				}
-				const q=bids.find(q=>q.name===v.offer);if(q)entries.push({d,q,label:q.supplier_name||q.supplier});continue;
 			} else if(kind==="convert") {
 				if(d.orders.length || !d.can_order || !d.award || d.closed || d.docstatus!==1)continue;
 				choice=d.award;
@@ -276,7 +267,7 @@
 			}
 			entries.push({d,label:choice||d.title});
 		}
-		if(!entries.length) return frappe.msgprint(({invite:"没有可发送的邀请。请在询价详情核对受邀供应商的门户账号和邮箱。",review:"没有可审核的供应商报价。已审核报价可在详情中选定评审结果。",convert:"所选询价没有可转单的已选定报价。请先在报价对比中确定评审结果。"})[kind]||"所选询价没有当前账号可办理的项目。");
+		if(!entries.length) return frappe.msgprint(({invite:"没有可发送的邀请。请在询价详情核对受邀供应商的门户账号和邮箱。",convert:"所选询价没有可转单的已选定报价。请先在报价对比中确定评审结果。"})[kind]||"所选询价没有当前账号可办理的项目。");
 		const fields=entries.map(({d,label},i)=>({fieldname:"pick_"+i,fieldtype:"Check",label:esc(d.name+" · "+label),default:1}));
 		if(kind==="convert")fields.push({fieldname:"arrival",fieldtype:"Date",label:"已过需用日期的预计到货日",description:"含逾期明细时填写供应商确认的到货日。"});
 		if(kind==="invite")fields.unshift({fieldname:"notice",fieldtype:"HTML",options:"将向下列受邀供应商发送询价邮件。"});
@@ -286,14 +277,13 @@
 			dlg.get_primary_btn().prop("disabled",true);
 			const failed=[],orders=[];
 			try {
-				for(const {d,q} of selected){
+				for(const {d} of selected){
 					try {
-						if(kind==="review")await api("review_quote",{name:d.name,quotation:q.name});
-						else if(kind==="invite")await api("invite",{name:d.name});
+						if(kind==="invite")await api("invite",{name:d.name});
 						else if(kind==="convert")orders.push(...await api("convert",{name:d.name,arrival_date:values.arrival}));
-						else await api("decide",{name:d.name,action:({"close-rfq":"close","reopen-rfq":"reopen"})[kind]||kind,quotation:q?.name});
+						else await api("decide",{name:d.name,action:({"close-rfq":"close","reopen-rfq":"reopen"})[kind]||kind});
 						v.picked.delete(d.name);
-					}catch{failed.push(q?.name||d.name);}
+					}catch{failed.push(d.name);}
 				}
 				dlg.hide();await update(v);
 				if(orders.length)frappe.msgprint({title:"关联采购订单",message:orders.map(n=>`<a href="${esc(frappe.tjyMealDesk.purchaseOrderLink(n))}">${esc(n)}</a>`).join("<br>")});
@@ -335,7 +325,8 @@
 			case "related":if(d.orders.length===1)return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(d.orders[0]));v.pane="基本信息";return draw(v);
 			case "form":return frappe.set_route(frappe.tjyMealDesk.inquiryLink(d.name));
 			case "supplier-doc":if(d.invited.some(s=>s.readable&&s.name===b.dataset.name))return frappe.set_route("Form","Supplier",b.dataset.name);return;
-			case "quote-doc":return frappe.set_route("Form","Supplier Quotation",b.dataset.name);
+			case "quote-doc":return frappe.set_route("meal-quote-review",{quotation:b.dataset.name});
+			case "review": case "award": return frappe.set_route("meal-quote-review",{quotation:v.offer});
 			case "request-doc":return frappe.set_route("/desk/膳食与食堂/material-request/"+encodeURIComponent(b.dataset.name));
 			case "order-doc":return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(b.dataset.name));
 			case "deadline":return frappe.prompt([{fieldtype:"Datetime",fieldname:"deadline",label:"报价截止时间",reqd:1,default:d.deadline}],async x=>{

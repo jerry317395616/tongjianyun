@@ -1,0 +1,26 @@
+{
+ "doctype": "Page",
+ "name": "meal-quote-review",
+ "page_name": "meal-quote-review",
+ "title": "供应商报价审核",
+ "module": "Tongjianyun",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "园务负责人"
+  },
+  {
+   "role": "采购经办员"
+  },
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "Purchase Manager"
+  },
+  {
+   "role": "System Manager"
+  }
+ ]
+}

@@ -176,6 +176,10 @@ function quoteView() {
     </div>
     ${quote.quote ? `<p class="quote-receipt"><strong>${quote.quote.docstatus ? "园方已确认报价" : "报价已报送，等待园方确认"}</strong>
       <a class="quiet" href="/supplier-quotations/${encodeURIComponent(quote.quote.name)}">${safe(quote.quote.name)} ${icon("arrow")}</a></p>` : ""}
+    ${quote.correction ? `<section class="panel validity-panel"><div><strong>园方退回意见</strong>
+      <p>${safe(quote.correction.reason)}</p>
+      ${quote.correction.items.length?`<p>请核对　${quote.rows.filter(r=>quote.correction.items.includes(r.id)).map(r=>safe(r.number+" "+r.label)).join("、")}</p>`:""}
+      <small>${quote.ended?"询价已截止，请联系园方。":"修改后请重新报送，原报价将保留在审核记录中。"}</small></div></section>` : ""}
     ${quote.deadline ? `<p class="subtle">报价截止时间 ${safe(String(quote.deadline).slice(0,16))}</p>` : ""}
     ${validityView()}
     <div class="quote-grid">
@@ -231,7 +235,7 @@ function quoteView() {
     <div class="bottom-inner">
       <div class="status">已填 <strong><span data-filled></span> / ${quote.rows.length}</strong> 行 <span id="save-status" class="save-status" role="status"></span></div>
       <div class="action"><button class="button" type="button" id="save-quote">保存草稿</button>
-        <button class="button primary" type="button" id="review-quote">提交报价 ${icon("arrow")}</button></div>
+        <button class="button primary" type="button" id="review-quote">${quote.correction?"重新报送":"提交报价"} ${icon("arrow")}</button></div>
     </div>
   </div>
   <dialog class="portal-dialog" id="quote-dialog" aria-labelledby="dialog-title"></dialog>`}`;
@@ -296,7 +300,7 @@ function runQuote() {
     rates.innerHTML = current.map(row => {
       const value = prices.get(row.id);
       return `<tr data-key="${safe(row.id)}">
-        <td><strong>${safe(row.label)}</strong><small>${safe(row.number)} · ${safe(row.code)}</small></td>
+        <td><strong>${safe(row.label)}</strong>${quote.correction?.items.includes(row.id)?'<span class="badge draft">请修改</span>':""}<small>${safe(row.number)} · ${safe(row.code)}</small></td>
         <td data-label="需求日期">${safe(row.schedule || "—")}</td>
         <td data-label="数量">${quantityFormatter.format(row.qty)}</td><td data-label="单位">${safe(row.unit || "—")}</td>
         <td data-label="单价（${safe(quote.currency)}）"><input class="price${!value ? " blank" : !valid(value) ? " invalid" : ""}" type="text" inputmode="decimal"
@@ -560,7 +564,7 @@ function runQuote() {
     try {
       const result = await quoteRequest("save_quote", {
         name: quote.name, supplier: model.supplier, prices: Object.fromEntries(prices),
-        revision, notes: notes.value, send: send ? 1 : 0, valid_till: validity.value,
+        revision, notes: notes.value, send: send ? 1 : 0, valid_till: validity.value, correction:quote.correction?.token,
       });
       changed = sentPrices!==JSON.stringify([...prices]) || sentNotes!==notes.value || sentValidity!==validity.value;
       if (result.quote) {

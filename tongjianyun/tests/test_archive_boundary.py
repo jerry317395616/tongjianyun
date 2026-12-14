@@ -69,4 +69,5 @@ class ArchiveBoundaryTests(unittest.TestCase):
         self.assertEqual(sorted(path.relative_to(pages).as_posix() for path in pages.rglob("*.json")), [
             "dish_recipe_review/dish_recipe_review.json",
             "meal_menu_rules/meal_menu_rules.json",
+            "meal_quote_review/meal_quote_review.json",
         ])
