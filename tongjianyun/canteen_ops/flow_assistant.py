@@ -10,7 +10,7 @@ from time import time
 import frappe
 from frappe.utils import getdate
 
-from tongjianyun.business_roles import SCHOOL_ROLES, SUPPLIER
+from tongjianyun.business_roles import FLOW_ROLES, PORTAL_ROLES, SCHOOL_ROLES
 from tongjianyun.canteen_ops import common as c
 
 PROVIDER = "deepseek"
@@ -25,18 +25,22 @@ FAILED = "本次解读未完成，可继续查看原始数据，稍后再试。"
 
 
 def _eligible(roles):
-    return SUPPLIER not in roles and bool(set(SCHOOL_ROLES).intersection(roles))
+    return not set(PORTAL_ROLES).intersection(roles) and bool(set(FLOW_ROLES).intersection(roles))
 
 
 def _staff():
     user = frappe.session.user
     if user in ("Administrator", "Guest"):
         return user == "Administrator"
-    return _eligible(frappe.get_roles()) and bool(frappe.db.exists(
+    # Local role-based workbench panels do not require external model access.
+    roles = set(frappe.get_roles())
+    return not roles.intersection(PORTAL_ROLES) and bool(roles.intersection(SCHOOL_ROLES)) and bool(frappe.db.exists(
         "User", {"name": user, "enabled": 1, "user_type": "System User"}))
 
 
 def _configured():
+    if frappe.session.user != "Administrator" and not _eligible(frappe.get_roles()):
+        return False
     return _restricted() and all(frappe.has_permission(dt, "read", doc=name) for dt, name in RESOURCES)
 
 
@@ -59,7 +63,7 @@ def _restricted():
         return False
     return (not agent.public and not agent.tools and not agent.sub_agents and not agent.knowledge_bases
             and agent.instructions == INSTRUCTIONS and agent.max_iterations == 2 and agent.token_budget == 6000
-            and all({row.role for row in doc.roles} == set(SCHOOL_ROLES) for doc in (agent, model))
+            and all({row.role for row in doc.roles} == set(FLOW_ROLES) for doc in (agent, model))
             and not agent.skills and agent.model == MODEL and model.model_id == MODEL_ID
             and model.provider == PROVIDER and not model.base_url and not model.embedding and params == MODEL_PARAMS
             and (endpoint or "").rstrip("/") == "https://api.deepseek.com")
@@ -71,7 +75,7 @@ def provision():
     c.require(frappe.db.exists("DocType", "Flow Provider"), "站点未安装 Frappe Flow。")
     c.require(frappe.db.get_value("Flow Provider", PROVIDER, "enabled"),
               "请先在 Flow Provider 配置 deepseek 并启用。")
-    roles = [{"role": role} for role in SCHOOL_ROLES]
+    roles = [{"role": role} for role in FLOW_ROLES]
     if not frappe.db.exists("Flow Model", MODEL):
         frappe.get_doc(dict(doctype="Flow Model", title=MODEL, provider=PROVIDER, model_id=MODEL_ID,
                             enabled=1, roles=roles, extra_params=json.dumps(MODEL_PARAMS))).insert()
@@ -84,7 +88,7 @@ def provision():
 
 def _sync_shares():
     # Reconcile only the two dedicated resources. Never grant Flow User or provider access.
-    members = frappe.get_all("Has Role", filters={"parenttype": "User", "role": ["in", SCHOOL_ROLES]},
+    members = frappe.get_all("Has Role", filters={"parenttype": "User", "role": ["in", FLOW_ROLES]},
                              pluck="parent", distinct=True)
     eligible = set()
     if members:

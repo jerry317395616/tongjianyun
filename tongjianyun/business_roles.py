@@ -21,6 +21,9 @@ PARENT = "家长"
 ADMIN_ROLES = (ADMIN, DIRECTOR)
 CORE_ROLES = (DIRECTOR, HEALTH, SAFETY, BUYER, RECEIVER, STOCK, KITCHEN, TEACHER, FINANCE)
 SCHOOL_ROLES = (ADMIN, *CORE_ROLES, OFFICE, ACADEMIC, CASHIER)
+# The private Flow resources have an explicit audience. Adding a job must not
+# change their stored allowlist or silently grant access to an external model.
+FLOW_ROLES = (ADMIN, DIRECTOR, HEALTH, BUYER, RECEIVER, STOCK, KITCHEN, TEACHER, FINANCE)
 PORTAL_ROLES = (SUPPLIER, PARENT)
 APP_ROLES = (*SCHOOL_ROLES, *PORTAL_ROLES)
 

@@ -69,10 +69,11 @@ def ensure_desktop_app_labels() -> dict[str, int]:
 def localize_app_titles(bootinfo) -> None:
 	"""Localize app titles and apply app picker visibility for the site and session."""
 	# Only capability flags are sent to Desk. The RPCs recheck the user and selected week.
-	from tongjianyun.business_roles import SCHOOL_ROLES
+	from tongjianyun.business_roles import FLOW_ROLES, PORTAL_ROLES
 
 	bootinfo.tjy_nutrition = {
-		"flow": frappe.session.user == "Administrator" or bool(set(frappe.get_roles()) & set(SCHOOL_ROLES)),
+		"flow": frappe.session.user == "Administrator" or (bool(set(frappe.get_roles()) & set(FLOW_ROLES))
+			and not set(frappe.get_roles()).intersection(PORTAL_ROLES)),
 	}
 	hidden_apps = get_hidden_apps()
 	limited = is_tongjianyun_only()

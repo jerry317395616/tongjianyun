@@ -58,7 +58,7 @@ class AssistantTests(TestCase):
         self.report = dict(topic="today", title="我的工作", date="2026-12-12", period="2026-12-12",
                            facts={"待办": 3}, lines=["幼儿甲"], sources=[{"name": "DOC-1"}], note="内部备注")
         self.brief.describe = Mock(side_effect=lambda *args: dict(self.report))
-        rows = [Row(role=r) for r in roles.SCHOOL_ROLES]
+        rows = [Row(role=r) for r in roles.FLOW_ROLES]
         self.agent = Row(public=0, roles=rows, model=a.MODEL, tools=[], sub_agents=[], knowledge_bases=[], skills=[],
                          instructions=a.INSTRUCTIONS, token_budget=6000, max_iterations=2)
         self.model = Row(model_id=a.MODEL_ID, provider=a.PROVIDER, base_url="", embedding=0, roles=rows,
@@ -95,6 +95,19 @@ class AssistantTests(TestCase):
         self.report["facts"]["待办"] = "姓名"
         with self.assertRaises(ValueError):
             self.launch()
+        self.new_session.assert_not_called()
+
+    def test_new_roles_can_use_local_checks_without_changing_the_private_flow_audience(self):
+        r = self.roles
+        self.assertEqual(set(r.FLOW_ROLES), {r.ADMIN, r.DIRECTOR, r.HEALTH, r.BUYER, r.RECEIVER,
+                                             r.STOCK, r.KITCHEN, r.TEACHER, r.FINANCE})
+        self.assertTrue(self.a._restricted())
+        for role in (r.ACADEMIC, r.OFFICE, r.SAFETY, r.CASHIER):
+            self.f.get_roles.return_value = [role]
+            self.assertTrue(self.a._staff())
+            self.assertFalse(self.a._eligible([role]))
+            self.assertFalse(self.a._configured())
+        self.assertFalse(self.a._eligible([r.PARENT, r.TEACHER]))
         self.new_session.assert_not_called()
 
     def test_disabled_guest_supplier_and_wrong_site_cannot_preview(self):
