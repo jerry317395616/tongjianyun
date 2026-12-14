@@ -2,7 +2,8 @@
 import frappe
 
 from tongjianyun.business_roles import (
-    ADMIN_ROLES, APP_ROLES, BUYER, DIRECTOR, FINANCE, HEALTH, KITCHEN, RECEIVER, STOCK, TEACHER, is_school_user,
+    ACADEMIC, ADMIN, ADMIN_ROLES, APP_ROLES, BUYER, CASHIER, DIRECTOR, FINANCE, HEALTH, KITCHEN,
+    OFFICE, RECEIVER, SAFETY, STOCK, TEACHER, is_school_user,
 )
 
 ROLE = DIRECTOR
@@ -11,6 +12,10 @@ ROLE = DIRECTOR
 def is_business_admin(user=None):
     user = user or frappe.session.user
     return user not in ("Administrator", "Guest") and bool(set(ADMIN_ROLES).intersection(frappe.get_roles(user)))
+
+
+def manages_roster(user=None):
+    return is_business_admin(user) or ACADEMIC in frappe.get_roles(user or frappe.session.user)
 
 
 def allowed_companies(user=None):
@@ -144,6 +149,29 @@ def _report_access():
         setting.save()
 
 
+# Only configuration can be edited with the configuration role alone. Business
+# signatures remain with the assigned operator or reviewer.
+ADMIN_SETUP = {
+    "Tongjianyun Canteen", "Tongjianyun Canteen Policy", "Tongjianyun Canteen Staffing Rule",
+    "Tongjianyun Canteen Credential", "Tongjianyun Canteen Training", "Tongjianyun Meal Term Project",
+    NUTRITION, "Item", "BOM", "Supplier", "Grade Template", "Course", "Student Batch Name",
+    "Academic Year", "Academic Term", "Fee Category", "Fee Term",
+}
+
+
+def _limit_previous_grant(doctype, role, former):
+    """Retire only rights shipped by the old installer at the base permission level."""
+    row = frappe.db.get_value("Custom DocPerm", {
+        "parent": doctype, "role": role, "permlevel": 0, "if_owner": 0,
+    }, ["name", "write", "create", "submit", "cancel", "amend"], as_dict=True)
+    if row:
+        remove = {k: 0 for k in ("write", "create", "submit", "cancel", "amend")
+                  if row.get(k) and k in former.split()}
+        if remove:
+            frappe.db.set_value("Custom DocPerm", row.name, remove)
+            frappe.clear_cache(doctype=doctype)
+
+
 def install():
     """Install school administration grants without assigning roles to users."""
     from tongjianyun.business_admin_scope import NATIVE_GRANTS
@@ -169,11 +197,16 @@ def install():
     grants["Student"] = "read write create"
     for doctype, rights in grants.items():
         if frappe.db.exists("DocType", doctype):
-            for role in ADMIN_ROLES:
-                _grant(doctype, rights, role=role)
+            _grant(doctype, rights, role=DIRECTOR)
+            if doctype not in ADMIN_SETUP:
+                _limit_previous_grant(doctype, ADMIN, rights)
+                rights = " ".join(k for k in rights.split() if k in ("read", "select", "report", "print"))
+            _grant(doctype, rights, role=ADMIN)
     _report_access()
     _sync_standard_school_permissions()
     _install_operating_permissions()
+    for dt in ("Tongjianyun Meal Safety Check", "Tongjianyun Canteen Finding"):
+        _limit_previous_grant(dt, HEALTH, "write create submit")
 
 
 def _sync_standard_school_permissions():
@@ -201,10 +234,23 @@ def _install_operating_permissions():
     roles = {
         HEALTH: {"BOM": "read", "Item": "read", "Production Plan": "read",
                  "Academic Year": "read", "Academic Term": "read"},
-        BUYER: {**dict.fromkeys(("Material Request", "Purchase Order", "Request for Quotation",
-                                  "Supplier Quotation"), EDIT), "Production Plan": "read",
+        BUYER: {**dict.fromkeys(("Material Request", "Purchase Order", "Supplier Quotation"), EDIT),
+                "Request for Quotation": EDIT + " submit", "Production Plan": "read",
                 "Supplier": EDIT, "Supplier Group": "read", "Account": "read",
                 "Cost Center": "read", "Payment Terms Template": "read"},
+        OFFICE: {"Company": "read", "Asset": "read write", "Asset Movement": EDIT, "Asset Repair": EDIT,
+                 "Location": "select", "Asset Category": "select", "Department": "select"},
+        ACADEMIC: {"Company": "read", "Student": EDIT, "Student Batch Name": EDIT,
+                   "Student Applicant": EDIT, "Admission Register": EDIT, "Course": EDIT,
+                   "Academic Year": "read", "Academic Term": "read", "Fee Term": "read"},
+        SAFETY: {"Company": "read", "Tongjianyun Canteen": "read", "Tongjianyun Canteen Policy": "read",
+                 "Tongjianyun Meal Safety Check": EDIT + " submit", "Tongjianyun Canteen Finding": EDIT,
+                 "Tongjianyun Canteen Credential": EDIT, "Tongjianyun Canteen Training": EDIT,
+                 "Tongjianyun Food Sample": "read", "Tongjianyun Meal Weekly Task": "read"},
+        CASHIER: {"Company": "read", "Tongjianyun Canteen": "read", "Tongjianyun Canteen Reconciliation": "read",
+                  "Supplier": "read", "Purchase Invoice": "read", "Payment Entry": EDIT,
+                  "Account": "read", "Cost Center": "read", "Currency": "read", "Mode of Payment": "read",
+                  "Fiscal Year": "read", "Party Type": "read"},
         RECEIVER: {"Purchase Order": "read", "Purchase Receipt": "read", "Supplier": "read"},
         STOCK: {"Stock Entry": POST, "Production Plan": POST, "Bin": "read", "Stock Ledger Entry": "read", "Purchase Receipt": POST,
                 "Purchase Order": "read", "Supplier": "read", "Account": "read", "Cost Center": "read"},
@@ -217,6 +263,8 @@ def _install_operating_permissions():
                   "Payment Terms Template": "read", "Tax Category": "read"},
     }
     for role, grants in roles.items():
-        for doctype, rights in (common | grants).items():
+        if role not in (OFFICE, ACADEMIC, SAFETY, CASHIER):
+            grants = common | grants
+        for doctype, rights in grants.items():
             if frappe.db.exists("DocType", doctype):
                 _grant(doctype, rights, role=role)

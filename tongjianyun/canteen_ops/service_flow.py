@@ -13,17 +13,7 @@ from tongjianyun.canteen_ops.task_menus import WeekMenus
 from tongjianyun.canteen_ops.term_projects import _covered_by_stock
 
 SERVICE = "Tongjianyun Weekly Meal Service"
-ROLE_DUTIES = {
-    roles.DIRECTOR: "审核食谱和采购，独立核验本周供餐并复核归档。",
-    roles.HEALTH: "编排和送审周食谱，办理食品安全检查、陪餐及特殊膳食。",
-    roles.BUYER: "建立周总单，按备料缺口发起采购申请、询价和订单。",
-    roles.RECEIVER: "登记现场实收、拒收和凭证；园外供餐按餐登记成品交接并送核。",
-    roles.STOCK: "确认备料或转入采购，复核验收入库、厨房日结和周核销。",
-    roles.KITCHEN: "逐餐登记领料、供餐、留样和日结依据，办理园内供餐送核。",
-    roles.TEACHER: "在本班记录中登记进餐反馈和特殊餐交接。",
-    roles.FINANCE: "核对适用的对账、发票、付款及记账依据，送交归档复核。",
-    roles.SUPPLIER: "在供应商门户办理受邀询价的报价、供货与对账确认。",
-}
+ROLE_DUTIES = {role: roles.DUTIES[role] for role in (*roles.CORE_ROLES, roles.SUPPLIER)}
 REQUEST, ORDER = "Material Request", "Purchase Order"
 RFQ, QUOTE = "Request for Quotation", "Supplier Quotation"
 RECEIPT, INVOICE, STOCK = "Purchase Receipt", "Purchase Invoice", "Stock Entry"
@@ -265,7 +255,7 @@ def weekly_stages(site, monday, rows, *, milestones=None):
         add("厨房执行与日结", (roles.KITCHEN, roles.STOCK), "按日领料、登记各餐实际人数、耗用与余料，再独立复核日结。", c.DAY, STOCK,
             status=f"已日结 {len(expected & closed_days)} / {len(expected)} 个线上应供日" if expected else None)
     add("随餐登记", (roles.HEALTH, roles.TEACHER) if external else (roles.KITCHEN, roles.HEALTH, roles.TEACHER), "厨房留样、保健陪餐和核对特殊餐，班级教师登记本班反馈与接餐结果。", c.SAMPLE, c.COMPANION, ops.HANDOVER, ops.FEEDBACK)
-    add("安全检查与整改", (roles.HEALTH, roles.DIRECTOR), "检查和家长意见中的问题跟随原整改记录，办理后可回看结果。", ops.SAFETY, ops.OPINION, c.FINDING)
+    add("安全检查与整改", (roles.SAFETY, roles.DIRECTOR), "检查和家长意见中的问题跟随原整改记录，办理后可回看结果。", ops.SAFETY, ops.OPINION, c.FINDING)
     state = rows[SERVICE][0].workflow_state if rows[SERVICE] else None
     add("本周核验", (roles.RECEIVER, roles.DIRECTOR) if external else (roles.KITCHEN, roles.STOCK, roles.DIRECTOR), "园外按应供餐次核对接收凭据。" if external else "从周食谱办理厨房周核销，核对日结及库存、采购来源。",
         SERVICE, *( () if external else (c.WEEK,) ), status=state or ("厨房已周核销" if menu and menu.kitchen_reconciled else "核对本周依据"))

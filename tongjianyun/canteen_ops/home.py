@@ -307,6 +307,10 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
                   "company asc, canteen_name asc, name asc")
     companies = list(dict.fromkeys(row.company for row in sites))
     opening_allowed = admin and not common.allowed_values(common.CANTEEN)
+    from tongjianyun.business_roles import OFFICE, ACADEMIC
+    office = not sites and common.roles().intersection((OFFICE, ACADEMIC))
+    if office:
+        companies = sorted(allowed_companies())
     if opening_allowed:
         companies = [r.name for r in _list("Company", {"name": site_filters["company"]}, ["name"])]
     default = frappe.defaults.get_user_default("Company")
@@ -322,6 +326,7 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
                   roles=home_tasks.role_labels(common.roles()), days=[], menu=None, note="当前账号暂无可查看的食堂。")
     from tongjianyun.canteen_ops.system_status import can_view
     result["can_monitor"] = can_view()
+    result["can_review_roles"] = bool(company and (admin or result["can_monitor"]))
     certificates = credential_opening.snapshot(site, today)
     if opening_allowed and company and frappe.has_permission(common.CANTEEN, "create"):
         result["opening"] = home_opening.checklist(company, site, today, certificates=certificates)
@@ -331,6 +336,14 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
         result["coverage"] = home_opening.role_coverage(company, site)
         result["can_inspect"] = opening_allowed
     if not site:
+        if office and company:
+            links = [("Asset", "资产档案"), ("Asset Movement", "资产调拨"), ("Asset Repair", "资产维修"),
+                     ("Student", "学生档案"), ("Student Batch Name", "班级管理"), ("Course", "课程"),
+                     ("Admission Register", "招生登记"), ("Student Applicant", "招生申请")]
+            result["office_links"] = [dict(kind="list", doctype=dt, label=label,
+                                           filters={} if dt == "Student" else {"company": company})
+                                      for dt, label in links if frappe.db.exists("DocType", dt)
+                                      and frappe.has_permission(dt, "read")]
         return result
     common.linked(common.CANTEEN, site.name)
     external = site.service_mode == "园外供餐"

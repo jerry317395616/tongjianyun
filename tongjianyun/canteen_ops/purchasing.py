@@ -7,6 +7,7 @@ from statistics import median
 import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
+from tongjianyun.role_controls import needs_independent_receipt
 from tongjianyun.canteen_ops.common import (
     CANTEEN, CREDENTIAL, DELIVERY, DISPATCH, POLICY, PRICE, RECEIVING, WEEK, ZERO, Handler,
     active_policy, attached_file, canteen_for_week, company_doc, dates, decimal, linked,
@@ -797,8 +798,10 @@ class Receiving(Handler):
         delivery = submitted(linked(DELIVERY, doc.delivery, lock=True))
         policy = active_policy(doc.canteen, getdate(doc.arrived_at))
         unique_active(doc, {"delivery": doc.delivery}, "此配送已建立有效验收记录。")
-        if policy.require_dual_review:
-            permission(doc.inspector != frappe.session.user, "请由不同于现场验收员的库存主管复核。")
+        if needs_independent_receipt(policy.require_dual_review):
+            original = frappe.db.get_value(RECEIVING, doc.name, "inspector") if not doc.is_new() else None
+            permission(original and doc.inspector == original and original != frappe.session.user,
+                       "须先由现场验收员保存，另由库存主管复核。")
         attached_file(doc, doc.photo, required=bool(policy.require_photo), image=True)
         require(not policy.require_location or doc.position, "该食堂规则要求验收现场定位。")
         lines = {row.name: row for row in delivery.items}

@@ -72,6 +72,10 @@
     const management="学期膳食项目 每周膳食任务 自定义周食谱 采购申请 采购订单 逐餐供餐与日结 学生档案 班级管理 监管整改 食堂证照与健康证 供应商对账单 膳食台账 食堂经营报表";
     const priorities={
         "童健云管理员":management,"园务负责人":management,"System Manager":management,
+        "食品安全员":"食品安全检查 监管整改 食堂证照与健康证 从业人员培训记录 食品留样",
+        "教务主任":"学生档案 班级管理 招生登记 招生申请 学年 学期 课程",
+        "园务经办员":"资产档案 资产调拨 资产维修",
+        "出纳":"采购发票 付款记录 供应商对账单",
         "保健与食品安全员":"自定义周食谱 食谱公示 特殊膳食安排 每周膳食任务 食品留样 食品安全检查 监管整改 食堂证照与健康证 标准菜品库 标准食材库 食谱分析 家长膳食意见",
         "采购经办员":"采购申请 食材询价 采购订单 供应商配送批次 食材扫码验收 实时库存与效期 供应商档案 食材采购报表 每周膳食任务",
         "现场验收员":"供应商配送批次 食材扫码验收 到园成品交接 实时库存与效期 食材批次流转 食堂盘点报表 采购订单 监管整改",
@@ -155,6 +159,7 @@
             if(!block){block={title:group,rows:[]};entry.blocks.push(block);}
             block.rows.push({label,run:()=>open(kind,key)});
         };
+        if(board.can_review_roles)add(SCHOOL,"园历与设置","岗位与权限管理","roles","desk");
         if(board.opening||board.coverage?.length)add(WORK,"今日工作","开园与岗位检查","opening","desk");
         if(board.canteen&&!board.class_only)add(FOOD,"膳食计划","供餐全流程","flow","desk");
         for(const [key,area,title] of [["readiness",FOOD,"今日供餐"],["station",FOOD,"今日供餐"],["issues",SAFE,"异常与整改"],

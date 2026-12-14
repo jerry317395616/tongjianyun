@@ -324,6 +324,9 @@ def supply_validity(name, supplier, valid_till):
 
 
 def website_home(user):
+    from tongjianyun.business_roles import PARENT
+    if user not in ("Administrator", "Guest") and PARENT in frappe.get_roles(user):
+        return "/meal_parent"
     return ROOT if any(_invitations(row.name) for row in _suppliers(user)) else None
 
 

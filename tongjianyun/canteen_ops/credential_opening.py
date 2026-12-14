@@ -6,7 +6,7 @@ from datetime import timedelta
 import frappe
 from frappe.utils import cint, getdate, now_datetime
 
-from tongjianyun.business_roles import ADMIN_ROLES, HEALTH
+from tongjianyun.business_roles import ADMIN_ROLES, HEALTH, SAFETY
 from tongjianyun.canteen_ops import common
 
 RECORD = "Tongjianyun Canteen Opening Record"
@@ -17,7 +17,7 @@ REQUIREMENTS = "opening_credential_types"
 
 
 def tracked_role():
-    return bool(common.roles() & {*ADMIN_ROLES, HEALTH, "System Manager"})
+    return bool(common.roles() & {*ADMIN_ROLES, HEALTH, SAFETY, "System Manager"})
 
 
 def visible_at(site):

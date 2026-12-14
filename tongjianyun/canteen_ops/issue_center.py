@@ -15,7 +15,7 @@ CATEGORIES = {
 
 
 def _may_assign():
-    return bool((c.roles() & {*roles.ADMIN_ROLES, roles.HEALTH, "System Manager"})
+    return bool((c.roles() & {*roles.ADMIN_ROLES, roles.SAFETY, "System Manager"})
                 and frappe.has_permission(c.FINDING, "create") and frappe.has_permission(c.FINDING, "read"))
 
 

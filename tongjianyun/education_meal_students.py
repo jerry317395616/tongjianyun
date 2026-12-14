@@ -3,7 +3,7 @@
 import frappe
 from frappe.utils import cint, cstr
 
-from tongjianyun.business_admin import can_manage, is_business_admin
+from tongjianyun.business_admin import can_manage, manages_roster
 from tongjianyun.canteen_ops import common
 from tongjianyun.meal_population import STUDENT_BATCH_CUSTOM_FIELD, STUDENT_BATCH_FIELD
 
@@ -28,7 +28,7 @@ class MealRosterStudent:
         if self.meta.has_field(ROSTER_ONLY):
             previous = self.get_doc_before_save()
             roster_only = bool(previous and cint(previous.get(ROSTER_ONLY)))
-            if is_business_admin() and (roster_only or (self.is_new() and not self.student_applicant)):
+            if manages_roster() and (roster_only or (self.is_new() and not self.student_applicant)):
                 batch = self.get(STUDENT_BATCH_FIELD)
                 common.require(batch, "请先选择本园的在读班级，再保存学生档案。")
                 old_batch = previous and previous.get(STUDENT_BATCH_FIELD)
@@ -51,7 +51,7 @@ class MealRosterStudent:
             return super().validate_user()
 
     def set_missing_customer_details(self):
-        if not cint(self.get(ROSTER_ONLY)) or (self.customer and not is_business_admin()):
+        if not cint(self.get(ROSTER_ONLY)) or (self.customer and not manages_roster()):
             return super().set_missing_customer_details()
 
     def _get_missing_mandatory_fields(self):

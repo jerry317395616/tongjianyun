@@ -176,7 +176,7 @@ def role_coverage(company, site=None):
                 "apply_to_all_doctypes": 1}, fields=["user", "for_value"]):
             permitted.setdefault(limit.user, set()).add(limit.for_value)
         members = {u for u in members if u not in permitted or site.name in permitted[u]}
-    positions = [r for r in roles.SCHOOL_ROLES if r != roles.ADMIN]
+    positions = [r for r in roles.CORE_ROLES]
     if site and site.service_mode == "园外供餐":
         positions = [r for r in positions if r not in (roles.KITCHEN, roles.STOCK)]
     assignments = {r: set() for r in positions}

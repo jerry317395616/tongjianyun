@@ -2,7 +2,7 @@
 
 import frappe
 
-from tongjianyun.business_roles import ADMIN_ROLES, HEALTH
+from tongjianyun.business_roles import ADMIN_ROLES, HEALTH, SAFETY
 
 from tongjianyun.canteen_ops import common
 from tongjianyun.canteen_ops.common import CANTEEN, CREDENTIAL, permission
@@ -27,7 +27,7 @@ def get_canteen_context(company, canteen=None):
 
 def _school_credential_staff():
     roles = common.roles()
-    return bool(roles & {*ADMIN_ROLES, HEALTH}) and "System Manager" not in roles
+    return bool(roles & {*ADMIN_ROLES, HEALTH, SAFETY}) and "System Manager" not in roles
 
 
 def validate_employee(doc):

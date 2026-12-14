@@ -17,7 +17,7 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261213.4",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261214.roles.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261213.3.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261213.3.js"]
 app_include_css = ["/assets/tongjianyun/css/suite_navigation.css?v=20261213.4",
@@ -200,7 +200,8 @@ doc_events = {
     },
     "Stock Entry": {"before_submit": "tongjianyun.canteen_ops.inventory.check_stock_entry",
                     "before_cancel": "tongjianyun.canteen_ops.inventory.check_cancel"},
-    "Payment Entry": {"onload": "tongjianyun.canteen_ops.supplier_payments.add_report_link"},
+    "Payment Entry": {"onload": "tongjianyun.canteen_ops.supplier_payments.add_report_link",
+                      "before_submit": "tongjianyun.role_controls.independent_payment"},
     "Purchase Invoice": {"before_submit": ["tongjianyun.canteen_ops.finance.check_invoice",
                                          "tongjianyun.canteen_ops.weekly_settlement.confirm_portions"]},
     "Journal Entry": {"before_submit": "tongjianyun.canteen_ops.finance.check_journal"},
@@ -314,6 +315,7 @@ permission_query_conditions = _combine_hooks(permission_query_conditions, _NATIV
 has_permission = _combine_hooks(has_permission, _SCHOOL_HAS_PERMISSION)
 has_permission = _combine_hooks(has_permission, _NATIVE_HAS_PERMISSION)
 doc_events["User"] = _combine_hooks(doc_events.get("User", {}), {
+    "validate": "tongjianyun.role_controls.validate_user",
     "on_update": "tongjianyun.canteen_ops.flow_assistant.sync_user",
 })
 doc_events["Supplier"] = _combine_hooks(doc_events.get("Supplier", {}), {

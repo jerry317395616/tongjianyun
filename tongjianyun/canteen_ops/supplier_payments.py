@@ -39,6 +39,8 @@ def add_tasks(q, active, site):
                 continue
             visible_draft = True
             approve = frappe.has_permission(PAYMENT, "submit", doc=name)
+            if approve and frappe.session.user != "Administrator":
+                approve = frappe.db.get_value(PAYMENT, name, "owner") != frappe.session.user
             q.add((PAYMENT, name), "复核供应商付款" if approve else "跟进付款草稿",
                   dict(kind="form", doctype=PAYMENT, name=name, label="核对付款单"),
                   group="buying", date=invoice.due_date, priority=25, detail=f"{name} · {detail}")

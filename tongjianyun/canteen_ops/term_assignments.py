@@ -23,8 +23,8 @@ RULES = {
     PROCURE: ("procurement_owner", {"采购经办员", "Purchase User"}, "Material Request", "create"),
     KITCHEN: ("kitchen_owner", {"厨房经办员", "Stock User"}, DAY, "write"),
     CLOSE: ("week_close_owner", {"库存主管", "Stock Manager", "System Manager"}, WEEK, "read"),
-    OUTSIDE_MENU: ("outside_menu_owner", {"采购经办员", "园务负责人"}, "Tongjianyun Meal Publication", "write"),
-    OUTSIDE_DELIVERY: ("outside_delivery_owner", {"采购经办员", "园务负责人"}, "Tongjianyun Meal Delivery Handover", "write"),
+    OUTSIDE_MENU: ("outside_menu_owner", {"保健与食品安全员", "园务负责人"}, "Tongjianyun Meal Publication", "write"),
+    OUTSIDE_DELIVERY: ("outside_delivery_owner", {"现场验收员", "园务负责人"}, "Tongjianyun Meal Delivery Handover", "write"),
 }
 
 

@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 
 import frappe
+from tongjianyun.role_controls import needs_independent_receipt
 from frappe.model import get_permitted_fields
 from frappe.utils import cint, flt, getdate
 
@@ -494,7 +495,7 @@ def detail(name, receipt=None):
             and not doc.docstatus
             and doc.has_permission("submit")
             and not (
-                policy.get("require_dual_review")
+                needs_independent_receipt(policy.get("require_dual_review"))
                 and doc.inspector == frappe.session.user
             )
         ),

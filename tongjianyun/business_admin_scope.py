@@ -450,10 +450,22 @@ def _local(rule, row, companies, *, writable=False):
     return f"({company} IN ({authorized}) AND ({predicate}))"
 
 
+# Additional scoped records used by the office and academic roles. Do not
+# implicitly add these rights to either of the two administration roles.
+ADDITIONAL_SCOPES = ("Asset", "Asset Movement", "Asset Repair", "Student Applicant", "Admission Register")
+
+
 def _business_proof(dt, row, company):
     f = row.field
     if dt in ("Account", "Cost Center", "Warehouse", "Department", "Fee Term", "Grade Template", "Course", "Student Batch Name",
               "Academic Year", "Academic Term"):
+        return "1=1"
+    if dt == "Asset Movement":
+        return row.every_row("assets", "Asset Movement Item", ("asset",), lambda asset:
+            _exists("Asset", "owned", f"owned.name={asset} AND owned.company={company}"), allow_empty=True)
+    if dt == "Asset Repair":
+        return _exists("Asset", "owned", f"owned.name={f('asset')} AND owned.company={company}")
+    if dt in ADDITIONAL_SCOPES:
         return "1=1"
     if dt == "BOM":
         standard = f"{f('custom_tjy_standard_recipe')}=1"
@@ -665,7 +677,7 @@ def has_permission(doc, user=None, ptype=None, **kwargs):
 
 PERMISSION_QUERIES = {}
 HAS_PERMISSION = {}
-for _doctype in NATIVE_GRANTS:
+for _doctype in (*NATIVE_GRANTS, *ADDITIONAL_SCOPES):
     _name = "query_" + _doctype.lower().replace(" ", "_")
     globals()[_name] = partial(_condition, _doctype)
     PERMISSION_QUERIES[_doctype] = f"tongjianyun.business_admin_scope.{_name}"

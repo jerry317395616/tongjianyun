@@ -46,7 +46,7 @@
 
 ### 安装到自己的 Bench
 
-当前验证基线为 Frappe 17、ERPNext 17 的固定开发版本，以及配套的 Frappe Education 版本。主机依赖和精确的上游提交见[安装与升级文档](docs/install.md)。
+当前验证基线为 Frappe 17、ERPNext 17 的固定开发版本，以及配套的 Frappe Education 版本。主机依赖和精确的上游提交见[安装与升级文档](docs/install.md)。岗位分配、审批分工和升级后的检查步骤见[岗位与权限管理](docs/business-access.md)。
 
 在已经安装并核对 ERPNext 与 Education 版本的 Bench 中运行。将示例站点名 `kindergarten.example.test` 换成自己的站点。以下命令以 `v2.0.1` 为例。
 

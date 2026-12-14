@@ -380,3 +380,21 @@ h2 .mh-icon {width:18px;height:18px;color:var(--green)}
 .mh-audit-item button{flex-shrink:0}
 .mh-audit-ok summary{color:var(--green);cursor:pointer;padding:8px 0}
 @media(max-width:450px){.mh-audit-item>div{flex-wrap:wrap;gap:4px}.mh-audit h3{flex-wrap:wrap}}
+
+/* School role review */
+.mh-drawer.mh-roles { width:min(590px,100vw) }
+.mh-roles .rc-toolbar,.mh-roles .rc-title,.mh-roles .rc-tabs,.tjy-food-home .rc-actions { display:flex;align-items:center;gap:8px;flex-wrap:wrap }
+.mh-roles .rc-toolbar { justify-content:space-between;margin-bottom:14px }
+.mh-roles .rc-tabs button { flex:auto;justify-content:center }
+.mh-roles .rc-row { padding:14px;margin:12px 0;border:1px solid var(--line);border-radius:12px }
+.mh-roles p,.mh-roles small { font-size:13px;color:var(--muted);line-height:1.6;margin:6px 0;overflow-wrap:anywhere }
+.mh-roles .rc-title span { margin-left:auto;color:var(--tone,#227446);font-size:13px;font-weight:600 }
+.mh-roles .rc-warn,.mh-roles .rc-title .rc-warn { color:#a95712 }
+.mh-roles details { margin-right:auto;font-size:13px }
+.mh-roles summary { cursor:pointer;color:var(--tone,#227446) }
+.mh-roles .rc-editor { margin-top:12px;padding:13px;background:var(--surface);border-radius:9px;display:grid;gap:8px }
+.mh-roles .rc-editor select { width:100%;min-width:0;height:36px;background:var(--panel);border:1px solid var(--line);border-radius:6px }
+.mh-roles .rc-editor .mh-row-btn { justify-content:center }
+.tjy-food-home .rc-office { padding:18px }
+.tjy-food-home .rc-office h2 { margin-bottom:12px }
+.tjy-food-home .rc-office .mh-row-btn { min-height:42px;padding:0 18px }

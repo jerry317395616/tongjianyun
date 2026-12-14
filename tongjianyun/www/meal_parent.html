@@ -1,0 +1,16 @@
+{% extends "templates/web.html" %}
+{% block title %}家长食谱{% endblock %}
+{% block page_content %}
+<main style="max-width:660px;margin:32px auto;padding:0 16px">
+  <h1>家长食谱</h1>
+  <p>选择已公示的周食谱，查看餐次或提交意见。</p>
+  {% for menu in menus %}
+    <a style="display:block;padding:18px 16px;margin-top:12px;background:#eef7ef;color:#185c35;border-radius:12px"
+       href="/meal_family?key={{ menu.public_key | urlencode }}">
+      {{ menu.company | e }} · {{ menu.week_start | e }} 起 <span style="float:right">查看 ›</span>
+    </a>
+  {% else %}
+    <p>暂无可查看的食谱。请向园方确认监护人关联、在读班级和公示状态。</p>
+  {% endfor %}
+</main>
+{% endblock %}

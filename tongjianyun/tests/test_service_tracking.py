@@ -22,7 +22,9 @@ class ServiceTrackingTests(TestCase):
         ops = names("PUBLIC DELIVERY HANDOVER FEEDBACK SAFETY OPINION")
         ops.DELIVERY = "EXTERNAL"
         ops.permission_query = lambda dt: None
-        assigned = names("DIRECTOR HEALTH BUYER RECEIVER STOCK KITCHEN TEACHER FINANCE SUPPLIER")
+        assigned = names("DIRECTOR HEALTH SAFETY BUYER RECEIVER STOCK KITCHEN TEACHER FINANCE SUPPLIER")
+        assigned.CORE_ROLES = tuple(vars(assigned))
+        assigned.DUTIES = {key: key for key in assigned.CORE_ROLES}
         self.tasks = NS(visible=Mock(return_value=[]))
         self.denied = {"private", "private-user"}
         self.permitted = Mock(return_value=["task_kind","assigned_to","confirmed_at","due_date"])

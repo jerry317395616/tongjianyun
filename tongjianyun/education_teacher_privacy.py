@@ -5,7 +5,7 @@ No endpoint accepts a caller-selected actor, and these hooks never grant roles.
 """
 import frappe
 
-from tongjianyun.business_admin import allowed_companies, is_business_admin
+from tongjianyun.business_admin import allowed_companies, manages_roster
 from tongjianyun.business_roles import TEACHER
 from tongjianyun.canteen_ops.common import allowed_values
 
@@ -69,7 +69,7 @@ def _meal_teacher_condition(user, doctype):
 def query_condition(user=None, doctype=None):
     """Return a Query Builder criterion; Frappe combines it with existing permissions."""
     user = user or frappe.session.user
-    if doctype == "Student" and is_business_admin(user):
+    if doctype == "Student" and manages_roster(user):
         return _director_students(user)
     if doctype not in SUPPORTED or not is_scoped_teacher(user):
         return ""
@@ -90,7 +90,7 @@ def query_condition(user=None, doctype=None):
 def document_permission(doc, ptype=None, user=None, **kwargs):
     """Only narrow the framework's result, including direct document reads."""
     user = user or frappe.session.user
-    if doc.doctype == "Student" and is_business_admin(user):
+    if doc.doctype == "Student" and manages_roster(user):
         from tongjianyun.meal_population import STUDENT_BATCH_FIELD
 
         batch = doc.get(STUDENT_BATCH_FIELD)

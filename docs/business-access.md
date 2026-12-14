@@ -1,32 +1,37 @@
-# Two account permission tiers
+# 童健云岗位与权限
 
-Authorized deployment on child.myyr.top, 2026-09-11.
+在「我的工作台」右上角选择「岗位与权限管理」，或从「开园准备与岗位检查」进入。系统管理员可为已授权本园的单园在岗系统用户增加岗位。园长和童健云管理员查看本园统计、关键权限、冲突及周任务交接情况。只有具备用户维护权限的系统管理员能在这里查看账号、分配岗位。
 
-- Administrator keeps native superuser handling. Frappe does not attach role profiles to standard users.
-- Explicitly selected internal users use the `童健云业务操作` Role Profile.
-- Existing system roles and existing role profiles are retained. Guest, test and integration accounts are not selected automatically.
-- Tongjianyun now has one business role: `Tongjianyun Business Operator`. The profile includes this role and `I-ONE Agent User` for the separately retained AI application. No legacy Tongjianyun role is required.
-- Official business permissions are installed as site Custom DocPerm records, preserving prior permissions. No official application source, fields or table definitions change.
-- Reference configuration is read-only. Account, role, script and system settings administration is excluded. Personal self-profile access remains native Frappe behavior.
-- Business users can operate across the school's classes, not just their previous teacher assignments. ERPNext validation, locked-period checks and document state transitions still apply.
-- Recipe restore accepts Business Operator plus recipe write permission; no System Manager role is necessary.
+## 岗位分工
 
-## Operations
+| 岗位 | 系统角色 | 负责事项 |
+| --- | --- | --- |
+| 童健云管理员 | 童健云管理员 | 园所、食堂、基础资料与配置，不凭此角色审批采购和付款 |
+| 园长 | 园务负责人 | 审核周食谱、采购及付款，复核归档 |
+| 园务经办员 | 园务经办员 | 更新本园资产台账、记录调拨和维修草稿 |
+| 教务主任 | 教务主任 | 学籍、班级、招生资料与课程 |
+| 班级教师 | 班级教师 | 在授权班级点名、进餐反馈、特殊餐交接 |
+| 保健医生 | 保健与食品安全员 | 保留原有角色标识，编排食谱、营养评估和陪餐 |
+| 食品安全员 | 食品安全员 | 食安检查、整改、证照与培训 |
+| 采购员 | 采购经办员 | 制单、提交询价、跟进报价、拟定订单 |
+| 验收员 | 现场验收员 | 登记实收量、票证与拒收原因 |
+| 库管员 | 库存主管 | 复核入库、厨房日结、周核销 |
+| 厨房人员 | 厨房经办员 | 领料、供餐、留样与日结登记 |
+| 会计 | 财务经办员 | 对账、发票与凭证草稿、周归档送审 |
+| 出纳 | 出纳 | 核对关联发票，登记本园供应商付款草稿 |
+| 供应商 | 供应商门户 | 网站用户，按供应商档案关联办理报价、配送和对账 |
+| 家长 | 家长 | 网站用户，按监护人和在读班级关联查看本园公示食谱 |
 
-`tongjianyun.business_access` is administrator-only and is not whitelisted. Call `plan()` and `snapshot(explicit_users)` before `install(explicit_users)`. The caller owns the transaction and must run `verify(explicit_users)` before commit. Never auto-discover or bulk upgrade all System Users.
+## 配置与交接
 
-The one-time deployment saved role assignments and previous Custom DocPerm rows in a private JSON file under `/home/zyd/frappe/backups/access-control/`, outside Git. Rollback must restore only those selected users and target permission rows using ORM, retaining other subsequent changes. A rolled-back Role Profile preview may leave its document-action lock; release only that preview's lock after confirming no committed profile/job exists.
+1. 系统管理员从「用户管理」创建账号，在「园所与班级授权」中设置适用于全部单据的公司权限。教师另配本园有效班级（Student Batch Name）。需要限定单一食堂时增加食堂权限。
+2. 在岗位面板选择「分配岗位」。允许保健医生兼食品安全员。采购与审批、采购与验收、验收与入库复核、食谱编排与审核、厨房登记与复核、会计与出纳、财务经办与付款审批应分设。系统维护账号与业务岗位分开使用。跨园人员和岗位移除在原生用户表单中操作。
+3. 「权限预览」列出关键单据操作。「流程核对」按当前园所和启用的本周供餐流程核对节点。实际办理还受单据范围、工作流条件和经办人限制。自定义节点名称会提示人工核对。
+4. 人员离职后，检查「冲突与交接」中的未提交周任务，从学期膳食项目转交。原审批记录和已办单据不自动改写。
+5. 供应商网站账号要写入供应商档案的门户用户，按实际业务维护供应商和公司权限。家长网站账号要关联监护人，再将监护人关联在读幼儿档案。家长入口为 `/meal_parent`，只展示关联园所的已公示食谱，不授予学生档案或工作台权限。
 
-## Verification
+## 升级核对
 
-Unit tests cover attendance scope, meal estimates and procurement regression checks. Transactional preflight confirmed required create/submit permissions, denied administration permissions and real read-only recipe execution inspection (25 meals) plus class list (3 groups) for both target accounts. No purchase, receipt, invoice or payment was executed for testing.
+新装和升级沿用应用的安装、迁移钩子。原有用户分配、公司和班级授权均保留。旧保健角色对食品安全检查和整改改为只读。请按实际分工给承办人增加食品安全员岗位。童健云管理员的业务制单和审批权限已收窄，原生管理角色、其他兼任岗位和站点定制权限应另行核查。
 
-Future business accounts require explicit assignment to this profile by Administrator; service and parent accounts must not be assigned automatically. Browser and full financial workflow execution are not part of this permission-only verification.
-
-## Single-role consolidation
-
-The separately authorized consolidation removed 11 legacy Tongjianyun roles after migrating 17 DocPerm and 71 Custom DocPerm references and 58 Has Role references. Permission rows for already-retired DocTypes were removed rather than re-created. `single_business_role.py` is the administrator-only migration, not a public API or automatic startup migration.
-
-Only permissions/role declarations changed in DocType JSON; all fields and all non-Tongjianyun-role permission rows were checked unchanged in the live database. Existing service/test users lost their retired Tongjianyun assignments but retained official and I-ONE roles; they were not promoted to Business Operator. The recipe-workbench Page now explicitly permits Business Operator, alongside System Manager.
-
-Before migration, source and permission-reference backups were saved in the private server directory `/home/zyd/frappe/backups/access-control/`. Reverting this change requires restoring both the source role gates and the corresponding role/permission assignments through ORM. Do not restore role records alone.
+当前版本使用 13 个园内角色与 2 个门户角色。旧的单一业务角色部署说明已不适用。此处不包含完整人事薪酬、学费收款或微信登录。

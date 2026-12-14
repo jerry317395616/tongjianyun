@@ -38,7 +38,9 @@ bench --site "$site" set-config tongjianyun_demo 1 --parse
 bench --site "$site" execute tongjianyun.demo.seed
 before="$(bench --site "$site" execute tongjianyun.demo.verify)"
 printf '%s\n' "$before"
+bench --site "$site" execute tongjianyun.tests.verify_role_upgrade.verify
 bench --site "$site" migrate
+bench --site "$site" execute tongjianyun.tests.verify_role_upgrade.verify
 check_food_groups
 food_after="$(bench --site "$site" execute tongjianyun.tests.test_food_reference_import.installed_profiles)"
 if [[ "$food_before" != "$food_after" ]]; then

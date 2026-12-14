@@ -107,6 +107,8 @@ function filters() {
 const shortcuts = [
   [["园务负责人","童健云管理员","System Manager"],["director","flow","Meal Planning Week","forecast","station"]],
   [["保健与食品安全员"],["Meal Planning Week","Weekly Recipe Nutrition Analysis","Tongjianyun Food Sample","Tongjianyun Meal Safety Check","Tongjianyun Canteen Finding","Tongjianyun Meal Diet Arrangement","Tongjianyun Weekly Menu"]],
+  [["食品安全员"],["Tongjianyun Meal Safety Check","Tongjianyun Canteen Finding","Tongjianyun Canteen Credential","Tongjianyun Canteen Training","Tongjianyun Food Sample"]],
+  [["出纳"],["Tongjianyun Canteen Reconciliation","Purchase Invoice","Payment Entry"]],
   [["采购经办员","Purchase User","Purchase Manager"],["Material Request","Request for Quotation","Purchase Order","Tongjianyun Canteen Delivery","forecast","Tongjianyun Canteen Receiving"]],
   [["库存主管"],["Tongjianyun Canteen Receiving","forecast","Tongjianyun Canteen Stock Count","Tongjianyun Canteen Inventory Batches","station","Tongjianyun Canteen Delivery"]],
   [["厨房经办员"],["station","Meal Kitchen Day","Tongjianyun Food Sample","Tongjianyun Meal Diet Handover","Meal Planning Week","Tongjianyun Meal Ledger"]],
@@ -409,6 +411,13 @@ async function showHealth() {
   body.insertAdjacentHTML("beforeend",'<button type="button" class="mh-row-btn" data-recheck>重新检查</button>');
   body.querySelector("[data-recheck]").onclick=()=>{box.close();showHealth();};
 }
+async function showRoles() {
+  const scope={company:model.company,canteen:model.canteen};
+  const box=drawer("岗位与权限管理");
+  box.showModal();
+  await frappe.require("/assets/tongjianyun/js/role_center.js");
+  if(box.open) return frappe.tjyRoleCenter({box,scope,refreshed:()=>load({...scope,service_date:model.date},true)});
+}
 function showOpening() {
   const box=drawer("开园准备与岗位检查 · 本园");
   const opening=openingStatus();
@@ -416,9 +425,11 @@ function showOpening() {
     ${opening.steps.length?`<h3>开园准备 <small>已完成 ${opening.completed.length} / ${opening.steps.length} 项</small></h3>
     <ul class="mh-worklist">${opening.pending.map((r,i)=>queueRow(r,!i)).join("")}${opening.completed.map(completedRow).join("")}</ul>`:""}
     ${model.can_inspect?'<section class="mh-audit" data-inspect aria-live="polite"></section>':""}
+    ${model.can_review_roles?'<button class="mh-row-btn mh-primary" data-role-review type="button">岗位与权限管理</button>':""}
     ${roleChecks().replace('<details class="mh-coverage">','<details class="mh-coverage" open>')}`;
   box.showModal();
   const board=model;
+  box.querySelector("[data-role-review]")?.addEventListener("click",()=>{box.close();showRoles();});
   box.addEventListener("click",e=>{if(e.target.closest("[data-inspect-retry]"))loadInspection(box,board);});
   loadInspection(box,board);
 }
@@ -608,14 +619,17 @@ function render() {
         ${frappe.tjySuite?`<button type="button" class="mh-small" data-cmd="catalog" aria-label="全部功能">${icon("grid")}</button>`:""}
         ${model.topics && model.canteen?`<button type="button" class="mh-row-btn mh-primary" data-cmd="assistant">${icon("spark")}园务助手</button>`:""}
         ${config?`<button type="button" class="mh-small" data-cmd="opening" aria-label="开园准备与岗位检查" title="开园准备与岗位检查">${icon("school")}</button>`:""}
+        ${model.can_review_roles?`<button type="button" class="mh-small" data-cmd="roles" aria-label="岗位与权限管理" title="岗位与权限管理">${icon("people")}</button>`:""}
         ${model.can_monitor?`<button type="button" class="mh-small" data-cmd="health" aria-label="系统运行检查" title="系统运行检查">${icon("chart")}</button>`:""}
         <button type="button" class="mh-small" data-cmd="refresh" title="刷新工作台" aria-label="刷新工作台">${icon("refresh")}</button>
       </div>
     </header>
     ${noticeBar}
-    ${kpiBar(tasks.groups)}
+    ${model.office_links?.length?"":kpiBar(tasks.groups)}
     ${model.class_only?`<strong class="mh-class">${esc(model.class_note)}</strong>`:""}
-    ${inScope?`<div class="mh-grid${model.controls?.readiness?"":" mh-full"}">${queue(tasks)}${preparation()}</div>`:
+    ${model.office_links?.length?`<section class="mh-panel rc-office"><h2>本园工作</h2>
+      <div class="rc-actions">${model.office_links.map(link=>actionButton(link,"mh-row-btn")).join("")}</div></section>`:
+      inScope?`<div class="mh-grid${model.controls?.readiness?"":" mh-full"}">${queue(tasks)}${preparation()}</div>`:
       '<section class="mh-panel mh-empty"><strong>暂无可查看的食堂</strong><span>请联系园所管理员确认账号的园所和食堂范围。</span></section>'}
     ${links?`<nav class="mh-panel mh-quick" aria-label="常用功能"><h2>常用功能</h2>${links}</nav>`:""}
     ${calendar()}
@@ -623,6 +637,7 @@ function render() {
   frappe.tjySuite?.bind({board:model,host:root,user:viewer,open(kind,key){
     if(kind==="control" && model.controls?.[key]) return openControl(key);
     if(kind==="topic" && model.topics?.[key]) return openAssistant(key, controlDay(key));
+    if(kind==="desk" && key==="roles")return showRoles();
     if(kind==="desk" && key==="opening")return showOpening();
     if(kind==="desk" && key==="flow")return frappe.tjyMealDesk.openServiceFlow({canteen:model.canteen,week:model.date,act});
   }});
@@ -816,6 +831,7 @@ root.addEventListener("click",event=>{
     case "refresh": return load({service_date:model.date},true,'[data-cmd="refresh"]');
     case "retry": return load({},true);
     case "reload-checks": delete model.snapshot;return hydrate(model);
+    case "roles": return showRoles();
     case "health": return showHealth();
     case "campus": return openAssistant("campus",model.date);
     case "assistant": return openAssistant();

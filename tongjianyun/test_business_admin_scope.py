@@ -175,8 +175,8 @@ class NativeBusinessScopeTests(TestCase):
     def test_native_grants_have_both_hooks_and_other_roles_retain_native_permissions(
         self,
     ):
-        self.assertEqual(set(scope.NATIVE_GRANTS), set(scope.HAS_PERMISSION))
-        self.assertEqual(set(scope.NATIVE_GRANTS), set(scope.PERMISSION_QUERIES))
+        self.assertEqual(set(scope.NATIVE_GRANTS).union(scope.ADDITIONAL_SCOPES), set(scope.HAS_PERMISSION))
+        self.assertEqual(set(scope.NATIVE_GRANTS).union(scope.ADDITIONAL_SCOPES), set(scope.PERMISSION_QUERIES))
         self.assertEqual(
             scope.query_purchase_order("someone", doctype="Purchase Order"), ""
         )

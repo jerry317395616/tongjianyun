@@ -130,7 +130,7 @@ class IssueTests(TestCase):
         names = ["Administrator", "Guest", "supplier", "other", "unrelated", "no-write", "worker"]
         self.users.side_effect = [names, [frappe._dict(name=n, full_name=n) for n in names]]
         self.roles.side_effect = lambda user=None: {
-            None: {roles.HEALTH}, "supplier": {roles.SUPPLIER, roles.KITCHEN}, "unrelated": {"Desk User"},
+            None: {roles.SAFETY}, "supplier": {roles.SUPPLIER, roles.KITCHEN}, "unrelated": {"Desk User"},
         }.get(user, {roles.KITCHEN})
         self.perms.side_effect = lambda dt, mode, user=None: user != "no-write"
         with patch.object(c, "allowed_values", side_effect=lambda dt, user: {"A2"} if user == "other" else {"A1"}):
@@ -198,6 +198,9 @@ class IssueTests(TestCase):
         with self.assertRaises(frappe.PermissionError):
             self.assign()
         self.roles.return_value = {roles.HEALTH}
+        with self.assertRaises(frappe.PermissionError):
+            self.assign()
+        self.roles.return_value = {roles.SAFETY}
         self.perms.side_effect = lambda dt, mode: mode != "create"
         with self.assertRaises(frappe.PermissionError):
             self.assign()

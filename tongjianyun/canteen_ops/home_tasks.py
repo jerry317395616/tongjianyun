@@ -1,6 +1,7 @@
 """Personal work queue for the meal workspace. Discovery is read-only; forms enforce transitions."""
 
 import frappe
+from tongjianyun.role_controls import needs_independent_receipt
 from frappe.utils import flt, getdate, get_datetime
 
 from tongjianyun import meal_kitchen
@@ -514,7 +515,7 @@ def receipt_tasks(q, site):
             and (not policy.get("require_photo") or doc.photo)
             and (not policy.get("require_location") or doc.position)
         )
-        independent = policy.get("require_dual_review") and own
+        independent = needs_independent_receipt(policy.get("require_dual_review")) and own
         wait = bool(ready and own and (independent or not reviewer))
         if not (
             wait

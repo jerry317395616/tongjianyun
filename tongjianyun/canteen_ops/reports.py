@@ -5,7 +5,7 @@ import frappe
 from frappe.utils import cint, getdate, now_datetime
 
 from tongjianyun import ingredient_analysis, meal_ledger
-from tongjianyun.business_roles import ADMIN_ROLES, BUYER, FINANCE, HEALTH, KITCHEN, RECEIVER, SCHOOL_ROLES, STOCK
+from tongjianyun.business_roles import ADMIN_ROLES, BUYER, FINANCE, HEALTH, KITCHEN, RECEIVER, SAFETY, SCHOOL_ROLES, STOCK
 from tongjianyun.canteen_ops import inventory, purchasing, safety
 from tongjianyun.canteen_ops.common import (
     CANTEEN, COMPANION, CREDENTIAL, DAY, DELIVERY, FINDING, POLICY, PRICE,
@@ -15,6 +15,7 @@ from tongjianyun.canteen_ops.common import (
 
 AUDIT_CATEGORIES = {
     HEALTH: {"供餐", "食品安全", "人员与证照"},
+    SAFETY: {"食品安全", "人员与证照"},
     BUYER: {"采购与验收"},
     RECEIVER: {"采购与验收"},
     STOCK: {"供餐", "库存", "采购与验收"},
