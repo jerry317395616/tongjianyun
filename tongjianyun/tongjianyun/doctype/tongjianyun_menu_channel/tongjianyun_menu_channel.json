@@ -1,0 +1,70 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Menu Channel",
+ "module": "Tongjianyun",
+ "engine": "InnoDB",
+ "autoname": "field:canteen",
+ "field_order": [
+  "canteen",
+  "company",
+  "access_mode",
+  "url_key",
+  "operator_name",
+  "origins",
+  "additives",
+  "audit"
+ ],
+ "fields": [
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "园所",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "access_mode",
+   "label": "固定码范围",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "url_key",
+   "label": "查看码",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "no_copy": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "operator_name",
+   "label": "供餐单位",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "origins",
+   "label": "食材来源",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "additives",
+   "label": "添加剂说明",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "audit",
+   "label": "配置记录",
+   "fieldtype": "Long Text"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

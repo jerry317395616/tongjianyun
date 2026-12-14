@@ -1,0 +1,55 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Menu Edition",
+ "module": "Tongjianyun",
+ "engine": "InnoDB",
+ "autoname": "field:publication",
+ "field_order": [
+  "publication",
+  "published_at",
+  "views",
+  "extras",
+  "history",
+  "withdrawal"
+ ],
+ "fields": [
+  {
+   "fieldname": "publication",
+   "label": "关联公示",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "published_at",
+   "label": "发布时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "views",
+   "label": "浏览次数",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "extras",
+   "label": "公示内容",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "history",
+   "label": "变更记录",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "withdrawal",
+   "label": "撤回说明",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

@@ -3,11 +3,11 @@
 {% block footer %}{% endblock %}
 {% block banner %}{% endblock %}
 {% block style %}{{ super() }}
-<link rel="stylesheet" href="/assets/tongjianyun/css/family_menu.css?v=2">
+<link rel="stylesheet" href="/assets/tongjianyun/css/family_menu.css?v=20261214.3">
 {% endblock %}
 {% block content %}
 <main class="tfm-family">
-  <header class="tfm-family-bar">食谱公示</header>
+  <header class="tfm-family-bar">食谱公示{% if menu %}<button type="button" id="tfm-print">打印整周食谱</button>{% endif %}</header>
   {% if menu %}
   <p id="updated-menu" class="tfm-update" role="status" hidden><a href="">食谱有更新，查看最新版本</a></p>
   <div id="family-card" data-menu="{{ menu | tojson | forceescape }}"></div>
@@ -59,7 +59,7 @@
 {% endblock %}
 {% block script %}{{ super() }}
 {% if menu %}
-<script src="/assets/tongjianyun/js/family_menu_card.js?v=2"></script>
-<script src="/assets/tongjianyun/js/family_menu_feedback.js?v=1"></script>
+<script src="/assets/tongjianyun/js/family_menu_card.js?v=20261214.3"></script>
+<script src="/assets/tongjianyun/js/family_menu_feedback.js?v=20261214.3"></script>
 {% endif %}
 {% endblock %}

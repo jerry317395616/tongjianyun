@@ -49,7 +49,7 @@ frappe.tjyWeekProgress = ({panel, board, data, esc, icon, act, openAssistant}) =
                 args:{task:action.task},type:"POST",freeze:true});
             return frappe.set_route("Form","Meal Planning Week",message.name);
         }
-        if (action.kind==="new") return frappe.new_doc(action.doctype,action.defaults);
+        if (action.kind==="new" && action.doctype!=="Tongjianyun Meal Publication") return frappe.new_doc(action.doctype,action.defaults);
         return act({...action,canteen:board.canteen,company:board.company});
     }
     function detail(node) {

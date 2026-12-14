@@ -32,3 +32,37 @@ body[data-path="meal_family"]{background:#f3f3ec}
 .tfm-feedback .tfm-response:empty{display:none}
 .tfm-feedback .tfm-response:not(:empty){border-radius:8px;background:#edf3e9;margin:0;white-space:pre-line}
 .tfm-response code{display:block;color:var(--tfm-ink);margin-top:5px;white-space:normal;overflow-wrap:anywhere;word-break:break-all;user-select:all}
+
+.tfm-card [hidden]{display:none!important}
+.tfm-family-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#tfm-print{background:#edf5ed;border:0;color:var(--tfm-pine);font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer}
+.tfm-modes{display:flex;gap:4px;background:#f0f1ea;border-radius:12px;padding:4px;margin-bottom:14px}
+.tfm-modes button{flex:1;border:0;color:#53665a;padding:8px 0;border-radius:9px;font-size:14px;line-height:1.6;background:none;cursor:pointer}
+.tfm-modes button[aria-pressed=true]{background:white;color:#18513a;box-shadow:0 2px 5px #182c1a12;font-weight:700}
+.tfm-week{overflow:auto;background:white;border-radius:10px;border:1px solid var(--tfm-line)}
+.tfm-week table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.tfm-week th,.tfm-week td{padding:10px;min-width:105px;border:1px solid var(--tfm-line);vertical-align:top;overflow-wrap:anywhere}
+.tfm-week th{background:#edf4eb;color:var(--tfm-pine);font-weight:600}
+.tfm-week tr>:first-child{position:sticky;left:0;min-width:54px;white-space:nowrap}
+.tfm-week td.tfm-revised{background:#fff5dc;color:#8a420e}
+.tfm-pics{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.tfm-illustrated{display:inline-block;width:48px;height:44px;background:url("/assets/tongjianyun/images/weekly-menu-dish-thumbnails.png") no-repeat;background-size:400% 300%;border-radius:8px}
+.tfm-pics img{width:62px;height:54px;object-fit:cover;border-radius:10px}
+.tfm-pics small,.tfm-nutrition small{font-size:12px;color:#657468}
+.tfm-nutrition{padding:15px 0 0;font-size:14px}
+.tfm-metrics{display:flex;gap:6px;margin:8px 0}
+.tfm-metrics div{flex:1;padding:9px;background:#edf5ea;border-radius:10px}
+.tfm-metrics strong{display:block;color:#195c3c;font-size:15px}
+.tfm-alert{background:#fff2dc;color:#81461a;font-size:13px;padding:9px 12px;margin:10px 0 2px;border-radius:8px}
+.tfm-history{margin:8px;padding:12px;background:white;overflow-wrap:anywhere;border-radius:8px;font-size:13px}
+.tfm-history p{margin:5px 0}
+@media print{
+ .tfm-family .tfm-modes,.tfm-family .tfm-daybox,.tfm-family #family-feedback,.tfm-family-bar,.tfm-version,.tfm-family .tfm-update{display:none!important}
+ .tfm-family .tfm-card .tfm-week[hidden],.tfm-family .tfm-week{display:block!important;overflow:visible}
+ .tfm-family,.tfm-family .tfm-card{max-width:none;width:100%;padding:0;background:white;border:none}
+ .tfm-family .tfm-hero{min-height:0;padding:0;background:none}
+ .tfm-family .tfm-hero h2{font-size:22px}
+ .tfm-family .tfm-week th,.tfm-family .tfm-week td{min-width:0;position:static;font-size:11px;padding:5px}
+ .tfm-family .tfm-info dl{display:block}
+ .tfm-family .tfm-week tr{break-inside:avoid}
+}

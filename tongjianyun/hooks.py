@@ -19,7 +19,7 @@ web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
 app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261214.accounts.js",
-                  "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261213.3.js",
+                  "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.public.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261213.3.js"]
 app_include_css = ["/assets/tongjianyun/css/suite_navigation.css?v=20261213.4",
                    "/assets/tongjianyun/css/meal_desk.css?v=20261202.archive", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261207.design3", "/assets/tongjianyun/css/canteen_staffing.css?v=20261209.design", "/assets/tongjianyun/css/canteen_profile.css?v=20261207.design2", "/assets/tongjianyun/css/canteen_credential.css?v=20261207.2", "/assets/tongjianyun/css/meal_term_project.css?v=20261207.3", "/assets/tongjianyun/css/meal_term_calendar.css?v=20261207", "/assets/tongjianyun/css/canteen_delivery.css?v=20261202.arrival", "/assets/tongjianyun/css/canteen_reconciliation.css?v=20261202.payment", "/assets/tongjianyun/css/canteen_receiving.css?v=20261202.bulk-check1", "/assets/tongjianyun/css/kitchen_day.css?v=20261202.close"]
@@ -152,13 +152,17 @@ doc_events = {
         ],
         "validate": "tongjianyun.ingredient_library.validate_ingredient",
     },
-    "Tongjianyun Meal Publication": {event: "tongjianyun.canteen_ops.outside_meals.queue" for event in ("on_submit","on_cancel")},
+    "Tongjianyun Meal Publication": {
+        "on_submit": ["tongjianyun.canteen_ops.publication_data.published", "tongjianyun.canteen_ops.outside_meals.queue"],
+        "on_cancel": "tongjianyun.canteen_ops.outside_meals.queue",
+    },
     "Tongjianyun Meal Delivery Handover": {event: "tongjianyun.canteen_ops.outside_meals.queue" for event in ("on_submit","on_cancel")},
     "Meal Planning Week": {
         "before_validate": "tongjianyun.canteen_ops.service_calendar.apply_calendar",
         "validate": ["tongjianyun.weekly_menu_editor.validate_menu_for_submission",
                      "tongjianyun.canteen_ops.task_menus.validate_week_owner"],
         "before_submit": "tongjianyun.recipe_nutrition.freeze_week",
+        "on_submit": "tongjianyun.canteen_ops.publication_data.prepare",
         "on_update": "tongjianyun.canteen_ops.menu_workflow.after_save",
         "on_trash": ["tongjianyun.weekly_menu_editor.delete_draft_meal_plans", "tongjianyun.canteen_ops.task_menus.sync_menu"],
         "on_cancel": "tongjianyun.canteen_ops.task_menus.sync_menu",

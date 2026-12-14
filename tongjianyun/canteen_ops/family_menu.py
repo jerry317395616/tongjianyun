@@ -1,6 +1,8 @@
 import hashlib
 import json
 import secrets
+import re
+
 from datetime import timedelta
 from io import BytesIO
 from urllib.parse import urlencode
@@ -9,6 +11,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils import get_url, getdate, today
 
+from tongjianyun.canteen_ops import publication_data as data
 from tongjianyun.canteen_ops.common import CANTEEN, WEEK, permission, require
 from tongjianyun.canteen_ops.meal_operations import OPINION, PUBLIC, menu_lines, permitted
 
@@ -77,14 +80,18 @@ def upcoming_publications():
 
 @frappe.whitelist(methods=["GET"])
 def download_qr(name):
-    import pyqrcode
-    from PIL import Image, ImageDraw
-
     pub = frappe.get_doc(PUBLIC, name)
     pub.check_permission("read")
     require(pub.docstatus == 1 and pub.public_key, "请先发布食谱。")
     _published(pub.public_key)
-    url = get_url("/meal_family") + "?" + urlencode({"key": pub.public_key})
+    return _qr(pub.public_key, f"meal-menu-{pub.week_start}.png")
+
+
+def _qr(key, filename):
+    import pyqrcode
+    from PIL import Image, ImageDraw
+
+    url = get_url("/meal_family") + "?" + urlencode({"key": key})
     matrix = pyqrcode.create(url, error="M").code
     size = len(matrix) + 8
     image = Image.new("1", (size, size), color=1)
@@ -95,17 +102,22 @@ def download_qr(name):
                 ink.point((x, y), fill=0)
     buffer = BytesIO()
     image.resize((size * 10, size * 10), Image.Resampling.NEAREST).save(buffer, format="PNG")
-    frappe.local.response.update(type="download", filename=f"meal-menu-{pub.week_start}.png",
+    frappe.local.response.update(type="download", filename=filename,
                                  filecontent=buffer.getvalue(), content_type="image/png")
 
 
 def _find_publication(key):
-    if not isinstance(key, str) or not 32 <= len(key) <= 80:
+    if not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{32,80}", key):
         return None
     name = frappe.db.get_value(PUBLIC, {"public_key": key, "docstatus": 1})
+    fixed = not name
+    if fixed:
+        name = data.resolve_channel(key)
     if not name:
         return None
     pub = frappe.get_doc(PUBLIC, name)
+    if not fixed and not secrets.compare_digest(pub.public_key or "", key):
+        return None
     if pub.docstatus != 1 or (pub.meal_week and frappe.db.get_value(WEEK, pub.meal_week, "docstatus") != 1):
         return None
     return pub
@@ -123,16 +135,17 @@ def refresh_publication(doc, method=None):
         snapshot = menu_lines(pub)
         reason = "已撤回本次调整" if doc.docstatus == 2 else (
             doc.get("custom_tjy_family_notice") or ("调整本餐供餐安排" if doc.get("service_suspended") else "调整本餐菜单或带量"))
-        pub.db_set({"public_menu": frappe.as_json(snapshot), "public_revision": (pub.public_revision or 1) + 1,
-                    "change_notice": f"{doc.meal_date} {doc.meal_type} · {reason}"})
+        data.revised(pub, snapshot, f"{doc.meal_date} {doc.meal_type} · {reason}")
 
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=8, seconds=600)
-def send_opinion(key, category, opinion, menu_detail=None):
+def send_opinion(key, category, opinion, menu_detail=None, edition=None):
     from tongjianyun.canteen_ops.meal_operations import family_submission
     pub = _published(key)
+    if edition or key != pub.public_key:
+        require(edition == _stamp(pub), "公示内容已有更新，请刷新后核对餐次。")
     require(category in ("菜品与营养", "食品安全", "供餐服务") and isinstance(opinion, str)
             and 1 <= len(opinion.strip()) <= 1500, "请选择类别，并填写1500字以内的意见。")
     if menu_detail:
@@ -167,9 +180,37 @@ def current_revision(key):
     return _published(key).public_revision or 1
 
 
+def _stamp(pub):
+    return hashlib.sha256(f"{pub.public_key}/{pub.public_revision or 1}".encode()).hexdigest()[:20]
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=60, seconds=600)
+def version(key):
+    pub = _find_publication(key)
+    return _stamp(pub) if pub else "unavailable"
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=45, seconds=60)
+def viewed(key, edition):
+    pub = _find_publication(key)
+    if not pub or _stamp(pub) != edition:
+        return
+    if not frappe.db.exists(data.EDITION, pub.name):
+        c_doc = frappe.get_doc(PUBLIC, pub.name, for_update=True)
+        if c_doc.docstatus != 1 or _stamp(c_doc) != edition:
+            return
+        if not frappe.db.get_value(data.EDITION, pub.name, "name", for_update=True):
+            data.save_edition(pub, views=0)
+    frappe.db.sql("UPDATE `tabTongjianyun Menu Edition` SET views=COALESCE(views,0)+1 WHERE name=%s", pub.name)
+
+
 def public_view(key):
     pub = _find_publication(key)
     if not pub:
         return None
+    edition = data.get_edition(pub.name)
     return dict(company=pub.company, start=str(pub.week_start), operator=pub.operator_name, origins=pub.origins,
+                edition=_stamp(pub), history=json.loads(edition.history or "[]"), extras=json.loads(edition.extras or "{}"),
                 revision=pub.public_revision or 1, change_notice=pub.change_notice, additives=pub.additives, meals=json.loads(pub.public_menu or "[]"))

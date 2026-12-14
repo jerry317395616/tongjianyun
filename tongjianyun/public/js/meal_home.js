@@ -121,12 +121,14 @@ const shortcutIcons = {director:"chart",flow:"flow",forecast:"box",station:"kitc
   "Tongjianyun Canteen Receiving":"box","Tongjianyun Food Sample":"sample","Meal Kitchen Day":"spoon",
   "Purchase Order":"cart","Material Request":"checklist","Request for Quotation":"bill","Tongjianyun Canteen Stock Count":"checklist"};
 function businessLinks() {
-  if(model.class_only) return model.class_actions.map(a=>actionButton(a,"mh-short",icon("book"))).join("");
+  const familyLink=`<button type="button" class="mh-short" data-cmd="family-menu">${icon("book")}食谱公示</button>`;
+  if(model.class_only) return (model.class_actions.length?familyLink:"")+model.class_actions.map(a=>actionButton(a,"mh-short",icon("book"))).join("");
   const shell="膳食与食堂", roles=new Set(frappe.user_roles || []);
   const items=(frappe.boot.module_sidebars?.[shell]?.items || []).filter(item=>
     !item.hidden && item.type==="Link" && ["DocType","Page","Report"].includes(item.link_type) && item.link_to);
   const ids=shortcuts.filter(([group])=>group.some(role=>roles.has(role))).flatMap(([, targets])=>targets);
   const buttons=[], seen=new Set();
+  if((roles.has("食品安全员")||roles.has("班级教师"))&&!frappe.model.can_read("Tongjianyun Meal Publication"))buttons.push(familyLink);
   if(model.topics?.campus) buttons.push(`<button type="button" class="mh-short" data-cmd="campus">${icon("checklist")}园务巡检</button>`);
   // Keep specialized workflows reachable for people who hold several roles.
   const extra = Object.keys(model.controls || {}).filter(k=>!["readiness","issues"].includes(k));
@@ -289,7 +291,7 @@ async function loadWeekProgress(board) {
   if(!panel)return;
   try {
     if(!board.weekProgress)board.weekProgress=Promise.all([
-      frappe.require("/assets/tongjianyun/js/weekly_progress.js?v=20261214.1.js"),
+      frappe.require("/assets/tongjianyun/js/weekly_progress.js?v=20261214.2.js"),
       frappe.call({method:"tongjianyun.canteen_ops.weekly_progress.snapshot",type:"GET",
         args:{canteen:board.canteen,week:board.date},silent:true})
     ]);
@@ -753,7 +755,11 @@ async function act(a) {
     await frappe.require("/assets/tongjianyun/js/opening_supplier.js");
     return frappe.tjyOpeningSupplier(a.company,()=>choose(model.date));
   }
-  if(a.kind==="new" && a.doctype==="Tongjianyun Meal Publication") return frappe.new_doc(a.doctype,a.defaults);
+  if(a.doctype==="Tongjianyun Meal Publication" && ["form","new"].includes(a.kind)){
+    if(a.kind==="new"&&!a.defaults?.meal_week)return frappe.new_doc(a.doctype,a.defaults);
+    const publication=await frappe.tjyMealDesk.publicationBoard();
+    return publication.open({name:a.name||"",meal_week:a.defaults?.meal_week||"",after:()=>choose(model.date)});
+  }
   if(a.kind==="source-flow") return frappe.tjyMealDesk.openServiceFlow({doctype:a.doctype,name:a.name,act});
   if(a.kind==="form") {
     if(a.doctype==="Meal Planning Week" && a.view==="optimize") frappe.tjy_week_task_destination={name:a.name,section:"optimize"};
@@ -860,6 +866,19 @@ root.addEventListener("click",event=>{
     case "refresh": return load({service_date:model.date},true,'[data-cmd="refresh"]');
     case "retry": return load({},true);
     case "reload-checks": delete model.snapshot;return hydrate(model);
+    case "family-menu": {
+      const board=model;
+      return frappe.call({method:"tongjianyun.canteen_ops.publication_board.shared",args:{canteen:board.canteen,week:board.date},type:"GET"}).then(({message})=>{
+        if(model!==board)return;
+        if(!message?.key)return frappe.msgprint("所选供餐周暂无已发布的食谱。");
+        const url=location.origin+"/meal_family?key="+encodeURIComponent(message.key);
+        const d=new frappe.ui.Dialog({title:"食谱公示",fields:[{fieldtype:"HTML",fieldname:"info"}],
+          primary_action_label:"查看与打印",primary_action:()=>window.open(url,"_blank","noopener,noreferrer"),
+          secondary_action_label:"复制家长链接",secondary_action:()=>frappe.utils.copy_to_clipboard(url)});
+        d.fields_dict.info.$wrapper.text(message.site+" · "+message.start+" 起");
+        d.show();
+      });
+    }
     case "accounts": return showAccounts();
     case "roles": return showRoles();
     case "health": return showHealth();

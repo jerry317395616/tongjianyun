@@ -29,6 +29,66 @@
 		return (date.getMonth() + 1) + "月" + date.getDate() + "日";
 	}
 	function weekday(iso) { return "日一二三四五六"[asDate(iso).getDay()]; }
+	function weekTable(dates, lines) {
+		const scroll = element("div","tfm-week");
+		const table = element("table"), head = table.createTHead().insertRow();
+		head.append(element("th","","餐次"));
+		for(const day of dates)head.append(element("th","","周"+weekday(day)+" "+monthDay(day)));
+		const tbody=table.createTBody();
+		for(const slot of new Set([...meals,...lines.map(r=>r.slot)])){
+			if(!lines.some(r=>r.slot===slot))continue;
+			const row=tbody.insertRow();
+			row.append(element("th","",slot));
+			for(const day of dates){
+				const group=lines.filter(r=>r.slot===slot&&r.date===day);
+				const label=group.map(r=>r.stopped?"本餐停供":r.menu).filter(Boolean).join("、")||"—";
+				row.append(element("td",group.some(r=>r.changed)?"tfm-revised":"",label));
+			}
+		}
+		scroll.append(table);
+		return scroll;
+	}
+	function illustrated(label) {
+		const groups=[[/馒头|饺|包子|花卷|包$/,0],[/粥|羹|汤/,2],[/米饭|饭$/,1],[/面条|面$|粉$/,3],
+			[/红薯|紫薯|地瓜/,7],[/鱼|虾/,6],[/奶|饮品/,9],[/鸡蛋|鸭蛋|蒸蛋|蛋$/,11],
+			[/饼|酥|点心|吐司|面包/,10],[/水果|苹果|梨$|橙|香蕉|桃$|瓜$|葡萄/,8],[/肉|鸡|鸭|牛|猪/,4]];
+		const index=groups.find(([pattern])=>pattern.test(label))?.[1] ?? 5;
+		const picture=element("span","tfm-illustrated");
+		picture.style.backgroundPosition=(index%4)/3*100+"% "+Math.floor(index/4)*50+"%";
+		picture.setAttribute("aria-hidden","true");
+		picture.title=label+" · 分类示意图";
+		return picture;
+	}
+	function nutrition(data, day) {
+		const section=element("section","tfm-nutrition");
+		const metrics=data.extras?.daily?.[day]||[];
+		if(metrics.length){
+			section.append(element("b","","当日人均计划营养"));
+			const row=element("div","tfm-metrics");
+			for(const m of metrics){
+				const cell=element("div");
+				cell.append(element("small","",m.title+(m.estimated?" · 含估算":"")),element("strong","",m.value+" "+m.unit));
+				row.append(cell);
+			}
+			section.append(row,element("small","","根据公示食谱计算，仅展示资料完整的指标。"));
+		}
+		const allergy=data.extras?.allergens?.[day]||[];
+		section.append(element("p","tfm-alert",allergy.length?"已标注过敏原 · "+allergy.join("、")+"。其他过敏原请向园方核实。":"过敏原资料待核实，请向园方确认。"));
+		const hints=(data.extras?.ingredients?.[day]||[]).filter(x=>!allergy.includes(x));
+		if(hints.length)section.append(element("small","","配方食材提示（待核实）　"+hints.join("、")+"。仅列部分食材，不能代替过敏原确认。"));
+		return section;
+	}
+	function history(entries) {
+		const box=element("details","tfm-info");
+		box.append(element("summary","","食谱调整记录（"+entries.length+"）"));
+		for(const item of [...entries].reverse()){
+			const block=element("div","tfm-history");
+			block.append(element("strong","","第 "+item.version+" 版 · "+item.at),element("p","",item.notice));
+			for(const change of item.changes)block.append(element("p","",change.day+" "+change.slot+"　"+change.before+" → "+change.after));
+			box.append(block);
+		}
+		return box;
+	}
 	function render(root, data, selected) {
 		const detailsOpen = root.querySelector("details")?.open || false;
 		const lines = (data.meals || []).filter(row => /^\d{4}-\d\d-\d\d$/.test(row.date));
@@ -37,7 +97,7 @@
 		const last = dates[dates.length - 1];
 		const feed = element("article", "tfm-card");
 		const hero = element("header", "tfm-hero");
-		hero.append(element("span", "", data.company || "园所"), element("h2", "", "本周食谱"));
+		hero.append(element("span", "", data.company || "园所"), element("h2", "", data.today>=first && data.today<=last?"本周食谱":"每周食谱"));
 		if (first) hero.append(element("span", "tfm-period", first.slice(0,4) + "年" + monthDay(first) + (last && last !== first ? "—" + monthDay(last) : "")));
 		feed.append(hero);
 		const body = element("div", "tfm-body");
@@ -46,13 +106,19 @@
 		if (dates.length) {
 			const nav = element("nav", "tfm-days");
 			nav.setAttribute("aria-label", "选择供餐日期");
+			const modes=element("div","tfm-modes"), dayMode=element("button","",dates.includes(data.today)?"今日食谱":"每日食谱"),
+				weekMode=element("button","","整周食谱"), table=weekTable(dates,lines);
+			dayMode.type=weekMode.type="button";
+			modes.append(dayMode,weekMode);
 			const title = element("h3", "tfm-date");
+			const dayBox = element("div","tfm-daybox"), facts=element("div");
 			const items = element("div", "tfm-meals");
 			const pick = date => {
 				root.dataset.day = date;
 				for (const btn of nav.children) btn.setAttribute("aria-pressed", String(btn.dataset.date === date));
 				title.textContent = monthDay(date) + " · 星期" + weekday(date);
 				items.replaceChildren();
+				facts.replaceChildren(nutrition(data,date));
 				const today = lines.filter(row => row.date === date);
 				for (const slot of [...new Set([...meals, ...today.map(row => row.slot)])]) {
 					const group = today.filter(row => row.slot === slot);
@@ -62,6 +128,19 @@
 					const food = element("div", "tfm-food");
 					const stopped = group.every(r => r.stopped);
 					food.append(element("span", stopped ? "tfm-stopped" : "", stopped ? "本餐停供" : group.filter(r => !r.stopped).map(r => r.menu).filter(Boolean).join("、") || "暂无菜品"));
+					const images=Object.entries(data.extras?.images?.[date+"|"+slot]||{});
+					if(!stopped&&images.length){
+						const strip=element("div","tfm-pics");
+						for(const [label,path] of images){
+							if(!path){strip.append(illustrated(label));continue;}
+							const img=element("img");
+							img.alt=label+"示意图";img.loading="lazy";img.referrerPolicy="no-referrer";
+							img.onerror=()=>img.replaceWith(illustrated(label));
+							img.src=path;strip.append(img);
+						}
+						strip.append(element("small","",images.some(([,p])=>!p)?"分类示意图":"菜品示意图"));
+						food.append(strip);
+					}
 					if (group.some(r => r.changed)) food.append(element("small","tfm-changed","已调整"));
 					row.append(icon(slot), element("b", "", slot), food);
 					items.append(row);
@@ -75,7 +154,15 @@
 				btn.onclick = () => pick(date);
 				nav.append(btn);
 			}
-			body.append(nav, title, items);
+			dayBox.append(nav,title,items,facts);
+			body.append(modes,dayBox,table);
+			const change=whole=>{
+				dayBox.hidden=whole;table.hidden=!whole;
+				weekMode.setAttribute("aria-pressed",String(whole));dayMode.setAttribute("aria-pressed",String(!whole));
+			};
+			weekMode.onclick=()=>change(true);
+			dayMode.onclick=()=>{change(false);if(dates.includes(data.today))pick(data.today);};
+			change(false);
 			const preferred = selected || root.dataset.day;
 			pick(dates.includes(preferred) ? preferred : dates.includes(data.today) ? data.today : dates[0]);
 		} else {
@@ -91,6 +178,7 @@
 		}
 		info.append(summary, contents);
 		body.append(info);
+		if(data.history?.length)body.append(history(data.history));
 		root.replaceChildren(feed);
 	}
 	window.tjyFamilyMenu = {render};

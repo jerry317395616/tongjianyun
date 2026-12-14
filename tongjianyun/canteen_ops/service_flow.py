@@ -44,7 +44,7 @@ TRACK_FIELDS = {
     ops.DELIVERY: ("receiver", "arrived_at"), ops.HANDOVER: ("received_by", "confirmed_at"),
     c.SAMPLE: ("operator", "sampled_at", "disposed_at"),
     c.FINDING: ("assigned_to", "due_date"), c.STATEMENT: ("supplier_confirmed_at",),
-    SERVICE: ("return_reason", "archive_recheck"),
+    SERVICE: ("return_reason", "archive_recheck"), ops.PUBLIC: ("public_revision",),
 }
 TASK_STEPS = {
     "编排周食谱": "编排周食谱", "食谱审核": "审核食谱与公示", "准备采购": "库存核对与采购申请",
@@ -552,6 +552,9 @@ def _week_evidence(canteen, week):
             if step["title"] == "库存核对与采购申请":
                 step["status"] = parent.stock_route
     _track_steps(steps, rows, today, milestones, external=site.service_mode == "园外供餐")
+    if not links[ops.PUBLIC] and frappe.has_permission(ops.PUBLIC, "read"):
+        cancelled = home_tasks.visible(ops.PUBLIC, dict(company=site.company, canteen=site.name, week_start=monday, docstatus=2))
+        milestones["公示撤回"] = any(frappe.has_permission(ops.PUBLIC, "read", doc=d.name) for d in cancelled)
     if links[REQUEST] or links[ORDER]:
         milestones["库存覆盖"] = False
     # Missing link permissions must never turn partial evidence into a completed batch.

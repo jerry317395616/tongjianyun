@@ -120,11 +120,22 @@
 		return frappe.tjyRequestProgress;
 	};
 
+    async function publicationBoard(){
+        await frappe.require(["/assets/tongjianyun/css/publication_board.css?v=20261214.3.css",
+            "/assets/tongjianyun/css/family_menu.css?v=20261214.3.css",
+            "/assets/tongjianyun/js/family_menu_card.js?v=20261214.3.js",
+            "/assets/tongjianyun/js/publication_board.js?v=20261214.3.js"]);
+        return frappe.tjyPublication;
+    }
+
 	async function formatList(list) {
 		const label = titleFor(list.doctype);
 		if (!label || frappe.get_route()[0] !== "List" || frappe.get_route()[1] !== list.doctype) return;
 		syncScope();
 		list.page.set_title(label);
+        if(list.doctype==="Tongjianyun Meal Publication"&&(!frappe.get_route()[2]||frappe.get_route()[2]==="List")){
+            return (await publicationBoard()).refresh(list);
+        }
 		if (list.doctype === "Tongjianyun Canteen Delivery" && frappe.tjyDeliveryBoard) {
 			return frappe.tjyDeliveryBoard.refresh(list);
 		}
@@ -375,7 +386,7 @@
         }
         return null;
     }
-    frappe.tjyMealDesk = {installLists, registerReport, purchaseOrderLayout, purchaseOrderLink, inquiryLink, openServiceFlow, flowSource};
+    frappe.tjyMealDesk = {publicationBoard,installLists, registerReport, purchaseOrderLayout, purchaseOrderLink, inquiryLink, openServiceFlow, flowSource};
 	frappe.router.on("change",syncScope);
 	const formTimers = new WeakMap();
 	const requiredTimers = new WeakMap();

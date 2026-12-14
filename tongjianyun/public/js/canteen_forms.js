@@ -122,6 +122,10 @@
 				frm.add_custom_button("食谱公示", async () => {
 					const type = "Tongjianyun Meal Publication";
 					const rows = await f.db.get_list(type, {filters:{meal_week:frm.doc.name,docstatus:["<",2]},limit:1});
+                    if(f.tjyMealDesk?.publicationBoard) {
+                        const board=await f.tjyMealDesk.publicationBoard();
+                        return board.open({name:rows[0]?.name||"",meal_week:frm.doc.name});
+                    }
 					if (rows.length) return open(type,rows[0].name);
 					return f.new_doc(type,{meal_week:frm.doc.name,company:frm.doc.company,
 						week_start:frm.doc.week_start,canteen:frm.doc.custom_tjy_canteen});

@@ -7,13 +7,16 @@
 	const opinion = document.getElementById("family-opinion");
 	const reply = document.getElementById("family-reply");
 	window.tjyFamilyMenu.render(card, menu);
+	document.getElementById("tfm-print").onclick=()=>window.print();
 	document.getElementById("family-feedback").hidden = false;
 
+	fetch(api+"viewed",{method:"POST",cache:"no-store",body:new URLSearchParams({key,edition:menu.edition}),
+		headers:{"X-Frappe-CSRF-Token":window.frappe?.csrf_token||""}}).catch(()=>{});
 	async function checkVersion() {
 		if (document.hidden) return;
 		try {
-			const res = await fetch(api + "current_revision?" + new URLSearchParams({key}), {cache: "no-store"});
-			if (res.ok && (await res.json()).message > menu.revision) {
+			const res = await fetch(api + "version?" + new URLSearchParams({key}), {cache: "no-store"});
+			if (res.ok && (await res.json()).message !== menu.edition) {
 				document.getElementById("updated-menu").hidden = false;
 			}
 		} catch {
@@ -55,6 +58,7 @@
 		}
 		args.set(field.name, value);
 		args.set("key", key);
+		if(posting)args.set("edition",menu.edition);
 		button.disabled = true;
 		const request = posting ? "提交意见" : "查询答复";
 		output.textContent = posting ? "正在提交意见…" : "正在查询答复…";

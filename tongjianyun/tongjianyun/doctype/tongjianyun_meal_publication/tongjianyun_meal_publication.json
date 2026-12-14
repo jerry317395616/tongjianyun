@@ -42,14 +42,12 @@
   {
    "fieldname": "origins",
    "label": "公开食材来源",
-   "fieldtype": "Small Text",
-   "reqd": 1
+   "fieldtype": "Small Text"
   },
   {
    "fieldname": "additives",
    "label": "食品添加剂采购及使用说明",
-   "fieldtype": "Small Text",
-   "reqd": 1
+   "fieldtype": "Small Text"
   },
   {
    "fieldname": "meals",

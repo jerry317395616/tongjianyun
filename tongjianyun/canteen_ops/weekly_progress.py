@@ -74,9 +74,12 @@ def _evidence(nodes, rows, facts, external):
     published = any(d.docstatus == 1 for d in rows[ops.PUBLIC])
     publish = nodes["publish"]
     if published and (external or not menu or menu.docstatus == 1):
-        _mark(publish, "done", "已公示")
+        updated = any((d.get("public_revision") or 0) > 1 for d in rows[ops.PUBLIC] if d.docstatus == 1)
+        _mark(publish, "done", "已更新" if updated else "已公示")
+    elif facts.get("公示撤回") and not rows[ops.PUBLIC]:
+        publish["issues"].append("原公示已撤回，请核对后重新公示。")
     elif rows[ops.PUBLIC] or (menu and menu.docstatus == 1):
-        _mark(publish, "pending", "待公示" if menu or external else "公示草稿")
+        _mark(publish, "pending", "待确认发布" if rows[ops.PUBLIC] else "待公示")
     elif menu and menu.get("review_pending"):
         _mark(publish, "pending", "待审核")
 

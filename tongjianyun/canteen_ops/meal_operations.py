@@ -243,10 +243,19 @@ class Publication(Operation):
             require(not any(r.get("reduced_portions") for r in self.meals), "公示原计划请填写应供份数，发布后可由负责人核定减餐。")
             if self.docstatus == 1:
                 require(all(n > 0 for n in planned_counts(self.meals).values()), "请为每个配送餐次填写一致的正整数计划份数。")
+        if self.docstatus == 1:
+            require(all((self.get(k) or "").strip() for k in ("operator_name", "origins", "additives")),
+                    "请补充并确认供餐单位、食材来源和食品添加剂说明。")
         self.public_revision = 1 if self.docstatus == 1 else 0
         self.change_notice = None
         self.public_key = secrets.token_urlsafe(32) if self.docstatus == 1 else None
-        self.public_menu = frappe.as_json(menu_lines(self)) if self.docstatus == 1 else None
+        if self.docstatus == 1:
+            lines = menu_lines(self)
+            require(lines and all(r.get("stopped") or (r.get("menu") or "").strip() for r in lines),
+                    "存在未填写菜品的餐次，请核对菜单或停供安排。")
+            self.public_menu = frappe.as_json(lines)
+        else:
+            self.public_menu = None
 
 
     def before_update_after_submit(self):
