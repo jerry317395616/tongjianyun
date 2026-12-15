@@ -114,7 +114,8 @@ def verify():
         assert frappe.db.get_value("User", extra[1], "username") == "qa_staff_2"
         assert not login.preview(company, username="QA_STAFF_2")["available"]
         reject(api.setup_link, company, staff, current()["version"])
-        reject(login.preview, demo.OTHER_COMPANY, "张三")
+        assert login.preview(demo.OTHER_COMPANY, "张三")["valid"]
+        reject(login.preview, "不存在的学校", "张三")
         reject(api.create_account, company, {"name": "无名", "roles": [r.OFFICE]})
         with patch.object(login, "methods", return_value=dict(password=True, username=True, mobile=True)):
             _verify_supplier(company, admin, extra)
@@ -146,6 +147,7 @@ def verify():
         assert result["changed"][handoff["kind"]] > 0
         assert not frappe.db.exists("Email Queue Recipient", {"recipient": ["in", [staff, *extra]]})
         frappe.set_user(staff)
+        reject(login.preview, demo.OTHER_COMPANY, "张三")
         reject(api.workspace, company)
         reject(api.history, company)
         reject(login.preview, company, '张三')
