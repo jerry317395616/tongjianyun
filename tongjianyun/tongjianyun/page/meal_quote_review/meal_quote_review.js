@@ -192,6 +192,46 @@ frappe.pages["meal-quote-review"].on_page_load = wrapper => {
             output.textContent="本次解读超时，请稍后重试。";
         }catch{output.textContent="暂时无法生成建议，可继续人工核对明细。";}
     }
+    function openOrders(orders){
+        const url=frappe.tjyMealDesk.purchaseOrderLink;
+        if(orders.length===1)return frappe.set_route(url(orders[0]));
+        frappe.msgprint({title:"关联采购订单",message:orders.map(id=>
+            `<a href="${esc(url(id))}">${esc(id)}</a>`).join("<br>")});
+    }
+    async function order(d){
+        const args={name:d.inquiry,quotation:d.name};
+        const preview=await rpc("order_preview",args,"GET","inquiry_board");
+        if(preview.orders.length)return openOrders(preview.orders);
+        const convert=values=>rpc("convert",{...args,...values},"POST","inquiry_board");
+        if(!preview.past_due){
+            const message=preview.source_order?"将已选定的报价应用到原采购订单草稿？":
+                `根据已选定的报价生成 ${preview.rows} 行采购订单草稿？订单仍需独立审批。`;
+            if(await ask(message))return openOrders(await convert({}));
+            return;
+        }
+        const unchanged=preview.rows-preview.past_due;
+        const dialog=new frappe.ui.Dialog({
+            title:"生成采购订单草稿",
+            fields:[
+                {fieldtype:"HTML",fieldname:"summary",options:
+                    `<p>${esc(d.supplier)} · ${esc(d.name)}</p><p>共 ${preview.rows} 行食材，<b>${preview.past_due} 行已过需用日期</b>。${unchanged?`其余 ${unchanged} 行保留原需用日期。`:""}</p>`},
+                {fieldname:"arrival_date",fieldtype:"Date",label:"逾期食材预计到货日",reqd:1,
+                    min_date:frappe.datetime.str_to_obj(preview.today),
+                    description:`请填写与供应商确认的日期，最早可选 ${preview.today}。仅生成草稿，订单仍需审批。`}
+            ],
+            primary_action_label:"生成草稿",
+            async primary_action({arrival_date}){
+                if(!arrival_date||arrival_date<preview.today){
+                    frappe.msgprint("预计到货日不能早于 "+preview.today+"，请重新选择。");
+                    return;
+                }
+                const orders=await convert({arrival_date});
+                dialog.hide();
+                return openOrders(orders);
+            }
+        });
+        dialog.show();
+    }
     function download(){
         const rows=[["报价单","供应商","食材","单位","需求量","未税单价","90天中位价","金额","问题"],
             ...data.rows.map(i=>[data.name,data.supplier,i.title,i.unit,i.quantity,i.rate,i.reference,i.amount,[...i.errors,...i.alerts].join("、")])];
@@ -217,13 +257,7 @@ frappe.pages["meal-quote-review"].on_page_load = wrapper => {
                 if(!visible().some(q=>q.name===ref)){filter="";find(".qr-search input").value="";status="全部";}
                 return await pick(ref);
             }
-            if(cmd==="order"){
-                const d=data;
-                if(!await ask("根据已选定的有效报价生成或打开采购订单草稿？订单仍需独立审批。"))return;
-                const orders=await rpc("convert",{name:d.inquiry},"POST","inquiry_board");
-                if(orders.length===1)return frappe.set_route(frappe.tjyMealDesk.purchaseOrderLink(orders[0]));
-                return frappe.set_route(frappe.tjyMealDesk.inquiryLink(d.inquiry));
-            }
+            if(cmd==="order")return await order(data);
             if(["approve","note","return","award"].includes(cmd))await decide(cmd);
         } finally {busy=false;root.removeAttribute("aria-busy");}
     });

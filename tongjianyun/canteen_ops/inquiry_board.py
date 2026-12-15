@@ -409,25 +409,53 @@ def invite(name):
     return len(pending)
 
 
-@frappe.whitelist(methods=["POST"])
-def convert(name, arrival_date=None):
-    doc, info = inquiry(name,lock=True)
-    require(doc.docstatus==1 and not doc.get(CLOSED),"请选择已提交且开放的询价。")
-    d = project(doc,info,detailed=True)
-    if d.orders:
-        return d.orders
-    winner = next((q for q in d.quotes if q.name==doc.get(AWARD)), None)
-    require(winner and winner.approved and winner.current and winner.amount is not None,"请先确定仍有效的评审结果。")
+def _order_plan(name, quotation, *, lock):
+    doc, info = inquiry(name, lock=lock)
+    require(doc.docstatus == 1 and not doc.get(CLOSED), "请选择已提交且开放的询价。")
+    if quotation is not None:
+        require(quotation and quotation == doc.get(AWARD), "选定报价已变化，请刷新后核对。")
+    detail = project(doc, info, detailed=True)
+    if detail.orders:
+        return detail.orders, None, {}
+    winner = next((q for q in detail.quotes if q.name == doc.get(AWARD)), None)
+    require(winner and winner.approved and winner.current and winner.amount is not None,
+            "请先确定仍有效的评审结果。")
     if doc.custom_tjy_source_order:
-        meal_purchasing.apply_supplier_quotation(doc.custom_tjy_source_order,winner.name)
-        return [doc.custom_tjy_source_order]
-    result = []
+        return [], (doc.custom_tjy_source_order, winner.name), {}
+    # Match the actual unordered request rows, excluding items reserved by other drafts.
+    candidates = {}
     for req in info.requests:
         state = request_progress.detail(req)
-        if state and any(q["name"]==winner.name for q in state["quotes"]):
-            result.append(request_progress.make_order(req,winner.name,arrival_date)["purchase_order"])
-    require(result,"此报价没有可转单的剩余申请明细，请核对采购申请和已生成的订单。")
-    return result
+        if state:
+            for offer in state["quotes"]:
+                if offer["name"] == winner.name:
+                    candidates[req] = offer
+                    break
+    require(candidates, "此报价没有可转单的剩余申请明细，请核对采购申请和已生成的订单。")
+    return [], None, candidates
+
+
+@frappe.whitelist(methods=["GET"])
+def order_preview(name: str, quotation: str):
+    permission(frappe.has_permission(PO, "create"))
+    orders, source, candidates = _order_plan(name, quotation, lock=False)
+    return dict(orders=orders, source_order=bool(source), today=getdate(),
+                rows=sum(q["rows"] for q in candidates.values()),
+                past_due=sum(q["past_due"] for q in candidates.values()))
+
+
+@frappe.whitelist(methods=["POST"])
+def convert(name, arrival_date=None, quotation=None):
+    orders, source, candidates = _order_plan(name, quotation, lock=True)
+    if orders:
+        return orders
+    if source:
+        order, winner = source
+        meal_purchasing.apply_supplier_quotation(order, winner)
+        return [order]
+    return [request_progress.make_order(req, offer["name"], arrival_date)["purchase_order"]
+            for req, offer in candidates.items()]
+
 
 @frappe.whitelist(methods=["POST"])
 def set_deadline(name, deadline):

@@ -94,3 +94,54 @@ def test_analysis_only_includes_numeric_review_facts():
         assert not any(word in str(report) for word in ("private", "secret", "vendor"))
         with pytest.raises(frappe.PermissionError):
             review.report(frappe._dict(name="B"), "Q")
+
+
+def test_order_preview_and_conversion_only_use_remaining_rows_of_the_award():
+    ib = review.ib
+    doc = frappe._dict(docstatus=1, **{ib.AWARD: "Q"})
+    info = frappe._dict(requests=["A", "B", "C"])
+    offer = frappe._dict(name="Q", approved=True, current=True, amount=120)
+    projection = frappe._dict(orders=[], quotes=[offer])
+    entries = {"A": {"quotes": [dict(name="other", rows=99, past_due=90), dict(name="Q", rows=100, past_due=21)]},
+               "B": {"quotes": [dict(name="Q", rows=32, past_due=8)]}, "C": {"quotes": []}}
+    with (patch.object(frappe, "has_permission", return_value=True) as allowed,
+          patch.object(ib, "inquiry", return_value=(doc, info)) as inquiry,
+          patch.object(ib, "project", return_value=projection),
+          patch.object(ib.request_progress, "detail", side_effect=entries.get),
+          patch.object(ib.request_progress, "make_order", side_effect=lambda req, *_: {"purchase_order": req}) as make):
+        preview = ib.order_preview("RFQ", "Q")
+        inquiry.assert_called_with("RFQ", lock=False)
+        assert (preview["rows"], preview["past_due"]) == (132, 29)
+        make.assert_not_called()
+        assert ib.convert("RFQ", "2026-12-16", quotation="Q") == ["A", "B"]
+        inquiry.assert_called_with("RFQ", lock=True)
+        assert [c.args for c in make.call_args_list] == [("A", "Q", "2026-12-16"), ("B", "Q", "2026-12-16")]
+        doc[ib.AWARD] = "new"
+        with pytest.raises(frappe.ValidationError):
+            ib.convert("RFQ", "2026-12-16", quotation="Q")
+        assert make.call_count == 2
+        allowed.return_value = False
+        with pytest.raises(frappe.PermissionError):
+            ib.order_preview("RFQ", "new")
+
+
+def test_existing_orders_and_source_draft_skip_arrival_prompt():
+    ib = review.ib
+    doc = frappe._dict(docstatus=1, custom_tjy_source_order="original", **{ib.AWARD: "Q"})
+    offer = frappe._dict(name="Q", approved=True, current=True, amount=120)
+    projection = frappe._dict(orders=["existing"], quotes=[offer])
+    with (patch.object(frappe, "has_permission", return_value=True),
+          patch.object(ib, "inquiry", return_value=(doc, None)),
+          patch.object(ib, "project", return_value=projection),
+          patch.object(ib.request_progress, "detail") as lookup,
+          patch.object(ib.meal_purchasing, "apply_supplier_quotation") as apply):
+        assert ib.order_preview("RFQ", "Q")["orders"] == ["existing"]
+        assert ib.convert("RFQ") == ["existing"]
+        apply.assert_not_called()
+        projection.orders.clear()
+        preview = ib.order_preview("RFQ", "Q")
+        assert preview["source_order"] and preview["past_due"] == 0
+        apply.assert_not_called()
+        assert ib.convert("RFQ") == ["original"]
+        apply.assert_called_once_with("original", "Q")
+        lookup.assert_not_called()
