@@ -28,41 +28,80 @@
 	}
 	function dishCell(row) {
 		const src = /^\/(?!\/)|^https?:\/\//i.test(row.image || "") ? row.image : "";
-		return `<span class="mpo-item">${src ? `<img alt="" loading="lazy" src="${esc(src)}">` : `<i>${icon("package")}</i>`}<b>${esc(row.item_name || row.item_code)}</b></span>`;
+		return `<span class="mpo-item">${src ? `<img alt="" loading="lazy" src="${esc(src)}">` : `<i>${icon("package")}</i>`}<b>${esc(row.item_name || row.item_code)}<small class="mpo-mobile-unit"> / ${esc(unit(row.uom))}</small></b></span>`;
+	}
+	const units = new Map([["Kg","千克"],["kg","千克"],["g","克"],["Gram","克"],["Litre","升"],["ml","毫升"]]);
+	const unit = uom => units.get(uom) || (uom ? __(uom) : "—");
+	const qty = rows => formatQty(rows.reduce((sum, r) => sum + Number(r.qty || 0), 0));
+	const money = (value, currency) => value == null ? "—" : esc(format_currency(value, currency));
+	const exact = n => Number(n).toLocaleString("zh-CN", {minimumFractionDigits:2, maximumFractionDigits:9});
+	const amount = rows => rows.every(r => r.amount != null) ? rows.reduce((sum,r) => sum + Number(r.amount), 0) : null;
+	const dayLabel = day => day ? fmtDate(day) + " 周" + "日一二三四五六"[new Date(day + "T12:00:00").getDay()] : "日期待定";
+	const unique = (rows, field) => [...new Set(rows.map(r => r[field]).filter(Boolean))];
+	function calc(rows) {
+		const stored = amount(rows);
+		const product = rows.every(r => r.qty != null && r.rate != null) ?
+			rows.reduce((sum,r) => sum + Number(r.qty) * Number(r.rate), 0) : null;
+		const diff = product == null || stored == null ? null : Number((stored-product).toFixed(9));
+		return {stored, product, diff};
+	}
+	function filterRows(rows, day, search) {
+		const term = search.trim().toLowerCase();
+		return rows.filter(r => (!day || r.schedule_date === day) &&
+			(!term || [r.item_code, r.item_name].some(s => String(s || "").toLowerCase().includes(term))));
 	}
 	function price(rows, currency) {
-		if (rows.some(r => !r.supplier_quotation || !Number(r.rate))) return "—";
+		if (rows.some(r => r.rate == null || (!r.supplier_quotation && !Number(r.rate)))) return "—";
 		const rates = rows.map(r => Number(r.rate));
-		const fmt = value => esc(format_currency(value, currency));
 		const lo = Math.min(...rates), hi = Math.max(...rates);
+		const fmt = v => Number(v.toFixed(2)) === v ? money(v, currency) : exact(v);
 		return lo === hi ? fmt(lo) : fmt(lo) + " – " + fmt(hi);
 	}
 	function renderTable(view) {
-		const { doc, panel, byDate } = view;
-		const rows = doc.items || [];
+		const {doc, panel, byDate, day, search} = view;
+		const rows = filterRows(doc.items || [], day, search);
+		const currency = doc.currency, dates = byDate ? [] : day ? [day] : view.dates;
+		const items = groups(rows);
+		const number = text => `<td class="mpo-number">${text}</td>`;
+		const names = byDate ? ["配送日期", "采购量", "单价", "行金额", "订单行"] :
+			[...dates.map(dayLabel), "采购总量", "单价", "明细金额"];
+		const span = names.length + 2;
+		const head = `<tr><th scope="col">食材名称</th><th scope="col">单位</th>${names.map(n =>
+			`<th scope="col" class="mpo-number">${esc(n)}</th>`).join("")}</tr>`;
 		const body = [];
-		const tableRow = (items, date) => {
-			const first = items[0];
-			const amount = items.every(r => r.supplier_quotation) ? esc(format_currency(items.reduce((sum, r) => sum + Number(r.amount || 0), 0), doc.currency)) : "—";
-			return `<tr><td>${dishCell(first)}</td><td class="mpo-number">${formatQty(items.reduce((n, r) => n + Number(r.qty), 0))}</td><td>${esc(first.uom)}</td><td class="mpo-number">${price(items, doc.currency)}</td><td class="mpo-number">${amount}</td><td>${esc(date)}</td></tr>`;
-		};
 		if (byDate) {
 			const days = new Map();
 			for (const row of rows) {
-				const day = row.schedule_date || "";
-				if (!days.has(day)) days.set(day, []);
-				days.get(day).push(row);
+				const date = row.schedule_date || "";
+				if (!days.has(date)) days.set(date, []);
+				days.get(date).push(row);
 			}
-			for (const day of [...days.keys()].sort()) {
-				body.push(`<tr class="mpo-day"><th colspan="6">${fmtDate(day)} <small>${days.get(day).length} 条明细</small></th></tr>`);
-				for (const row of days.get(day)) body.push(tableRow([row], fmtDate(day)));
+			for (const date of [...days.keys()].sort()) {
+				const batch = days.get(date);
+				body.push(`<tr class="mpo-day"><th colspan="${span}" scope="rowgroup">${esc(dayLabel(date))}<small>${batch.length} 行 · ${money(amount(batch),currency)}</small></th></tr>`);
+				for (const r of batch) {
+					body.push(`<tr><th scope="row">${dishCell(r)}</th><td>${esc(unit(r.uom))}</td>${number(esc(fmtDate(r.schedule_date)))}${number(qty([r]))}${number(price([r],currency))}${number(money(r.amount,currency))}${number("#"+esc(r.idx))}</tr>`);
+				}
 			}
 		} else {
-			for (const items of groups(rows)) body.push(tableRow(items, period(datesOf(items))));
+			items.forEach((group,index) => {
+				const first = group[0];
+				const columns = dates.map(date => {
+					const batch = group.filter(r => r.schedule_date === date);
+					return number(batch.length ? qty(batch) : '<span class="mpo-dash">—</span>');
+				});
+				body.push(`<tr><th scope="row"><button type="button" class="mpo-detail" data-po-action="detail" data-index="${index}" aria-label="查看${esc(first.item_name || first.item_code)}的配送明细">${dishCell(first)}${icon("chevron-right")}</button></th>
+					<td>${esc(unit(first.uom))}</td>${columns.join("")}${number("<strong>"+qty(group)+"</strong>")}${number(price(group,currency))}${number(money(amount(group),currency))}</tr>`);
+			});
 		}
+		view.groups = items;
 		panel.find(".mpo-tabs button").each((_, el) => el.setAttribute("aria-pressed", String((el.dataset.poAction === "days") === byDate)));
-		panel.find("tbody").html(body.join("") || '<tr><td colspan="6">暂无采购明细</td></tr>');
-		panel.find(".mpo-qty").text(byDate ? "需求数量" : "采购总量");
+		panel.find(".mpo-scroll").toggleClass("mpo-dated",byDate).scrollTop(0).scrollLeft(0);
+		panel.find("thead").html(head);
+		panel.find("tbody").html(body.join("") || `<tr><td class="mpo-empty" colspan="${span}">${search || day ? "没有符合条件的食材，请调整筛选条件" : "暂无采购明细"}</td></tr>`);
+		panel.find(".mpo-reset").prop("hidden", !day && !search);
+		panel.find(".mpo-count").text(`${day||search?"筛选后 ":"共 "}${unique(rows,"item_code").length} 种食材 · ${rows.length} 行`);
+		panel.find(".mpo-subtotal").html((day||search?"筛选金额":"明细合计")+" <b>"+money(amount(rows),currency)+"</b>");
 	}
 	function actionState(view) {
 		const { doc, invitation } = view;
@@ -85,7 +124,8 @@
 			}
 			return ["报价已确认", "submit", "提交订单"];
 		}
-		if (doc.items?.length && doc.items.every(r => r.supplier_quotation)) return ["待采购主管确认报价", "review", "确认本单报价"];
+		if (doc.items?.length && doc.items.every(r => r.supplier_quotation)) return ["待确认报价", "review", "确认本单报价"];
+		if (buyer() && !invitation) return ["正在核对报价"];
 		if (invitation?.source_quotes?.length) return ["已有采购申请报价", "apply", "应用供应商报价"];
 		if (invitation?.outdated) return ["询价待更新", "progress", "核对询价单"];
 		if (invitation?.quotes?.some(q => q.usable)) return ["已收到报价", "apply", "应用供应商报价"];
@@ -93,23 +133,48 @@
 		if (invitation?.needs_buyer) return ["待采购主管跟进报价"];
 		return ["待报价", "invite", "邀请供应商报价"];
 	}
+	function steps(view, key) {
+		const {doc,priceReview} = view;
+		if (doc.docstatus === 2) return "";
+		const confirmed = snapshot(doc).confirmed === true;
+		const review = priceReview?.reason || priceReview?.record || priceReview?.has_review;
+		const submitted = doc.docstatus === 1;
+		const received = Number(doc.per_received) >= 100;
+		const active = submitted ? (received ? 5 : 4) : !confirmed ? (key === "review" ? 1 : 0) :
+			!priceReview || priceReview.reason ? 2 : 3;
+		const labels = ["应用报价","确认报价","价格复核","提交订单","配送验收"];
+		return labels.map((label,i) => {
+			if (i===2 && !review && active!==2) return "";
+			const state = i<active ? "done" : i===active ? "now" : "";
+			return `<span class="${state}" ${state==="now"?'aria-current="step"':""}><i>${i<active?icon("check"):""}</i>${label}</span>`;
+		}).join("");
+	}
 	function renderHeader(frm, view) {
 		const [state, key, label] = actionState(view);
-		view.panel.find(".mpo-state").text(state);
-		if (view.doc.docstatus === 0 && (!snapshot(view.doc).confirmed || view.priceReview?.reason)) {
+		const {doc,panel} = view;
+		panel.find(".mpo-state").attr("data-status", doc.docstatus).text(state);
+		panel.find(".mpo-steps").html(steps(view,key));
+		if (doc.docstatus === 0 && (!snapshot(doc).confirmed || view.priceReview?.reason)) {
 			if (frm.page.btn_primary?.attr("data-label") === __("Submit")) frm.page.clear_primary_action();
 			frm.layout.message?.children(".form-message").filter((_, el) =>
 				el.textContent.trim() === __("Submit this document to confirm")).remove();
 		}
-		const permitted = view.doc.docstatus === 1 || key === "priceReview" || buyer() && frm.perm?.[0]?.write && (key !== "invite" || frappe.model.can_create("Request for Quotation"))
-			&& (key !== "review" || (reviewer() && view.doc.owner !== frappe.session.user))
-			&& (key !== "submit" || (reviewer() && frm.perm?.[0]?.submit));
-		view.panel.find(".mpo-next").html(key && permitted ? btn(key, label, true) : "");
+		const permitted = doc.docstatus === 1 || key === "priceReview" || (buyer() && frm.perm?.[0]?.write
+			&& (key !== "invite" || frappe.model.can_create("Request for Quotation"))
+			&& (key !== "review" || (reviewer() && doc.owner !== frappe.session.user))
+			&& (key !== "submit" || (reviewer() && frm.perm?.[0]?.submit)));
+		const show = key && permitted && !(frappe.boot.read_only && ["invite","apply","review","submit","delivery"].includes(key));
+		panel.find(".mpo-next").html(show ? btn(key, label, true) : "");
 		const reason = view.priceReview?.reason;
-		const note = reason ? reason + " 采购经办人填写选商依据，另一位采购主管审核后即可提交订单。" :
-			key === "delivery" && datesOf(view.doc.items || []).length > 1 ?
-				"本次只安排最早待送日期的食材。发货后可回到本单，继续安排其余日期。" : "";
-		view.panel.find(".mpo-price-note").prop("hidden", !note).text(note);
+		let note = "";
+		if (key === "review") {
+			note = doc.owner === frappe.session.user ? "本单由你创建，请由另一位有采购审核权限的人员确认报价。" :
+				permitted ? "请核对采购数量、单价和配送日期后确认报价。" : "等待有采购审核权限的人员确认本单报价。";
+		} else if (reason) note = reason + " 采购经办人填写选商依据，由另一位采购审核人复核。";
+		else if (key === "delivery" && view.dates.length > 1) note = "本次只安排最早待送日期的食材，发货后可继续安排。";
+		else if (key === "submit") note = permitted ? "报价核对已完成，请确认订单后提交。" : "等待有提交权限的人员提交订单。";
+		else if (doc.docstatus === 1) note = "已收货 " + formatQty(doc.per_received || 0) + "% · 已开票 " + formatQty(doc.per_billed || 0) + "%";
+		panel.find(".mpo-note").prop("hidden", !note).text(note);
 	}
 	function openPriceReview(view) {
 		const step = view.priceReview;
@@ -122,6 +187,50 @@
 		d.$wrapper.addClass("mpo-drawer");
 		d.show();
 		return d;
+	}
+	function showInfo(title, html) {
+		const d = dialog(title, [{fieldtype:"HTML",fieldname:"content",options:`<div class="mpo-info">${html}</div>`}], "关闭", () => d.hide());
+	}
+	function amounts(rows, doc) {
+		const {stored, product, diff} = calc(rows);
+		const line = (key, val) => `<div><span>${key}</span><b>${val}</b></div>`;
+		return `<div class="mpo-costs">${line("明细金额合计",money(stored,doc.currency))}
+			${product == null ? "" : line("逐行数量 × 单价合计", exact(product) + " " + esc(doc.currency))}
+			${diff ? line("两者差额", exact(diff) + " " + esc(doc.currency)) : ""}</div>
+			<p>系统将每行金额分别舍入后再求和，因此合计可能与直接按数量乘单价求和的结果不同。订单以保存的各行金额为准。</p>`;
+	}
+	function showItem(view, group) {
+		if (!group?.length) return;
+		const first = group[0], currency = view.doc.currency;
+		const lines = [...group].sort((a,b) => String(a.schedule_date).localeCompare(String(b.schedule_date)));
+		showInfo("食材配送明细", `<div class="mpo-vendor">${dishCell(first)}<small>${esc(first.item_code)} · 共 ${group.length} 行 · ${qty(group)} ${esc(unit(first.uom))}</small></div>
+			<table><thead><tr><th>订单行</th><th>配送日期</th><th>数量</th><th>单价</th><th>行金额</th></tr></thead><tbody>
+			${lines.map(r=>`<tr><td>#${esc(r.idx)}</td><td>${esc(fmtDate(r.schedule_date))}</td><td>${qty([r])}</td><td>${price([r],currency)}</td><td>${money(r.amount,currency)}</td></tr>`).join("")}</tbody></table>
+			${amounts(group,view.doc)}`);
+	}
+	function showAmount(doc) {
+		showInfo("订单金额说明", `<div class="mpo-vendor">订单总额 · ${esc(doc.currency)}<strong>${money(doc.grand_total,doc.currency)}</strong></div>
+			<h4>整单 ${doc.items.length} 行</h4>${amounts(doc.items,doc)}
+			<p>订单总额使用整张订单的含税总计，不随筛选变化。税费及折扣可在「完整单据」中查看。</p>`);
+	}
+	function showSources(view) {
+		const rows = view.doc.items;
+		const section = (title, links) => links.length ? `<h4>${title}</h4>${links.map(l=>`<p>${l}</p>`).join("")}` : "";
+		const docs = (dt,field) => frappe.model.can_read(dt) ? unique(rows,field).map(n=>link(dt,n,n)) : [];
+		const quotes = frappe.model.can_read("Supplier Quotation") ? unique(rows,"supplier_quotation").map(n =>
+			`<a href="/desk/膳食与食堂/meal-quote-review?quotation=${encodeURIComponent(n)}">${esc(n)}</a>`) : [];
+		const html = section("来源周食谱",frappe.model.can_read("Meal Planning Week") ?
+			[link("Meal Planning Week",view.doc.custom_meal_week,view.doc.custom_meal_week)] : []) +
+			section("采购申请",docs("Material Request","material_request")) + section("供应商报价",quotes) +
+			section("配送批次",(view.delivery?.batches||[]).map(b=>link(deliveryType,b.name,b.name+" · "+b.progress)));
+		showInfo("关联单据",html || "<p>暂无可查看的关联单据。</p>");
+	}
+	function showRemaining(view) {
+		const items = new Map(view.doc.items.map(row => [row.name,row]));
+		showInfo("待配送明细",view.delivery.remaining.map(entry=>{
+			const item=items.get(entry.name);
+			return item ? `<div class="mpo-line">${dishCell(item)}<span>${esc(fmtDate(item.schedule_date))} · ${formatQty(entry.quantity)} ${esc(unit(item.uom))}</span></div>` : "";
+		}).join(""));
 	}
 	function showInvite(frm, view) {
 		const doc = view.doc, entries = groups(doc.items);
@@ -183,28 +292,69 @@
 			{label: frappe.tjyMealDesk.purchaseOrderLayout, href: frappe.tjyMealDesk.purchaseOrderLink()},
 			{label: doc.name},
 		]);
-		frappe.require("/assets/tongjianyun/css/meal_purchase_order.css?v=20261202-review.css");
+		frappe.require("/assets/tongjianyun/css/meal_purchase_order.css?v=20261215.detail.css");
 		const same = previous?.doc.name === doc.name;
-		const view = { doc, byDate:same && previous.byDate, fields:same && previous.fields, invitation:null };
+		const rows = doc.items || [], dates = datesOf(rows);
+		const view = {
+			doc, dates, invitation:null, byDate:!!(same && previous.byDate), fields:!!(same && previous.fields),
+			search:same ? previous.search : "", day:same && dates.includes(previous.day) ? previous.day : ""
+		};
 		const panel = view.panel = $('<section class="mpo" aria-label="膳食采购订单"></section>').insertBefore(frm.layout.page);
 		frm.__mealOrderView = view;
-		const rows = doc.items || [];
-		panel.html(`<header class="mpo-head"><div><div class="mpo-title"><h2>膳食采购订单</h2><span class="mpo-state"></span></div><small>${esc(doc.name)}</small></div><div class="mpo-next"></div></header>
-		<div class="mpo-price-note" role="status" hidden></div>
-		<section class="mpo-remaining" hidden aria-label="待配送明细"></section>
-		<div class="mpo-banner"><div><span>${icon("building")} 供应商</span><strong>${esc(doc.supplier_name || doc.supplier)}</strong></div><div><span>${icon("calendar")} 配送周期</span><strong>${period(datesOf(rows))}</strong></div><div><span>${icon("book-open")} 来源周食谱</span>${link("Meal Planning Week",doc.custom_meal_week,doc.custom_meal_week)}</div><p><b>${new Set(rows.map(r=>r.item_code)).size}</b> 种食材 <i></i> <b>${rows.length}</b> 条配送明细</p></div>
-		<div class="mpo-controls"><div class="mpo-tabs" role="group" aria-label="明细查看方式">${btn("items","按食材汇总")}${btn("days","按配送日期")}</div>${btn("fields","订单字段")}</div>
-		<div class="mpo-scroll"><table><thead><tr><th>食材名称</th><th class="mpo-number mpo-qty">采购总量</th><th>单位</th><th class="mpo-number">报价单价</th><th class="mpo-number">金额</th><th>需求日期</th></tr></thead><tbody></tbody></table></div>
-		<footer><span>${esc(doc.company)}</span><span class="mpo-deliveries"></span></footer>`);
+		const supplier = esc(doc.supplier_name || doc.supplier);
+		panel.html(`<div class="mpo-native-bar">${btn("fields","返回订单概览")}<strong>${supplier}</strong> · ${esc(doc.name)}</div>
+		<div class="mpo-work">
+			<header class="mpo-head">
+				<div class="mpo-identity">
+					<span class="mpo-logo">${icon("truck")}</span>
+					<div><div class="mpo-title"><h2 title="${supplier}">${supplier}</h2><span class="mpo-state"></span></div>
+					<div class="mpo-meta"><span>${esc(doc.company)}</span><span>${icon("calendar")} 配送 ${esc(period(dates))}</span></div></div>
+				</div>
+				<div class="mpo-stats">
+					<div><label>食材种类</label><b>${unique(rows,"item_code").length}</b> 种</div>
+					<div><label>配送明细</label><b>${rows.length}</b> 行</div>
+					<div><label>订单总额</label><b>${money(doc.grand_total,doc.currency)}</b></div>
+				</div>
+			</header>
+			<div class="mpo-progress"><div class="mpo-steps" aria-label="采购进度"></div><span class="mpo-note" role="status" hidden></span></div>
+			<div class="mpo-controls">
+				<div class="mpo-tabs" role="group" aria-label="明细查看方式">${btn("items","按食材汇总")}${btn("days","按配送日期")}</div>
+				<div class="mpo-filters">
+					<label class="mpo-search">${icon("search")}<input type="search" aria-label="搜索食材" placeholder="搜索食材名称或编码"></label>
+					<select aria-label="配送日期"><option value="">全部配送日期</option>${dates.map(day=>`<option value="${esc(day)}">${esc(dayLabel(day))}</option>`).join("")}</select>
+					<button type="button" class="mpo-reset" data-po-action="reset" hidden>重置</button>
+				</div>
+			</div>
+			<div class="mpo-scroll" tabindex="0" role="region" aria-label="采购与配送明细"><table><thead></thead><tbody></tbody></table></div>
+			<footer><div class="mpo-summary" aria-live="polite"><span class="mpo-count"></span><span class="mpo-subtotal"></span>
+				<button type="button" data-po-action="amount">金额说明 ${icon("info")}</button></div>
+				<div class="mpo-actions"><span class="mpo-remaining"></span>${btn("sources","关联单据")}${btn("fields","完整单据")}<span class="mpo-next"></span></div>
+			</footer>
+		</div>`);
 		const syncFields = () => {
 			frm.layout.page.toggleClass("mpo-fields-folded", !view.fields);
-			panel.find('[data-po-action="fields"]').attr("aria-expanded", String(!!view.fields)).text(view.fields ? "收起订单字段" : "订单字段");
+			panel.toggleClass("mpo-native", view.fields);
 		};
 		syncFields();
+		const search = panel.find("input[type=search]").val(view.search);
+		const deliveryDate = panel.find("select").val(view.day);
+		search.on("input", () => { view.search = search.val(); renderTable(view); });
+		deliveryDate.on("change", () => { view.day = deliveryDate.val(); renderTable(view); });
 		panel.on("click", "[data-po-action]", function () {
 			switch (this.dataset.poAction) {
 				case "days": case "items": view.byDate = this.dataset.poAction === "days"; renderTable(view); break;
-				case "fields": view.fields = !view.fields; syncFields(); if (view.fields) frm.layout.page[0].scrollIntoView({block:"start"}); break;
+				case "reset":
+					view.day = view.search = "";
+					search.val(""); deliveryDate.val(""); renderTable(view); break;
+				case "fields":
+					if (view.fields && frm.is_dirty()) return frappe.msgprint("请先保存或撤销订单更改，再返回概览。");
+					view.fields = !view.fields;
+					syncFields();
+					panel[0].scrollIntoView({block:"nearest"}); break;
+				case "detail": showItem(view,view.groups[Number(this.dataset.index)]); break;
+				case "amount": showAmount(doc); break;
+				case "sources": showSources(view); break;
+				case "remaining": showRemaining(view); break;
 				case "invite": showInvite(frm, view); break;
 				case "progress": showProgress(frm, view); break;
 				case "apply": {
@@ -231,18 +381,7 @@
 					if (frm.__mealOrderView !== view) return;
 					view.delivery = message;
 					const outstanding = message.remaining || [];
-					if (outstanding.length) {
-						const items = new Map(rows.map(row => [row.name, row]));
-						const section = panel.find(".mpo-remaining").prop("hidden", false);
-						$("<h3>").text("待配送明细").appendTo(section);
-						const list = $("<ul>").appendTo(section);
-						for (const entry of outstanding) {
-							const item = items.get(entry.name);
-							if (item) $("<li>").text([item.item_name || item.item_code, fmtDate(item.schedule_date),
-								formatQty(entry.quantity) + " " + __(item.uom)].join(" · ")).appendTo(list);
-						}
-					}
-					panel.find(".mpo-deliveries").html(message.batches.map(b => link(deliveryType, b.name, b.name + " · " + b.progress)).join("　"));
+					if (outstanding.length) panel.find(".mpo-remaining").html(btn("remaining","待配送 "+outstanding.length+" 行"));
 					renderHeader(frm, view);
 				});
 		}
@@ -257,7 +396,7 @@
 				});
 		}
 		if (doc.docstatus === 0 && buyer()) {
-			if (reviewer() && doc.owner !== frappe.session.user && doc.items?.every(r => r.supplier_quotation))
+			if (reviewer() && !frappe.boot.read_only && frm.perm?.[0]?.write && !snapshot(doc).confirmed && doc.owner !== frappe.session.user && doc.items?.length && doc.items.every(r => r.supplier_quotation))
 				frm.add_custom_button("确认本单报价", () => review(frm), "采购操作");
 			frappe.call({ method:quoteApi+"status", type:"GET", args:{order:doc.name} }).then(({message}) => {
 				if (frm.__mealOrderView !== view) return;
