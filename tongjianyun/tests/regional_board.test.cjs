@@ -1,6 +1,23 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const {schoolRow,compare,purchases}=require("../tongjianyun/page/regional_supervision/regional_supervision.js");
+const {schoolRow,compare,purchases,tabFor,tabRoute}=require("../tongjianyun_supervision/page/regional_supervision/regional_supervision.js");
+test("独立模块的三项菜单和页面标签双向定位，旧地址仍然打开概览",()=>{
+    const nav=require("../tongjianyun_supervision/sidebar/区域监管中心/区域监管中心.json");
+    const page=require("../tongjianyun_supervision/page/regional_supervision/regional_supervision.json");
+    assert.equal(nav.module,page.module);
+    assert.equal(nav.title,"区域监管中心");
+    assert.deepEqual(nav.items.map(i=>i.label),["数据概览","数据运行","采购监管"]);
+    nav.items.forEach((item,i)=>{
+        const path=[item.link_to,item.route].filter(Boolean);
+        assert.equal(item.link_type,"Page");
+        assert.equal(item.link_to,page.name);
+        assert.deepEqual(tabRoute(i),path);
+        assert.equal(tabFor(path),i);
+        assert.equal(tabFor([nav.title,...path]),i);
+    });
+    assert.equal(tabFor(["regional-supervision"]),0);
+    assert.equal(tabFor(["regional-supervision","unknown"]),0);
+});
 const base={name:"甲",currency:"CNY",sites:[],purchases:[],prices:[]};
 const site={menus:1,approved:1,published:1,expected:1,closed:1,meals:3,sampled:3,actual:75,
     food_cost:150,findings:[],notes:[],nutrition:[82],orders:1,received:1,drafts:0,due:1,

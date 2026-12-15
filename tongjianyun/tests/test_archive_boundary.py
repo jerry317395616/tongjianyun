@@ -70,5 +70,14 @@ class ArchiveBoundaryTests(unittest.TestCase):
             "dish_recipe_review/dish_recipe_review.json",
             "meal_menu_rules/meal_menu_rules.json",
             "meal_quote_review/meal_quote_review.json",
-            "regional_supervision/regional_supervision.json",
         ])
+
+    def test_supervision_is_an_independent_shipped_module(self):
+        root = Path(__file__).parents[1]
+        modules = (root / "modules.txt").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(modules.count("Tongjianyun Supervision"), 1)
+        package = root / "tongjianyun_supervision"
+        page = json.loads((package / "page/regional_supervision/regional_supervision.json").read_text(encoding="utf-8"))
+        self.assertEqual(page["module"], "Tongjianyun Supervision")
+        self.assertEqual({row["role"] for row in page["roles"]}, {"市级监管员", "区县监管员", "集团管理员", "监管检查员"})
+        self.assertEqual(page["page_name"], "regional-supervision")

@@ -6,10 +6,32 @@ from unittest.mock import patch
 import frappe
 
 from tongjianyun import business_roles as roles, role_controls
-from tongjianyun.canteen_ops import regional_board as b
+from tongjianyun.canteen_ops import regional_board as previous
+from tongjianyun.tongjianyun_supervision import regional_board as b
+from tongjianyun.tongjianyun_supervision import setup
 
 
 class SupervisionTests(TestCase):
+    def test_previously_loaded_pages_use_the_same_authorized_method(self):
+        self.assertIs(previous.board, b.board)
+
+    def test_add_only_one_module_to_site_dock(self):
+        entries = [dict(link_type="Sidebar", link_to="膳食与食堂", title="原有标题", icon="utensils")]
+        def save(app, rows):
+            self.assertEqual(app, "tongjianyun")
+            entries[:] = rows
+
+        with (patch.object(frappe.db, "get_value", side_effect=lambda dt, *_: setup.APP if dt == "Module Def" else setup.MODULE),
+              patch.object(frappe.db, "exists", return_value=True),
+              patch.object(setup, "get_dock", return_value=None),
+              patch.object(setup, "resolve_app_dock", side_effect=lambda *a, **kw: list(entries)),
+              patch.object(setup, "save_site_dock", side_effect=save) as saved):
+            setup.install()
+            setup.install()
+        self.assertEqual([e["link_to"] for e in entries], ["膳食与食堂", "区域监管中心"])
+        self.assertEqual(entries[0]["title"], "原有标题")
+        self.assertEqual(saved.call_count, 1)
+
     def test_separate_roles_and_period(self):
         for role in roles.SUPERVISION_ROLES:
             self.assertEqual(roles.supervision_role([role, "All", "Desk User"]), role)

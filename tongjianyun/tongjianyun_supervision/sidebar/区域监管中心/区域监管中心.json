@@ -1,0 +1,37 @@
+{
+ "app": "tongjianyun",
+ "doctype": "Sidebar",
+ "header_icon": "chart-bar",
+ "items": [
+  {
+   "type": "Link",
+   "label": "数据概览",
+   "link_type": "Page",
+   "link_to": "regional-supervision",
+   "icon": "chart-bar",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "数据运行",
+   "link_type": "Page",
+   "link_to": "regional-supervision",
+   "icon": "list-checks",
+   "route": "operations",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "采购监管",
+   "link_type": "Page",
+   "link_to": "regional-supervision",
+   "icon": "shopping-cart",
+   "route": "procurement",
+   "is_default_module": 1
+  }
+ ],
+ "module": "Tongjianyun Supervision",
+ "name": "区域监管中心",
+ "standard": 1,
+ "title": "区域监管中心"
+}

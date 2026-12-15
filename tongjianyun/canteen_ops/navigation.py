@@ -92,8 +92,7 @@ GROUPS = (
         ("DocType", "Tongjianyun Meal Diet Handover", "特殊餐交接", "list-checks"))),
     ("检查整改", "shield-check", (("DocType", "Tongjianyun Meal Safety Check", "食品安全检查", "list-checks"),)
      + _links(7, 0, 1) + (("DocType", "Tongjianyun Meal Family Opinion", "家长膳食意见", "book-open"),)),
-    ("台账分析", "chart-bar", (("Page", "regional-supervision", "区域监管中心", "chart-bar"),)
-     + _links(1, 3) + _links(2, 4, 5) + _links(3, 1)
+    ("台账分析", "chart-bar", _links(1, 3) + _links(2, 4, 5) + _links(3, 1)
      + (("Report", "Tongjianyun Meal Quality Indicators", "膳食质量指标", "chart-bar"),)),
     ("基础设置", "settings", _links(0, 0, 1) + (
         ("Page", "dish-recipe-review", "标准菜品配方审核", "list-checks"),
@@ -168,6 +167,7 @@ def install_navigation(module, dish_route_options):
     old_headings = {title for title, _, _ in _OLD_GROUPS} | {"食品安全与人员"}
     old_targets = {(typ, target, label) for _, _, entries in _OLD_GROUPS for typ, target, label, _ in entries}
     old_targets.add(("DocType", "Purchase Order", "采购订单"))
+    old_targets.add(("Page", "regional-supervision", "区域监管中心"))
     by_section = {id(section): children for section, children in layout}
     remaining = []
     parent = None

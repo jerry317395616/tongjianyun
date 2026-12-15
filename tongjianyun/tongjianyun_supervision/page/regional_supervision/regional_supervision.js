@@ -60,10 +60,16 @@
             onTime:percent(sum(schools,"onTime"),sum(schools,"due")),
             pass:percent(sum(schools,"accepted"),sum(schools,"inspected"))};
     }
-    if(typeof module!=="undefined"&&module.exports)module.exports={schoolRow,compare,purchases};
+    const route="regional-supervision";
+    const panelsByPath=["","operations","procurement"];
+    function tabFor(path){
+        const index=path.indexOf(route);
+        return index<0?0:Math.max(0,panelsByPath.indexOf(path[index+1]||""));
+    }
+    const tabRoute=i=>panelsByPath[i]?[route,panelsByPath[i]]:[route];
+    if(typeof module!=="undefined"&&module.exports)module.exports={schoolRow,compare,purchases,tabFor,tabRoute};
     if(typeof frappe==="undefined")return;
 
-    const route="regional-supervision";
     frappe.pages[route].on_page_load=wrapper=>{
         const page=frappe.ui.make_app_page({parent:wrapper,title:"区域监管中心",single_column:true});
         const root=document.createElement("section");
@@ -292,7 +298,7 @@
             display.innerHTML=empty("正在核对业务记录…");
             root.setAttribute("aria-busy","true");
             try{
-                const response=await frappe.call({method:"tongjianyun.canteen_ops.regional_board.board",type:"GET",
+                const response=await frappe.call({method:"tongjianyun.tongjianyun_supervision.regional_board.board",type:"GET",
                     args:start||end?{start,end}:{}});
                 if(request!==seq)return;
                 result=response.message;
@@ -308,8 +314,7 @@
             }finally{if(request===seq)root.removeAttribute("aria-busy");}
         }
         function switchTab(next){
-            tab=next;sort="";status="";sub=0;search="";high=false;
-            render();
+            if(next!==tab)return frappe.set_route(tabRoute(next));
         }
         root.addEventListener("click",e=>{
             const b=e.target.closest("[data-act]");
@@ -348,7 +353,15 @@
             search=e.target.value;
             $(".rg-display .rg-scroll").outerHTML=priceTable(compare(scoped).filter(r=>!val("school")||r.school===val("school")));
         });
-        wrapper.refreshRegion=()=>load();
+        wrapper.refreshRegion=()=>{
+            const next=tabFor(frappe.get_route());
+            if(dialog.open)dialog.close();
+            if(next!==tab){
+                tab=next;sort="";status="";sub=0;search="";high=false;
+                if(result)return render();
+            }
+            return load(val("start"),val("end"));
+        };
     };
     frappe.pages[route].on_page_show=wrapper=>wrapper.refreshRegion();
 })();

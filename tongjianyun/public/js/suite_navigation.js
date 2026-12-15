@@ -1,7 +1,7 @@
 /* Project the current user's Frappe links into work areas. The native tree remains intact. */
 (() => {
     "use strict";
-    const MEAL="膳食与食堂", EDU="Education";
+    const MEAL="膳食与食堂", EDU="Education", REGION="区域监管中心";
     const WORK="我的工作台", SCHOOL="园务管理", CLASS="教育教学", FOOD="膳食管理",
         STOCK="采购与库存", SAFE="食品安全", STAFF="人事管理", FIN="财务与资产", BI="经营分析";
     const sections=[
@@ -55,10 +55,12 @@
             ["资产管理","资产档案 资产调拨 资产维修 资产分类"],
         ]],
         [BI,"chart-bar",[
-            ["区域监管","区域监管中心"],
             ["供餐质量","膳食台账 膳食质量指标"],
             ["采购与消耗","食材采购与消耗分析 食材采购报表"],
             ["经营与收支","食堂经营报表 食堂收支报表"],
+        ]],
+        [REGION,"chart-bar",[
+            ["监管看板","数据概览 数据运行 采购监管"],
         ]],
     ];
     const native={
@@ -92,9 +94,10 @@
     function remember(key,value){try{localStorage.setItem(sessionKey()+key,JSON.stringify(value));}catch{}}
     function catalog(shells,route){
         const links=new Map();
-        for(const shell of [MEAL,EDU,...Object.keys(native)]){
+        for(const shell of [MEAL,EDU,REGION,...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
+                if(item.link_to==="regional-supervision"&&shell!==REGION)continue;
                 let label=item.label;
 
 
@@ -128,7 +131,7 @@
         if(!sources.length)sources.push(management.split(" "));
         const queue=shell===EDU?schoolKeys.split(" "):[];
         for(let i=0;i<Math.max(...sources.map(s=>s.length));i++)for(const s of sources)if(s[i])queue.push(s[i]);
-        const result=new Set([WORK,...(shell===EDU?["教育主页"]:[]),...pinned,"区域监管中心",...queue]);
+        const result=new Set([WORK,...(shell===EDU?["教育主页"]:[]),...pinned,...queue]);
         return [...result].map(label=>byName.get(label)).filter(Boolean).slice(0,15);
     }
     let binding, surface, stateKey, activeModal, listener, lastItems;

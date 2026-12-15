@@ -11,14 +11,14 @@ const meal="膳食与食堂", edu="Education";
 const item=(label,link_to,extra={})=>({label,type:"Link",link_type:"DocType",link_to,...extra});
 const route=(link,editing,shell)=>link.link_to?"/desk/"+shell+"/"+link.link_to:undefined;
 
-test("九个模块只收录已有的可访问链接，禁止从星标恢复无权限页面",()=>{
+test("十个模块只收录已有的可访问链接，禁止从星标恢复无权限页面",()=>{
     const areas=catalog({
         [meal]:{items:[item("主页",meal,{link_type:"Workspace"}),item("采购申请","MR"),
             item("采购订单","PO",{hidden:true}),item("食材询价",null)]},
         Education:{items:[item("学生请假","Student Leave Application")]},
         Accounts:{items:[item("财务","Payment Entry",{hidden:true})]},
     },route);
-    assert.equal(sections.length,9);
+    assert.equal(sections.length,10);
     assert.deepEqual(Array.from(areas,x=>x.name),["我的工作台","教育教学","采购与库存"]);
     const links=common(areas,["采购经办员"],meal,["采购订单","付款记录","学生请假"]);
     assert.deepEqual(Array.from(links,x=>x.label),["我的工作台","学生请假","采购申请"]);
@@ -39,4 +39,15 @@ test("兼岗、园务和教育入口去重，完整目录中仍保留低频功�
 test("不把未授权的第三方地址或非业务链接加入入口",()=>{
     const areas=catalog({[meal]:{items:[item("学生档案","Student")]}},()=>"https://outside.invalid");
     assert.equal(areas.length,0);
+});
+test("区域监管独立显示，历史食堂链接和无权限的看板不重复展示",()=>{
+    const nav=require("../tongjianyun_supervision/sidebar/区域监管中心/区域监管中心.json");
+    const shells={[meal]:{items:[item(nav.title,"regional-supervision",{link_type:"Page"})]}};
+    assert.equal(catalog(shells,route).length,0);
+    shells[nav.name]={items:nav.items};
+    const areas=catalog(shells,(link,edit,shell)=>route(link,edit,shell)+(link.route?"/"+link.route:""));
+    assert.deepEqual(Array.from(areas,a=>a.name),["区域监管中心"]);
+    const links=areas[0].blocks[0].rows;
+    assert.equal(new Set(links.map(row=>row.href)).size,3);
+    assert.ok(links.every(row=>row.shell===nav.name));
 });
