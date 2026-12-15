@@ -105,30 +105,193 @@ function empty(text) {
   return `<div class="empty dashboard-empty">${icon("inbox")} ${text}</div>`;
 }
 
+function errorMessage(payload) {
+  try {
+    const first = JSON.parse(payload._server_messages)[0];
+    const template = document.createElement("template");
+    template.innerHTML = JSON.parse(first).message;
+    return template.content.textContent.trim();
+  } catch {
+    return "操作未完成，请刷新页面后重试。";
+  }
+}
+
+async function portalRequest(action, body) {
+  const response = await fetch("/api/method/tongjianyun.meal_supplier_portal." + action, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "X-Frappe-CSRF-Token": frappe.csrf_token},
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.message) throw Error(errorMessage(payload));
+  return payload.message;
+}
+
+const deliveryActions = {
+  "待接单":["已接单","确认接单"], "已接单":["备货","开始备货"], "备货":["分拣","开始分拣"],
+  "分拣":["配送","确认发货"], "配送":["到货","登记到货"],
+};
+
+function deliveryCard(order) {
+  const batches = order.batches || [];
+  const active = batches.filter(b=>!["拒接","已验收"].includes(b.progress));
+  return `<article class="task shipment">
+    <div class="task-info"><span class="task-icon">${icon("truck")}</span>
+      <div><div class="task-title"><h3>${safe(order.company)}</h3></div>
+      <p class="task-kv"><span>${safe(order.name)}</span><span>需求日 ${safe(order.schedule_date || "待确认")}</span></p></div>
+    </div>
+    <a class="button" href="/purchase-orders/${encodeURIComponent(order.name)}">查看订单 ${icon("arrow")}</a>
+    ${active.length?"":'<p class="ship-wait">等待采购员安排配送，建立批次后即可接单。</p>'}
+    ${batches.map(b=>`<div class="ship-row"><div><strong>${safe(b.name)}</strong>
+       <p>预计 ${safe(b.date)} · ${safe(b.role)} · ${safe(b.label)}</p></div>
+       <button class="button ${deliveryActions[b.progress]?"primary":""}" type="button" data-batch="${safe(b.name)}">
+        ${b.progress==="待接单"?"核对并接单":deliveryActions[b.progress]?"办理配送":"查看批次"}</button></div>`).join("")}
+  </article>`;
+}
+
+function bindDelivery() {
+  const dlg=document.createElement("dialog");
+  dlg.className="portal-dialog ship-dialog";
+  dlg.setAttribute("aria-label","配送批次详情");
+  root.append(dlg);
+  let current, busy=false, changed=false;
+  const find=s=>dlg.querySelector(s);
+  const complete=i=>i.lot && i.made && i.expires;
+  const close=()=>{
+    if(busy)return;
+    dlg.close();
+    if(changed)window.location.reload();
+  };
+  dlg.oncancel=e=>{e.preventDefault();close();};
+  function draw(d) {
+    current=d;
+    const editable=d.writable && ["已接单","备货","分拣"].includes(d.progress);
+    const pending=d.items.filter(i=>!complete(i)).length;
+    const action=d.writable && deliveryActions[d.progress];
+    const reject=d.writable && ["待接单","已接单"].includes(d.progress);
+    const canAct=action && (d.progress!=="分拣" || (d.can_ship&&!pending));
+    const step=d.step || {};
+    dlg.innerHTML=`<header><div><h2>${safe(d.name)} · ${safe(d.progress)}</h2>
+      <p>${safe(d.company)} · 预计到货 ${safe(d.expected)} · ${safe(d.order)}</p></div>
+      <button class="button" type="button" data-do="close">关闭</button></header>
+      <div class="ship-hint">${safe(d.reason||step.instruction||"请核对配送记录。")}</div>
+      <div class="ship-section"><strong>配送明细 · ${d.items.length} 行</strong>
+      ${editable&&pending?`<label><input type="checkbox" data-all> 全选待补录 <b>${pending}</b> 行</label>`:""}</div>
+      <div class="ship-scroll">${d.items.map((i,idx)=>`<label class="ship-item">
+        ${editable&&!complete(i)?`<input type="checkbox" data-line="${idx}">`:""}
+        <span>${safe(i.title)}<small>${complete(i)?safe(i.lot+" · "+i.made+" 至 "+i.expires):"批次资料待补录"}</small></span>
+        <b>${safe(i.qty)} ${safe(i.unit)}</b></label>`).join("")}</div>
+      ${editable&&pending?`<section class="ship-lots">
+        <p>仅勾选生产日期和有效期相同、批号信息一致的食材。发货前须补齐所有行。</p>
+        <label>批号来源<select name="source"><option>上游原批号</option><option>供应商自编</option><option>未提供上游批号</option></select></label>
+        <label data-code>上游原批号<input name="code" maxlength="140" placeholder="包装或随货单上的批号"></label>
+        <label>生产日期<input type="date" name="made"></label>
+        <label>有效期至<input type="date" name="expires"></label>
+        <button type="button" class="button" data-do="lots">保存所选批次资料</button>
+      </section>`:""}
+      <p class="error-text" role="alert"></p>
+      <div class="dialog-actions">
+        ${reject?'<button type="button" class="button" data-do="reject">拒接</button>':""}
+        ${action?`<button type="button" data-do="advance" class="button primary" ${canAct?"":"disabled"}>${action[1]}</button>`:""}
+      </div>`;
+  }
+  async function load(name) {
+    const params=new URLSearchParams({supplier:model.supplier,name});
+    const res=await fetch("/api/method/tongjianyun.meal_supplier_portal.delivery_detail?"+params,{cache:"no-store"});
+    const data=await res.json();
+    if(!res.ok||!data.message)throw Error(errorMessage(data));
+    draw(data.message);
+  }
+  const selected=()=>Array.from(dlg.querySelectorAll("[data-line]:checked"));
+  dlg.onchange=e=>{
+    if(e.target.name==="source")find("[data-code]").hidden=e.target.value!=="上游原批号";
+    if(e.target.hasAttribute("data-all"))dlg.querySelectorAll("[data-line]").forEach(el=>el.checked=e.target.checked);
+    const all=find("[data-all]");
+    if(all){
+      const count=selected().length;
+      all.checked=count===dlg.querySelectorAll("[data-line]").length;
+      all.indeterminate=count>0&&!all.checked;
+      find('[data-do="lots"]').textContent="保存所选批次资料（"+count+" 行）";
+    }
+  };
+  function lotPayload(){
+    const val=k=>find('[name="'+k+'"]').value.trim();
+    const lot={lot_source:val("source"),lot_number:val("code"),manufactured_on:val("made"),expires_on:val("expires")};
+    if(!selected().length)throw Error("请先勾选要补录的食材。");
+    if(lot.lot_source==="上游原批号"&&!lot.lot_number)throw Error("请填写上游原批号。");
+    if(!lot.manufactured_on||!lot.expires_on||lot.expires_on<lot.manufactured_on)throw Error("请核对生产日期和有效期。");
+    const grouped=new Map();
+    for(const el of selected()){
+      const i=current.items[Number(el.dataset.line)];
+      if(!grouped.has(i.code))grouped.set(i.code,[]);
+      grouped.get(i.code).push(i.id);
+    }
+    return Array.from(grouped,([item_code,row_names])=>({item_code,row_names,lots:[lot]}));
+  }
+  dlg.onclick=async e=>{
+    const cmd=e.target.closest("[data-do]")?.dataset.do;
+    if(!cmd||busy)return;
+    if(cmd==="close")return close();
+    const data={name:current.name,supplier:model.supplier,modified:current.modified};
+    const error=find(".error-text");
+    error.textContent="";
+    try{
+      if(cmd==="lots"){
+        data.groups=lotPayload();
+        data.target="批号";
+        if(!window.confirm("确认给所选 "+selected().length+" 行保存相同的日期及批号信息？"))return;
+      }else if(cmd==="reject"){
+        const reason=window.prompt("请填写拒接原因，采购员将据此重新安排。");
+        if(reason===null)return;
+        if(!reason.trim())throw Error("请填写拒接原因。");
+        data.note=reason.trim();
+        data.target="拒接";
+      }else{
+        const [target,label]=deliveryActions[current.progress];
+        if(selected().length)throw Error("请先保存批次资料，或取消勾选后继续。");
+        if(!window.confirm(current.name+" · "+label+"？"+(target==="配送"?"发货后批号和日期将锁定。":"")))return;
+        data.target=target;
+      }
+      busy=true;
+      dlg.setAttribute("aria-busy","true");
+      await portalRequest("update_delivery",data);
+      changed=true;
+      await load(data.name);
+    }catch(err){error.textContent=err.message||"办理失败，请刷新后核对批次。";}
+    finally{busy=false;dlg.removeAttribute("aria-busy");}
+  };
+  root.addEventListener("click",async e=>{
+    const name=e.target.closest("[data-batch]")?.dataset.batch;
+    if(!name||busy)return;
+    dlg.innerHTML='<p class="error-text">加载配送批次…</p><button type="button" data-do="close" class="button">关闭</button>';
+    dlg.showModal();
+    busy=true;
+    try{await load(name);}
+    catch(err){find(".error-text").textContent=err.message||"读取失败，请刷新。";}
+    finally{busy=false;}
+  });
+}
+
 function boardView() {
   const counts = board.pending.length;
   const showSent = board.tab === "sent";
   const showDelivery = board.tab === "delivery";
-  const orders = board.deliveries.map(row => `<article class="task">
-    <div class="task-info"><span class="task-icon">${icon("truck")}</span>
-      <div><div class="task-title"><h3>${safe(row.company)} · 待配送订单</h3></div>
-      <p class="task-kv"><span>${safe(row.name)}</span><span>需求日期 ${safe(row.schedule_date || "待确认")}</span></p></div>
-    </div>
-    <a class="button" href="/purchase-orders/${encodeURIComponent(row.name)}">查看订单 ${icon("arrow")}</a>
-  </article>`).join("");
+  const actionable = board.deliveries.flatMap(o=>o.batches||[]).filter(b=>deliveryActions[b.progress]);
+  const orders = showDelivery ? board.deliveries.map(deliveryCard).join("") : "";
   const tasks = showSent ? board.sent.map(row => task(row, true)).join("") || empty("暂无已报送的报价")
     : showDelivery ? orders || empty("暂无待配送订单")
     : board.pending.map(row => task(row)).join("") || empty("暂无待报价询价");
   return `<div class="content">
     <section class="hero">
-      <h1>${showDelivery?`待配送 ${board.deliveries.length} 张订单`:showSent?"已报送报价":counts ? `有 ${counts} 张询价待报价` : "暂无待报价询价"}</h1>
-      <p>${showDelivery?"核对订单需求日期、送达地点和收货安排。":showSent?"按最近报送时间查看园方确认情况。":counts ? "核对到货日期和食材数量，填写单价后报送给园方。" : "新收到的园方询价会出现在待办列表中。"}</p>
+      <h1>${showDelivery?`配送订单 ${board.deliveries.length} 张 · 待我办理 ${actionable.length} 批`:showSent?"已报送报价":counts ? `有 ${counts} 张询价待报价` : "暂无待报价询价"}</h1>
+      <p>${showDelivery?"采购员安排批次后，在这里接单、备货、发货并登记到货。":showSent?"按最近报送时间查看园方确认情况。":counts ? "核对到货日期和食材数量，填写单价后报送给园方。" : "新收到的园方询价会出现在待办列表中。"}</p>
     </section>
     <section class="stats" aria-label="办理情况">
       ${stat("quote", "待报价", counts, "张", model.urls.work, !showSent && !showDelivery)}
-      ${stat("truck", "待配送", board.deliveries.length, "张订单", model.urls.delivery, showDelivery)}
+      ${stat("truck", "待我配送", actionable.length, "批", model.urls.delivery, showDelivery)}
       ${stat("check", "已报送", board.sent.length, "张", model.urls.sent, showSent)}
     </section>
+    ${!showDelivery&&!showSent&&board.deliveries.length?`<section class="panel ship-reminder"><strong>${actionable.length?"有 "+actionable.length+" 批配送待你办理":"暂无需你办理的配送批次"}</strong><a class="button" href="${safe(model.urls.delivery)}">查看配送订单 ${icon("arrow")}</a></section>`:""}
     <section class="panel">
       <header class="panel-head"><h2>${showSent ? "报价记录" : showDelivery ? "待配送订单" : "待处理事项"}</h2>
         ${showSent ? "" : '<span class="quiet">' + icon("sort") + (showDelivery ? '按需求日期' : '按报价截止时间优先') + '</span>'}
@@ -527,28 +690,6 @@ function runQuote() {
     window.setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
 
-  function errorMessage(payload) {
-    try {
-      const first = JSON.parse(payload._server_messages)[0];
-      const template = document.createElement("template");
-      template.innerHTML = JSON.parse(first).message;
-      return template.content.textContent.trim();
-    } catch {
-      return "操作未完成，请刷新页面后重试。";
-    }
-  }
-
-  async function quoteRequest(action, body) {
-    const response = await fetch("/api/method/tongjianyun.meal_supplier_portal." + action, {
-      method: "POST",
-      headers: {"Content-Type": "application/json", "X-Frappe-CSRF-Token": frappe.csrf_token},
-      body: JSON.stringify(body),
-    });
-    const payload = await response.json();
-    if (!response.ok) throw Error(errorMessage(payload));
-    return payload.message;
-  }
-
   async function persist(send) {
     if (busy || !validityReady(send)) return;
     const invalidCount = [...prices.values()].filter(value => value !== "" && !valid(value)).length;
@@ -562,7 +703,7 @@ function runQuote() {
     const sentPrices=JSON.stringify([...prices]), sentNotes=notes.value, sentValidity=validity.value;
     status(send ? "正在提交报价…" : "正在保存…");
     try {
-      const result = await quoteRequest("save_quote", {
+      const result = await portalRequest("save_quote", {
         name: quote.name, supplier: model.supplier, prices: Object.fromEntries(prices),
         revision, notes: notes.value, send: send ? 1 : 0, valid_till: validity.value, correction:quote.correction?.token,
       });
@@ -643,6 +784,7 @@ function bindLogout(quoteEditor) {
 
 root.innerHTML = frame(quoteTab ? quoteView() : boardView());
 bindLogout(quoteTab ? runQuote() : null);
+if(board?.tab==="delivery")bindDelivery();
 
 window.addEventListener("pageshow", event => {
   if (event.persisted) window.location.reload();

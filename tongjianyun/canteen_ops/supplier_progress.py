@@ -10,6 +10,63 @@ from tongjianyun.canteen_ops import common as c, delivery_board, inquiry_board, 
 STAGES = ("已接单", "备货", "分拣", "配送", "到货")
 
 
+# Arrival hands off to inspection. Only the receiving document completes it.
+HANDOFF = (
+    ("安排配送", "采购员"),
+    ("供应商接单", "供应商"),
+    ("备货配送", "供应商"),
+    ("到货待验收", "验收员"),
+)
+STAGE = {
+    "待安排": (0, "待安排配送", "按最早未安排的配送日建立批次，交给供应商接单。"),
+    "拒接": (0, "需重新安排", "核对拒接原因，重新安排未送食材。"),
+    "待接单": (1, "待接单", "供应商核对本批食材、数量和到货日后接单或说明拒接原因。"),
+    "已接单": (2, "待备货", "供应商已接单，下一步登记备货。"),
+    "备货": (2, "备货中", "备货后登记分拣，核对批号、生产日期和有效期。"),
+    "分拣": (2, "待发货", "供应商核对批次资料后开始配送。"),
+    "配送": (2, "配送中", "实际送达后，由供应商登记到货。"),
+    "到货": (3, "到货待验收", "现场验收员核对实收数量、质量和票证，交库管员复核入库。"),
+    "验收中": (3, "验收中", "园方已登记验收，请核对实收、票证及复核进度。"),
+}
+
+
+def handoff(status):
+    if status not in STAGE:
+        return None
+    index, label, instruction = STAGE[status]
+    return dict(index=index, label=label, role=HANDOFF[index][1], instruction=instruction)
+
+
+def route_deliveries(groups):
+    """Describe concurrent work without treating all unshipped order lines as a new batch."""
+    pending = []
+    for group in groups:
+        drafts, rejected, in_progress = set(), set(), set()
+        for batch in group["batches"]:
+            if batch["status"] == "拒接":
+                rejected.add(batch["order"])
+                continue
+            if not batch["arrived"]:
+                in_progress.add(batch["order"])
+            if batch["received"]:
+                continue
+            step = handoff(batch["status"] if batch["status"] == "验收中" or not batch["arrived"] else "到货")
+            if not step:
+                continue
+            if batch["status"] in ("待接单", "已接单", "备货", "分拣"):
+                drafts.add(batch["order"])
+            batch["handoff"] = step
+            pending.append(dict(step, date=batch["planned"], supplier=group["supplier"], ref=batch["name"]))
+        for order in group["orders"]:
+            if not order["remaining"] or order["name"] in drafts:
+                continue
+            step = handoff("拒接" if order["name"] in rejected - in_progress else "待安排")
+            order["handoff"] = step
+            pending.append(dict(step, date=order.get("next_day") or order["planned"],
+                                supplier=group["supplier"], ref=order["name"]))
+    return sorted(pending, key=lambda p: (p["date"] or "9999", -p["index"], p["ref"]))
+
+
 def policy(canteen):
     """Optional per-canteen agreement. Never impose a default SLA on past deliveries."""
     settings = frappe.conf.get("tjy_delivery_cutoffs") or {}
@@ -130,7 +187,7 @@ def enrich(rows, site, *, summary=False):
     checks = _children(c.RECEIVING, [r for r in rows[c.RECEIVING] if r.docstatus == 1],
                        ["delivery_item", "expected_qty", "accepted_qty", "rejected_qty", "reason",
                         "custom_tjy_pending_quantity"])
-    details = _children(flow.ORDER, rows[flow.ORDER], ["name", "item_name", "qty", "received_qty", "uom"])
+    details = _children(flow.ORDER, rows[flow.ORDER], ["name", "item_name", "qty", "received_qty", "uom", "schedule_date"])
     rule = policy(site.name)
     for b in batches:
         b.update(dict(times=times[b.name], lines=lines[b.name], limits=deadlines(b, rule)))
@@ -181,6 +238,7 @@ def grouped(rows, now):
     """Do not expose links or contacts from an inaccessible purchase order."""
     orders = {o.name: o for o in rows[flow.ORDER] if o.docstatus == 1}
     receipts = {r.delivery: r for r in rows[c.RECEIVING] if r.docstatus == 1 and r.get("delivery")}
+    inspecting = {r.delivery for r in rows[c.RECEIVING] if not r.docstatus and r.get("delivery")}
     groups = defaultdict(lambda: dict(orders=[], batches=[]))
     scheduled = defaultdict(float)
     for b in rows[c.DELIVERY]:
@@ -193,15 +251,20 @@ def grouped(rows, now):
         remaining = len(missing) if order.get("lines") else None
         if order.get("status") in ("Closed", "Completed", "On Hold"):
             remaining = 0
+        next_day = min((str(i.schedule_date) for i in missing if i.get("schedule_date")), default="")
+        next_rows = sum(str(i.get("schedule_date") or next_day) == next_day for i in missing)
         contact = " ".join(str(order.get(f)) for f in ("contact_display", "contact_mobile") if order.get(f))
-        groups[order.get("supplier")]["orders"].append(dict(name=order.name, contact=contact, remaining=remaining,
+        groups[order.get("supplier")]["orders"].append(dict(name=order.name, contact=contact, remaining=remaining, next_day=next_day, next_rows=next_rows,
             planned=str(order.schedule_date or ""), received=order.get("per_received")))
     for b in rows[c.DELIVERY]:
         o = orders.get(b.get("purchase_order"))
         if o and o.get("supplier") != b.get("supplier"):
             o = None
         group = groups[b.get("supplier")]
-        group["batches"].append(_batch(b, receipts.get(b.name), o, now))
+        entry = _batch(b, receipts.get(b.name), o, now)
+        if b.name in inspecting and not entry["received"]:
+            entry["status"] = "验收中"
+        group["batches"].append(entry)
     result = []
     for supplier, group in groups.items():
         batches = group["batches"]

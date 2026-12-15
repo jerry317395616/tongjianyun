@@ -291,7 +291,7 @@ async function loadWeekProgress(board) {
   if(!panel)return;
   try {
     if(!board.weekProgress)board.weekProgress=Promise.all([
-      frappe.require("/assets/tongjianyun/js/weekly_progress.js?v=20261214.6.js"),
+      frappe.require("/assets/tongjianyun/js/weekly_progress.js?v=20261215.delivery.js"),
       frappe.call({method:"tongjianyun.canteen_ops.weekly_progress.snapshot",type:"GET",
         args:{canteen:board.canteen,week:board.date},silent:true})
     ]);

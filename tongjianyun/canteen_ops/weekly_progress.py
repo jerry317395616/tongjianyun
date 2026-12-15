@@ -13,7 +13,7 @@ INDOOR = (
     ("publish", "审核公示", "园务负责人", ("审核食谱与公示",)),
     ("request", "采购申请", "库管 · 采购", ("库存核对与采购申请",)),
     ("order", "询价下单", "采购员", ("下单与供应商报价",)),
-    ("supplier", "供应商配送", "供应商 · 采购", ("分批配送与验收入库",)),
+    ("supplier", "供应商配送", "采购员", ("分批配送与验收入库",)),
     ("delivery", "验收入库", "验收 · 库管", ("验收入库",)),
     ("serve", "供餐日结", "厨房 · 库管", ("厨房执行与日结", "随餐登记")),
     ("close", "核销归档", "库管 · 会计", ("本周核验", "对账与财务")),
@@ -59,7 +59,7 @@ def _split_shipping(steps):
     title = "分批配送与验收入库"
     original = steps[title]
     for supplier, key, name, owner, instruction in (
-        (True, title, "配送安排", "供应商 · 采购员", "核对接单、备货、分拣和发货记录，跟进未送达批次。"),
+        (True, title, "配送记录", "采购员", "采购员安排配送，供应商接单并备货发货，送达后转现场验收。"),
         (False, "验收入库", "现场验收与入库", "验收员 · 库管员", "核对实到数量、质量和票证，复核验收后确认入库。"),
     ):
         records = [r for r in original["records"] if (r["doctype"] == c.DELIVERY) == supplier]
@@ -72,6 +72,11 @@ def _split_shipping(steps):
 def _suppliers(node, rows, now):
     groups = supplier_progress.grouped(rows, now)
     node["suppliers"] = groups
+    work = supplier_progress.route_deliveries(groups)
+    if groups:
+        node["steps"] = [dict(title=title, role=role, count=sum(w["index"] == idx for w in work))
+                         for idx, (title, role) in enumerate(supplier_progress.HANDOFF)]
+        node["work"] = work
     node["supplier_count"] = sum(bool(g["supplier"]) for g in groups)
     batches = [b for g in groups for b in g["batches"]]
     active = [b for b in batches if b["status"] != "拒接"]
@@ -93,6 +98,13 @@ def _suppliers(node, rows, now):
             node["issues"].append(batch["name"] + " · " + "、".join(batch["risks"]))
     if unplanned and active and arrived == len(active):
         _mark(node, "active", "仍有待送食材")
+    if work:
+        current = work[0]
+        node.update(handoff=current, role=current["role"], planned=current["date"] or None)
+        node["groups"][0]["tracking"]["next_step"] = current["instruction"]
+        _mark(node, "active" if active else "pending", current["label"])
+    elif active and all(b["received"] for b in active) and not unplanned:
+        node["role"] = "库管员" if any(not b["stocked"] for b in active) else "已交接"
 
 
 def _shipping(node, rows, facts):

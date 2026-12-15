@@ -211,3 +211,82 @@ def test_arrival_can_be_confirmed_by_receiving_even_before_supplier_records_it()
     assert batch["arrived"] and batch["late_arrival"]
     assert batch["timeline"][-1]["at"] == DAY + " 06:00"
     assert nodes["supplier"]["done"] == 1 and nodes["delivery"]["done"] == 0
+
+
+def test_delivery_routes_keep_draft_with_supplier_and_arrival_with_receiver():
+    lines = [row("L1", qty=3, received_qty=0, schedule_date=DAY),
+             row("L2", qty=5, received_qty=0, schedule_date="2026-12-16")]
+    order = row("PO", supplier="A", per_received=0, lines=lines, schedule_date=DAY)
+    docs = {flow.ORDER: [order]}
+    _, nodes = progress(docs)
+    route = nodes["supplier"]
+    assert route["role"] == "采购员"
+    assert route["handoff"]["label"] == "待安排配送"
+    assert route["suppliers"][0]["orders"][0]["next_rows"] == 1
+    batch = row("D", 0, supplier="A", purchase_order="PO", progress="待接单", expected_on=DAY,
+                lines=[row("i", order_item="L1", quantity=3, uom="kg")])
+    docs[c.DELIVERY] = [batch]
+    for status, index in (("待接单", 1), ("已接单", 2), ("备货", 2), ("分拣", 2), ("配送", 2), ("到货", 3)):
+        batch.progress, batch.docstatus = status, int(status in ("配送", "到货"))
+        _, nodes = progress(docs)
+        route = nodes["supplier"]
+        assert route["handoff"]["index"] == index
+        assert route["role"] == ("验收员" if index == 3 else "供应商")
+        assert route["steps"][index]["count"] == 1
+        assert route["steps"][0]["count"] == batch.docstatus
+        if batch.docstatus:
+            assert route["work"][1]["date"] == "2026-12-16"
+    docs[c.RECEIVING] = [row("R", 0, delivery="D")]
+    _, nodes = progress(docs)
+    assert nodes["supplier"]["handoff"]["label"] == "验收中"
+    docs[c.RECEIVING] = [row("R", delivery="D", purchase_receipt="IN")]
+    order.lines[0].received_qty = 3
+    _, nodes = progress(docs)
+    assert nodes["supplier"]["handoff"]["role"] == "采购员"
+    assert nodes["supplier"]["steps"][3]["count"] == 0
+
+
+def test_rejected_batch_returns_to_buyer_and_completed_orders_have_no_delivery_task():
+    order = row("PO", supplier="A", per_received=0, lines=[row("L", qty=1, received_qty=0)])
+    docs = {flow.ORDER: [order], c.DELIVERY: [row("D", 0, supplier="A", purchase_order="PO", progress="拒接")]}
+    _, nodes = progress(docs)
+    assert nodes["supplier"]["handoff"]["label"] == "需重新安排"
+    assert nodes["supplier"]["handoff"]["role"] == "采购员"
+    order.status = "Closed"
+    _, nodes = progress(docs)
+    assert not nodes["supplier"]["work"]
+
+
+def test_supplier_cannot_skip_stages_or_submit_stale_delivery():
+    import pytest
+    from tongjianyun import meal_supplier_portal as portal
+    from tongjianyun.canteen_ops import purchasing
+    doc = row("D", 0, modified="new", progress="待接单")
+    with (patch.object(portal, "_batch", return_value=(doc, None)),
+          patch.object(portal, "_inspections", return_value={}) as started,
+          patch.object(purchasing, "advance_delivery") as advance):
+        for version, target in [("old", "已接单"), ("new", "配送"), ("new", "批号")]:
+            with pytest.raises(frappe.ValidationError):
+                portal.update_delivery("A", "D", version, target)
+        started.return_value = {"D": "验收中"}
+        with pytest.raises(frappe.ValidationError):
+            portal.update_delivery("A", "D", "new", "已接单")
+        advance.assert_not_called()
+        started.return_value = {}
+        portal.update_delivery("A", "D", "new", "已接单")
+        advance.assert_called_once_with("D", "已接单", None)
+
+
+def test_portal_denies_unbound_supplier_or_missing_company_permission():
+    import pytest
+    from tongjianyun import meal_supplier_portal as portal
+    with (patch.object(portal, "_suppliers", return_value=[row("A")]),
+          patch.object(c, "restricted_supplier", return_value=True),
+          patch.object(c, "allowed_values", return_value={"A"}),
+          patch.object(frappe, "get_list", return_value=[]),
+          patch.object(c, "linked") as read):
+        with pytest.raises(frappe.PermissionError):
+            portal.delivery_detail("B", "D")
+        with pytest.raises(frappe.PermissionError):
+            portal.delivery_detail("A", "hidden")
+        read.assert_not_called()

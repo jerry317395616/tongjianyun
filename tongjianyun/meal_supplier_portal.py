@@ -125,11 +125,107 @@ def _quotations(supplier, names, *, lock=False):
 
 
 def _pending_orders(supplier):
+    from tongjianyun.canteen_ops import common as c
     fields = ["name", "company", "schedule_date", "per_received"]
+    scope = {}
+    if c.restricted_supplier():
+        companies = c.allowed_values("Company")
+        if supplier not in c.allowed_values("Supplier") or not companies:
+            return []
+        scope = {"company": ["in", list(companies)]}
     return frappe.get_all("Purchase Order",
-        filters={"supplier": supplier, "docstatus": 1, "custom_meal_week": ["is", "set"],
+        filters={**scope, "supplier": supplier, "docstatus": 1, "custom_meal_week": ["is", "set"],
                  "per_received": ["<", 100], "status": ["not in", ["Closed", "Completed", "On Hold"]]},
         fields=fields, order_by="schedule_date asc, name asc")
+
+
+def _delivery_cards(orders, supplier):
+    from tongjianyun.canteen_ops import common as c, supplier_progress
+
+    if not orders or not c.restricted_supplier() or supplier not in c.allowed_values("Supplier"):
+        return
+    if not frappe.has_permission(c.DELIVERY, "read"):
+        return
+    by_name = {o.name: o for o in orders}
+    batches = frappe.get_list(c.DELIVERY, filters={"supplier": supplier, "docstatus": ["<", 2],
+        "purchase_order": ["in", list(by_name)]}, fields=["name", "company", "purchase_order",
+        "progress", "expected_on"], order_by="expected_on, creation desc", limit_page_length=0)
+    inspections = _inspections([b.name for b in batches])
+    for b in batches:
+        order = by_name[b.purchase_order]
+        if b.company != order.company or not frappe.has_permission(c.DELIVERY, "read", doc=b.name):
+            continue
+        status = inspections.get(b.name) or b.progress
+        step = supplier_progress.handoff(status)
+        order.setdefault("batches", []).append(dict(name=b.name, progress=status, date=b.expected_on,
+            role=step["role"] if step else "园方", label=step["label"] if step else status))
+
+
+def _batch(supplier, name, *, write=False):
+    from tongjianyun.canteen_ops import common as c, purchasing
+
+    _supplier_scope(supplier)
+    c.permission(c.restricted_supplier() and supplier in c.allowed_values("Supplier") and bool(name))
+    # Scope the lookup before taking a lock. Recheck the locked records on every edit.
+    filters = {"name": name, "supplier": supplier, "docstatus": ["<", 2]}
+    c.permission(frappe.get_list(c.DELIVERY, filters=filters, pluck="name", limit_page_length=1))
+    doc = c.linked(c.DELIVERY, name, "write" if write else "read")
+    if write:
+        c.lock_company(doc.company)
+        doc = c.linked(c.DELIVERY, name, "write", lock=True)
+    c.permission(doc.supplier == supplier and doc.company in c.allowed_values("Company") and doc.docstatus < 2)
+    order = purchasing.delivery_order(doc)
+    c.permission(order.custom_meal_week and order.supplier == supplier and order.company == doc.company)
+    c.require(order.status not in purchasing.FINAL_ORDER_STATES, "采购订单已结束或暂停，请刷新。")
+    return doc, order
+
+
+def _inspections(names):
+    """Return only a handoff state for the supplier's visible batches, never the school's receipt data."""
+    from tongjianyun.canteen_ops import common as c
+
+    if not names:
+        return {}
+    rows = frappe.get_all(c.RECEIVING, filters={"delivery": ["in", names], "docstatus": ["<", 2]},
+                          fields=["delivery", "docstatus"])
+    return {r.delivery: "已验收" if r.docstatus else "验收中" for r in rows}
+
+
+@frappe.whitelist(methods=["GET"])
+def delivery_detail(supplier: str, name: str):
+    from tongjianyun.canteen_ops import supplier_progress
+
+    doc, order = _batch(supplier, name)
+    titles = {row.name: row.item_name or row.item_code for row in order.items}
+    rows = [dict(id=i.name, code=i.item_code, title=titles.get(i.order_item) or i.item_code,
+                 qty=i.quantity, unit=frappe._(i.uom), lot=i.lot_number or i.receipt_trace_no,
+                 made=i.manufactured_on, expires=i.expires_on) for i in doc.items]
+    inspection = _inspections([doc.name]).get(doc.name)
+    return dict(name=doc.name, order=order.name, company=doc.company, expected=doc.expected_on,
+                modified=str(doc.modified), progress=inspection or doc.progress,
+                step=dict(instruction="园方" + inspection + "，本批次由园方跟进。") if inspection
+                else supplier_progress.handoff(doc.progress),
+                reason=doc.progress_note if doc.progress == "拒接" else None, items=rows,
+                writable=doc.has_permission("write") and not inspection,
+                can_ship=doc.has_permission("submit") if doc.docstatus == 0 else False)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_delivery(supplier: str, name: str, modified: str, target: str, note: str = "", groups=None):
+    from tongjianyun.canteen_ops import common as c, delivery_lots, purchasing
+
+    doc, _ = _batch(supplier, name, write=True)
+    c.require(str(doc.modified) == modified, "批次已更新，请刷新后核对进度。")
+    c.require(not _inspections([doc.name]), "园方已开始验收，请刷新后查看进度。")
+    if target == "批号":
+        c.require(doc.progress in ("已接单", "备货", "分拣"), "请接单后、发货前补录批号。")
+        delivery_lots.apply_lots_bulk(name, modified, groups)
+    else:
+        c.require(target in purchasing.PROGRESS.get(doc.progress, set()), "请按当前进度办理。")
+        note = note.strip()
+        c.require(len(note) <= 300, "说明请控制在 300 字以内。")
+        purchasing.advance_delivery(name, target, note or None)
+    return name
 
 
 def dashboard(supplier, tab):
@@ -162,7 +258,9 @@ def dashboard(supplier, tab):
     pending.sort(key=lambda row: (str(row.get("custom_tjy_quote_deadline") or "9999-12-31"),
                                   str(row.due_date or "9999-12-31"), row.name))
     sent.sort(key=lambda row: row.updated, reverse=True)
-    return {"pending": pending, "sent": sent, "deliveries": _pending_orders(supplier),
+    orders = _pending_orders(supplier)
+    _delivery_cards(orders, supplier)
+    return {"pending": pending, "sent": sent, "deliveries": orders,
             "tab": tab if tab in {"sent", "delivery"} else "work"}
 
 

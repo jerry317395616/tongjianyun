@@ -312,15 +312,17 @@ def buying_tasks(q, site, weeks):
                 if not frappe.has_permission(common.DELIVERY, "read", doc=batch.name):
                     continue
                 late = supplier_progress.delayed(batch, supplier_progress.deadlines(batch, rule), now)
-                q.add((common.DELIVERY, batch.name), late or "跟进配送批次", form(common.DELIVERY, batch.name, "查看批次"),
+                status = supplier_progress.handoff(batch.progress)
+                waiting_for = "等供应商接单" if batch.progress == "待接单" else "等供应商备货发货"
+                q.add((common.DELIVERY, batch.name), late or waiting_for, form(common.DELIVERY, batch.name, "查看批次"),
                       group="buying", date=batch.expected_on, deadline=True, priority=8 if late else 14,
-                      alert=bool(late), waiting=not late and str(batch.expected_on) > q.today, waiting_for="等供应商",
-                      detail=f"{batch.name} · {batch.progress} · 预计 {batch.expected_on} 到货")
+                      alert=bool(late), waiting=not late, waiting_for=waiting_for,
+                      detail=f"{batch.name} · {status['label'] if status else batch.progress} · 预计 {batch.expected_on} 到货")
                 continue
             remaining = list(purchasing.remaining_delivery_items(doc))
             if remaining:
                 expected, lines = purchasing.next_delivery(remaining, row.schedule_date)
-                title = "安排剩余食材配送" if row.name in shipped else "安排首批食材配送"
+                title = "采购员安排下一批配送" if row.name in shipped else "采购员安排首批配送"
                 q.add((po, row.name), "供应商拒接，重新安排配送" if row.name in refused else title,
                       form(po, row.name, "安排配送"), group="buying", date=expected, deadline=True, priority=10,
                       alert=row.name in refused,
@@ -930,6 +932,10 @@ def settlement_tasks(q, site):
             if (row.docstatus == 1) != (row.progress in ("配送", "到货")):
                 continue
             title, label = {
+                "待接单": ("核对配送批次并接单", "查看批次"),
+                "已接单": ("登记食材备货", "查看批次"),
+                "备货": ("登记食材分拣", "查看批次"),
+                "分拣": ("核对批号并发货", "查看批次"),
                 "到货": ("等待食堂验收", "查看进度"),
                 "配送": ("报告配送到货", "打开配送批次"),
             }.get(row.progress, ("办理供应商配送", "查看配送"))

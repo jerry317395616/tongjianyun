@@ -253,7 +253,7 @@ def weekly_stages(site, monday, rows, *, milestones=None):
             shipping = f"{shipping or '验收记录'} · 有 {len(rejected)} 行拒收记录"
         if milestones is not None:
             milestones["拒收记录"] = len(rejected)
-        add("分批配送与验收入库", (roles.SUPPLIER, roles.RECEIVER, roles.STOCK), "供应商登记配送，现场验收员核对称量与票证，库存主管复核入库。", c.DELIVERY, c.RECEIVING, RECEIPT, status=shipping)
+        add("分批配送与验收入库", (roles.BUYER, roles.SUPPLIER, roles.RECEIVER, roles.STOCK), "采购员建立配送批次，供应商接单并备货配送，验收员核对称量与票证，库管员复核入库。", c.DELIVERY, c.RECEIVING, RECEIPT, status=shipping)
         expected = online_dates(menu, effective_dates(menu)) if menu and menu.docstatus == 1 else set()
         closed_days = {getdate(r.meal_date) for r in rows[c.DAY] if r.docstatus == 1 and r.get("meal_date")}
         if milestones is not None:
@@ -287,8 +287,7 @@ def weekly_stages(site, monday, rows, *, milestones=None):
                     offer("审核食谱与公示", dict(kind="new", doctype=ops.PUBLIC, label="编制公示", defaults={**scope, "week_start": str(monday), "meal_week":menu.name}))
             for order in orders:
                 if flt(order.per_received) < 100 and order.supplier and frappe.has_permission(c.DELIVERY, "create"):
-                    offer("分批配送与验收入库", dict(kind="new", doctype=c.DELIVERY, label="登记配送 · "+order.name,
-                          defaults={**scope, "purchase_order":order.name, "supplier":order.supplier}))
+                    offer("分批配送与验收入库", home_tasks.form(ORDER, order.name, "查看配送安排 · " + order.name))
         elif frappe.has_permission(c.WEEK, "create"):
             selected, options = WeekMenus(site.company, [monday]).match(site.name, monday)
             if not selected and not options:

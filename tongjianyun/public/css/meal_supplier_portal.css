@@ -252,3 +252,28 @@ button.stat { width: 100%; text-align: left; }
   .validity-controls { width: 100%; }
   .validity-controls input { flex: 1 1 130px; min-width: 0; }
 }
+
+.shipment .ship-wait,.ship-row {grid-column:1/-1;font-size:13px;border-top:1px solid var(--line);padding-top:12px;color:var(--muted)}
+.ship-reminder,.ship-row,.ship-dialog header,.ship-section,.ship-item {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.shipment .ship-row strong {color:var(--ink)}
+.shipment .ship-row p {margin:5px 0 0}
+.shipment .ship-row .button {margin:0}
+.ship-dialog {width:min(650px,calc(100% - 24px));margin:auto;overflow:auto;background:white}
+.ship-dialog[aria-busy] {cursor:progress}
+.ship-dialog header,.ship-dialog .dialog-actions {position:sticky;background:white;z-index:2;top:-20px;padding:10px 0}
+.ship-dialog .dialog-actions {top:auto;bottom:-20px;border-top:1px solid var(--line)}
+.ship-hint {background:#eff8f1;color:#216346;padding:10px 12px;border-radius:8px;font-size:13px}
+.ship-section {margin:15px 0 8px;font-size:13px}
+.ship-scroll {max-height:clamp(150px,32vh,410px);overflow:auto;border:1px solid var(--line);border-radius:9px}
+.ship-item {padding:8px 11px;border-top:1px solid var(--line);font-size:13px}
+.ship-item:first-child {border:0}
+.ship-item:has(:checked) {background:#f0f8f1}
+.ship-item span {flex:1;overflow-wrap:anywhere}
+.ship-item small {display:block;font-size:12px;color:var(--muted)}
+.ship-dialog input[type=checkbox] {width:16px;height:16px;accent-color:var(--green);vertical-align:middle}
+.ship-lots {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;font-size:13px;margin-top:10px}
+.ship-lots p,.ship-lots button {grid-column:1/-1}
+.ship-lots :is(input,select) {display:block;box-sizing:border-box;min-width:0;width:100%;border:1px solid var(--line);padding:7px;border-radius:6px;background:white;color:var(--ink)}
+.ship-dialog [hidden] {display:none}
+.ship-dialog button:disabled {opacity:.5;cursor:not-allowed}
+@media(max-width:550px){.ship-dialog {padding:12px}.ship-item {font-size:12px}.ship-dialog header {top:-12px}.ship-dialog .dialog-actions {bottom:-12px}.ship-row {flex-wrap:wrap}}

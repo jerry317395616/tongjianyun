@@ -494,3 +494,16 @@ h2 .mh-icon {width:18px;height:18px;color:var(--green)}
   .wp-head .mh-week-actions {order:2}
   .wp-next {min-height:40px}
 }
+
+.wp-drawer .wp-route ol {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;list-style:none;padding:0;margin:10px 0}
+.wp-drawer .wp-route li {display:flex;flex-direction:column;justify-content:start;gap:4px;text-align:center;padding:10px 1px;border:1px solid var(--line);border-radius:9px;font-size:12px;color:var(--muted)}
+.wp-drawer .wp-route li>b {display:grid;place-items:center;min-width:21px;height:21px;border-radius:99px;background:var(--line)}
+.wp-drawer .wp-route li.open {color:var(--green);background:var(--tint)}
+.wp-drawer .wp-route li[aria-current] {border-color:var(--green)}
+.wp-drawer .wp-route li.open>b {background:var(--green);color:white}
+.wp-drawer .wp-route li small {margin:0}
+.wp-route .wp-work {max-height:132px;overflow:auto;font-size:12px}
+.wp-route .wp-work p {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0;margin:0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.wp-route .wp-work b {color:var(--green)}
+.wp-route .wp-work .mh-link {display:inline-flex;font-size:12px;margin:0;padding:0}
+.wp-route .wp-work p small {margin:0 0 0 auto}

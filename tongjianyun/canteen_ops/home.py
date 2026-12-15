@@ -252,8 +252,12 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
         existing = home_tasks.deliveries_with_receipts(site, [d.name for d in batches], ("<", 2))
         for d in batches:
             if d.name not in existing:
-                q.add((common.DELIVERY,d.name),"核对到货配送",dict(kind="receive",delivery=d.name,label="扫码验收"),
-                      date=d.expected_on,detail=f"{d.supplier} · {d.name}",group="stock",priority=9)
+                in_transit = d in due
+                q.add((common.DELIVERY,d.name),"等待配送到货" if in_transit else "食材已到货，待现场验收",
+                      dict(kind="receive", delivery=d.name, label="实到后验收" if in_transit else "扫码验收"),
+                      waiting=in_transit and getdate(d.expected_on) >= getdate(today),
+                      waiting_for="等供应商送达" if in_transit else "",
+                      date=d.expected_on, detail=f"{d.supplier} · {d.name}", group="stock", priority=9)
     for m in meals:
         action = m.get("action") or {}
         if (action.get("kind") == "kitchen" and action.get("date") == today and m.get("planned")
