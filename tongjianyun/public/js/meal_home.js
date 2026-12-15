@@ -3,6 +3,11 @@
 "use strict";
 const root = root_element.querySelector(".tjy-food-home");
 const viewer=frappe.session.user;
+if(viewer!=="Administrator" && (frappe.user_roles||[]).some(r=>["市级监管员","区县监管员","集团管理员","监管检查员"].includes(r))){
+  root.innerHTML='<a href="/desk/regional-supervision">进入区域监管中心</a>';
+  frappe.set_route("regional-supervision");
+  return;
+}
 const desk=root_element.host.closest(".main-section");
 const host=root_element.host;
 host.dataset.tjyMealHome="1";

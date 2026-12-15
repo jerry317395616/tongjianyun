@@ -26,6 +26,19 @@ SCHOOL_ROLES = (ADMIN, *CORE_ROLES, OFFICE, ACADEMIC, CASHIER)
 FLOW_ROLES = (ADMIN, DIRECTOR, HEALTH, BUYER, RECEIVER, STOCK, KITCHEN, TEACHER, FINANCE)
 PORTAL_ROLES = (SUPPLIER, PARENT)
 APP_ROLES = (*SCHOOL_ROLES, *PORTAL_ROLES)
+# These are never offered by the in-school role editor or given document rights.
+SUPERVISION_ROLES = ("市级监管员", "区县监管员", "集团管理员", "监管检查员")
+
+
+def supervision_role(assigned):
+    # Suite adds its personal mail/calendar role before every native User insert.
+    roles = set(assigned) - {"All", "Guest", "Desk User", "Suite User"}
+    if len(roles) == 1:
+        role = roles.pop()
+        if role in SUPERVISION_ROLES:
+            return role
+    return None
+
 
 # Stored role keys also occur in Frappe workflows and historical assignments.
 LABELS = {DIRECTOR: "园长", HEALTH: "保健医生", BUYER: "采购员", RECEIVER: "验收员",
@@ -51,7 +64,7 @@ DUTIES = {
 
 def ensure_roles():
     frappe.only_for("System Manager")
-    for role in APP_ROLES:
+    for role in (*APP_ROLES, *SUPERVISION_ROLES):
         desk_access = int(role not in PORTAL_ROLES)
         existing = frappe.db.get_value("Role", role, ["desk_access", "disabled"], as_dict=True)
         if existing is None:

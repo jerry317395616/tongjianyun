@@ -161,7 +161,7 @@ def _proof(value, key, **identity):
     return proof if proof.get(key) == meal_kitchen._hash(content) else None
 
 
-def _week_proof(week):
+def _week_proof(week, *, effective_meals=None):
     if not week.get("kitchen_reconciled"):
         return None
     proof = _proof(week.get("kitchen_reconciliation_snapshot"), "basis_hash", week_name=week.name)
@@ -174,7 +174,9 @@ def _week_proof(week):
         return None
     if actual != dates:
         from tongjianyun.canteen_ops.service_calendar import effective_dates, online_dates
-        expected = effective_dates(week)
+        # Scoped read-only reports may already have resolved the revision chain.
+        expected = (effective_dates(week) if effective_meals is None else
+                    {getdate(row.meal_date) for row in effective_meals if not row.service_suspended})
         if proof.get("execution_start"):
             from tongjianyun.canteen_ops.week_execution_scope import execution_start_for_menu
             if str(execution_start_for_menu(week)) != proof["execution_start"]:

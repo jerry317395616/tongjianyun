@@ -70,4 +70,5 @@ class ArchiveBoundaryTests(unittest.TestCase):
             "dish_recipe_review/dish_recipe_review.json",
             "meal_menu_rules/meal_menu_rules.json",
             "meal_quote_review/meal_quote_review.json",
+            "regional_supervision/regional_supervision.json",
         ])

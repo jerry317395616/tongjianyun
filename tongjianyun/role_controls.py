@@ -20,6 +20,8 @@ SEPARATION = (
 
 def conflicts(roles):
     roles = set(roles)
+    if roles.intersection(r.SUPERVISION_ROLES) and not r.supervision_role(roles):
+        return {"区域监管须使用独立账号并仅选择一个监管角色"}
     if not roles.intersection(r.APP_ROLES):
         return set()
     issues = {note for left, right, note in SEPARATION
@@ -37,6 +39,8 @@ def _issues(user):
         return set()
     assigned = {x.role for x in user.get("roles") or []}
     issues = conflicts(assigned)
+    if assigned.intersection(r.SUPERVISION_ROLES) and user.user_type != "System User":
+        issues.add("区域监管须使用系统用户")
     if assigned.intersection(r.PORTAL_ROLES) and user.user_type != "Website User":
         issues.add("家长和供应商须使用网站用户")
     if assigned.intersection(r.SCHOOL_ROLES) and user.user_type != "System User":
