@@ -185,6 +185,17 @@ def purchasing_setup_tasks(q, site):
                   waiting=not review, waiting_for="等采购审核", detail=detail, date=date, priority=12)
 
 
+def _waiting_for_buyer(lines, dispatches, user):
+    """Follow the assignment for this delivery date. Leave unassigned work with the existing handlers."""
+    requests = {item.material_request for item, _ in lines}
+    owners = {d.material_request: d.assigned_to for d in dispatches if d.material_request in requests}
+    if not requests or not requests.issubset(owners) or not all(owners.values()) or user in owners.values():
+        return False
+    return all(frappe.get_cached_value("User", buyer, "enabled")
+               and frappe.has_permission(common.DELIVERY, "create", user=buyer)
+               for buyer in set(owners.values()))
+
+
 def buying_tasks(q, site, weeks):
     names = [w.name for w in weeks if w.docstatus == 1]
     if not names:
@@ -322,9 +333,14 @@ def buying_tasks(q, site, weeks):
             remaining = list(purchasing.remaining_delivery_items(doc))
             if remaining:
                 expected, lines = purchasing.next_delivery(remaining, row.schedule_date)
-                title = "采购员安排下一批配送" if row.name in shipped else "采购员安排首批配送"
-                q.add((po, row.name), "供应商拒接，重新安排配送" if row.name in refused else title,
-                      form(po, row.name, "安排配送"), group="buying", date=expected, deadline=True, priority=10,
+                waiting = _waiting_for_buyer(lines, dispatches, q.user)
+                title = "安排下一批配送" if row.name in shipped else "安排首批配送"
+                if row.name in refused:
+                    title = "重新安排配送"
+                title = ("等待采购员" if waiting else "") + title
+                q.add((po, row.name), ("供应商拒接，" if row.name in refused else "") + title,
+                      form(po, row.name, "查看订单" if waiting else "安排配送"), group="buying",
+                      waiting=waiting, waiting_for="等采购员安排配送", date=expected, deadline=True, priority=10,
                       alert=row.name in refused,
                       detail=f"{row.name} · {row.supplier} · {expected} 需送 {len(lines)} 行，共余 {len(remaining)} 行",
                       context={"title": "本批待配送明细", "rows": [

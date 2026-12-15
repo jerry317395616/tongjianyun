@@ -290,3 +290,18 @@ def test_portal_denies_unbound_supplier_or_missing_company_permission():
         with pytest.raises(frappe.PermissionError):
             portal.delivery_detail("A", "hidden")
         read.assert_not_called()
+
+
+def test_assigned_buyer_gets_action_other_order_creators_wait_without_losing_fallback():
+    lines = [(row("L", material_request="R"), 1)]
+    dispatches = [row("D", material_request="R", assigned_to="buyer")]
+    with (patch.object(frappe, "get_cached_value", return_value=1) as enabled,
+          patch.object(frappe, "has_permission", return_value=True) as allowed):
+        assert not wp.home_tasks._waiting_for_buyer(lines, dispatches, "buyer")
+        assert wp.home_tasks._waiting_for_buyer(lines, dispatches, "director")
+        assert not wp.home_tasks._waiting_for_buyer(lines, [], "director")
+        enabled.return_value = 0
+        assert not wp.home_tasks._waiting_for_buyer(lines, dispatches, "director")
+        enabled.return_value = 1
+        allowed.return_value = False
+        assert not wp.home_tasks._waiting_for_buyer(lines, dispatches, "director")
