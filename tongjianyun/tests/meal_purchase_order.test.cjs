@@ -13,7 +13,7 @@ function orderView(role = "园务负责人", owner = "maker") {
         }
     };
     vm.runInNewContext(source.replace('frappe.ui.form.on("Purchase Order",',
-        'globalThis.api = {groups, filterRows, calc, qty, renderHeader, renderTable}; frappe.ui.form.on("Purchase Order",'), context);
+        'globalThis.api = {groups, filterRows, calc, qty, renderHeader, renderTable, trackSubmit}; frappe.ui.form.on("Purchase Order",'), context);
     const html = {};
     const panel = {find(selector) {
         const record = v => { html[selector] = v; return node; };
@@ -23,7 +23,7 @@ function orderView(role = "园务负责人", owner = "maker") {
     }};
     const doc = {owner, docstatus: 0, items: [{supplier_quotation: "Q"}], currency: "CNY"};
     const frm = {page: {}, layout: {}, perm: [{write: 1, submit: 1}]};
-    return {api: context.api, view: {doc, panel, day: "", search: "", dates: []}, html, frm};
+    return {context, api: context.api, view: {doc, panel, day: "", search: "", dates: []}, html, frm};
 }
 
 const oil = {item_name: "胡麻油", item_code: "Oil-1", uom: "Kg", schedule_date: "2026-12-15",
@@ -81,4 +81,35 @@ test("需要价格复核时先复核，已取消订单不出现提交或配送�
     view.doc.docstatus = 2;
     api.renderHeader(frm,view);
     assert.equal(html[".mpo-next"], "");
+});
+
+test("仅当前订单的非 JSON 500 提示核对状态，不重提、不覆盖业务校验", () => {
+    const {context, api, view, frm, html} = orderView();
+    const messages = [];
+    let send, fail;
+    const events = {
+        off() { send = null; return this; },
+        on(_, fn) { send = fn; }
+    };
+    frm.__mealOrderView = view;
+    context.window = {cur_frm: frm};
+    context.document = {};
+    context.$ = () => events;
+    context.frappe.msgprint = msg => messages.push(msg);
+    const xhr = {status: 500, fail(fn) { fail = fn; }};
+    api.trackSubmit(frm);
+    send(null, xhr, {url:"/api/method/frappe.desk.form.load.getdoc"});
+    assert.equal(fail, undefined);
+    send(null, xhr, {url:"/api/method/frappe.desk.form.save.submit"});
+    assert.equal(send, null);
+    xhr.responseJSON = {exception:"ValidationError"};
+    fail();
+    assert.equal(messages.length, 0);
+    xhr.responseJSON = undefined;
+    fail();
+    assert.match(messages[0].message, /先刷新订单/);
+    assert.match(html[".mpo-note"], /500/);
+    frm.__mealOrderView = null;
+    fail();
+    assert.equal(messages.length, 1);
 });

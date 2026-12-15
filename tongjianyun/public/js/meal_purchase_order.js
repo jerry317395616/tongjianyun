@@ -370,7 +370,7 @@
 					break;
 				case "priceReview": openPriceReview(view); break;
 				case "review": review(frm); break;
-				case "submit": frm.savesubmit(); break;
+				case "submit": frm.savesubmit(this); break;
 			}
 		});
 		renderTable(view);
@@ -407,11 +407,30 @@
 			});
 		}
 	}
+	// HTML errors from the reverse proxy have no Frappe exception or server messages.
+	function trackSubmit(frm) {
+		const view = frm.__mealOrderView;
+		if (!view) return;
+		const event = "ajaxSend.tjyMealOrderSubmit";
+		$(document).off(event).on(event, (_, xhr, settings) => {
+			if (!settings.url?.split("?")[0].endsWith("/frappe.desk.form.save.submit")) return;
+			$(document).off(event);
+			const current = () => window.cur_frm === frm && frm.__mealOrderView === view;
+			if (!current()) return;
+			xhr.fail(() => {
+				if (!current() || xhr.status !== 500 || xhr.responseJSON) return;
+				const message = "服务器返回错误（500），暂时无法确认提交结果。请先刷新订单，确认仍是草稿后再重试。";
+				view.panel.find(".mpo-note").prop("hidden", false).text(message);
+				frappe.msgprint({title:"请核对订单提交结果", indicator:"red", message});
+			});
+		});
+	}
 	frappe.ui.form.on("Purchase Order", {
 		refresh: render,
 		before_submit(frm) {
 			if (frm.doctype_layout?.name === frappe.tjyMealDesk.purchaseOrderLayout && frm.doc.custom_meal_week && snapshot(frm.doc).confirmed !== true)
 				frappe.throw(__("请先应用供应商报价，并由另一位授权采购审核人确认本单报价。"));
+			trackSubmit(frm);
 		},
 	});
 })();
