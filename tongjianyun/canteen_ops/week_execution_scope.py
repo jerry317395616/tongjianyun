@@ -179,7 +179,7 @@ def historical_pending(service, expected_dates, *, lock=False, week=None):
 
 def _can_edit(service, history=False):
     return bool(service.docstatus == 0 and service.workflow_state in (HISTORY_STAGES if history else MUTABLE_STAGES)
-                and service.service_mode in ("自主经营", "委托承包") and "采购经办员" in c.roles()
+                and service.service_mode in ("自主经营", "委托承包") and {"采购经办员", "童健云管理员"} & c.roles()
                 and service.has_permission("write"))
 
 

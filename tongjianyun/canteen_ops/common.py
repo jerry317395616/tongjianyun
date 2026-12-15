@@ -104,6 +104,14 @@ def restricted_supplier(user=None):
 
 
 def allowed_values(doctype, user=None):
+    from tongjianyun.business_roles import is_app_admin
+
+    if is_app_admin(user):
+        if doctype == "Company":
+            from tongjianyun.business_admin import allowed_companies
+            return allowed_companies(user)
+        if doctype in (CANTEEN, "Warehouse", "Student Batch Name"):
+            return set()
     return {
         row["doc"] for row in get_user_permissions(user or frappe.session.user).get(doctype, [])
         if row.get("doc")

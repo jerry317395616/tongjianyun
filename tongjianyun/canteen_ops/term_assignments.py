@@ -54,7 +54,7 @@ def eligible(company, kind, user):
     _, required, doctype, action = RULES[kind]
     if doctype + "." + action in blocked(user):
         return False
-    return bool(required & assigned and frappe.has_permission(TASK, "read", user=user)
+    return bool((required | {"童健云管理员"}) & assigned and frappe.has_permission(TASK, "read", user=user)
                 and frappe.has_permission(doctype, action, user=user))
 
 
@@ -90,7 +90,7 @@ def eligible_users(doctype, txt, searchfield, start, page_len, filters):
         permission(frappe.has_permission(TERM, "create"))
 
     names = set(frappe.get_all("User Permission", filters={"allow": "Company", "for_value": company}, pluck="user"))
-    names.update(frappe.get_all("Has Role", filters={"role": "System Manager", "parenttype": "User"}, pluck="parent"))
+    names.update(frappe.get_all("Has Role", filters={"role": ["in", ["System Manager", "童健云管理员"]], "parenttype": "User"}, pluck="parent"))
     if not names:
         return []
     users = frappe.get_all(

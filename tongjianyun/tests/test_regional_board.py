@@ -63,10 +63,20 @@ class SupervisionTests(TestCase):
             fetch.return_value = [frappe._dict(grant, applicable_for="Sales Invoice")]
             with self.assertRaises(frappe.PermissionError):
                 b._scope()
-            for assigned in ([], ["园务负责人"], ["市级监管员", "采购经办员"], ["System Manager"]):
+            for assigned in ([], ["园务负责人"], ["市级监管员", "采购经办员"], ["System Manager"],
+                             [roles.ADMIN, roles.SUPPLIER], [roles.ADMIN, roles.PARENT]):
                 current.return_value = assigned
                 with self.assertRaises(frappe.PermissionError):
                     b.board()
+
+    def test_application_admin_can_supervise_all_schools_without_a_second_role(self):
+        with (patch.object(frappe, "session", frappe._dict(user="app-admin")),
+              patch.object(frappe, "get_roles", return_value=[roles.ADMIN, "All", "Desk User"]),
+              patch.object(frappe.db, "exists", return_value=True) as enabled):
+            self.assertEqual(b._scope(), (roles.ADMIN, None))
+            enabled.return_value = False
+            with self.assertRaises(frappe.PermissionError):
+                b._scope()
 
     def test_area_and_multiple_canteens(self):
         companies = [frappe._dict(name=name, default_currency="CNY") for name in ["A", "B", "C"]]

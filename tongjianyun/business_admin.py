@@ -3,7 +3,7 @@ import frappe
 
 from tongjianyun.business_roles import (
     ACADEMIC, ADMIN, ADMIN_ROLES, APP_ROLES, BUYER, CASHIER, DIRECTOR, FINANCE, HEALTH, KITCHEN,
-    OFFICE, RECEIVER, SAFETY, STOCK, TEACHER, is_school_user,
+    OFFICE, RECEIVER, SAFETY, STOCK, TEACHER, is_app_admin, is_school_user,
 )
 
 ROLE = DIRECTOR
@@ -19,8 +19,10 @@ def manages_roster(user=None):
 
 
 def allowed_companies(user=None):
-    """Only explicit site-wide Company assignments authorize business administration."""
+    """Only the app administrator spans schools. Other roles require direct assignments."""
     user = user or frappe.session.user
+    if is_app_admin(user):
+        return set(frappe.get_all("Company", filters={"is_group": 0}, pluck="name"))
     return set(frappe.get_all("User Permission", filters={
         "user": user, "allow": "Company", "apply_to_all_doctypes": 1,
     }, pluck="for_value"))
@@ -149,16 +151,6 @@ def _report_access():
         setting.save()
 
 
-# Only configuration can be edited with the configuration role alone. Business
-# signatures remain with the assigned operator or reviewer.
-ADMIN_SETUP = {
-    "Tongjianyun Canteen", "Tongjianyun Canteen Policy", "Tongjianyun Canteen Staffing Rule",
-    "Tongjianyun Canteen Credential", "Tongjianyun Canteen Training", "Tongjianyun Meal Term Project",
-    NUTRITION, "Item", "BOM", "Supplier", "Grade Template", "Course", "Student Batch Name",
-    "Academic Year", "Academic Term", "Fee Category", "Fee Term",
-}
-
-
 def _limit_previous_grant(doctype, role, former):
     """Retire only rights shipped by the old installer at the base permission level."""
     row = frappe.db.get_value("Custom DocPerm", {
@@ -172,15 +164,9 @@ def _limit_previous_grant(doctype, role, former):
             frappe.clear_cache(doctype=doctype)
 
 
-def install():
-    """Install school administration grants without assigning roles to users."""
+def _school_grants():
     from tongjianyun.business_admin_scope import NATIVE_GRANTS
-    from tongjianyun.education_fees import install_fields as install_education_fee_fields
-    from tongjianyun.education_grading import ensure_assignment_types
 
-    frappe.only_for("System Manager")
-    install_education_fee_fields()
-    ensure_assignment_types()
     grants = {doctype: "read write create submit report print" for doctype in CANTEEN_FORMS}
     grants["Tongjianyun Weekly Meal Service"] += " amend"
     grants.update({
@@ -195,18 +181,26 @@ def install():
     })
     grants.update(NATIVE_GRANTS)
     grants["Student"] = "read write create"
-    for doctype, rights in grants.items():
+    return grants
+
+
+def install():
+    """Install school administration grants without assigning roles to users."""
+    from tongjianyun.education_fees import install_fields as install_education_fee_fields
+    from tongjianyun.education_grading import ensure_assignment_types
+
+    frappe.only_for("System Manager")
+    install_education_fee_fields()
+    ensure_assignment_types()
+    for doctype, rights in _school_grants().items():
         if frappe.db.exists("DocType", doctype):
             _grant(doctype, rights, role=DIRECTOR)
-            if doctype not in ADMIN_SETUP:
-                _limit_previous_grant(doctype, ADMIN, rights)
-                rights = " ".join(k for k in rights.split() if k in ("read", "select", "report", "print"))
-            _grant(doctype, rights, role=ADMIN)
     _report_access()
     _sync_standard_school_permissions()
     _install_operating_permissions()
     for dt in ("Tongjianyun Meal Safety Check", "Tongjianyun Canteen Finding"):
         _limit_previous_grant(dt, HEALTH, "write create submit")
+    install_app_admin()
 
 
 def _sync_standard_school_permissions():
@@ -226,7 +220,7 @@ def _sync_standard_school_permissions():
         frappe.clear_cache(doctype=name)
 
 
-def _install_operating_permissions():
+def _operating_grants():
     from tongjianyun.business_admin_scope import EDIT, POST
 
     links = ("Item", "BOM", "Warehouse", "Company", "UOM", "Currency", "Item Group", "Price List")
@@ -265,6 +259,40 @@ def _install_operating_permissions():
     for role, grants in roles.items():
         if role not in (OFFICE, ACADEMIC, SAFETY, CASHIER):
             grants = common | grants
+        yield role, grants
+
+
+def _install_operating_permissions():
+    for role, grants in _operating_grants():
         for doctype, rights in grants.items():
             if frappe.db.exists("DocType", doctype):
                 _grant(doctype, rights, role=role)
+
+
+def app_admin_grants():
+    """Union of internal business capabilities. Never inherit framework or portal roles."""
+    grants = _school_grants()
+    for _, position in _operating_grants():
+        for dt, rights in position.items():
+            grants[dt] = grants.get(dt, "") + " " + rights
+    for dt in CANTEEN_FORMS:
+        grants[dt] += " delete cancel amend export"
+    # Keep stock history, audit records and derived snapshots on their controlled paths.
+    for dt in ("Student", "Student Batch Name", "Item", "BOM", "Supplier", "Material Request",
+               "Request for Quotation", "Supplier Quotation", "Purchase Order", "Purchase Receipt",
+               "Purchase Invoice", "Stock Entry", "Journal Entry", "Payment Entry", NUTRITION, STOCK_MOVEMENT):
+        grants[dt] += " report print export"
+    return {dt: " ".join(sorted(set(rights.split()))) for dt, rights in grants.items()}
+
+
+def install_app_admin():
+    """Idempotent upgrade, also used for targeted deployments on existing schools."""
+    from tongjianyun import app_admin_scope
+    from tongjianyun.canteen_ops.weekly_workflow_setup import sync_admin_transitions
+
+    frappe.only_for("System Manager")
+    for doctype, rights in app_admin_grants().items():
+        if frappe.db.exists("DocType", doctype):
+            _grant(doctype, rights, role=ADMIN)
+    sync_admin_transitions()
+    app_admin_scope.sync_all()

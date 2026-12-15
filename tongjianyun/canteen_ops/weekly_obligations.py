@@ -484,7 +484,7 @@ def acknowledge_recheck(name):
     doc = c.linked(SERVICE, name, lock=True)
     site = site_for_user(doc.canteen)
     c.permission(doc.company == site.company and doc.docstatus == 1 and doc.workflow_state == "已归档"
-                 and "园务负责人" in c.roles() and doc.owner != frappe.session.user)
+                 and {"园务负责人", "童健云管理员"} & c.roles() and doc.owner != frappe.session.user)
     c.lock_company(doc.company)
     result = assess(doc, site)
     c.require(result.complete and doc.archive_proof == result.digest(), "当前依据与原归档有差异，请办理修订。")

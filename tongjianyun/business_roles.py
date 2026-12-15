@@ -44,7 +44,7 @@ def supervision_role(assigned):
 LABELS = {DIRECTOR: "园长", HEALTH: "保健医生", BUYER: "采购员", RECEIVER: "验收员",
           STOCK: "库管员", KITCHEN: "厨房人员", FINANCE: "会计", SUPPLIER: "供应商"}
 DUTIES = {
-    ADMIN: "维护园所、食堂和基础配置，核对岗位授权。",
+    ADMIN: "管理本站全部学校和食堂，办理童健云业务、跨校监管与账号管理，制单和复核须由不同人员完成。",
     DIRECTOR: "审核食谱和采购，独立核验本周供餐并复核归档。",
     HEALTH: "编排和送审周食谱，核对营养、陪餐及特殊膳食。",
     SAFETY: "执行食品安全检查，跟进问题整改、证照与培训。",
@@ -78,3 +78,12 @@ def ensure_roles():
 def is_school_user(user=None):
     user = user or frappe.session.user
     return user not in ("Administrator", "Guest") and bool(set(SCHOOL_ROLES) & set(frappe.get_roles(user)))
+
+
+def is_app_admin(user=None):
+    """Application authority does not imply a system or external portal identity."""
+    user = user or frappe.session.user
+    if user in ("Administrator", "Guest"):
+        return False
+    assigned = set(frappe.get_roles(user))
+    return ADMIN in assigned and assigned.isdisjoint((*PORTAL_ROLES, *SUPERVISION_ROLES))

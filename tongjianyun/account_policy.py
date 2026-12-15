@@ -36,15 +36,12 @@ def require(condition, message="当前账号不可办理这项操作。", *, den
 def authorize(company, *, lock=False):
     user = frappe.session.user
     require(isinstance(company, str) and bool(company) and user != "Guest", denied=True)
-    # Never accept a default company or a canteen-restricted administrator.
+    # Only the application administrator may switch schools without a local grant.
     if user != "Administrator":
         granted = frappe.get_roles(user)
         if "System Manager" not in granted:
-            require(roles.ADMIN in granted and not set(granted).intersection(roles.PORTAL_ROLES), denied=True)
-            limits = frappe.get_all("User Permission", filters={"user": user},
-                                    fields=["allow", "for_value", "apply_to_all_doctypes"])
-            require(any(p.allow == "Company" and p.for_value == company and p.apply_to_all_doctypes
-                        for p in limits) and not any(p.allow in SCOPE.values() for p in limits), denied=True)
+            from tongjianyun.business_admin import allowed_companies
+            require(roles.is_app_admin(user) and company in allowed_companies(user), denied=True)
         else:
             require(frappe.has_permission("User", "write"), denied=True)
     require(frappe.has_permission("Company", "read", doc=company), denied=True)
@@ -92,7 +89,7 @@ def validate_limits(value, selected):
 
 
 def blocked(user):
-    if user in ("Administrator", "Guest") or not frappe.db.table_exists(POLICY):
+    if user in ("Administrator", "Guest") or roles.is_app_admin(user) or not frappe.db.table_exists(POLICY):
         return set()
     # Request-local cache only. Remove stale restrictions when an account is
     # deliberately returned to the standard template.

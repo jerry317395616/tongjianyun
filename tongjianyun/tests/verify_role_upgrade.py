@@ -48,7 +48,12 @@ def verify():
             for dt, _, op in role_center.CHECKS[role]:
                 assert frappe.has_permission(dt, op, user=email), (role, dt, op)
             if role == roles.ADMIN:
-                assert not frappe.has_permission("Material Request", "submit", user=email)
+                for dt in ("Material Request", "Meal Planning Week", "Purchase Order", common.RECEIVING,
+                           common.SAMPLE, common.DAY, "Payment Entry", "Tongjianyun Weekly Meal Service"):
+                    assert all(frappe.has_permission(dt, action, user=email)
+                               for action in ("read", "create", "write", "submit")), dt
+                assert "System Manager" not in frappe.get_roles(email)
+                assert not frappe.has_permission("Role", "write", user=email)
             if role == roles.CASHIER:
                 assert not frappe.has_permission("Payment Entry", "submit", user=email)
             if role == roles.TEACHER:
@@ -60,12 +65,22 @@ def verify():
                 result = role_center.overview(company, canteen)
                 assert not result["manage"] and not result["candidates"]
                 assert not any(row["accounts"] for row in result["rows"])
-                try:
+                if role == roles.ADMIN:
+                    from tongjianyun.tongjianyun_supervision.regional_board import board
+                    assert frappe.get_doc("Page", "regional-supervision").is_permitted()
+                    assert {s["name"] for s in board()["schools"]} == {company, demo.OTHER_COMPANY}
+                    assert demo.OTHER_COMPANY in frappe.get_list("Company", pluck="name")
+                    assert len({r.company for r in frappe.get_list(common.CANTEEN, fields=["company"])}) == 2
+                    assert not frappe.has_permission("User", "write", doc=buyer)
                     role_center.overview(demo.OTHER_COMPANY)
-                except frappe.PermissionError:
-                    pass
                 else:
-                    raise AssertionError("Unrelated school visible")
+                    assert not frappe.get_doc("Page", "regional-supervision").is_permitted()
+                    try:
+                        role_center.overview(demo.OTHER_COMPANY)
+                    except frappe.PermissionError:
+                        pass
+                    else:
+                        raise AssertionError("Director received cross-school access")
                 frappe.set_user(before)
         frappe.set_user(buyer)
         try:

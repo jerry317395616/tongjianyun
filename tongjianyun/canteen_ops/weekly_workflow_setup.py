@@ -5,9 +5,40 @@ from pathlib import Path
 
 import frappe
 
-from tongjianyun.business_roles import BUYER, FINANCE, KITCHEN, RECEIVER, STOCK
+from tongjianyun.business_roles import ADMIN, BUYER, FINANCE, KITCHEN, RECEIVER, STOCK
 
 STAGE_ROLES = {FINANCE, KITCHEN, RECEIVER, STOCK}
+
+
+def sync_admin_transitions():
+    """Mirror only known internal actions, preserving their conditions and independent sign-off."""
+    definition = _definition()["workflow"]
+    name = definition["workflow_name"]
+    if not frappe.db.exists("Workflow", name):
+        return
+    workflow = frappe.get_doc("Workflow", name, for_update=True)
+    if workflow.document_type != "Tongjianyun Weekly Meal Service":
+        frappe.throw("请核对本周供餐工作流的单据类型。")
+    keys = ("state", "action", "next_state")
+    configured = {tuple(row[k] for k in keys): row["allowed"] for row in definition["transitions"]}
+    present = {tuple(row.get(k) for k in keys) for row in workflow.transitions if row.allowed == ADMIN}
+    changed = False
+    for row in list(workflow.transitions):
+        key = tuple(row.get(k) for k in keys)
+        if key in present or not row.allowed or configured.get(key) != row.allowed:
+            continue
+        copy = frappe.copy_doc(row, ignore_no_copy=True)
+        copy.allowed = ADMIN
+        # Administrator already receives every original edge through Frappe.
+        guard = 'frappe.session.user != "Administrator"'
+        copy.condition = f"{guard} and ({row.condition})" if row.condition else guard
+        copy.workflow_builder_id = frappe.generate_hash(length=12)
+        workflow.append("transitions", copy)
+        present.add(key)
+        changed = True
+    if changed:
+        workflow.save()
+        frappe.clear_cache(doctype=workflow.document_type)
 
 
 def _definition():

@@ -642,7 +642,7 @@ def validate_service(doc, method=None):
         c.require(not source or doc.amended_from == source, "本周已有撤销的归档，请从原单点击「建立或打开修订稿」。")
     doc.service_mode = site.service_mode
     doc.review_requested_by = before.review_requested_by if before else None
-    director_review = previous in ("待周核验", "待归档复核") and "园务负责人" in c.roles()
+    director_review = previous in ("待周核验", "待归档复核") and bool(set(roles.ADMIN_ROLES) & c.roles())
     term = _review_source(c.TERM, doc.term_project, director_review)
     c.require(term.company == site.company and term.canteen == site.name and term.docstatus == 1
               and getdate(term.from_date) <= monday + timedelta(days=6) and getdate(term.to_date) >= monday,
@@ -750,7 +750,7 @@ def validate_service(doc, method=None):
         transition = next((r for r in workflow.transitions if r.state == previous and r.next_state == state
                            and r.allowed in c.roles()), None)
         c.permission(bool(transition), "请由本环节授权人员执行有效的流程动作。")
-        if state == "周食谱编排中" and previous == "准备中" and "采购经办员" not in c.roles():
+        if state == "周食谱编排中" and previous == "准备中" and not {roles.BUYER, roles.ADMIN} & c.roles():
             c.permission(frappe.db.exists(c.TASK, {"term_project":term.name, "week_start":monday, "task_kind":"编排周食谱",
                          "assigned_to":frappe.session.user, "docstatus":["<",2]}), "请由本周编排责任人开始。")
         if previous == "待周核验":
@@ -866,7 +866,7 @@ def signoff_tasks(queue, site):
         return
     rows = home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name, "docstatus": 0},
                               ["name", "owner", "week_start", "workflow_state", "stock_route", "review_requested_by", "archive_requested_by", "return_reason", "amended_from", "menu_ready"])
-    if "采购经办员" in queue.roles and frappe.has_permission(SERVICE, "amend") and frappe.has_permission(SERVICE, "create"):
+    if {roles.BUYER, roles.ADMIN} & queue.roles and frappe.has_permission(SERVICE, "amend") and frappe.has_permission(SERVICE, "create"):
         cancelled = home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name,
                 "docstatus": 2, "workflow_state": "已撤销归档"}, ["name", "week_start"])
         if cancelled:
@@ -878,7 +878,7 @@ def signoff_tasks(queue, site):
                 if old.week_start not in active and old.name not in replaced and frappe.has_permission(SERVICE, "amend", doc=old.name):
                     queue.add(("amend", old.name), "修订已撤销的周总单", home_tasks.form(SERVICE, old.name, "打开原单修订"),
                               date=old.week_start, detail=f"{old.week_start} 起 · 从原单建立修订稿，保留归档记录。", priority=17)
-    if "园务负责人" in queue.roles:
+    if set(roles.ADMIN_ROLES) & queue.roles:
         for archived in home_tasks.visible(SERVICE, {"company": site.company, "canteen": site.name,
                 "docstatus": 1, "workflow_state": "已归档", "archive_recheck": 1}, ["name", "week_start"]):
             queue.add((SERVICE, archived.name), "复查归档后业务变更",
@@ -902,7 +902,8 @@ def signoff_tasks(queue, site):
                           date=monday, detail=f"{monday} 起 · 核对后发布给家长", priority=18)
         review = row.workflow_state in ("待周核验", "待归档复核")
         responsible = state_owners.get(row.workflow_state)
-        mine = responsible in queue.roles and frappe.has_permission(SERVICE, "write", doc=row.name)
+        mine = (responsible in queue.roles or (roles.ADMIN in queue.roles and responsible in roles.SCHOOL_ROLES)
+                ) and frappe.has_permission(SERVICE, "write", doc=row.name)
         if review:
             requester = row.archive_requested_by if row.workflow_state == "待归档复核" else row.review_requested_by
             mine = mine and queue.user not in (row.owner, requester)
@@ -942,7 +943,7 @@ def validate_archive_cancel(doc, method=None):
     before = doc.get_doc_before_save()
     c.permission(frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1})
                  and before and before.workflow_state == "已归档" and doc.workflow_state == "已撤销归档"
-                 and "园务负责人" in c.roles() and frappe.session.user != doc.owner,
+                 and set(roles.ADMIN_ROLES) & c.roles() and frappe.session.user != doc.owner,
                  "请由独立园方负责人使用原生撤销归档动作。")
     site = site_for_user(doc.canteen)
     c.require(site.company == doc.company, "请核对归档总单所属园所。")

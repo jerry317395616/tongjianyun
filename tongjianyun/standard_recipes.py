@@ -23,7 +23,7 @@ GUIDE_REFERENCE_PREFIX = "TJY-GUIDE-REF-"
 GUIDE_NOTE = "custom_tjy_guide_recipe_note"
 
 DRAFT, PENDING, PUBLISHED = "草稿", "待审核", "已发布"
-APPROVERS = {"Manufacturing Manager", "System Manager", "园务负责人"}
+APPROVERS = {"Manufacturing Manager", "System Manager", "园务负责人", "童健云管理员"}
 REVIEW_ROLE = "园务负责人"
 _authorized_publication = ContextVar("tjy_authorized_recipe_publication", default=None)
 

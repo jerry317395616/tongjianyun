@@ -120,7 +120,7 @@ def _may_read_meal_sources(week):
 	if week.docstatus != 1 or not week.get("stock_reviewed"):
 		return False
 	roles = frappe.get_roles()
-	if "采购经办员" not in roles and not (week.company and BUSINESS_ADMIN in roles and can_manage(week.company)):
+	if "采购经办员" not in roles and not (week.company and {BUSINESS_ADMIN, "童健云管理员"}.intersection(roles) and can_manage(week.company)):
 		return False
 	if frappe.has_permission("Production Plan", "read"):
 		return False
@@ -194,7 +194,7 @@ def _check_meal_source(week, meal, plan, permission, scoped):
 def _check_create_permission(week, plans):
 	week.check_permission("read")
 	roles = set(frappe.get_roles())
-	scoped_admin = week.company and BUSINESS_ADMIN in roles and can_manage(week.company)
+	scoped_admin = week.company and bool({BUSINESS_ADMIN, "童健云管理员"} & roles) and can_manage(week.company)
 	if not {"System Manager", "Purchase Manager", "采购经办员"}.intersection(roles) and not scoped_admin:
 		frappe.throw(
 			_("请由有采购申请创建权限的膳食经办或管理人员办理。"),

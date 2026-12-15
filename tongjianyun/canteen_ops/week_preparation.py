@@ -31,7 +31,7 @@ def _card(key, label, owner, status, action=None, done=False):
 def _buyer(company):
     roles = set(frappe.get_roles())
     return bool(roles & {"System Manager", "Purchase Manager", "采购经办员"} or
-                (BUSINESS_ADMIN in roles and can_manage(company))) and frappe.has_permission(MR, "create")
+                ({BUSINESS_ADMIN, "童健云管理员"} & roles and can_manage(company))) and frappe.has_permission(MR, "create")
 
 
 def _purchase(week, today, live):

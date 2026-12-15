@@ -25,7 +25,7 @@ from tongjianyun.business_admin import allowed_companies, can_manage
 SLOTS = ("早餐", "早点", "午餐", "午点", "晚餐")
 ACTIONS = ("领用", "退料", "耗用", "损耗")
 NATIVE_STOCK_MANAGERS = {"System Manager", "Stock Manager"}
-MANAGER_ROLES = NATIVE_STOCK_MANAGERS | {BUSINESS_ADMIN, "库存主管"}
+MANAGER_ROLES = NATIVE_STOCK_MANAGERS | {BUSINESS_ADMIN, "童健云管理员", "库存主管"}
 ZERO = Decimal("0")
 EPSILON = Decimal("0.000000001")
 MAX_QTY = Decimal("999999999999.999999999")
@@ -65,14 +65,14 @@ def _date(value):
 		return value
 	try:
 		return date.fromisoformat(str(value))
-	except TypeError, ValueError:
+	except (TypeError, ValueError):
 		_fail("请填写有效的厨房业务日期。")
 
 
 def _decimal(value):
 	try:
 		result = Decimal(str(value if value is not None and value != "" else 0))
-	except TypeError, ValueError, InvalidOperation:
+	except (TypeError, ValueError, InvalidOperation):
 		_fail("厨房数量必须是有效数字。")
 	if not result.is_finite():
 		_fail("厨房数量必须为有限数字。")
@@ -92,7 +92,7 @@ def _json(value):
 		return {}
 	try:
 		result = json.loads(value) if isinstance(value, str) else value
-	except TypeError, ValueError:
+	except (TypeError, ValueError):
 		_fail("厨房核销依据格式无效，请核对记录。")
 	if not isinstance(result, dict):
 		_fail("厨房核销依据格式无效，请核对记录。")
@@ -112,7 +112,7 @@ def _login():
 
 def _has_stock_role(company, manager=False):
 	roles = set(frappe.get_roles())
-	if company and ((BUSINESS_ADMIN in roles and can_manage(company))
+	if company and (({BUSINESS_ADMIN, "童健云管理员"} & roles and can_manage(company))
 		or ("库存主管" in roles and company in allowed_companies())):
 		return True
 	if roles.intersection(NATIVE_STOCK_MANAGERS):
@@ -239,7 +239,7 @@ def _can_verify_kitchen_source(day, week, meal_date):
 	roles = set(frappe.get_roles())
 	if week.docstatus != 1 or not (
 		roles.intersection({"Stock User", "Stock Manager", "厨房经办员", "库存主管"})
-		or (week.company and BUSINESS_ADMIN in roles and can_manage(week.company))
+		or (week.company and {BUSINESS_ADMIN, "童健云管理员"} & roles and can_manage(week.company))
 	):
 		return False
 	if day.docstatus == 1:
@@ -904,7 +904,7 @@ def confirm_kitchen_carry(day_name, physical_counts, notes=None):
 	if isinstance(physical_counts, str):
 		try:
 			physical_counts = json.loads(physical_counts)
-		except TypeError, ValueError:
+		except (TypeError, ValueError):
 			_fail("请逐食材输入真实盘点数量。")
 	if not isinstance(physical_counts, list):
 		_fail("请逐食材输入真实盘点数量。")
@@ -1268,7 +1268,7 @@ def _input_items(day, items, action=None, opening=None):
 	if isinstance(items, str):
 		try:
 			items = json.loads(items)
-		except TypeError, ValueError:
+		except (TypeError, ValueError):
 			_fail("库存数量列表格式无效。")
 	if not isinstance(items, list) or not items or len(items) > 200:
 		_fail("请填写本次实际操作的食材和数量。")

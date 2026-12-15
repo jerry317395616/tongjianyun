@@ -92,7 +92,7 @@
                 if (!frappe.tjyWeeklyChecklist) await frappe.require("/assets/tongjianyun/js/meal_service_flow.js?v=20261213.3.js");
                 await frappe.tjyWeeklyChecklist({name: frm.doc.name}, field.$wrapper, {
                     state: frm.doc.workflow_state, savedReady: !!frm.doc.archive_ready, returnReason: frm.doc.return_reason,
-                    canPrepare: frm.has_perm("write") && frappe.user_roles.includes("财务经办员"), refresh: refreshEvidence
+                    canPrepare: frm.has_perm("write") && ["财务经办员","童健云管理员"].some(role=>frappe.user_roles.includes(role)), refresh: refreshEvidence
                 });
                 if (window.cur_frm === frm && frappe.tjyWeeklyArchiveTarget === frm.doc.name) {
                     delete frappe.tjyWeeklyArchiveTarget;
@@ -103,7 +103,7 @@
             field.$wrapper.empty().append(button.on("click", refresh));
             if (["待全部办结", "待归档复核", "已归档"].includes(frm.doc.workflow_state)) refresh();
         }
-        if (frm.doc.docstatus === 1 && frm.doc.archive_recheck && frappe.user_roles.includes("园务负责人")) {
+        if (frm.doc.docstatus === 1 && frm.doc.archive_recheck && ["园务负责人","童健云管理员"].some(role=>frappe.user_roles.includes(role))) {
             frm.add_custom_button("复查归档依据", async () => {
                 await frappe.call({method: "tongjianyun.canteen_ops.weekly_obligations.acknowledge_recheck",
                     args: {name: frm.doc.name}, freeze: true});

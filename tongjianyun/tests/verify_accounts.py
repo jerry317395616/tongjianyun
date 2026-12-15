@@ -73,7 +73,8 @@ def verify():
         assert not frappe.has_permission("User", "write", doc="buyer@example.com")
         assert "System Manager" not in frappe.get_roles()
         board = api.workspace(company)
-        reject(api.workspace, demo.OTHER_COMPANY)
+        assert api.workspace(demo.OTHER_COMPANY)["company"] == demo.OTHER_COMPANY
+        reject(api.workspace, "不存在的学校")
         site = next(iter(board["options"]["sites"]))
         teacher = {"name": "测试教师", "email": staff, "roles": [r.TEACHER]}
         reject(api.save_account, company, teacher)

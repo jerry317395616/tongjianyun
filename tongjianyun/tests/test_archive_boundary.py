@@ -79,5 +79,6 @@ class ArchiveBoundaryTests(unittest.TestCase):
         package = root / "tongjianyun_supervision"
         page = json.loads((package / "page/regional_supervision/regional_supervision.json").read_text(encoding="utf-8"))
         self.assertEqual(page["module"], "Tongjianyun Supervision")
-        self.assertEqual({row["role"] for row in page["roles"]}, {"市级监管员", "区县监管员", "集团管理员", "监管检查员"})
+        self.assertEqual({row["role"] for row in page["roles"]},
+                         {"童健云管理员", "市级监管员", "区县监管员", "集团管理员", "监管检查员"})
         self.assertEqual(page["page_name"], "regional-supervision")

@@ -18,7 +18,8 @@ def backup_status(directory, now):
 
 def can_view():
     import frappe
-    return frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles()
+    from tongjianyun.business_roles import is_app_admin
+    return frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles() or is_app_admin()
 
 
 def snapshot():

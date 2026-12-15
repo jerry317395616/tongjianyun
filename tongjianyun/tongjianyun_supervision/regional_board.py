@@ -27,6 +27,10 @@ def _scope():
     user = frappe.session.user
     if user == "Administrator":
         return "系统管理员", None
+    if business_roles.is_app_admin(user):
+        c.permission(frappe.db.exists("User", {"name": user, "enabled": 1, "user_type": "System User"})
+                     and frappe.db.exists("Role", {"name": business_roles.ADMIN, "disabled": 0}))
+        return business_roles.ADMIN, None
     role = business_roles.supervision_role(frappe.get_roles(user))
     c.permission(user != "Guest" and role and frappe.db.exists(
         "User", {"name": user, "enabled": 1, "user_type": "System User"}

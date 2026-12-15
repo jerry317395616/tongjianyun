@@ -55,7 +55,7 @@ def _can_review(company, user=None):
 	roles = frappe.get_roles(user) if user else frappe.get_roles()
 	if PURCHASE_REVIEWERS.intersection(roles):
 		return True
-	return bool(company and BUSINESS_ADMIN in roles and can_manage(company, user))
+	return bool(company and {BUSINESS_ADMIN, "童健云管理员"}.intersection(roles) and can_manage(company, user))
 
 
 def _manager(company):
@@ -74,7 +74,7 @@ def _operator(company):
 
 def _narrow_operator_only():
 	roles = set(frappe.get_roles())
-	return bool({BUSINESS_ADMIN, "采购经办员"} & roles) and not roles.intersection(
+	return bool({BUSINESS_ADMIN, "童健云管理员", "采购经办员"} & roles) and not roles.intersection(
 		{"System Manager", "Purchase Manager", "Purchase User", "Stock Manager", "Stock User"}
 	)
 
@@ -107,7 +107,7 @@ def validate_supplier_quotation(doc, method=None):
 		"",
 		"Administrator",
 	}
-	if not any("采购经办员" in frappe.get_roles(user) for user in users):
+	if not any({"采购经办员", "童健云管理员"}.intersection(frappe.get_roles(user)) for user in users):
 		return
 	_original_creator(doc, "Supplier Quotation", database=method == "before_submit")
 

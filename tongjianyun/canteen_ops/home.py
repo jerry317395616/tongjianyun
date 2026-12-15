@@ -47,7 +47,7 @@ def _internal(site, monday, dates, today):
         tokens[str(token.meal_date)].append(token)
     proof = meal_ledger._week_proof(week) if week.docstatus else None
     may_create = (week.docstatus == 1 and week.kitchen_warehouse and frappe.has_permission(common.DAY, "create")
-                  and bool(common.roles() & {"Stock User", "Stock Manager", "System Manager", "厨房经办员"}))
+                  and bool(common.roles() & {"Stock User", "Stock Manager", "System Manager", "厨房经办员", "童健云管理员"}))
     for date in dates:
         if not plans[date]:
             continue
@@ -174,7 +174,7 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
                    ["name", "finding_title", "progress", "assigned_to", "due_date"]):
         review = r.progress == "待复核"
         own = r.assigned_to == q.user
-        allowed = (q.roles & ({"园务负责人", "System Manager"})) if review else (own or "System Manager" in q.roles)
+        allowed = (q.roles & {"园务负责人", "童健云管理员", "System Manager"}) if review else (own or "System Manager" in q.roles)
         if frappe.has_permission(common.FINDING,"write",doc=r.name) and (allowed or review and own):
             wait = bool(review and own)
             q.add((common.FINDING,r.name),r.finding_title,_form(common.FINDING,r.name,"查看进度" if wait else "去复查" if review else "去整改"),

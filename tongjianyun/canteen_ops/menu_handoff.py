@@ -71,7 +71,7 @@ def check_purchase_actor(doc, *, stock=False):
     """During a handoff, ordinary company access alone is insufficient to sign off."""
     if doc.docstatus or not doc.get("review_pending"):
         return
-    roles = {"System Manager", "Purchase Manager", "园务负责人"}
+    roles = {"System Manager", "Purchase Manager", "园务负责人", "童健云管理员"}
     if stock:
         roles.update({"Stock Manager", "库存主管"})
     if roles.intersection(frappe.get_roles()):
@@ -192,7 +192,8 @@ def guard_save(doc):
     if old and old.review_pending and doc.docstatus == 1:
         fields = ("company","custom_tjy_canteen","week_start","raw_material_warehouse","kitchen_warehouse","revision",
                   "population_snapshot","requirement_weight_snapshot","procurement_snapshot","stock_reviewed")
-        compare = lambda value: str(value if value is not None else "")
+        def compare(value):
+            return str(value if value is not None else "")
         require(all(compare(doc.get(k)) == compare(old.get(k)) for k in fields), "送审后的食谱有改动，请保存并重新送审。")
         keys = ("name","meal_date","meal_type","production_plan","menu","planned_headcount","excluded_count",
                 "adjustment_reason","service_suspended","suspension_reason")

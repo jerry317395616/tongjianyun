@@ -400,7 +400,7 @@ def advance_finding(name, action, note=None):
         progress = "待复核"
     else:
         require(action in ("通过", "退回") and doc.progress == "待复核" and note, "请填写复核意见。")
-        permission(actor != doc.assigned_to and (roles() & ({"园务负责人", "System Manager"})),
+        permission(actor != doc.assigned_to and (roles() & {"园务负责人", "童健云管理员", "System Manager"}),
                    "须由独立监管人员复核。")
         doc.review_note = note
         progress = "已销项" if action == "通过" else "待整改"

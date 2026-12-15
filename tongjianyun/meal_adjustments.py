@@ -59,7 +59,7 @@ def _state(meal):
 def _same_creation(left, right):
 	try:
 		return (get_datetime(left) if left else None) == (get_datetime(right) if right else None)
-	except TypeError, ValueError:
+	except (TypeError, ValueError):
 		return False
 
 
@@ -240,7 +240,7 @@ def validate_adjustment(doc, lock=False):
 
 
 def before_submit_adjustment(doc):
-	if not {"System Manager", "园务负责人"}.intersection(frappe.get_roles()):
+	if not {"System Manager", "园务负责人", "童健云管理员"}.intersection(frappe.get_roles()):
 		_fail("需要食谱审核权限。", permission=True)
 	from tongjianyun.meal_stock_claims import lock_claim_scope
 

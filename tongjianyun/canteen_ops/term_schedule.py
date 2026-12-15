@@ -66,7 +66,7 @@ def validate_week_owners(term):
         from tongjianyun.canteen_ops.menu_workflow import enabled
         if enabled():
             for user, role in ((term.responsible_user, "保健与食品安全员"), (term.menu_reviewer, "园务负责人")):
-                require(role in frappe.get_roles(user), f"本周供餐已启用，请为 {user} 配置「{role}」岗位。")
+                require({role, "童健云管理员"}.intersection(frappe.get_roles(user)), f"本周供餐已启用，请为 {user} 配置「{role}」岗位。")
         for user, action in ((term.responsible_user, "write"), (term.menu_reviewer, "submit")):
             require(frappe.db.get_value("User", user, "enabled") and frappe.has_permission(WEEK, action, user=user),
                     "编排人需要周食谱编辑权限，审核人需要周食谱提交权限，两个账号均须启用。")

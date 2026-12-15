@@ -200,7 +200,7 @@ def _progress(requests):
     roles = set(frappe.get_roles())
     operator = bool(ROLES & roles)
     reviewer = bool({"Purchase Manager", "System Manager"} & roles)
-    companies = allowed_companies() if BUSINESS_ADMIN in roles else set()
+    companies = allowed_companies() if {BUSINESS_ADMIN, "童健云管理员"} & roles else set()
     draft_orders = [row for row in order_docs.values() if row.docstatus == 0 and row.name in visible[PO]]
     from tongjianyun.canteen_ops.quotation_review import returned
     caps = {"returned": returned([name for name in visible[QUOTE] if not quote_docs[name].docstatus]),

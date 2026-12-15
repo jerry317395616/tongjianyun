@@ -67,7 +67,7 @@ def _planner(doc):
 	doc.check_permission("write")
 	roles = set(frappe.get_roles())
 	if frappe.session.user != "Administrator" and not roles.intersection(
-		{"System Manager", "保健与食品安全员", "园务负责人"}
+		{"System Manager", "保健与食品安全员", "园务负责人", "童健云管理员"}
 	):
 		frappe.throw(_("需要食谱编排权限。"), frappe.PermissionError)
 

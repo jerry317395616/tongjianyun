@@ -357,7 +357,7 @@ def accounting_rows(ctx, site):
     fields = ["posting_date", "account", "project", "cost_center", "voucher_type", "voucher_no", "debit", "credit"]
     if frappe.has_permission("GL Entry", "read"):
         entries = records("GL Entry", criteria, fields)
-    elif FINANCE in ctx.assigned_roles:
+    elif {FINANCE, "童健云管理员"} & ctx.assigned_roles:
         # Reporting access for the school finance role is limited to approved canteen cost centres.
         entries = frappe.get_all("GL Entry", filters=criteria, fields=fields)
     else:

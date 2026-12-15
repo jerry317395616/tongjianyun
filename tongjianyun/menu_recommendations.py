@@ -249,7 +249,7 @@ def _trial(company, age, config, week, overrides, supplement=None, optimization=
                 candidates=len(pool), catalog_access=bool(catalog_access), catalog_message=catalog_message,
                 modified=str(week.modified) if week else "", known_site=known_site,
                 can_fill=bool(week and week.has_permission("write") and not week.get("review_pending")
-                              and set(frappe.get_roles()).intersection({"System Manager", "保健与食品安全员", "园务负责人"})))
+                              and set(frappe.get_roles()).intersection({"System Manager", HEALTH, *ADMIN_ROLES})))
 
 
 def _ranking(week, pool, days, supplement):
