@@ -33,7 +33,7 @@
   {
    "fieldname": "summary",
    "label": "变更说明",
-   "fieldtype": "Small"
+   "fieldtype": "Small Text"
   }
  ],
  "field_order": [

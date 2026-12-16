@@ -83,7 +83,7 @@
   {
    "fieldname": "address",
    "label": "详细地址",
-   "fieldtype": "Small"
+   "fieldtype": "Small Text"
   },
   {
    "fieldname": "disabled",
