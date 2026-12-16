@@ -1,0 +1,85 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Worker Check",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "field:record_key",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "record_key",
+   "label": "记录标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "employee",
+   "label": "员工",
+   "fieldtype": "Link",
+   "options": "Employee",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "check_date",
+   "label": "检查日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "period",
+   "label": "检查时段",
+   "fieldtype": "Select",
+   "options": "晨检\n午检",
+   "reqd": 1
+  },
+  {
+   "fieldname": "outcome",
+   "label": "检查结果",
+   "fieldtype": "Select",
+   "options": "通过\n异常\n未上岗",
+   "reqd": 1
+  },
+  {
+   "fieldname": "handling",
+   "label": "处置",
+   "fieldtype": "Data"
+  }
+ ],
+ "field_order": [
+  "record_key",
+  "company",
+  "canteen",
+  "employee",
+  "check_date",
+  "period",
+  "outcome",
+  "handling"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

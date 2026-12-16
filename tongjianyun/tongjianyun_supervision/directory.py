@@ -15,7 +15,8 @@ from tongjianyun.tongjianyun_supervision import geography as geo, regional_board
 ACCESS = "Tongjianyun School Access"
 EVENT = "Tongjianyun School Event"
 ADMIN = ("系统管理员", roles.ADMIN)
-ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff")
+ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof")
+INSPECTION_RIGHTS = {"read", "workers", "health_proof"}
 OPTIONS = {
     "stage": [
         "幼儿园",
@@ -129,7 +130,11 @@ def _rights(role, grant, location):
     rights = set((grant.actions or "").split(","))
     if "read" not in rights:
         return []
-    return ["read"] if role == "监管检查员" else [a for a in ACTIONS if a in rights]
+    if role == "监管检查员":
+        rights &= INSPECTION_RIGHTS
+    if "workers" not in rights:
+        rights.discard("health_proof")
+    return [a for a in ACTIONS if a in rights]
 
 
 def _records(role, allowed, detail=False):
@@ -558,7 +563,8 @@ def set_access(data):
         return True
     role, allowed = board._scope(user)
     permission(role in roles.SUPERVISION_ROLES and company in allowed and "read" in actions)
-    permission(role != "监管检查员" or set(actions) == {"read"}, "监管检查员只允许查看。")
+    permission(role != "监管检查员" or set(actions) <= INSPECTION_RIGHTS, "监管检查员只允许查看。")
+    require("health_proof" not in actions or "workers" in actions, "查看健康证原件须先授权工勤人员监管。")
     schools, _ = board._schools(role, allowed)
     permission(company in schools)
     bound = _boundary(role, geo.locations([company]).get(company))

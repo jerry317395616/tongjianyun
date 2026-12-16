@@ -1,0 +1,98 @@
+.tjy-wf {
+    --wf-fg:#20362c; --wf-green:#176744; --wf-muted:#63796e; --wf-edge:#dfe9e3; --wf-tint:#eef8f1;
+    display:flex;flex-direction:column;gap:13px;height:calc(100dvh - 92px);min-height:465px;
+    padding:13px 16px;background:#f6f9f7;color:var(--wf-fg);font-size:14px;
+}
+.tjy-wf, .tjy-wf * {box-sizing:border-box;}
+.tjy-wf :is(header,footer,nav,header>div,footer>div,h3,.wf-tools) {
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
+}
+.tjy-wf :is(button,input,select) {
+    min-width:0;max-width:100%;padding:7px 10px;min-height:35px;border-radius:8px;
+    border:1px solid var(--wf-edge);font:inherit;color:var(--wf-fg);background:white;line-height:1.4;
+}
+.tjy-wf button {cursor:pointer;font-weight:550;}
+.tjy-wf button:disabled {cursor:default;}
+.tjy-wf nav button,.tjy-wf button.link {background:transparent;border-color:transparent;}
+.tjy-wf button.link {padding:5px 7px;color:var(--wf-green);}
+.tjy-wf button:hover:not(:disabled),.tjy-wf button.on {background:var(--wf-tint);color:var(--wf-green);border-color:#b3dabe;}
+.tjy-wf button.primary,.tjy-wf button.primary:hover {color:white;background:var(--wf-green);border-color:var(--wf-green);}
+.tjy-wf :focus-visible {outline:2px solid #378654;outline-offset:1px;}
+.tjy-wf small {display:block;color:var(--wf-muted);font-size:12px;line-height:1.6;font-weight:400;margin-top:2px;}
+.tjy-wf .wf-summary {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;}
+.tjy-wf .wf-summary button {
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;
+    min-height:70px;padding:10px 14px;color:var(--wf-muted);border-radius:12px;font-weight:500;
+}
+.tjy-wf .wf-summary b {font-size:23px;color:var(--wf-fg);font-weight:670;}
+.tjy-wf .wf-summary .good b {color:var(--wf-green);}
+.tjy-wf .wf-summary .warn b {color:#ae6009;}
+.tjy-wf .wf-summary .bad b,.tjy-wf .wf-error {color:#b32b23;}
+.tjy-wf main {display:grid;grid-template-columns:minmax(175px,18%) minmax(0,1fr);gap:12px;min-height:0;flex:1;}
+.tjy-wf main>section,.tjy-wf main>aside {
+    display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;
+    border-radius:12px;border:1px solid var(--wf-edge);background:white;
+}
+.tjy-wf h3 {margin:0;font-weight:650;font-size:16px;}
+.tjy-wf aside h3,.tjy-wf .wf-tools {padding:14px;}
+.tjy-wf [name=schools] {margin:0 12px;}
+.tjy-wf .wf-school-list,.tjy-wf .wf-table {overflow:auto;flex:1;min-height:0;scrollbar-width:thin;}
+.tjy-wf .wf-school-list {padding:10px;}
+.tjy-wf .wf-school-list button {width:100%;text-align:left;border-color:transparent;margin-bottom:3px;overflow-wrap:anywhere;}
+.tjy-wf .wf-tools {justify-content:flex-start;}
+.tjy-wf .wf-tools small {margin-left:auto;}
+.tjy-wf .wf-tools input {width:240px;}
+.tjy-wf .wf-tools select {max-width:260px;}
+.tjy-wf table {width:100%;border-spacing:0;border-collapse:separate;}
+.tjy-wf :is(th,td) {padding:11px 12px;text-align:left;vertical-align:middle;border-bottom:1px solid #edf3ef;line-height:1.5;}
+.tjy-wf th {background:#eef5f0;position:sticky;top:0;z-index:1;color:#42594b;font-size:13px;white-space:nowrap;}
+.tjy-wf .wf-table table {min-width:830px;}
+.tjy-wf [data-index] {cursor:pointer;}
+.tjy-wf [data-index]:hover {background:var(--wf-tint);}
+.tjy-wf [data-index] td:first-child {min-width:120px;}
+.tjy-wf .wf-tag {display:inline-block;border-radius:7px;font-size:12px;padding:4px 8px;white-space:nowrap;}
+.tjy-wf .wf-tag.off {color:var(--wf-muted);}
+.tjy-wf .wf-tag.good {background:#e1f5e7;color:#146039;}
+.tjy-wf .wf-tag.warn,.tjy-wf .wf-note {background:#fff2dc;color:#995705;}
+.tjy-wf .wf-tag.bad {background:#fff0f0;color:#b63532;}
+.tjy-wf .wf-alert {font-size:13px;color:#995705;}
+.tjy-wf .wf-empty {text-align:center;color:var(--wf-muted);padding:48px 18px;}
+.tjy-wf .wf-empty strong {display:block;font-size:16px;color:var(--wf-fg);margin-bottom:5px;}
+.tjy-wf footer {padding:11px 14px;border-top:1px solid var(--wf-edge);}
+.tjy-wf footer button:disabled {opacity:.45;}
+.tjy-wf dialog {
+    position:fixed;inset:0 0 0 auto;margin:0;max-height:100dvh;height:100dvh;
+    background:white;color:var(--wf-fg);width:min(595px,100vw);max-width:100vw;
+    border:none;box-shadow:-8px 0 42px #172f2414;padding:0;
+}
+.tjy-wf dialog[open] {display:flex;flex-direction:column;}
+.tjy-wf dialog::backdrop {background:#14291e45;}
+.tjy-wf dialog :is(header,footer) {padding:14px 20px;}
+.tjy-wf dialog header {border-bottom:1px solid var(--wf-edge);font-size:16px;}
+.tjy-wf .wf-content {flex:1;min-height:0;overflow:auto;overflow-wrap:anywhere;padding:18px 20px;}
+.tjy-wf dialog nav {margin:14px 0;gap:4px;justify-content:flex-start;}
+.tjy-wf .wf-person,.tjy-wf .wf-note {border-radius:11px;padding:14px;line-height:1.6;}
+.tjy-wf .wf-person {background:var(--wf-tint);}
+.tjy-wf .wf-person h3 {font-size:19px;}
+.tjy-wf dialog h4 {margin:20px 0 10px;border-left:3px solid var(--wf-green);padding-left:9px;font-size:15px;}
+.tjy-wf dialog article {border:1px solid var(--wf-edge);padding:12px 14px;margin-top:10px;border-radius:10px;}
+.tjy-wf dialog p {margin:9px 0;line-height:1.6;}
+.tjy-wf dialog label:not([hidden]) {display:grid;gap:7px;color:var(--wf-fg);font-size:14px;margin:15px 0;}
+.tjy-wf .wf-pair {display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
+.tjy-wf .wf-proof :is(img,iframe) {width:100%;border:0;margin-top:12px;object-fit:contain;}
+.tjy-wf .wf-proof iframe {height:72dvh;}
+.tjy-wf[aria-busy=true] button {opacity:.65;}
+@media(max-width:1050px) {
+    .tjy-wf {height:auto;padding:10px;}
+    .tjy-wf main {display:flex;flex-direction:column;}
+    .tjy-wf .wf-summary {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+    .tjy-wf .wf-summary button {min-height:48px;padding:6px 10px;}
+    .tjy-wf .wf-summary b {font-size:19px;}
+    .tjy-wf .wf-school-list {display:flex;gap:6px;overflow:auto;flex:auto;}
+    .tjy-wf .wf-school-list button {width:auto;white-space:nowrap;}
+    .tjy-wf .wf-table {max-height:65dvh;flex:auto;}
+    .tjy-wf .wf-tools input {width:100%;}
+    .tjy-wf .wf-tools select {max-width:45%;}
+    .tjy-wf dialog nav button {padding:6px;}
+    .tjy-wf dialog :is(th,td){padding:8px 5px;}
+}

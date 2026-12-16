@@ -109,6 +109,50 @@
   },
   {
    "type": "Link",
+   "label": "工勤人员档案",
+   "link_type": "Page",
+   "link_to": "regional-workforce",
+   "icon": "users",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "健康证监管",
+   "link_type": "Page",
+   "link_to": "regional-workforce",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "credentials"
+  },
+  {
+   "type": "Link",
+   "label": "晨午检记录",
+   "link_type": "Page",
+   "link_to": "regional-workforce",
+   "icon": "list-checks",
+   "is_default_module": 1,
+   "route": "checks"
+  },
+  {
+   "type": "Link",
+   "label": "安全培训记录",
+   "link_type": "Page",
+   "link_to": "regional-workforce",
+   "icon": "book-open",
+   "is_default_module": 1,
+   "route": "training"
+  },
+  {
+   "type": "Link",
+   "label": "工勤人员配置分析",
+   "link_type": "Page",
+   "link_to": "regional-workforce",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "staffing"
+  },
+  {
+   "type": "Link",
    "label": "学校操作日志",
    "link_type": "Page",
    "link_to": "school-directory",

@@ -15,7 +15,7 @@ def install():
     owner = frappe.db.get_value("Module Def", MODULE, "app_name")
     if owner != APP:
         frappe.throw("请先同步童健云的区域监管模块。")
-    for page in (PAGE, DIRECTORY, "school-role-menus", "regional-staff"):
+    for page in (PAGE, DIRECTORY, "school-role-menus", "regional-staff", "regional-workforce"):
         page_module = frappe.db.get_value("Page", page, "module")
         if page_module is None or (page == PAGE and page_module == "Tongjianyun"):
             frappe.reload_doc(frappe.scrub(MODULE), "page", frappe.scrub(page), force=True)

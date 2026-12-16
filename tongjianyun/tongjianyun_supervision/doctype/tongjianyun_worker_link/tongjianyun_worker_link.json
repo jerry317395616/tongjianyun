@@ -1,0 +1,61 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Worker Link",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "field:record_key",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "record_key",
+   "label": "记录标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "employee",
+   "label": "员工",
+   "fieldtype": "Link",
+   "options": "Employee",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "disabled",
+   "label": "移出当前名单",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "record_key",
+  "company",
+  "canteen",
+  "employee",
+  "disabled"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

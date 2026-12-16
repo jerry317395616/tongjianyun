@@ -37,10 +37,8 @@ def can_manage(user, action="menus"):
     if user == "Administrator" or roles.is_app_admin(user):
         return True
     # Do not attempt directory access or send permission errors during an ordinary user's boot.
-    if (
-        user != frappe.session.user
-        or roles.supervision_role(frappe.get_roles(user)) not in roles.SUPERVISION_ROLES[:3]
-    ):
+    permitted = roles.SUPERVISION_ROLES if action == "workers" else roles.SUPERVISION_ROLES[:3]
+    if user != frappe.session.user or roles.supervision_role(frappe.get_roles(user)) not in permitted:
         return False
     if not frappe.db.table_exists(directory.ACCESS):
         return False

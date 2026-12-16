@@ -299,12 +299,12 @@ class DirectoryTests(unittest.TestCase):
         import json
 
         files = list((ROOT / "doctype").glob("*/*.json"))
-        self.assertEqual(len(files), 7)
+        self.assertEqual(len(files), 9)
         for file in files:
             dt = json.loads(file.read_text(encoding="utf-8"))
             self.assertEqual(dt["module"], "Tongjianyun Supervision")
             for field in dt["fields"]:
-                self.assertIn(field["fieldtype"], {"Link", "Data", "Check", "Small Text", "Date"})
+                self.assertIn(field["fieldtype"], {"Link", "Data", "Check", "Small Text", "Date", "Select"})
                 if field["fieldname"] in {"address", "summary"}:
                     self.assertEqual(field["fieldtype"], "Small Text")
             self.assertEqual(dt["permissions"], [dict(role="System Manager", read=1)])
