@@ -127,6 +127,41 @@
   },
   {
    "type": "Link",
+   "label": "陪餐记录",
+   "link_type": "Page",
+   "link_to": "regional-companions",
+   "icon": "list-checks",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "陪餐预约",
+   "link_type": "Page",
+   "link_to": "regional-companions",
+   "icon": "calendar-days",
+   "is_default_module": 1,
+   "route": "bookings"
+  },
+  {
+   "type": "Link",
+   "label": "陪餐执行分析",
+   "link_type": "Page",
+   "link_to": "regional-companions",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "analysis"
+  },
+  {
+   "type": "Link",
+   "label": "陪餐异常与整改",
+   "link_type": "Page",
+   "link_to": "regional-companions",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "issues"
+  },
+  {
+   "type": "Link",
    "label": "学校维护授权",
    "link_type": "Page",
    "link_to": "school-directory",

@@ -143,6 +143,8 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "regional-companions":
+            return menus.can_manage(frappe.session.user, "companion")
         if self.name == "regional-students":
             return bool(_student_pages())
         if self.name == "regional-workforce":
@@ -170,6 +172,8 @@ def _link_key(row):
 def boot(bootinfo):
     denied, _ = restrictions()
     hidden = {k for k in denied if unavailable(k)}
+    if not menus.can_manage(frappe.session.user, "companion"):
+        hidden.add("Page:regional-companions")
     student_pages = _student_pages()
     if not student_pages:
         hidden.add("Page:regional-students")

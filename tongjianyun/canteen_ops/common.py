@@ -261,6 +261,11 @@ class CanteenDocument(Document):
         return handlers[self.doctype](self)
 
     def validate(self):
+        if self.doctype == COMPANION:
+            from tongjianyun.tongjianyun_supervision.companions import validate_visit
+
+            if validate_visit(self):
+                return
         validate_scope(self)
         self._handler().validate()
 

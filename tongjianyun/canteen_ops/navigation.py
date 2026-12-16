@@ -87,6 +87,7 @@ GROUPS = (
                        ("DocType", "Purchase Order", "采购订单", "shopping-cart"))
      + _links(2, 3) + _links(3, 0, 2, 3)),
     ("今日供餐", "calendar-days", _links(1, 1, 2) + _links(4, 3, 4) + (
+        ("Page", "meal-companion-booking", "陪餐预约与审核", "calendar-days"),
         ("DocType", "Tongjianyun Meal Delivery Handover", "到园成品交接", "truck"),
         ("DocType", "Tongjianyun Meal Class Feedback", "班级进餐反馈", "book-open"),
         ("DocType", "Tongjianyun Meal Diet Handover", "特殊餐交接", "list-checks"))),

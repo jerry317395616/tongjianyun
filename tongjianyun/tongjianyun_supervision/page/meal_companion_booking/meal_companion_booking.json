@@ -1,0 +1,50 @@
+{
+ "doctype": "Page",
+ "name": "meal-companion-booking",
+ "page_name": "meal-companion-booking",
+ "title": "陪餐预约与审核",
+ "module": "Tongjianyun Supervision",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "园务负责人"
+  },
+  {
+   "role": "保健与食品安全员"
+  },
+  {
+   "role": "食品安全员"
+  },
+  {
+   "role": "采购经办员"
+  },
+  {
+   "role": "现场验收员"
+  },
+  {
+   "role": "库存主管"
+  },
+  {
+   "role": "厨房经办员"
+  },
+  {
+   "role": "班级教师"
+  },
+  {
+   "role": "财务经办员"
+  },
+  {
+   "role": "园务经办员"
+  },
+  {
+   "role": "教务主任"
+  },
+  {
+   "role": "出纳"
+  }
+ ]
+}

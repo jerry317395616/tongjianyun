@@ -1,0 +1,75 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Companion Slot",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "field:slot_key",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "meal_date",
+   "label": "陪餐日期",
+   "fieldtype": "Date",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "meal_type",
+   "label": "餐次",
+   "fieldtype": "Select",
+   "options": "早餐\n早点\n午餐\n午点\n晚餐",
+   "reqd": 1
+  },
+  {
+   "fieldname": "slot_key",
+   "label": "餐次标识",
+   "fieldtype": "Data",
+   "search_index": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "capacity",
+   "label": "预约上限",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "allow_parent",
+   "label": "允许家长预约",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "meal_date",
+  "meal_type",
+  "slot_key",
+  "capacity",
+  "allow_parent"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

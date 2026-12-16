@@ -3,6 +3,7 @@
 {% block page_content %}
 <main style="max-width:660px;margin:32px auto;padding:0 16px">
   <h1>家长食谱</h1>
+  <a href="#family-companions" style="display:inline-block;padding:9px 16px;background:#176744;color:white;border-radius:8px">预约陪餐 · 查看我的预约</a>
   <p>选择已公示的周食谱，查看餐次或提交意见。</p>
   {% for menu in menus %}
     <a style="display:block;padding:18px 16px;margin-top:12px;background:#eef7ef;color:#185c35;border-radius:12px"
@@ -12,5 +13,9 @@
   {% else %}
     <p>暂无可查看的食谱。请向园方确认监护人关联、在读班级和公示状态。</p>
   {% endfor %}
+  <h2 id="family-companions" style="margin-top:24px">我的陪餐</h2>
+  <div id="tjy-family-visits" aria-live="polite">正在读取陪餐日历…</div>
+  <link rel="stylesheet" href="/assets/tongjianyun/css/companion_visits.css?v=20261216.1.css">
+  <script src="/assets/tongjianyun/js/companion_visits.js?v=20261216.1.js" defer></script>
 </main>
 {% endblock %}
