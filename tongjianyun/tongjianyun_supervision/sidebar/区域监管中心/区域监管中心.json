@@ -5,6 +5,14 @@
  "items": [
   {
    "type": "Link",
+   "label": "监管首页",
+   "link_type": "Page",
+   "link_to": "regional-home",
+   "icon": "house",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
    "label": "数据概览",
    "link_type": "Page",
    "link_to": "regional-supervision",

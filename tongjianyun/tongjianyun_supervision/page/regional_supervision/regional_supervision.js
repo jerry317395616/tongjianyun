@@ -92,7 +92,7 @@
         const opts=(values,prefix,current)=>`<option value="">${prefix}</option>`+values.map(v=>
             `<option value="${esc(v)}" ${v===current?"selected":""}>${esc(v||"未设置")}</option>`).join("");
         const distinct=arr=>Array.from(new Set(arr)).sort((a,b)=>a.localeCompare(b,"zh"));
-        const tabs=["数据概览","数据运行","采购监管"];
+        const tabs=["数据概览","运行看板","采购看板"];
         let result,all=[],scoped=[],rows=[],tab=0,sub=0,sort="",direction=-1,seq=0,search="",status="",high=false;
         root.innerHTML=`<header class="rg-nav"><nav>${tabs.map((t,i)=>btn("tab",icon(["chart-bar","list-checks","truck"][i])+t,`data-i="${i}"`)).join("")}</nav>
             <div class="rg-role"></div>${btn("help","统计口径")}${btn("refresh",icon("refresh")+" 刷新")}</header>
@@ -288,7 +288,7 @@
             display.innerHTML=!rows.length?empty("暂无授权学校，请联系系统管理员分配园所权限。"):
                 [overview,running,buying][tab]();
         }
-        async function load(start,end,reset=false){
+        async function load(start,end,reset=false,jump){
             const request=++seq;
             const keep=reset?{}:Object.fromEntries(["city","district","school","currency"].map(k=>[k,val(k)]));
             if(dialog.open)dialog.close();
@@ -303,9 +303,14 @@
                 if(request!==seq)return;
                 result=response.message;
                 all=result.schools.map(schoolRow);
+                if(jump){
+                    const school=all.find(s=>s.name===jump.school);
+                    Object.assign(keep,{city:"",district:"",school:school?.name||"",currency:school?.currency});
+                }
                 field("start").value=result.start;
                 field("end").value=result.end;
                 render(keep);
+                if(jump?.detail&&rows.length===1&&rows[0].name===jump.school)details(rows[0]);
             }catch(e){
                 if(request===seq){
                     result=null;
@@ -355,6 +360,11 @@
         });
         wrapper.refreshRegion=()=>{
             const next=tabFor(frappe.get_route());
+            const jump=frappe.tjySuite?.takeRegional?.(route);
+            if(jump){
+                tab=next;sort="";status="";sub=0;search="";high=false;
+                return load(jump.start,jump.end,true,jump);
+            }
             if(dialog.open)dialog.close();
             if(next!==tab){
                 tab=next;sort="";status="";sub=0;search="";high=false;

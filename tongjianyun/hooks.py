@@ -19,10 +19,10 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261216.dishes.js",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261216.region.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.quote.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261215.admin.js"]
-app_include_css = ["/assets/tongjianyun/css/suite_navigation.css?v=20261213.4",
+app_include_css = ["/assets/tongjianyun/css/suite_navigation.css?v=20261216.region",
                    "/assets/tongjianyun/css/meal_desk.css?v=20261202.archive", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261207.design3", "/assets/tongjianyun/css/canteen_staffing.css?v=20261209.design", "/assets/tongjianyun/css/canteen_profile.css?v=20261207.design2", "/assets/tongjianyun/css/canteen_credential.css?v=20261207.2", "/assets/tongjianyun/css/meal_term_project.css?v=20261207.3", "/assets/tongjianyun/css/meal_term_calendar.css?v=20261207", "/assets/tongjianyun/css/canteen_delivery.css?v=20261202.arrival", "/assets/tongjianyun/css/canteen_reconciliation.css?v=20261202.payment", "/assets/tongjianyun/css/canteen_receiving.css?v=20261202.bulk-check1", "/assets/tongjianyun/css/kitchen_day.css?v=20261202.close"]
 app_home = "/desk/膳食与食堂"
 app_logo_url = "/assets/tongjianyun/images/tongjianyun-logo-20261029.svg"
@@ -274,7 +274,8 @@ doc_events = {
 scheduler_events = _combine_hooks(_core.scheduler_events, scheduler_events)
 override_whitelisted_methods = dict(_core.override_whitelisted_methods)
 boot_session = _core.boot_session
-after_request = [*_core.after_request, "tongjianyun.web_injection.supplier_login_home"]
+after_request = [*_core.after_request, "tongjianyun.web_injection.supplier_login_home",
+                 "tongjianyun.tongjianyun_supervision.regional_home.login_home"]
 after_app_install = _core.after_app_install
 after_install = [_core.after_install, *after_install]
 after_migrate = [_core.after_migrate, *after_migrate]

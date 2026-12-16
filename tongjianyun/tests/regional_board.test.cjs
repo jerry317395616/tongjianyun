@@ -6,8 +6,8 @@ test("独立模块的三项菜单和页面标签双向定位，旧地址仍然�
     const page=require("../tongjianyun_supervision/page/regional_supervision/regional_supervision.json");
     assert.equal(nav.module,page.module);
     assert.equal(nav.title,"区域监管中心");
-    assert.deepEqual(nav.items.slice(0,3).map(i=>i.label),["数据概览","数据运行","采购监管"]);
-    nav.items.slice(0,3).forEach((item,i)=>{
+    assert.deepEqual(nav.items.filter(i=>i.link_to===page.name).map(i=>i.label),["数据概览","数据运行","采购监管"]);
+    nav.items.filter(i=>i.link_to===page.name).forEach((item,i)=>{
         const path=[item.link_to,item.route].filter(Boolean);
         assert.equal(item.link_type,"Page");
         assert.equal(item.link_to,page.name);

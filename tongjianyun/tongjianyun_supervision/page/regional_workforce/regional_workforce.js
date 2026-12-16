@@ -26,6 +26,7 @@
         if(key==="alerts")return !!row.alerts.length;
         if(key==="shift")return row.alerts.includes("排班日无有效证");
         if(key==="training")return row.training!=="已合格";
+        if(key==="abnormal")return [row.morning,row.noon].includes("异常");
         if(key==="check")return [row.morning,row.noon].some(v=>["缺记录","异常"].includes(v));
         return row.state===key;
     }
@@ -72,7 +73,9 @@
             close();
             const rev=revision;tab=panel(frappe.get_route());
             page.set_title?.(tabs[tab]);
-            status="";start=0;q="";
+            const jump=frappe.tjySuite?.takeRegional?.(route);
+            if(jump){school=jump.school||"";site="";}
+            status=jump?.filter||"";start=0;q="";
             root.innerHTML='<div class="wf-empty">正在核对食堂岗位和从业人员记录…</div>';
             try{
                 const data=await rpc("overview");
@@ -88,11 +91,12 @@
                     <input type="search" name="schools" placeholder="搜索学校、区划" aria-label="搜索学校或行政区划"><div class="wf-school-list"></div></aside>
                     <section class="wf-list"><div class="wf-tools"><input type="search" name="find" placeholder="${analytics?"搜索岗位、班次":"搜索姓名、部门或岗位"}" aria-label="搜索工勤人员或岗位">
                     <select name="site" aria-label="筛选食堂"></select>
-                    ${analytics?"":`<select name="status" aria-label="筛选状态">${options([["alerts","全部待关注"],["shift","排班日无有效证"],["check","晨午检缺失或异常"],["training","培训未完成"],
+                    ${analytics?"":`<select name="status" aria-label="筛选状态">${options([["alerts","全部待关注"],["shift","排班日无有效证"],["check","晨午检缺失或异常"],["abnormal","晨午检异常"],["training","培训未完成"],
                         ["valid","持证有效"],["即将到期","即将到期"],["已过期","已过期"],["未登记","健康证未登记"],["pending","待核对或未生效"]],"全部状态")}</select>`}
                     ${btn("reset","重置","","link")}<small>${esc(model.today)} · ${model.admin?"管理员":"只读监管"}</small></div>
                     <div class="wf-table"></div><footer></footer></section></main><dialog></dialog>`;
                 $("dialog").addEventListener("cancel",e=>{e.preventDefault();close();});
+                if($("[name=status]"))$("[name=status]").value=status;
                 renderSchools();siteFilter();render();
             }catch(e){
                 if(rev===revision)root.innerHTML=`<div class="wf-empty">无法加载工勤人员资料，请核对监管授权与学校区划。${btn("reload","重试")}</div>`;
@@ -326,6 +330,7 @@
                 school=a==="reset"?"":id;site="";status="";q="";start=0;
                 $("[name=find]").value="";$("[name=schools]").value="";
                 if($("[name=status]"))$("[name=status]").value="";
+                if($("[name=status]"))$("[name=status]").value=status;
                 renderSchools();siteFilter();render();return;
             }
             if(a==="stat"&&tab!=="staffing"){status=id;start=0;$("[name=status]").value=status;render();return;}

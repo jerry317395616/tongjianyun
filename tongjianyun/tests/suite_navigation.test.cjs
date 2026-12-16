@@ -47,7 +47,7 @@ test("区域监管独立显示，历史食堂链接和无权限的看板不重�
     shells[nav.name]={items:nav.items};
     const areas=catalog(shells,(link,edit,shell)=>route(link,edit,shell)+(link.route?"/"+link.route:""));
     assert.deepEqual(Array.from(areas,a=>a.name),["区域监管中心"]);
-    const links=areas[0].blocks[0].rows;
+    const links=areas[0].blocks.find(b=>b.title==="监管看板").rows;
     assert.equal(new Set(links.map(row=>row.href)).size,3);
     assert.ok(links.every(row=>row.shell===nav.name));
 });

@@ -6,7 +6,7 @@
         page.main.empty().append(root);
         wrapper.companionReady=frappe.require([
             "/assets/tongjianyun/css/companion_visits.css?v=20261216.1.css",
-            "/assets/tongjianyun/js/companion_visits.js?v=20261216.1.js"
+            "/assets/tongjianyun/js/companion_visits.js?v=20261216.region.js"
         ]).then(()=>frappe.tjyCompanions.mount(root,route,page));
     };
     frappe.pages[route].on_page_show=async wrapper=>(await wrapper.companionReady).show();

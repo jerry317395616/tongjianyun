@@ -60,14 +60,15 @@
             ["经营与收支","食堂经营报表 食堂收支报表"],
         ]],
         [REGION,"chart-bar",[
-            ["监管看板","数据概览 数据运行 采购监管"],
-            ["基础数据管理","学校管理 行政区划 校区与食堂 数据完整性"],
-            ["组织与权限","人员与角色管理 角色与菜单权限 人员权限检查 调动与交接"],
-            ["从业人员监管","工勤人员档案 健康证监管 晨午检记录 安全培训记录 工勤人员配置分析"],
-            ["学生监管","辖区学生档案 学生请假记录 辖区学生考勤 出勤统计分析"],
-            ["陪餐监管","陪餐记录 陪餐预约 陪餐执行分析 陪餐异常与整改"],
-            ["菜品监管","学校菜品档案 菜品配方监管 菜品使用分析 菜品对比分析"],
-            ["管理与审计","学校维护授权 学校操作日志"],
+            ["首页","监管首页"],
+            ["监管看板","数据概览 数据运行 采购监管",false,"chart-bar"],
+            ["学校管理","学校管理 行政区划 校区与食堂 数据完整性",false,"school"],
+            ["人员与权限","人员与角色管理 角色与菜单权限 人员权限检查 调动与交接 学校维护授权",false,"shield-check"],
+            ["工勤人员监管","工勤人员档案 健康证监管 晨午检记录 安全培训记录 工勤人员配置分析",false,"users"],
+            ["学生监管","辖区学生档案 学生请假记录 辖区学生考勤 出勤统计分析",false,"book-open"],
+            ["陪餐监管","陪餐记录 陪餐预约 陪餐执行分析 陪餐异常与整改",false,"utensils"],
+            ["菜品监管","学校菜品档案 菜品配方监管 菜品使用分析 菜品对比分析",false,"layers"],
+            ["系统管理","学校操作日志",false,"settings"],
         ]],
     ];
     const native={
@@ -105,7 +106,7 @@
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
                 if(item.link_to==="meal-companion-booking" && shell!==MEAL)continue;
-                if(["regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes"].includes(item.link_to)&&shell!==REGION)continue;
+                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes"].includes(item.link_to)&&shell!==REGION)continue;
                 if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
                     &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;
@@ -120,17 +121,23 @@
                 if(!label||links.has(label))continue;
                 const href=route(item,false,shell);
                 if(typeof href!=="string"||!href.startsWith("/desk/"))continue;
-                links.set(label,{label,href,shell,target:item.link_to});
+                links.set(label,{label,href,shell,target:item.link_to,tab:item.route||""});
             }
         }
         // Show any site-added links in this same catalog, with their native permission checks.
         const known=new Set(sections.flatMap(([, ,blocks])=>blocks.flatMap(([,items])=>items.split(" "))));
-        const custom=[...links.values()].filter(link=>!known.has(link.label));
+        const custom=[...links.values()].filter(link=>!known.has(link.label)&&link.shell!==REGION);
         const areas=sections.map(([name,symbol,blocks])=>({
-            name,symbol,blocks:blocks.map(([title,labels,optional])=>({
-                title,optional,rows:labels.split(" ").map(label=>links.get(label)).filter(Boolean),
+            name,symbol,blocks:blocks.map(([title,labels,optional,icon])=>({
+                title,optional,icon,rows:labels.split(" ").map(label=>links.get(label)).filter(Boolean),
             })).filter(group=>group.rows.length),
         })).filter(area=>area.blocks.length);
+        const extra=[...links.values()].filter(link=>link.shell===REGION&&!known.has(link.label));
+        if(extra.length){
+            let region=areas.find(a=>a.name===REGION);
+            if(!region){region={name:REGION,symbol:"chart-bar",blocks:[]};areas.push(region);}
+            region.blocks.push({title:"其他功能",icon:"layout-grid",rows:extra});
+        }
         if(custom.length && areas[0])areas[0].blocks.push({title:"园所自定义",rows:custom});
         return areas;
     }
@@ -186,11 +193,16 @@
         for(const [key,label] of Object.entries(board.topics||{}))add(WORK,"园务助手",label,key,"topic");
     }
     function selected(link){
+        if(link.shell===REGION&&link.target){
+            const path=frappe.get_route();
+            const i=path.indexOf(link.target);
+            if(i!==-1)return (path[i+1]||"")===link.tab;
+        }
         const url=new URL(link.href,location.origin);
         const normalize=p=>{try{return decodeURI(p);}catch{return p;}};
         const path=normalize(location.pathname).replace(/\/$/,"");
         const expected=normalize(url.pathname);
-        if(path!==expected && (link.label===WORK||link.label==="教育主页"||!path.startsWith(expected+"/")))return false;
+        if(path!==expected && (link.shell===REGION||link.label===WORK||link.label==="教育主页"||!path.startsWith(expected+"/")))return false;
         const current=new URLSearchParams(location.search);
         if(link.target==="Item"||link.label==="标准食材库")return current.get("layout")===url.searchParams.get("layout");
         return true;
@@ -272,26 +284,92 @@
         const pins=preference(":pins",[]);
         return Array.isArray(pins)?pins.filter(x=>typeof x==="string").slice(0,8):[];
     }
+    const aliases={
+        "数据运行":"运行看板","采购监管":"采购看板","学校管理":"学校档案","调动与交接":"人员调动与交接",
+        "工勤人员配置分析":"人员配置分析","辖区学生档案":"学生档案","学生请假记录":"请假记录",
+        "辖区学生考勤":"考勤记录","出勤统计分析":"出勤分析","陪餐异常与整改":"异常与整改",
+        "学校菜品档案":"菜品档案","菜品配方监管":"配方监管","菜品使用分析":"使用分析",
+        "菜品对比分析":"跨校对比","学校操作日志":"操作日志",
+    };
+    const regionLabel=label=>Object.hasOwn(aliases,label)?aliases[label]:label;
+    function regionGroups(blocks,query){
+        const words=query.trim().toLowerCase().split(/\s+/);
+        return blocks.map(block=>({...block,rows:block.rows.filter(row=>{
+            const text=[block.title,row.label,regionLabel(row.label)].join(" ").toLowerCase();
+            return words.every(word=>text.includes(word));
+        })})).filter(block=>block.rows.length);
+    }
+    function mountRegion(blocks){
+        const node=surface;
+        const current=blocks.find(b=>b.rows.some(selected));
+        const home=current?.title==="首页";
+        const saved=preference(":region",null);
+        const restored=saved?.path===location.pathname?saved.title:"";
+        let expanded=home?restored:current?.title||restored;
+        node.classList.add("ts-compact");
+        node.innerHTML=`<label class="ts-search">${icon("search")}<input type="search" autocomplete="off"
+            aria-label="搜索区域监管功能" placeholder="搜索功能"></label><nav aria-label="区域监管导航"></nav>`;
+        const input=node.querySelector("input"),nav=node.querySelector("nav");
+        const link=(r,top=false)=>`<a href="${esc(r.href)}" class="ts-link${top?" ts-home":""}"
+            ${selected(r)?'aria-current="page"':""}>${top?icon("house"):""}${esc(regionLabel(r.label))}</a>`;
+        function render(){
+            const searching=!!input.value.trim();
+            nav.innerHTML=regionGroups(blocks,input.value).map(b=>{
+                if(b.title==="首页")return b.rows.map(r=>link(r,true)).join("");
+                const isOpen=searching||b.title===expanded;
+                const id="ts-reg-"+blocks.findIndex(g=>g.title===b.title);
+                const label=icon(b.icon)+`<span>${esc(b.title)}</span>`;
+                const heading=searching?`<h4>${label}</h4>`:
+                    `<button type="button" data-group="${esc(b.title)}" aria-expanded="${isOpen}" aria-controls="${id}">
+                     ${label}${icon(isOpen?"chevron-down":"chevron-right")}</button>`;
+                return `${heading}<div class="ts-sub" id="${id}" ${isOpen?"":"hidden"}>${b.rows.map(r=>link(r)).join("")}</div>`;
+            }).join("")||'<p class="ts-no-match" role="status">未找到可用功能</p>';
+        }
+        input.oninput=render;
+        input.onkeydown=e=>{
+            if(e.key==="Escape"){input.value="";render();e.stopPropagation();}
+            if(e.key==="Enter"&&!e.isComposing){e.preventDefault();nav.querySelector("a")?.click();}
+        };
+        nav.onclick=e=>{
+            const group=e.target.closest("[data-group]");
+            if(group){
+                const title=group.dataset.group;
+                expanded=expanded===title?"":title;
+                remember(":region",{path:location.pathname,title:expanded});render();
+                [...nav.querySelectorAll("button")].find(b=>b.dataset.group===title)?.focus({preventScroll:true});
+            }else if(e.target.closest("a")&&input.value){
+                input.value="";
+                // Keep the anchor alive until Desk has handled its delegated click.
+                requestAnimationFrame(()=>{if(node.isConnected&&node.contains(nav))render();});
+            }
+        };
+        render();
+        nav.querySelector("[aria-current]")?.scrollIntoView({block:"nearest"});
+    }
     function mount(force=false){
         const sidebar=frappe.app?.sidebar;
         const shell=sidebar?.current_module;
         const target=document.querySelector(".body-sidebar-top > .sidebar-items");
-        if(!target||![MEAL,EDU].includes(shell)||!frappe.ui.sidebar_item?.get_route||
+        if(!target||![MEAL,EDU,REGION].includes(shell)||!frappe.ui.sidebar_item?.get_route||
            sidebar.edit_mode||target.closest(".editing")||
            (shell===EDU && !roles().some(r=>priorities[r]) && frappe.session.user!=="Administrator")){
             surface?.remove();surface=null;return;
         }
         const all=frappe.boot.module_sidebars;
-        const key=[shell,location.pathname,location.search,frappe.session.user].join("|");
-        if(!force&&surface?.isConnected&&stateKey===key&&lastItems===all)return;
+        const key=[shell,location.pathname,location.search,frappe.session.user,
+            shell===REGION?frappe.get_route().join("/"):""].join("|");
+        if(!force&&surface?.isConnected&&surface.nextElementSibling===target&&stateKey===key&&lastItems===all)return;
         const areas=grouped();
-        const links=common(areas,roles(),shell,getPins());
+        const region=areas.find(a=>a.name===REGION);
+        const links=shell===REGION?region?.blocks||[]:common(areas,roles(),shell,getPins());
         if(!links.length){surface?.remove();surface=null;return;}
         stateKey=key;lastItems=all;
         if(!surface?.isConnected||surface.nextElementSibling!==target){
             surface?.remove();surface=document.createElement("div");surface.className="ts-side";
             target.before(surface);
         }
+        surface.classList.toggle("ts-region",shell===REGION);
+        if(shell===REGION)return mountRegion(region.blocks);
         const section=areas.find(a=>a.blocks.some(b=>b.rows.some(selected)));
         const area=section?.name||(shell===EDU?SCHOOL:WORK);
         surface.classList.add("ts-compact");
@@ -362,11 +440,28 @@
         }
         return data;
     }
+    // Drill-down filters live only for the chosen destination, never in shared storage.
+    let jump;
+    function regionalJump(label,filters){
+        const row=frappe.tjySuite.regionalLinks().find(r=>r.label===label);
+        if(!row)return;
+        jump={target:row.target,tab:row.tab,user:frappe.session.user,filters,until:Date.now()+30000};
+        return frappe.set_route([row.target,...(row.tab?[row.tab]:[])]);
+    }
+    function takeRegional(target){
+        const request=jump;
+        jump=null;
+        const route=frappe.get_route(),index=route.indexOf(target);
+        if(request?.target===target&&index!==-1&&(route[index+1]||"")===request.tab&&
+           request.user===frappe.session.user&&request.until>Date.now())return request.filters;
+    }
     frappe.tjySuite={
+        regionalJump,takeRegional,
         explain,
+        regionalLinks:()=>grouped().find(area=>area.name===REGION)?.blocks.flatMap(b=>b.rows)||[],
         open:modal,bind:context=>{binding=context;mount(true);},
     };
-    if(typeof module!=="undefined"&&module.exports)module.exports={catalog,common,sections,restrictedRoute};
+    if(typeof module!=="undefined"&&module.exports)module.exports={catalog,common,sections,restrictedRoute,regionGroups,regionLabel};
     if(typeof document!=="undefined"){
         if(frappe.app?.sidebar)setup();
         else $(document).one("app_ready",setup);

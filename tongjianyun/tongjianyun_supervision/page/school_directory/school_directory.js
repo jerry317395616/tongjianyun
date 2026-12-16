@@ -367,7 +367,12 @@
                 });
             }
         });
-        wrapper.refreshSchools=()=>{offset=0;status=frappe.get_route().includes("quality")?"missing":"";return load();};
+        wrapper.refreshSchools=()=>{
+            const jump=frappe.tjySuite?.takeRegional?.(route);
+            if(jump){area="";search=jump.school||"";}
+            offset=0;status=frappe.get_route().includes("quality")?"missing":"";
+            return load();
+        };
     };
     frappe.pages[route].on_page_show=wrapper=>wrapper.refreshSchools();
 })();

@@ -88,3 +88,19 @@
 .ts-window nav button {gap:12px}
 .ts-side .ts-bar button[data-all] {padding-inline:10px}
 .ts-side .ts-bar button[data-all]::after,.ts-window nav button::after {content:none}
+
+/* Keep the native tree available for editing; only the regional projection is styled here. */
+.ts-side.ts-region {padding:7px 8px 18px}
+.ts-region .ts-search {display:flex;align-items:center;gap:7px;margin:0 2px 10px;padding:7px 9px;background:var(--ts-soft);color:var(--ts-dim);border:1px solid var(--ts-line);border-radius:8px}
+.ts-region .ts-search:focus-within {border-color:var(--ts-deep)}
+.ts-region .ts-search input {min-width:0;flex:1;background:none;outline:0;border:0;padding:0;font-size:13px;color:var(--ts-ink)}
+.ts-region :is([data-group],.ts-home,h4) {display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border-radius:8px;font-weight:540;font-size:14px;line-height:1.4;margin:2px 0}
+.ts-region [data-group] span {flex:1;text-align:left}
+.ts-region [data-group] svg:last-child {width:13px;height:13px}
+.ts-region [data-group]:hover {background:var(--ts-soft)}
+.ts-region [data-group][aria-expanded=true] {color:var(--ts-deep);font-weight:650}
+.ts-region .ts-sub {border-left:1px solid var(--ts-line);margin:0 0 6px 17px;padding-left:7px}
+.ts-region .ts-sub[hidden] {display:none}
+.ts-region .ts-sub .ts-link {font-size:13px;line-height:1.6;margin:1px 0;padding:6px 10px}
+.ts-region .ts-link[aria-current] {box-shadow:inset 3px 0 var(--ts-deep)}
+.ts-region .ts-no-match {color:var(--ts-dim);text-align:center;padding:16px 0;font-size:13px}

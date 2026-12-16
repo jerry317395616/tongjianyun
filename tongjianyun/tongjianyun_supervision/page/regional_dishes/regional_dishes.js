@@ -331,7 +331,7 @@
             return frappe.set_route(route,...(view?[view]:[]));
         }
         async function load(extra={}){
-            const company=state?.company||"";
+            const company=extra.company??state?.company??"";
             clear();
             const rev=revision;
             root.innerHTML=empty("正在核对授权学校与菜品…");
@@ -341,7 +341,7 @@
                 data=result;schools=new Map(data.schools.map(s=>[s.id,s]));sites=new Map(data.sites.map(s=>[s.id,s]));
                 comparable=comparisons(data);
                 state={view:panel(frappe.get_route()),company:schools.has(company)?company:""};
-                reset();Object.assign(state,extra);
+                reset();Object.assign(state,extra,{company:state.company});
                 root.innerHTML=`<header><nav>${Object.entries(tabs).map(([id,label])=>btn("tab",label,id,id===state.view?"on":"")).join("")}</nav>
                   <div><input name="start" type="date" value="${esc(data.first)}" aria-label="开始日期">至
                   <input name="end" type="date" value="${esc(data.last)}" aria-label="截止日期">
@@ -412,7 +412,12 @@
             if(row)return open(visible[Number(row.dataset.index)]);
         });
         frappe.router?.on("change",()=>{if(frappe.get_route()[0]!==route){clear();period={};pending=null;local="";}});
-        wrapper.refreshDishes=()=>{const extra=pending||{};pending=null;return load(extra);};
+        wrapper.refreshDishes=()=>{
+            const jump=frappe.tjySuite?.takeRegional?.(route);
+            const extra=pending||{};pending=null;
+            if(jump){period={};extra.company=jump.school||"";}
+            return load(extra);
+        };
     };
     frappe.pages[route].on_page_show=wrapper=>wrapper.refreshDishes();
 })();

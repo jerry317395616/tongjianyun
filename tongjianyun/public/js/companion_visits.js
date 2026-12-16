@@ -332,8 +332,17 @@
         if(!family)frappe.router?.on("change",()=>{if(frappe.get_route()[0]!==mode)clear();});
         window.addEventListener("pagehide",clear);
         return {show(){
-            if(region){tab=panel(frappe.get_route());schedule=false;}
-            reset();return load();
+            reset();
+            if(region){
+                tab=panel(frappe.get_route());schedule=false;
+                const jump=frappe.tjySuite?.takeRegional?.(mode);
+                if(jump){
+                    school=jump.school||"";site=meal=area="";
+                    date=jump.day||"";filter=jump.filter||"";
+                    return load(date);
+                }
+            }
+            return load();
         }};
     }
     window.frappe=window.frappe||{};

@@ -79,6 +79,8 @@
         }
         async function load(){
             const n=++seq;
+            const jump=frappe.tjySuite?.takeRegional?.(route);
+            if(jump){school=jump.school||"";filter={text:"",role:"",status:""};focus=null;}
             const old=focus?.user;
             $("dialog")?.close();
             root.innerHTML='<div class="st-empty">正在核对学校、账号和岗位权限…</div>';
