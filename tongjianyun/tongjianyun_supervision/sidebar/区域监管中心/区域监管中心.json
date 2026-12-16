@@ -28,6 +28,59 @@
    "icon": "shopping-cart",
    "route": "procurement",
    "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "学校管理",
+   "link_type": "Page",
+   "link_to": "school-directory",
+   "icon": "school",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "行政区划",
+   "link_type": "Page",
+   "link_to": "school-directory",
+   "icon": "map-pin",
+   "is_default_module": 1,
+   "route": "areas"
+  },
+  {
+   "type": "Link",
+   "label": "数据完整性",
+   "link_type": "Page",
+   "link_to": "school-directory",
+   "icon": "list-checks",
+   "is_default_module": 1,
+   "route": "quality"
+  },
+  {
+   "type": "Link",
+   "label": "校区与食堂",
+   "link_type": "Page",
+   "link_to": "school-directory",
+   "icon": "building",
+   "is_default_module": 1,
+   "route": "sites"
+  },
+  {
+   "type": "Link",
+   "label": "学校维护授权",
+   "link_type": "Page",
+   "link_to": "school-directory",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "access"
+  },
+  {
+   "type": "Link",
+   "label": "学校操作日志",
+   "link_type": "Page",
+   "link_to": "school-directory",
+   "icon": "history",
+   "is_default_module": 1,
+   "route": "logs"
   }
  ],
  "module": "Tongjianyun Supervision",

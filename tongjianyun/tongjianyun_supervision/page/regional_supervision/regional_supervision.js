@@ -117,7 +117,7 @@
             return [start,day(day(start,32).slice(0,8)+"01",-1)];
         }
         function selectors(keep={}){
-            const areas=s=>s.sites.length?s.sites:[{city:"",district:""}];
+            const areas=s=>s.area?[s.area]:s.sites.length?s.sites:[{city:"",district:""}];
             const match=(t,k)=>!val(k)||(t[k]||"未设置")===val(k);
             function fill(k,values,placeholder){
                 field(k).innerHTML=opts(distinct(values),placeholder,keep[k]??val(k));

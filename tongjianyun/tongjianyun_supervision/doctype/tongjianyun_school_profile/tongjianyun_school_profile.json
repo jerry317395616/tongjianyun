@@ -1,0 +1,117 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun School Profile",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "关联学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "unique": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "school_name",
+   "label": "学校名称",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "school_code",
+   "label": "学校编码",
+   "fieldtype": "Data",
+   "unique": 1
+  },
+  {
+   "fieldname": "short_name",
+   "label": "简称",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "credit_code",
+   "label": "统一社会信用代码",
+   "fieldtype": "Data",
+   "unique": 1
+  },
+  {
+   "fieldname": "stage",
+   "label": "学段",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "ownership",
+   "label": "办学性质",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "school_mode",
+   "label": "办学形式",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "area",
+   "label": "行政区划",
+   "fieldtype": "Link",
+   "options": "Tongjianyun School Area",
+   "search_index": 1
+  },
+  {
+   "fieldname": "authority",
+   "label": "主管部门",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "principal",
+   "label": "校长或园长",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "contact",
+   "label": "联系人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "phone",
+   "label": "联系电话",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "address",
+   "label": "详细地址",
+   "fieldtype": "Small"
+  },
+  {
+   "fieldname": "disabled",
+   "label": "停用",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "company",
+  "school_name",
+  "school_code",
+  "short_name",
+  "credit_code",
+  "stage",
+  "ownership",
+  "school_mode",
+  "area",
+  "authority",
+  "principal",
+  "contact",
+  "phone",
+  "address",
+  "disabled"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

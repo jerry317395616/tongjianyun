@@ -90,7 +90,7 @@ class SupervisionTests(TestCase):
             self.assertEqual(filters["disabled"], 0)
             return [s for s in sites if s.company in filters["company"][1]]
 
-        with patch.object(b, "_rows", side_effect=rows):
+        with patch.object(b, "_rows", side_effect=rows), patch.object(b.geography, "locations", return_value={}):
             schools, canteens = b._schools("市级监管员", {"A", "B"})
             self.assertEqual(set(schools), {"A", "B"})
             self.assertEqual(len(schools["A"]["sites"]), 2)

@@ -61,6 +61,8 @@
         ]],
         [REGION,"chart-bar",[
             ["监管看板","数据概览 数据运行 采购监管"],
+            ["基础数据管理","学校管理 行政区划 校区与食堂 数据完整性"],
+            ["管理与审计","学校维护授权 学校操作日志"],
         ]],
     ];
     const native={
@@ -97,7 +99,9 @@
         for(const shell of [MEAL,EDU,REGION,...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
-                if(item.link_to==="regional-supervision"&&shell!==REGION)continue;
+                if(["regional-supervision","school-directory"].includes(item.link_to)&&shell!==REGION)continue;
+                if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
+                    &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;
 
 

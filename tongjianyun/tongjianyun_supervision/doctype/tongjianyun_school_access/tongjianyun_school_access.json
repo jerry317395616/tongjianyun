@@ -1,0 +1,62 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun School Access",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "field:access_id",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "access_id",
+   "label": "授权标识",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "subject",
+   "label": "监管账号",
+   "fieldtype": "Link",
+   "options": "User",
+   "search_index": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "授权学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "search_index": 1
+  },
+  {
+   "fieldname": "assigned_role",
+   "label": "监管角色",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "jurisdiction",
+   "label": "管辖区划",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "actions",
+   "label": "允许操作",
+   "fieldtype": "Data"
+  }
+ ],
+ "field_order": [
+  "access_id",
+  "subject",
+  "company",
+  "assigned_role",
+  "jurisdiction",
+  "actions"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun School Area",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "field:area_code",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "area_code",
+   "label": "区划代码",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "area_title",
+   "label": "区划名称",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "parent_code",
+   "label": "上级区划",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "area_level",
+   "label": "层级",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "disabled",
+   "label": "停用",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "area_code",
+  "area_title",
+  "parent_code",
+  "area_level",
+  "disabled"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

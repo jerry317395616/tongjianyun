@@ -1,5 +1,5 @@
 """Read-only cross-school aggregates. No raw User, Student or GL records leave this module."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 import frappe
@@ -7,6 +7,7 @@ from frappe.utils import getdate, today
 
 from tongjianyun import business_roles, meal_ledger, meal_population
 from tongjianyun.canteen_ops import common as c
+from tongjianyun.tongjianyun_supervision import geography
 
 PUBLIC = "Tongjianyun Meal Publication"
 OUTSIDE = "Tongjianyun Meal Delivery Handover"
@@ -23,8 +24,8 @@ def _inside(names):
     return ("in", sorted(names))
 
 
-def _scope():
-    user = frappe.session.user
+def _scope(user=None):
+    user = user or frappe.session.user
     if user == "Administrator":
         return "系统管理员", None
     if business_roles.is_app_admin(user):
@@ -74,14 +75,10 @@ def _schools(role, allowed):
                         nutrition=[], notes=[], missing=0, today_count=None, stock_only=0, food_cost=None)
             schools[row.company]["sites"].append(site)
             sites[row.name] = (row, site)
-    # District names alone need not be unique nationwide. Refuse ambiguous
-    # geographical assignments rather than returning a partial city total.
-    if role in business_roles.SUPERVISION_ROLES[:2] and schools:
-        areas = {(s["city"], s["district"] if role == "区县监管员" else "") for school in schools.values()
-                 for s in school["sites"]}
-        c.permission(len(areas) == 1 and all(s["sites"] for s in schools.values())
-                     and all(city and (district or role == "市级监管员") for city, district in areas),
-                     "所授权学校的市或区县未填写完整或跨辖区，请系统管理员核对食堂档案和授权范围。")
+    places = geography.locations(schools)
+    geography.check_boundaries(role, schools, places)
+    for key, place in places.items():
+        schools[key]["area"] = {"city": place["city"], "district": place["district"]}
     return schools, sites
 
 
@@ -96,8 +93,9 @@ def _enrollment(schools, now):
               if (not r.start_date or getdate(r.start_date) <= now) and (not r.end_date or getdate(r.end_date) >= now)}
     if not groups:
         return
-    for company in set(groups.values()):
+    for company, count in Counter(groups.values()).items():
         schools[company]["students"] = 0
+        schools[company]["class_count"] = count
     for student in _rows("Student", {field: _inside(groups), "enabled": 1, "alumni": 0},
                          f"{field} enabled alumni docstatus joining_date date_of_leaving"):
         if meal_population._active(student, now):

@@ -6,6 +6,7 @@ APP = "tongjianyun"
 MODULE = "Tongjianyun Supervision"
 SHELL = "区域监管中心"
 PAGE = "regional-supervision"
+DIRECTORY = "school-directory"
 
 
 def install():
@@ -14,11 +15,12 @@ def install():
     owner = frappe.db.get_value("Module Def", MODULE, "app_name")
     if owner != APP:
         frappe.throw("请先同步童健云的区域监管模块。")
-    page_module = frappe.db.get_value("Page", PAGE, "module")
-    if page_module in (None, "Tongjianyun"):
-        frappe.reload_doc(frappe.scrub(MODULE), "page", frappe.scrub(PAGE), force=True)
-    if frappe.db.get_value("Page", PAGE, "module") != MODULE:
-        frappe.throw("区域监管页面归属冲突，请核对页面模块。")
+    for page in (PAGE, DIRECTORY):
+        page_module = frappe.db.get_value("Page", page, "module")
+        if page_module is None or (page == PAGE and page_module == "Tongjianyun"):
+            frappe.reload_doc(frappe.scrub(MODULE), "page", frappe.scrub(page), force=True)
+        if frappe.db.get_value("Page", page, "module") != MODULE:
+            frappe.throw("区域监管页面归属冲突，请核对页面模块。")
     if not frappe.db.exists("Sidebar", SHELL):
         frappe.reload_doc(frappe.scrub(MODULE), "sidebar", SHELL, force=True)
     if not frappe.db.exists("Sidebar", {"name": SHELL, "module": MODULE}):

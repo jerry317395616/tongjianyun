@@ -1,0 +1,52 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun School Event",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "operator",
+   "label": "操作人",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "event_type",
+   "label": "操作",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "target",
+   "label": "操作对象",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "summary",
+   "label": "变更说明",
+   "fieldtype": "Small"
+  }
+ ],
+ "field_order": [
+  "operator",
+  "event_type",
+  "target",
+  "company",
+  "summary"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}
