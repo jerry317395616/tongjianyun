@@ -180,7 +180,7 @@ test("native week shows the calendar and supports editing meals in order", async
 						return ready ? [{ date, slot, menu: "米饭、青菜", headcount: 40 }] : [];
 					})) : [] } };
 			if (operation === "initialize") { initialized = true; return { message: { skipped_recipes: 0 } }; }
-			if (operation === "get_meal") return { message: { modified: `revision-${revision}`, base_headcount: initialized ? 40 : null, dishes: initialized ? [
+			if (operation === "get_meal") return { message: { modified: `revision-${revision}`, base_headcount: initialized ? 40 : null, on_leave: initialized ? 2 : 0, dishes: initialized ? [
 				{ item: "A", bom: "BOM-A-1", name: "原菜", category: "素菜" },
 			] : [] } };
 			if (operation === "dishes") return { message: { page_size: 15, has_more: false, rows: dishes.filter((dish) =>
@@ -240,7 +240,7 @@ test("native week shows the calendar and supports editing meals in order", async
 	assert.ok(dialog.header.all("<span>").some((node) => node.content === "2026年11月23日 · 周一"));
 	assert.equal(icons(dialog.fields_dict.day_meals.$wrapper).length, 5);
 	const planned = () => dialog.header.all("<span>").find((node) => node.attrs.role === "status").content;
-	assert.equal(planned(), "首次保存时按教育名册核算人数");
+	assert.equal(planned(), "首次保存时按在册人数扣除整日请假");
 	assert.equal(calls.filter(([, type]) => type === "POST").length, 0);
 	await dialog.hide();
 	await page.all("<button>").find((node) => node.content === "复制上周").events.click();
@@ -264,7 +264,7 @@ test("native week shows the calendar and supports editing meals in order", async
 	assert.equal(adjustments.attrs.open, undefined);
 	dialog.values.excluded_count = 3;
 	dialog.options.fields.find((field) => field.fieldname === "excluded_count").onchange();
-	assert.equal(planned(), "计划供餐 37 人");
+	assert.equal(planned(), "计划供餐 37 人 · 已扣整日请假 2 人，请勿重复停餐");
 	dialog.values.stopped = 1;
 	dialog.options.fields.find((field) => field.fieldname === "stopped").onchange();
 	assert.equal(planned(), "整餐停供");

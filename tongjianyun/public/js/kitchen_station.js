@@ -124,6 +124,8 @@
 					<p>${esc(m.suspended ? m.stop_reason || "本餐已停供" : m.menu || "未填写菜品")}</p></div>
 					<div class="ks-stats"><div>计划人数<strong>${esc(m.planned)}</strong></div>
 						<div>实际人数<strong>${esc(m.actual ?? "—")}</strong></div></div></section>
+				${m.forecast ? hint(`本校在册 ${m.forecast.enrolled} 人 · 生效整日请假 ${m.forecast.leave} 人 · 预计就餐 ${m.forecast.expected} 人` +
+					(m.forecast.difference ? `。与计划相差 ${Math.abs(m.forecast.difference)} 人，请核对停餐、分餐和备餐量。` : "。实际人数请另行确认。")) : ""}
 				${note}
 				<nav class="ks-steps" aria-label="办理步骤">${STEPS.map((s, i) =>
 					button("step:" + i, (i + 1) + " " + s, false, i === this.step)).join("")}</nav>

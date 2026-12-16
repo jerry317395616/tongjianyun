@@ -64,6 +64,7 @@ class KitchenStationTests(TestCase):
                          whitelist=lambda: lambda fn: fn)
         modules = {
             "frappe": self.frappe, "frappe.utils": NS(getdate=lambda d=None: date.fromisoformat(str(d or TODAY))),
+            "tongjianyun.student_presence": NS(kitchen_forecast=Mock()),
             "tongjianyun": app, "tongjianyun.meal_adjustments": NS(get_effective_meals=lambda w: self.plans),
             "tongjianyun.canteen_ops": canteen,
             "tongjianyun.canteen_ops.food_sample_board": NS(recipe_cards=lambda dishes: {}),
@@ -91,6 +92,7 @@ class KitchenStationTests(TestCase):
         self.rows["day"] = []
         data = self.station.board("site")
         self.assertTrue(data["can_start"])
+        self.station.kitchen_forecast.assert_called_once_with("school", TODAY, data["meals"])
         self.assertTrue(all(m["actual"] is None for m in data["meals"]))
         self.kitchen.get_kitchen_day.assert_not_called()
         self.kitchen.get_kitchen_ledger.assert_not_called()

@@ -23,7 +23,7 @@ def is_scoped_teacher(user):
 
 def assignment(user):
     """Resolve active identity links without recursing into permission-filtered queries."""
-    if not frappe.db.exists("DocType", "Instructor"):
+    if not all(frappe.db.exists("DocType", dt) for dt in ("Instructor", "Student Group", "Student Group Instructor")):
         return [], []
     employees = frappe.get_all("Employee", filters={"user_id": user, "status": "Active"}, pluck="name")
     if not employees:
@@ -66,6 +66,16 @@ def _meal_teacher_condition(user, doctype):
     )
 
 
+def _uses_batches(user, doctype):
+    if doctype not in ("Student", "Student Attendance", "Student Leave Application"):
+        return False
+    if doctype != "Student" and not frappe.get_meta(doctype).has_field("student_batch"):
+        return False
+    return TEACHER in frappe.get_roles(user) or (
+        doctype == "Student Leave Application" and not frappe.get_meta(doctype).has_field("student_group")
+    )
+
+
 def query_condition(user=None, doctype=None):
     """Return a Query Builder criterion; Frappe combines it with existing permissions."""
     user = user or frappe.session.user
@@ -73,7 +83,7 @@ def query_condition(user=None, doctype=None):
         return _director_students(user)
     if doctype not in SUPPORTED or not is_scoped_teacher(user):
         return ""
-    if TEACHER in frappe.get_roles(user) and doctype in ("Student", "Student Attendance"):
+    if _uses_batches(user, doctype):
         condition = _meal_teacher_condition(user, doctype)
         return condition if condition is not None else "1=0"
     groups, students = assignment(user)
@@ -84,6 +94,8 @@ def query_condition(user=None, doctype=None):
     if doctype in {"Student", "Student Group"}:
         return table.name.isin(values)
     # A pupil can have history in another class; both identifiers must match.
+    if not frappe.get_meta(doctype).has_field("student_group"):
+        return "1=0"
     return table.student.isin(students) & table.student_group.isin(groups)
 
 
@@ -101,7 +113,7 @@ def document_permission(doc, ptype=None, user=None, **kwargs):
                                                          fields=["name"]).where(_director_students(user)).run())
     if doc.doctype not in SUPPORTED or not is_scoped_teacher(user):
         return True
-    if TEACHER in frappe.get_roles(user) and doc.doctype in ("Student", "Student Attendance"):
+    if _uses_batches(user, doc.doctype):
         from tongjianyun.meal_population import STUDENT_BATCH_FIELD
 
         batches = _meal_batches(user)
@@ -113,7 +125,8 @@ def document_permission(doc, ptype=None, user=None, **kwargs):
             return False
         if doc.is_new():
             return True
-        return frappe.db.get_value("Student Attendance", doc.name, "student_batch") in batches
+        stored = frappe.db.get_value(doc.doctype, doc.name, ["student", "student_batch"], as_dict=True)
+        return bool(stored and stored.student == doc.student and stored.student_batch == doc.student_batch)
     groups, students = assignment(user)
     if doc.doctype == "Student Group":
         return doc.name in groups

@@ -510,7 +510,7 @@ async function openControl(view,date=controlDay(view),tab) {
   if(!board.controls?.[view]) return frappe.show_alert("当前岗位暂无法打开该功能");
   const component={forecast:"supply_outlook",director:"director_board",station:"kitchen_station"}[view];
   const scripts=view==="station"?[component]:["operations_center",component].filter(Boolean);
-  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261214.6.${ext}`;
+  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261216.7.${ext}`;
   try {
     await frappe.require(scripts.flatMap(file=>[asset(file,"js"),asset(file,"css")]));
     if(board!==model || !root.isConnected) return;

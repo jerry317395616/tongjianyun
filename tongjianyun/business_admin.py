@@ -272,6 +272,7 @@ def _install_operating_permissions():
 def app_admin_grants():
     """Union of internal business capabilities. Never inherit framework or portal roles."""
     grants = _school_grants()
+    grants["Student Leave Application"] = "read"
     for _, position in _operating_grants():
         for dt, rights in position.items():
             grants[dt] = grants.get(dt, "") + " " + rights

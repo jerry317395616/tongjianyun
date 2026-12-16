@@ -6,6 +6,7 @@ from frappe.utils import getdate
 
 from tongjianyun import business_roles as roles, meal_kitchen as kitchen
 from tongjianyun.meal_adjustments import get_effective_meals
+from tongjianyun.student_presence import kitchen_forecast
 from tongjianyun.canteen_ops import common as c, home_tasks, meal_operations as ops, service_flow
 from tongjianyun.canteen_ops.food_sample_board import recipe_cards
 from tongjianyun.canteen_ops.safety import sample_scope_dishes
@@ -142,6 +143,8 @@ def board(canteen, date=None):
                                     suspended=bool(plan.service_suspended), stop_reason=plan.suspension_reason,
                                     actual=row.actual_headcount if row and row.actual_confirmed else None,
                                     reason=row.reason if row and row.actual_confirmed else ""))
+    if selected >= today and not result["closed"]:
+        kitchen_forecast(site.company, selected, result["meals"])
     result["diet"] = _specials(scope, selected, result["meals"])
     operator = kitchen._has_stock_role(site.company)
     if not day:

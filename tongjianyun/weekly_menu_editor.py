@@ -285,14 +285,16 @@ def _initialize_week(week, serving, copy_previous=False):
     week.population_snapshot = frappe.as_json(snapshot)
     population = snapshot["dates"]
     start = planning.online_start(week)
-    if any(not cint(population[str(day)]["total"]) for day in serving if day >= start):
+    if any(not cint(population[str(day)]["total"]) and not planning._all_on_leave(population[str(day)])
+           for day in serving if day >= start):
         frappe.throw("有供餐日的有效在园人数为 0，请先核对学期和教育名册。")
     sources = _copy_sources(week) if copy_previous else {}
     skipped = 0
     with planning._managed():
         for index, day in enumerate(planning._dates(week)):
             count = cint(population[str(day)]["total"])
-            stopped = day not in serving
+            leave_stop = planning._all_on_leave(population[str(day)])
+            stopped = day not in serving or leave_stop
             for slot_index, slot in enumerate(planning.SLOTS, 1):
                 previous = None if stopped or not count else sources.get((timedelta(days=index), slot))
                 source, omitted = _copy_menu(previous, week.company)
@@ -303,12 +305,12 @@ def _initialize_week(week, serving, copy_previous=False):
                 week.append("meals", dict(
                     meal_date=day, meal_type=slot, source_plan=source.name, production_plan=plan.name,
                     base_student_count=count, planned_headcount=0 if stopped else count, menu=plan.custom_meal_menu,
-                    service_suspended=int(stopped), suspension_reason=CALENDAR_STOP_REASON if stopped else None,
+                    service_suspended=int(stopped), suspension_reason=planning.LEAVE_STOP_REASON if leave_stop else (CALENDAR_STOP_REASON if stopped else None),
                 ))
                 skipped += omitted
         week.population_snapshot = frappe.as_json(snapshot)
         week.population_as_of = now_datetime()
-        week.population_basis = "教育有效在册名册；计划供餐人数，非当天实到"
+        week.population_basis = planning.POPULATION_BASIS
         week.stock_reviewed = 0
         week.save()
     planning.share_linked_plans(week)
@@ -337,6 +339,7 @@ def get_meal(week_name: str, meal_date: str, meal_type: str):
         )}
     return {
         "modified": str(week.modified), "base_headcount": row.base_student_count,
+        "on_leave": planning._json(week.get("population_snapshot")).get("dates",{}).get(str(getdate(row.meal_date)),{}).get("on_leave",0),
         "excluded_count": row.excluded_count, "adjustment_reason": row.adjustment_reason,
         "stopped": bool(row.service_suspended), "reason": row.suspension_reason,
         "dishes": [dict(

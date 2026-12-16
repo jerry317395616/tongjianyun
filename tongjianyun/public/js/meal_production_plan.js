@@ -8,7 +8,7 @@
       const filters = historical ? {plan_batch: frm.doc.custom_meal_batch} : {week_name: week};
       frm.set_intro(historical
         ? "历史生产计划草稿：仅保留每名幼儿带量；供餐人数待确认，配方计算基准1不代表实际供餐人数。"
-        : `本餐计划供餐 ${Number(frm.doc.custom_meal_headcount || 0)} 人，人数来自教育在册名册；人均带量与总需求在周计划中核算。`, "blue");
+        : `本餐计划供餐 ${Number(frm.doc.custom_meal_headcount || 0)} 人，请按周食谱核对在册、请假和停餐调整；人均带量与总需求在周计划中核算。`, "blue");
       if (week) frm.add_custom_button("食谱周计划", () => frappe.set_route("Form", "Meal Planning Week", week));
       frm.add_custom_button("周食谱表", () => frappe.set_route("query-report", "Tongjianyun Weekly Menu", filters));
       frm.add_custom_button("食材需求明细", () => frappe.set_route("query-report", "Meal Ingredient Requirements", filters));

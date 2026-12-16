@@ -730,7 +730,7 @@
 			const reason = values.reason?.trim() || "";
 			const stopped = Number(values.stopped || 0);
 			if (invalidExclusion(excluded, stopped)) {
-				return adjustmentError("停餐调整人数须小于在园人数。", "excluded_count");
+				return adjustmentError("停餐调整人数须小于扣假后人数。", "excluded_count");
 			}
 			if (excluded && !adjustment) return adjustmentError("请填写停餐调整原因。", "adjustment_reason");
 			if (stopped && !reason) return adjustmentError("请填写整餐停供原因。", "reason");
@@ -775,10 +775,10 @@
 			if (!$options) return;
 			const excluded = Number(dialog.get_value("excluded_count") || 0);
 			const stopped = Number(dialog.get_value("stopped"));
-			let planned = stopped ? "整餐停供" : "首次保存时按教育名册核算人数";
+			let planned = stopped ? "整餐停供" : "首次保存时按在册人数扣除整日请假";
 			if (invalidExclusion(excluded, stopped)) planned = "请核对停餐调整人数";
 			else if (!stopped && base !== null) planned = `计划供餐 ${base - excluded} 人`;
-			$planned.text(planned);
+			$planned.text(planned + (!stopped && meal.on_leave ? ` · 已扣整日请假 ${meal.on_leave} 人，请勿重复停餐` : ""));
 			updatePortionTotals?.();
 		}
 

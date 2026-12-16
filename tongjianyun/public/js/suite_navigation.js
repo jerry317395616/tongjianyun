@@ -64,6 +64,7 @@
             ["基础数据管理","学校管理 行政区划 校区与食堂 数据完整性"],
             ["组织与权限","人员与角色管理 角色与菜单权限 人员权限检查 调动与交接"],
             ["从业人员监管","工勤人员档案 健康证监管 晨午检记录 安全培训记录 工勤人员配置分析"],
+            ["学生监管","辖区学生档案 学生请假记录 辖区学生考勤 出勤统计分析"],
             ["管理与审计","学校维护授权 学校操作日志"],
         ]],
     ];
@@ -101,7 +102,7 @@
         for(const shell of [MEAL,EDU,REGION,...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
-                if(["regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce"].includes(item.link_to)&&shell!==REGION)continue;
+                if(["regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students"].includes(item.link_to)&&shell!==REGION)continue;
                 if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
                     &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;

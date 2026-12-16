@@ -13,6 +13,7 @@ import json
 import frappe
 
 STUDENT_BATCH_FIELD = "custom_student_batch"
+LEAVE_STOP_REASON = "整日请假覆盖全部在册学生"
 STUDENT_BATCH_CUSTOM_FIELD = {
 	"dt": "Student",
 	"fieldname": STUDENT_BATCH_FIELD,
@@ -22,7 +23,7 @@ STUDENT_BATCH_CUSTOM_FIELD = {
 	"insert_after": "enabled",
 	"in_list_view": 1,
 	"in_standard_filter": 1,
-	"description": "教育管理当前归班；食谱按有效在册学生计算预计人数，实际就餐须另行确认。",
+	"description": "教育管理当前归班；食谱按有效在册人数扣除已生效的整日请假，实际就餐须另行确认。",
 }
 
 
@@ -48,7 +49,7 @@ def _date(value, label):
 		return value
 	try:
 		return dt.date.fromisoformat(str(value))
-	except TypeError, ValueError:
+	except (TypeError, ValueError):
 		_fail(f"{label}必须为有效日期。")
 
 
@@ -201,25 +202,34 @@ def _roster(company, meal_date, students, batches):
 
 
 def _build_snapshot(company, meal_date, year, term, students, batches):
+	from tongjianyun.student_presence import excluded
+
 	classes, roster = _roster(company, meal_date, students, batches)
+	absent = excluded(dict(roster), meal_date)
+	# Preserve existing hashes for dates without effective full-day leave.
+	basis = [company, meal_date.isoformat(), year["name"], term["name"], sorted(roster)]
+	if absent:
+		basis.append(sorted(absent))
 	fingerprint = json.dumps(
-		[company, meal_date.isoformat(), year["name"], term["name"], sorted(roster)],
+		basis,
 		ensure_ascii=False,
 		separators=(",", ":"),
 	)
 	return {
-		"total": len(roster),
+		"total": len(roster) - len(absent),
+		"enrolled": len(roster),
+		"on_leave": len(absent),
 		"classes": [{"student_batch": name, "count": classes[name]} for name in sorted(classes)],
 		"roster_hash": hashlib.sha256(fingerprint.encode()).hexdigest(),
 		"as_of": dt.datetime.now(dt.UTC).isoformat(),
-		"basis": "教育学生在册预计人数（非实际出勤或就餐确认）",
+		"basis": "在册人数扣除生效的整日请假（非实际出勤或就餐确认）",
 		"academic_year": year["name"],
 		"academic_term": term["name"],
 	}
 
 
 def get_population_snapshot(company, meal_date, academic_year=None, academic_term=None):
-	"""Return aggregate expected enrollment only; never read legacy group tables."""
+	"""Return aggregate expected diners and enrollment; never read legacy group tables."""
 	_company(company)
 	meal_date = _date(meal_date, "供餐日期")
 	year, term = _period(company, meal_date, academic_year, academic_term)

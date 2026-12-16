@@ -132,10 +132,19 @@ def unavailable(key, user=None):
     return True
 
 
+STUDENT_ROUTES = {"":"students", "leaves":"leaves", "attendance":"attendance", "analysis":"attendance"}
+
+
+def _student_pages():
+    return {key for key in set(STUDENT_ROUTES.values()) if menus.can_manage(frappe.session.user, key)}
+
+
 class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "regional-students":
+            return bool(_student_pages())
         if self.name == "regional-workforce":
             return menus.can_manage(frappe.session.user, "workers")
         if self.name == "regional-staff":
@@ -161,6 +170,9 @@ def _link_key(row):
 def boot(bootinfo):
     denied, _ = restrictions()
     hidden = {k for k in denied if unavailable(k)}
+    student_pages = _student_pages()
+    if not student_pages:
+        hidden.add("Page:regional-students")
     if not menus.can_manage(frappe.session.user, "workers"):
         hidden.add("Page:regional-workforce")
     if not menus.can_manage(frappe.session.user, "staff"):
@@ -171,6 +183,8 @@ def boot(bootinfo):
     admin = user == "Administrator" or roles.is_app_admin(user)
 
     def visible(row):
+        if row.get("link_to") == "regional-students":
+            return STUDENT_ROUTES.get(row.get("route") or "") in student_pages
         if row.get("link_to") == "school-directory" and row.get("route") in ("access", "logs") and not admin:
             return False
         return _link_key(row) not in hidden

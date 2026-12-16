@@ -92,6 +92,41 @@
   },
   {
    "type": "Link",
+   "label": "辖区学生档案",
+   "link_type": "Page",
+   "link_to": "regional-students",
+   "icon": "users",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "学生请假记录",
+   "link_type": "Page",
+   "link_to": "regional-students",
+   "icon": "calendar",
+   "is_default_module": 1,
+   "route": "leaves"
+  },
+  {
+   "type": "Link",
+   "label": "辖区学生考勤",
+   "link_type": "Page",
+   "link_to": "regional-students",
+   "icon": "list-checks",
+   "is_default_module": 1,
+   "route": "attendance"
+  },
+  {
+   "type": "Link",
+   "label": "出勤统计分析",
+   "link_type": "Page",
+   "link_to": "regional-students",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "analysis"
+  },
+  {
+   "type": "Link",
    "label": "学校维护授权",
    "link_type": "Page",
    "link_to": "school-directory",
