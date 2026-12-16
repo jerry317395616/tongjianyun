@@ -3,7 +3,7 @@
     const route = "school-directory";
     const tabs = {"": "学校管理", areas: "行政区划", quality: "数据完整性", sites: "校区与食堂",
                   access: "学校维护授权", logs: "学校操作日志"};
-    const rights = {read:"查看", create:"建档", edit:"编辑", disable:"启停", import:"导入", export:"导出", menus:"配置本校角色菜单", staff:"人员授权与调动", workers:"工勤人员监管（只读）", health_proof:"查看健康证原件", students:"学生档案（只读）", leaves:"学生请假记录（只读）", attendance:"学生考勤与统计（只读）", leave_reason:"查看请假事由", companion:"陪餐监管（只读）", visit:"监管员本人预约陪餐", meal_media:"查看陪餐现场影像"};
+    const rights = {read:"查看", create:"建档", edit:"编辑", disable:"启停", import:"导入", export:"导出", menus:"配置本校角色菜单", staff:"人员授权与调动", workers:"工勤人员监管（只读）", health_proof:"查看健康证原件", students:"学生档案（只读）", leaves:"学生请假记录（只读）", attendance:"学生考勤与统计（只读）", leave_reason:"查看请假事由", companion:"陪餐监管（只读）", visit:"监管员本人预约陪餐", meal_media:"查看陪餐现场影像", dishes:"菜品监管（只读）", dish_cost:"查看菜品参考成本"};
     function filterRows(rows, area, status, query, areas) {
         const q = query.trim().toLowerCase();
         return rows.filter(r => (!area || areas.get(r.area)?.codes.includes(area)) &&
@@ -40,7 +40,7 @@
         let data,tab,areas,extra,serial=0,search="",area="",status="",offset=0,current=[],busy=false;
         const size=25;
         const rowById=id=>data?.rows.find(r=>r.key===id);
-        const eventNote=note=>String(note||"").replace(/\b(read|create|edit|disable|import|export|menus|staff|workers|health_proof|students|leaves|attendance|leave_reason|companion|visit|meal_media)\b/g,k=>rights[k]);
+        const eventNote=note=>String(note||"").replace(/\b(read|create|edit|disable|import|export|menus|staff|workers|health_proof|students|leaves|attendance|leave_reason|companion|visit|meal_media|dishes|dish_cost)\b/g,k=>rights[k]);
         const label=r=>`<strong>${esc(r.school_name)}</strong><small>${esc(r.school_code||"未填编码")}${!r.company?" · 待关联公司":""}</small>`;
         const state=r=>r.disabled?badge("已停用","gray"):r.version?badge("已建档"):badge("待建档","amber");
         const areaOptions=(max,min=1)=>data.areas.filter(a=>!a.disabled && a.codes.length<=max && a.codes.length>=min)
@@ -229,7 +229,7 @@
             drawer(old?"调整学校授权":"新增学校授权",`<div class="sd-grid">
                 ${field("监管账号",`<select required name="user">${options(users.map(u=>[u.user,u.title+" · "+u.role+" · "+u.user]),old?.subject)}</select>`,true)}
                 ${field("授权学校",'<select required name="company"></select>',true)}</div>
-                <h4>允许操作</h4><div class="sd-options"></div><div class="sd-note">菜单配置和人员管理需分别勾选。“人员授权与调动”可给本校普通业务账号分配岗位、限定权限和停用账号。查看健康证原件、学生请假事由、陪餐现场影像和监管员本人预约需分别授权。</div>`,
+                <h4>允许操作</h4><div class="sd-options"></div><div class="sd-note">菜单配置和人员管理需分别勾选。“人员授权与调动”可给本校普通业务账号分配岗位、限定权限和停用账号。查看健康证原件、学生请假事由、陪餐现场影像、监管员本人预约和菜品参考成本需分别授权。</div>`,
                 button("close","取消")+save("保存授权"),v=>mutate("set_access",{data:{user:v.user,company:v.company,
                     version:old?.version||"",actions:["read",...Object.keys(rights).filter(k=>k!=="read"&&v[k])]}}));
             const setChoices=()=>{
@@ -240,7 +240,7 @@
                     list.length?"":"没有可授权学校");
                 const actions=old?.actions.split(",")||[];
                 $(".sd-options").innerHTML=Object.entries(rights).map(([k,v])=>`<label class="sd-check"><input type="checkbox" name="${k}"
-                    ${k==="read"||actions.includes(k)?"checked":""} ${k==="read"||(u.role==="监管检查员"&&!["workers","health_proof","students","leaves","attendance","leave_reason","companion","visit","meal_media"].includes(k))?"disabled":""}>${v}</label>`).join("");
+                    ${k==="read"||actions.includes(k)?"checked":""} ${k==="read"||(u.role==="监管检查员"&&!["workers","health_proof","students","leaves","attendance","leave_reason","companion","visit","meal_media","dishes","dish_cost"].includes(k))?"disabled":""}>${v}</label>`).join("");
                 const workers=$('[name="workers"]'), proof=$('[name="health_proof"]');
                 workers.onchange=()=>{proof.disabled=!workers.checked;if(proof.disabled)proof.checked=false;};
                 workers.onchange();
@@ -256,6 +256,9 @@
                     }
                 };
                 companion.onchange();
+                const dishes=$('[name="dishes"]'), cost=$('[name="dish_cost"]');
+                dishes.onchange=()=>{cost.disabled=!dishes.checked;if(cost.disabled)cost.checked=false;};
+                dishes.onchange();
             };
             $('[name="user"]').onchange=setChoices;
             setChoices();

@@ -66,6 +66,7 @@
             ["从业人员监管","工勤人员档案 健康证监管 晨午检记录 安全培训记录 工勤人员配置分析"],
             ["学生监管","辖区学生档案 学生请假记录 辖区学生考勤 出勤统计分析"],
             ["陪餐监管","陪餐记录 陪餐预约 陪餐执行分析 陪餐异常与整改"],
+            ["菜品监管","学校菜品档案 菜品配方监管 菜品使用分析 菜品对比分析"],
             ["管理与审计","学校维护授权 学校操作日志"],
         ]],
     ];
@@ -104,7 +105,7 @@
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
                 if(item.link_to==="meal-companion-booking" && shell!==MEAL)continue;
-                if(["regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions"].includes(item.link_to)&&shell!==REGION)continue;
+                if(["regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes"].includes(item.link_to)&&shell!==REGION)continue;
                 if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
                     &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;

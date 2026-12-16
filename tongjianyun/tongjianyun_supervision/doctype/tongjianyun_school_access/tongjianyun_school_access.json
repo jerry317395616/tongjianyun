@@ -42,7 +42,7 @@
   {
    "fieldname": "actions",
    "label": "允许操作",
-   "fieldtype": "Data"
+   "fieldtype": "Small Text"
   }
  ],
  "field_order": [

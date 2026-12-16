@@ -162,6 +162,41 @@
   },
   {
    "type": "Link",
+   "label": "学校菜品档案",
+   "link_type": "Page",
+   "link_to": "regional-dishes",
+   "icon": "book-open",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "菜品配方监管",
+   "link_type": "Page",
+   "link_to": "regional-dishes",
+   "icon": "list-checks",
+   "is_default_module": 1,
+   "route": "recipes"
+  },
+  {
+   "type": "Link",
+   "label": "菜品使用分析",
+   "link_type": "Page",
+   "link_to": "regional-dishes",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "usage"
+  },
+  {
+   "type": "Link",
+   "label": "菜品对比分析",
+   "link_type": "Page",
+   "link_to": "regional-dishes",
+   "icon": "layers",
+   "is_default_module": 1,
+   "route": "compare"
+  },
+  {
+   "type": "Link",
    "label": "学校维护授权",
    "link_type": "Page",
    "link_to": "school-directory",
