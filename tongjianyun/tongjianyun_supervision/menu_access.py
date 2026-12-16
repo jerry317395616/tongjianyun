@@ -1,0 +1,220 @@
+"""Enforce a user's school menu restrictions independently of browser navigation."""
+
+from collections import defaultdict
+import json
+
+import frappe
+
+from tongjianyun import business_admin, business_roles as roles
+from tongjianyun.tongjianyun_supervision import school_menus as menus
+from tongjianyun.tongjianyun_supervision.menu_catalog import DISH, ENTRIES, INGREDIENT
+
+RECIPE_MARK = "custom_tjy_standard_recipe"
+INGREDIENT_MARK = "custom_tjy_standard_ingredient"
+
+
+def aggregate(rules, assigned, grants):
+    """One eligible, unrestricted job is sufficient within the same school."""
+    denied = defaultdict(set)
+    for school, role, keys in rules:
+        for key in keys:
+            if key in grants:
+                denied[school, key].add(role)
+    result = defaultdict(set)
+    for (school, key), blocked in denied.items():
+        eligible = grants[key] & assigned
+        if eligible and eligible <= blocked:
+            result[key].add(school)
+    return dict(result)
+
+
+def restrictions(user=None):
+    user = user or frappe.session.user
+    if user in ("Administrator", "Guest") or not user or frappe.flags.in_install or frappe.flags.in_migrate:
+        return {}, set()
+    cache = frappe.flags.setdefault("tjy_menu_policy", {})
+    if user in cache:
+        return cache[user]
+    cache[user] = ({}, set())
+    assigned = set(frappe.get_roles(user))
+    if (
+        roles.ADMIN in assigned
+        or not assigned.intersection(menus.MANAGED)
+        or not frappe.db.table_exists(menus.POLICY)
+    ):
+        return cache[user]
+    schools = business_admin.allowed_companies(user)
+    if not schools:
+        return cache[user]
+    rows = frappe.get_all(
+        menus.POLICY,
+        filters={
+            "company": ["in", sorted(schools)],
+            "role_name": ["in", sorted(assigned.intersection(menus.MANAGED))],
+        },
+        fields=["company", "role_name", "restrictions"],
+    )
+    if rows:
+        rules = [(r.company, r.role_name, json.loads(r.restrictions)) for r in rows]
+        keys = {key for _, _, denied in rules for key in denied}
+        grants = {r["key"]: set(r["roles"]) for r in menus.catalog(keys)}
+        cache[user] = aggregate(rules, assigned, grants), schools
+    return cache[user]
+
+
+def _item_keys(values):
+    return [key for key, marker in ((DISH, RECIPE_MARK), (INGREDIENT, INGREDIENT_MARK)) if values.get(marker)]
+
+
+def document(doc, user=None, ptype=None, **kwargs):
+    blocked, companies = restrictions(user)
+    dt = doc.doctype
+    key = "DocType:" + dt
+    if dt == "Item":
+        if not (DISH in blocked or INGREDIENT in blocked):
+            return True
+        if any(k in blocked for k in _item_keys(doc)):
+            return False
+        if not doc.is_new():
+            old = frappe.db.get_value(dt, doc.name, [RECIPE_MARK, INGREDIENT_MARK], as_dict=True)
+            if old and any(k in blocked for k in _item_keys(old)):
+                return False
+        return True
+    if key not in blocked:
+        return True
+    if not frappe.get_meta(dt).has_field("company"):
+        return False
+    permitted = companies - blocked[key]
+    if doc.get("company") not in permitted:
+        return False
+    if not doc.is_new():
+        stored = frappe.db.get_value(dt, doc.name, "company")
+        if stored not in permitted:
+            return False
+    return True
+
+
+def enforce(doc, method=None):
+    if not document(doc):
+        frappe.throw("当前学校的岗位菜单未开放此功能。", frappe.PermissionError)
+
+
+def query(user=None, doctype=None, **kwargs):
+    blocked, companies = restrictions(user)
+    if not blocked:
+        return ""
+    if doctype == "Item":
+        return " AND ".join(
+            f"coalesce(`tabItem`.`{marker}`,0)=0"
+            for key, marker in ((DISH, RECIPE_MARK), (INGREDIENT, INGREDIENT_MARK))
+            if key in blocked
+        )
+    key = "DocType:" + doctype
+    if key not in blocked:
+        return ""
+    if key not in ENTRIES or not frappe.get_meta(doctype).has_field("company"):
+        return "1=0"
+    permitted = companies - blocked[key]
+    if not permitted:
+        return "1=0"
+    values = ", ".join(frappe.db.escape(company) for company in sorted(permitted))
+    return f"`tab{doctype}`.`company` IN ({values})"
+
+
+def unavailable(key, user=None):
+    blocked, companies = restrictions(user)
+    if key not in blocked:
+        return False
+    # Keep company-scoped lists available in other schools. Untagged resources
+    # (including reports) cannot be safely separated by a client-side filter.
+    if key.startswith("DocType:") and companies - blocked[key]:
+        return not frappe.get_meta(key.split(":", 1)[1]).has_field("company")
+    return True
+
+
+class SchoolPage:
+    def is_permitted(self):
+        if not super().is_permitted():
+            return False
+        if self.name == menus.PAGE:
+            return menus.can_manage(frappe.session.user)
+        return not unavailable("Page:" + self.name)
+
+
+class SchoolReport:
+    def is_permitted(self, user=None):
+        return super().is_permitted(user) and not unavailable("Report:" + self.name, user)
+
+
+def _link_key(row):
+    if row.get("link_type") == "URL" and (
+        row.get("label") == "标准食材库" or INGREDIENT_MARK in (row.get("url") or "")
+    ):
+        return INGREDIENT
+    return (row.get("link_type") or "") + ":" + (row.get("link_to") or "")
+
+
+def boot(bootinfo):
+    denied, _ = restrictions()
+    hidden = {k for k in denied if unavailable(k)}
+    if not menus.can_manage(frappe.session.user):
+        hidden.add("Page:" + menus.PAGE)
+    user = frappe.session.user
+    admin = user == "Administrator" or roles.is_app_admin(user)
+
+    def visible(row):
+        if row.get("link_to") == "school-directory" and row.get("route") in ("access", "logs") and not admin:
+            return False
+        return _link_key(row) not in hidden
+
+    if hidden or not admin:
+        # Do not mutate Frappe's cached or shared sidebar entries.
+        bootinfo["module_sidebars"] = {
+            key: frappe._dict({**sidebar, "items": [r for r in sidebar.get("items", []) if visible(r)]})
+            for key, sidebar in (bootinfo.get("module_sidebars") or {}).items()
+        }
+    bootinfo["tjy_hidden_menus"] = sorted(hidden)
+
+
+# Some application boards load through custom whitelisted methods, before any
+# Frappe form or report controller runs. Check the requested function server-side.
+RPC = {
+    "canteen_ops.quotation_review": "Page:meal-quote-review",
+    "recipe_publication": "Page:dish-recipe-review",
+    "menu_recommendations": "Page:meal-menu-rules",
+    "canteen_ops.request_board": "DocType:Material Request",
+    "canteen_ops.request_progress": "DocType:Material Request",
+    "canteen_ops.inquiry_board": "DocType:Request for Quotation",
+    "canteen_ops.purchase_order_board": "DocType:Purchase Order",
+    "meal_order_quotation": "DocType:Purchase Order",
+    "canteen_ops.delivery_board": "DocType:Tongjianyun Canteen Delivery",
+    "canteen_ops.delivery_lots": "DocType:Tongjianyun Canteen Delivery",
+    "canteen_ops.receiving_board": "DocType:Tongjianyun Canteen Receiving",
+    "canteen_ops.kitchen_day_board": "DocType:Meal Kitchen Day",
+    "canteen_ops.food_sample_board": "DocType:Tongjianyun Food Sample",
+    "canteen_ops.publication_board": "DocType:Tongjianyun Meal Publication",
+    "canteen_ops.term_projects": "DocType:Tongjianyun Meal Term Project",
+    "canteen_ops.term_assignments": "DocType:Tongjianyun Meal Term Project",
+    "canteen_ops.term_schedule": "DocType:Tongjianyun Meal Term Project",
+    "canteen_ops.weekly_task_form": "DocType:Tongjianyun Meal Weekly Task",
+    "canteen_ops.reconciliation_tasks": "DocType:Tongjianyun Canteen Reconciliation",
+    "weekly_menu_editor": "DocType:Meal Planning Week",
+    "weekly_menu_checks": "DocType:Meal Planning Week",
+    "canteen_ops.menu_workflow": "DocType:Meal Planning Week",
+    "canteen_staffing": "DocType:Tongjianyun Canteen Staffing Rule",
+    "ingredient_library": INGREDIENT,
+    "standard_dish_workbench": DISH,
+    "dish_recipe_editor": DISH,
+}
+
+
+def guard_rpc():
+    req = frappe.local.request
+    if not req or "/method/" not in req.path:
+        return
+    method = req.path.split("/method/", 1)[1].strip("/")
+    if not method.startswith("tongjianyun."):
+        return
+    key = RPC.get(method.removeprefix("tongjianyun.").rsplit(".", 1)[0])
+    if key and key in restrictions()[0]:
+        frappe.throw("当前学校的岗位菜单未开放此功能。", frappe.PermissionError)

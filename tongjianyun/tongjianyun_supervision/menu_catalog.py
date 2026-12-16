@@ -1,0 +1,64 @@
+"""Stable menu identities from the same definitions as the Desk navigation."""
+
+from tongjianyun.canteen_ops.navigation import GROUPS as MEALS
+from tongjianyun.setup.education_sidebar import GROUPS as EDUCATION
+
+# Only the native links projected into the Tongjianyun work areas.
+NATIVE = (
+    (
+        "人员与考勤",
+        {
+            "Employee": "员工档案",
+            "Department": "部门",
+            "Designation": "职务",
+            "Shift Type": "班次类型",
+            "Shift Assignment": "排班安排",
+            "Employee Checkin": "员工打卡",
+            "Attendance": "员工考勤",
+            "Leave Application": "员工请假",
+            "Salary Slip": "工资单",
+            "Payroll Entry": "薪资处理",
+        },
+    ),
+    (
+        "采购与资金",
+        {
+            "Supplier": "供应商档案",
+            "Purchase Receipt": "采购收货记录",
+            "Purchase Invoice": "采购发票",
+            "Payment Entry": "付款记录",
+            "Journal Entry": "会计凭证",
+        },
+    ),
+    (
+        "资产管理",
+        {
+            "Asset": "资产档案",
+            "Asset Movement": "资产调拨",
+            "Asset Repair": "资产维修",
+            "Asset Category": "资产分类",
+        },
+    ),
+)
+INGREDIENT = "Library:Ingredient"
+DISH = "DocType:Item"
+
+
+def _entries():
+    for section, _, items in MEALS:
+        for kind, target, label, _ in items:
+            if kind == "URL":
+                if label == "标准食材库":
+                    yield section, "Library", "Ingredient", label
+                continue
+            yield section, kind, target, label
+    for section, _, kind, items in EDUCATION:
+        for target, label in items:
+            yield "教育 · " + section, kind, target, label
+    for section, items in NATIVE:
+        for target, label in items.items():
+            yield section, "DocType", target, label
+
+
+ENTRIES = {kind + ":" + target: (section, kind, target, label) for section, kind, target, label in _entries()}
+DOCTYPES = tuple(target for _, kind, target, _ in ENTRIES.values() if kind == "DocType")

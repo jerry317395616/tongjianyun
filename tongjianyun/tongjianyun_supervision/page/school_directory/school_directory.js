@@ -3,7 +3,7 @@
     const route = "school-directory";
     const tabs = {"": "学校管理", areas: "行政区划", quality: "数据完整性", sites: "校区与食堂",
                   access: "学校维护授权", logs: "学校操作日志"};
-    const rights = {read:"查看", create:"建档", edit:"编辑", disable:"启停", import:"导入", export:"导出"};
+    const rights = {read:"查看", create:"建档", edit:"编辑", disable:"启停", import:"导入", export:"导出", menus:"配置本校角色菜单"};
     function filterRows(rows, area, status, query, areas) {
         const q = query.trim().toLowerCase();
         return rows.filter(r => (!area || areas.get(r.area)?.codes.includes(area)) &&
@@ -246,7 +246,7 @@
             drawer(old?"调整学校授权":"新增学校授权",`<div class="sd-grid">
                 ${field("监管账号",`<select required name="user">${options(users.map(u=>[u.user,u.title+" · "+u.role+" · "+u.user]),old?.subject)}</select>`,true)}
                 ${field("授权学校",'<select required name="company"></select>',true)}</div>
-                <h4>允许操作</h4><div class="sd-options"></div><div class="sd-note">只影响所选学校的档案。学校身份、行政区划和主管部门由管理员维护。</div>`,
+                <h4>允许操作</h4><div class="sd-options"></div><div class="sd-note">“配置本校角色菜单”可调整该校所有业务岗位的菜单，请按需单独勾选。学校身份及区划仍由管理员维护。</div>`,
                 button("close","取消")+save("保存授权"),v=>mutate("set_access",{data:{user:v.user,company:v.company,
                     version:old?.version||"",actions:["read",...Object.keys(rights).filter(k=>k!=="read"&&v[k])]}}));
             const setChoices=()=>{

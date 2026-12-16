@@ -62,7 +62,7 @@
         [REGION,"chart-bar",[
             ["监管看板","数据概览 数据运行 采购监管"],
             ["基础数据管理","学校管理 行政区划 校区与食堂 数据完整性"],
-            ["管理与审计","学校维护授权 学校操作日志"],
+            ["管理与审计","学校维护授权 角色与菜单权限 学校操作日志"],
         ]],
     ];
     const native={
@@ -99,7 +99,7 @@
         for(const shell of [MEAL,EDU,REGION,...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
-                if(["regional-supervision","school-directory"].includes(item.link_to)&&shell!==REGION)continue;
+                if(["regional-supervision","school-directory","school-role-menus"].includes(item.link_to)&&shell!==REGION)continue;
                 if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
                     &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;
@@ -306,12 +306,36 @@
         if(listener)return;
         listener=requestAnimationFrame(()=>{listener=null;mount();});
     }
+    function restrictedRoute(path,hidden,ingredient){
+        if(!Array.isArray(path)||!hidden?.length)return false;
+        const [kind,entity]=path;
+        if(["List","Form","Tree","Kanban","Calendar"].includes(kind)){
+            if(entity==="Item" && kind==="List" && ingredient)return hidden.includes("Library:Ingredient");
+            // Individual Item documents are scoped by their stored dish and ingredient markers.
+            if(entity==="Item" && kind==="Form")return false;
+            return hidden.includes("DocType:"+entity);
+        }
+        if(["query-report","report"].includes(kind))return hidden.includes("Report:"+entity);
+        return hidden.includes("Page:"+kind);
+    }
+    function checkMenuRoute(){
+        const hidden=frappe.boot?.tjy_hidden_menus;
+        if(!hidden?.length)return;
+        const query=new URLSearchParams(location.search);
+        const ingredient=query.get("custom_tjy_standard_ingredient")==="1"||
+            Number(frappe.route_options?.custom_tjy_standard_ingredient)===1;
+        if(!restrictedRoute(frappe.get_route(),hidden,ingredient))return;
+        frappe.show_alert({message:"当前学校的岗位菜单未开放此功能。",indicator:"orange"});
+        frappe.set_route("Workspaces",MEAL);
+    }
     function setup(){
         if(!frappe.router||!frappe.boot||!document.body)return;
         frappe.router.on("change",()=>{
             activeModal?.close();
+            checkMenuRoute();
             schedule();
         });
+        checkMenuRoute();
         const observer=new MutationObserver(records=>{
             if(records.some(r=>r.target.closest?.(".body-sidebar")&&!r.target.closest(".ts-side")))schedule();
         });
@@ -336,7 +360,7 @@
         explain,
         open:modal,bind:context=>{binding=context;mount(true);},
     };
-    if(typeof module!=="undefined"&&module.exports)module.exports={catalog,common,sections};
+    if(typeof module!=="undefined"&&module.exports)module.exports={catalog,common,sections,restrictedRoute};
     if(typeof document!=="undefined"){
         if(frappe.app?.sidebar)setup();
         else $(document).one("app_ready",setup);

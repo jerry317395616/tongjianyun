@@ -299,7 +299,7 @@ class DirectoryTests(unittest.TestCase):
         import json
 
         files = list((ROOT / "doctype").glob("*/*.json"))
-        self.assertEqual(len(files), 4)
+        self.assertEqual(len(files), 6)
         for file in files:
             dt = json.loads(file.read_text(encoding="utf-8"))
             self.assertEqual(dt["module"], "Tongjianyun Supervision")

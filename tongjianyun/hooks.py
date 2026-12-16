@@ -1,5 +1,6 @@
 """ERP-backed meal reports and the standard recipe library."""
 from tongjianyun.account_policy import DOCUMENTS as _POLICY_DOCUMENTS
+from tongjianyun.tongjianyun_supervision.menu_catalog import DOCTYPES as _MENU_DOCTYPES
 from tongjianyun.archive import LEGACY_DOCTYPES as _LEGACY_DOCTYPES
 from tongjianyun.canteen_ops.common import MANAGED as _CANTEEN_DOCTYPES, PERMISSION_QUERIES as _CANTEEN_QUERIES
 from tongjianyun.canteen_ops.meal_operations import TYPES as _MEAL_RECORDS
@@ -18,7 +19,7 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261215.directory.js",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261216.menus.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.quote.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261215.admin.js"]
 app_include_css = ["/assets/tongjianyun/css/suite_navigation.css?v=20261213.4",
@@ -364,4 +365,20 @@ for _source, _events in {
 }.items():
     doc_events[_source] = _combine_hooks(doc_events.get(_source, {}), {
         _event: "tongjianyun.app_admin_scope.on_change" for _event in _events
+    })
+
+# School-level restrictions complement the native grant and all existing document checks.
+_menu_guard = "tongjianyun.tongjianyun_supervision.menu_access."
+extend_bootinfo = [_menu_guard + "boot"]
+auth_hooks = [_menu_guard + "guard_rpc"]
+extend_doctype_class = _combine_hooks(extend_doctype_class, {
+    "Page": [_menu_guard + "SchoolPage"], "Report": [_menu_guard + "SchoolReport"],
+})
+permission_query_conditions = _combine_hooks(permission_query_conditions, dict.fromkeys(
+    _MENU_DOCTYPES, _menu_guard + "query"))
+has_permission = _combine_hooks(has_permission, dict.fromkeys(_MENU_DOCTYPES, _menu_guard + "document"))
+for _source in _MENU_DOCTYPES:
+    doc_events[_source] = _combine_hooks(doc_events.get(_source, {}), {
+        _event: _menu_guard + "enforce"
+        for _event in ("before_insert", "before_validate", "before_update_after_submit", "before_cancel", "on_trash")
     })

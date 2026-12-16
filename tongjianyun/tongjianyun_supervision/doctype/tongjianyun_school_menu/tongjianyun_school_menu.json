@@ -1,0 +1,53 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun School Menu",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "field:policy_key",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "policy_key",
+   "fieldtype": "Data",
+   "label": "配置标识",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "role_name",
+   "fieldtype": "Link",
+   "options": "Role",
+   "label": "岗位",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "restrictions",
+   "fieldtype": "Small Text",
+   "label": "停用菜单",
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "学校",
+   "reqd": 1,
+   "search_index": 1
+  }
+ ],
+ "field_order": [
+  "policy_key",
+  "role_name",
+  "restrictions",
+  "company"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

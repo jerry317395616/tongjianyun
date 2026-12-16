@@ -1,0 +1,23 @@
+{
+ "doctype": "Page",
+ "name": "school-role-menus",
+ "page_name": "school-role-menus",
+ "title": "角色与菜单权限",
+ "module": "Tongjianyun Supervision",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "市级监管员"
+  },
+  {
+   "role": "区县监管员"
+  },
+  {
+   "role": "集团管理员"
+  }
+ ]
+}

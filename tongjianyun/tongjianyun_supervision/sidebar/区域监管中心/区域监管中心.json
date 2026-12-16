@@ -75,6 +75,14 @@
   },
   {
    "type": "Link",
+   "label": "角色与菜单权限",
+   "link_type": "Page",
+   "link_to": "school-role-menus",
+   "icon": "shield-check",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
    "label": "学校操作日志",
    "link_type": "Page",
    "link_to": "school-directory",
