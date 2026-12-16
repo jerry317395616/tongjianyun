@@ -1,0 +1,57 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Staff Posting",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "account",
+   "label": "学校账号",
+   "fieldtype": "Link",
+   "options": "User",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "person_key",
+   "label": "关联人员标识",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "valid_from",
+   "label": "授权开始日",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "valid_until",
+   "label": "授权截止日",
+   "fieldtype": "Date"
+  }
+ ],
+ "field_order": [
+  "account",
+  "company",
+  "person_key",
+  "valid_from",
+  "valid_until"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

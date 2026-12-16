@@ -1,0 +1,83 @@
+.tjy-staff {
+    --st-fg:#20332a; --st-dim:#667970; --st-green:#196844; --st-tint:#eef8f0; --st-line:#dee9e1;
+    background:#f6f9f7;color:var(--st-fg);font-size:14px;
+    height:calc(100dvh - 90px); min-height:450px; padding:12px 16px;
+    display:flex;flex-direction:column;gap:12px;
+}
+.tjy-staff, .tjy-staff * {box-sizing:border-box;}
+.tjy-staff :is(header,nav,header>div,footer,footer>div,h3,h4,.st-filters,.st-move,.st-ops,.st-ops>div) {
+    display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:space-between;
+}
+.tjy-staff :is(button,input:not([type=checkbox]),textarea,select) {
+    border-radius:8px;background:white;border:1px solid var(--st-line);padding:7px 10px;min-height:34px;
+    font:inherit;line-height:1.4;color:var(--st-fg);min-width:0;max-width:100%;
+}
+.tjy-staff button {cursor:pointer;font-weight:500;overflow-wrap:anywhere;}
+.tjy-staff button:disabled {cursor:default;opacity:.5;}
+.tjy-staff button.plain,.tjy-staff nav button {border-color:transparent;background:transparent;}
+.tjy-staff button.plain {color:var(--st-green);padding:0;text-align:left;font-weight:600;min-height:24px;}
+.tjy-staff button:hover:not(:disabled),.tjy-staff button.on {background:var(--st-tint);color:var(--st-green);border-color:#bddac7;}
+.tjy-staff button.primary,.tjy-staff button.primary:hover:not(:disabled) {color:white;background:var(--st-green);border-color:var(--st-green);}
+.tjy-staff :focus-visible {outline:2px solid #36855a;outline-offset:1px;}
+.tjy-staff small,.tjy-staff footer span,.tjy-staff h3 span {display:block;font-size:12px;color:var(--st-dim);line-height:1.6;margin-top:2px;font-weight:400;}
+.tjy-staff main {display:grid;grid-template-columns:minmax(166px,18%) minmax(365px,1fr) minmax(345px,35%);flex:1;min-height:0;gap:12px;}
+.tjy-staff main>section {display:flex;flex-direction:column;min-width:0;min-height:0;border-radius:12px;border:1px solid var(--st-line);background:white;overflow:hidden;}
+.tjy-staff h3 {font-size:16px;font-weight:650;margin:0;line-height:1.5;}
+.tjy-staff h4 {font-size:14px;font-weight:600;margin:16px 0 8px;}
+.tjy-staff .st-schools h3,.tjy-staff .st-filters {padding:13px;}
+.tjy-staff .st-schools>input {margin:0 12px;}
+.tjy-staff .st-scroll {flex:1;overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere;min-height:0;}
+.tjy-staff .st-schools .st-scroll {padding:10px;}
+.tjy-staff .st-schools button {width:100%;text-align:left;margin-bottom:4px;border-color:transparent;}
+.tjy-staff .st-filters input {flex:1;min-width:112px;}
+.tjy-staff .st-filters select {max-width:37%;}
+.tjy-staff .st-list table {width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;}
+.tjy-staff :is(td,th) {padding:11px 7px;border-bottom:1px solid #eef2ee;text-align:left;vertical-align:middle;}
+.tjy-staff th {position:sticky;top:0;background:#f0f6f1;font-weight:550;font-size:13px;z-index:1;}
+.tjy-staff :is(td,th):first-child {width:36px;padding-left:13px;}
+.tjy-staff :is(td,th):last-child {width:102px;}
+.tjy-staff tbody tr {cursor:pointer;}
+.tjy-staff tbody tr:hover,.tjy-staff tbody tr.on {background:var(--st-tint);}
+.tjy-staff .st-tag {display:inline-block;border-radius:7px;background:#dff3e6;color:#185e37;font-size:12px;padding:3px 8px;}
+.tjy-staff .st-tag.warn,.tjy-staff .st-note {background:#fff5e1;color:#995605;}
+.tjy-staff .st-note {border-radius:9px;padding:10px;}
+.tjy-staff .st-warn {color:#a1560c;}
+.tjy-staff footer {padding:10px 12px;border-top:1px solid var(--st-line);font-size:13px;}
+.tjy-staff .st-pane .st-scroll {padding:16px;}
+.tjy-staff .st-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.tjy-staff label {color:inherit;font-size:13px;font-weight:400;display:grid;gap:6px;margin:0;}
+.tjy-staff .st-check {display:flex;align-items:center;gap:7px;cursor:pointer;background:#f6f9f7;border-radius:7px;padding:8px;}
+.tjy-staff .st-check:has(:checked) {color:var(--st-green);background:var(--st-tint);}
+.tjy-staff input[type=checkbox] {width:15px;height:15px;margin:0;accent-color:var(--st-green);flex-shrink:0;}
+.tjy-staff .st-ops {font-size:13px;padding:7px 0;border-bottom:1px solid var(--st-line);}
+.tjy-staff .st-ops .st-check {padding:4px;gap:4px;}
+.tjy-staff details {border:1px solid var(--st-line);border-radius:8px;padding:10px;margin:12px 0;}
+.tjy-staff summary {cursor:pointer;font-weight:600;color:var(--st-green);}
+.tjy-staff p {line-height:1.7;margin:10px 0;}
+.tjy-staff .st-move {justify-content:flex-start;margin:16px 0;}
+.tjy-staff .danger,.tjy-staff .st-error {color:#aa3427;}
+.tjy-staff .st-empty {padding:32px 16px;color:var(--st-dim);text-align:center;}
+.tjy-staff dialog {border:0;border-radius:14px;width:min(550px,95vw);max-height:90dvh;color:var(--st-fg);background:white;padding:0;margin:auto;}
+.tjy-staff dialog::backdrop {background:#16352344;}
+.tjy-staff dialog header {padding:14px 20px;border-bottom:1px solid var(--st-line);}
+.tjy-staff .st-content {padding:14px 20px;max-height:calc(90dvh - 140px);overflow:auto;overflow-wrap:anywhere;}
+.tjy-staff .st-content section {padding:12px 0;border-top:1px solid var(--st-line);}
+.tjy-staff .st-content textarea {min-height:82px;margin-bottom:12px;}
+.tjy-staff[aria-busy=true] button {opacity:.6;cursor:wait;}
+@media(max-width:1200px) {
+    .tjy-staff main {grid-template-columns:minmax(330px,1fr) minmax(330px,1fr);grid-template-rows:auto minmax(0,1fr);}
+    .tjy-staff main .st-schools {grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:6px;padding:8px;}
+    .tjy-staff .st-schools h3,.tjy-staff .st-schools small {display:none;}
+    .tjy-staff .st-schools input {width:154px;margin:0;}
+    .tjy-staff .st-schools .st-scroll {display:flex;gap:6px;white-space:nowrap;padding:0;}
+    .tjy-staff .st-schools button {margin:0;width:auto;}
+}
+@media(max-width:960px) {
+    .tjy-staff {height:auto;padding:9px;}
+    .tjy-staff main {display:flex;flex-direction:column;}
+    .tjy-staff .st-list .st-scroll {max-height:45dvh;}
+    .tjy-staff .st-schools .st-scroll {width:100%;}
+    .tjy-staff .st-filters {padding:8px;gap:5px;}
+    .tjy-staff :is(select,button,input:not([type=checkbox])) {padding:6px;font-size:13px;}
+    .tjy-staff footer {padding:9px;}
+}

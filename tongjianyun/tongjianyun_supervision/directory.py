@@ -15,7 +15,7 @@ from tongjianyun.tongjianyun_supervision import geography as geo, regional_board
 ACCESS = "Tongjianyun School Access"
 EVENT = "Tongjianyun School Event"
 ADMIN = ("系统管理员", roles.ADMIN)
-ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus")
+ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff")
 OPTIONS = {
     "stage": [
         "幼儿园",

@@ -1,0 +1,23 @@
+{
+ "doctype": "Page",
+ "name": "regional-staff",
+ "page_name": "regional-staff",
+ "title": "人员与角色管理",
+ "module": "Tongjianyun Supervision",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "市级监管员"
+  },
+  {
+   "role": "区县监管员"
+  },
+  {
+   "role": "集团管理员"
+  }
+ ]
+}

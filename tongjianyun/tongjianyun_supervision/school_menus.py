@@ -20,20 +20,20 @@ def _key(*parts):
     return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()
 
 
-def managers():
+def managers(action="menus"):
     role, allowed = directory._actor()
     permission(role in directory.ADMIN or role in roles.SUPERVISION_ROLES[:3])
     rows, _ = directory._records(role, allowed)
     result = [
         dict(id=r["company"], title=r["school_name"], code=r["school_code"], area=r["area_label"])
         for r in rows
-        if r["company"] and not r["disabled"] and "menus" in r["rights"]
+        if r["company"] and not r["disabled"] and action in r["rights"]
     ]
-    permission(result or role in directory.ADMIN, "未获学校菜单管理授权，请联系童健云管理员。")
+    permission(result or role in directory.ADMIN, "未获对应学校管理授权，请联系童健云管理员。")
     return result
 
 
-def can_manage(user):
+def can_manage(user, action="menus"):
     if user == "Administrator" or roles.is_app_admin(user):
         return True
     # Do not attempt directory access or send permission errors during an ordinary user's boot.
@@ -45,7 +45,7 @@ def can_manage(user):
     if not frappe.db.table_exists(directory.ACCESS):
         return False
     return any(
-        "menus" in (item or "").split(",")
+        action in (item or "").split(",")
         for item in frappe.get_all(directory.ACCESS, filters={"subject": user}, pluck="actions")
     )
 

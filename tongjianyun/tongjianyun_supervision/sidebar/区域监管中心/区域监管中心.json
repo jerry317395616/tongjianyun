@@ -66,6 +66,32 @@
   },
   {
    "type": "Link",
+   "label": "人员与角色管理",
+   "link_type": "Page",
+   "link_to": "regional-staff",
+   "icon": "users",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "人员权限检查",
+   "link_type": "Page",
+   "link_to": "regional-staff",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "checks"
+  },
+  {
+   "type": "Link",
+   "label": "调动与交接",
+   "link_type": "Page",
+   "link_to": "regional-staff",
+   "icon": "arrow-right-left",
+   "is_default_module": 1,
+   "route": "handover"
+  },
+  {
+   "type": "Link",
    "label": "学校维护授权",
    "link_type": "Page",
    "link_to": "school-directory",
