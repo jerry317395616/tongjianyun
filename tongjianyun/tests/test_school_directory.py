@@ -128,6 +128,17 @@ class DirectoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.d._plan(source, self.index, self.areas, True)
 
+    def test_unbound_school_does_not_pick_up_frappe_company_or_area_defaults(self):
+        d = self.d
+        d.frappe.new_doc = Mock()
+        d.frappe.new_doc.return_value.name = "school"
+        d._event = Mock()
+        plan = d._plan(dict(school_name="独立学校", school_code="ZZ01"), {}, {}, True)
+        d._apply(plan)
+        fields = d.frappe.new_doc.return_value.update.call_args.args[0]
+        self.assertEqual(fields["company"], "")
+        self.assertEqual(fields["area"], "")
+
     def test_unique_and_atomic_import(self):
         d = self.d
         d._context = lambda: (self.index, self.areas, True)

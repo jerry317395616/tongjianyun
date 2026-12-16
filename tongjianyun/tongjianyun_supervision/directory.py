@@ -84,7 +84,7 @@ def _event(action, target, summary="", company=None):
             operator=frappe.session.user,
             event_type=action,
             target=target,
-            company=company,
+            company=company or "",
             summary=summary,
         )
     ).insert(ignore_permissions=True)
@@ -333,7 +333,7 @@ def _plan(data, index, areas, admin, importing=False):
             )
     if not company:
         require(values["school_code"], "独立建档请填写学校编码。")
-    for field in ("school_code", "credit_code", "area"):
+    for field in ("school_code", "credit_code"):
         values[field] = values[field] or None
     changed = [
         label
@@ -342,7 +342,9 @@ def _plan(data, index, areas, admin, importing=False):
     ]
     if company != old.get("company", ""):
         changed.append("关联公司")
-    return dict(key=key, company=company or None, values=values, changed=changed, action=action)
+    # None lets Frappe fill optional links from user defaults on insert. An explicit
+    # empty link keeps the school independent and is stored as NULL for unique Company.
+    return dict(key=key, company=company, values=values, changed=changed, action=action)
 
 
 def _unique(plans):
