@@ -62,12 +62,15 @@
     }
     const route="regional-supervision";
     const panelsByPath=["","operations","procurement"];
+    const purchasePaths=["procurement","comparison","vendors"];
+    const subFor=path=>Math.max(0,purchasePaths.indexOf(path[path.indexOf(route)+1]));
     function tabFor(path){
         const index=path.indexOf(route);
+        if(index>=0&&subFor(path))return 2;
         return index<0?0:Math.max(0,panelsByPath.indexOf(path[index+1]||""));
     }
     const tabRoute=i=>panelsByPath[i]?[route,panelsByPath[i]]:[route];
-    if(typeof module!=="undefined"&&module.exports)module.exports={schoolRow,compare,purchases,tabFor,tabRoute};
+    if(typeof module!=="undefined"&&module.exports)module.exports={schoolRow,compare,purchases,tabFor,tabRoute,subFor};
     if(typeof frappe==="undefined")return;
 
     frappe.pages[route].on_page_load=wrapper=>{
@@ -336,7 +339,7 @@
             if(act==="date")return load(...period(+i));
             if(act==="detail")return details(all[+i]);
             if(act==="tab"||act==="run")return switchTab(act==="run"?1:+i);
-            if(act==="sub"){sub=+i;sort="";render();}
+            if(act==="sub"&&sub!==+i)return frappe.set_route([route,purchasePaths[+i]]);
             if(act==="sort"){direction=sort===key?-direction:-1;sort=key;render();}
         });
         root.addEventListener("change",e=>{
@@ -359,15 +362,15 @@
             $(".rg-display .rg-scroll").outerHTML=priceTable(compare(scoped).filter(r=>!val("school")||r.school===val("school")));
         });
         wrapper.refreshRegion=()=>{
-            const next=tabFor(frappe.get_route());
+            const next=tabFor(frappe.get_route()),section=subFor(frappe.get_route());
             const jump=frappe.tjySuite?.takeRegional?.(route);
             if(jump){
-                tab=next;sort="";status="";sub=0;search="";high=false;
+                tab=next;sort="";status="";sub=section;search="";high=false;
                 return load(jump.start,jump.end,true,jump);
             }
             if(dialog.open)dialog.close();
-            if(next!==tab){
-                tab=next;sort="";status="";sub=0;search="";high=false;
+            if(next!==tab||section!==sub){
+                tab=next;sort="";status="";sub=section;search="";high=false;
                 if(result)return render();
             }
             return load(val("start"),val("end"));

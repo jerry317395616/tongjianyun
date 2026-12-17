@@ -39,6 +39,32 @@
   },
   {
    "type": "Link",
+   "label": "历史采购订单",
+   "link_type": "Page",
+   "link_to": "regional-orders",
+   "icon": "file-text",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "食材采购比价",
+   "link_type": "Page",
+   "link_to": "regional-supervision",
+   "icon": "layers",
+   "route": "comparison",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "供应商采购分析",
+   "link_type": "Page",
+   "link_to": "regional-supervision",
+   "icon": "chart-bar",
+   "route": "vendors",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
    "label": "学校管理",
    "link_type": "Page",
    "link_to": "school-directory",

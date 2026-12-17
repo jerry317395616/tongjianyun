@@ -146,6 +146,8 @@ class SchoolPage:
         if self.name == "school-meal-reference":
             from tongjianyun.tongjianyun_supervision.diet_scope import school_views
             return any(school_views())
+        if self.name == "regional-orders":
+            return menus.can_manage(frappe.session.user, "orders")
         if self.name == "regional-meal-cost":
             return menus.can_manage(frappe.session.user, "meal_cost")
         if self.name == "regional-dishes":
@@ -179,6 +181,8 @@ def _link_key(row):
 def boot(bootinfo):
     denied, _ = restrictions()
     hidden = {k for k in denied if unavailable(k)}
+    if not menus.can_manage(frappe.session.user, "orders"):
+        hidden.add("Page:regional-orders")
     if not menus.can_manage(frappe.session.user, "meal_cost"):
         hidden.add("Page:regional-meal-cost")
     if not menus.can_manage(frappe.session.user, "dishes"):

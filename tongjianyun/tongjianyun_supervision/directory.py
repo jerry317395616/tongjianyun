@@ -15,8 +15,8 @@ from tongjianyun.tongjianyun_supervision import geography as geo, regional_board
 ACCESS = "Tongjianyun School Access"
 EVENT = "Tongjianyun School Event"
 ADMIN = ("系统管理员", roles.ADMIN)
-ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor")
-INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost"}
+ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "orders", "order_export")
+INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "orders"}
 OPTIONS = {
     "stage": [
         "幼儿园",
@@ -134,6 +134,8 @@ def _rights(role, grant, location):
         rights &= INSPECTION_RIGHTS
     if "meal_cost" not in rights or role not in roles.SUPERVISION_ROLES[:2]:
         rights.discard("guide_editor")
+    if "orders" not in rights:
+        rights.discard("order_export")
     if "workers" not in rights:
         rights.discard("health_proof")
     if "dishes" not in rights:
@@ -572,6 +574,7 @@ def set_access(data):
     role, allowed = board._scope(user)
     permission(role in roles.SUPERVISION_ROLES and company in allowed and "read" in actions)
     permission(role != "监管检查员" or set(actions) <= INSPECTION_RIGHTS, "监管检查员只允许查看。")
+    require("order_export" not in actions or "orders" in actions, "导出前须先授权历史采购订单监管。")
     require("guide_editor" not in actions or ("meal_cost" in actions and role in roles.SUPERVISION_ROLES[:2]),
             "指导价办理仅适用于已获食谱成本授权的市、区县监管员。")
     require("dish_cost" not in actions or "dishes" in actions, "查看菜品参考成本须先授权菜品监管。")

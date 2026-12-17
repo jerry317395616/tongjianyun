@@ -12,7 +12,9 @@ test("监管首页是模块入口，原看板独立保留，分组覆盖全部�
     assert.equal(nav.items[0].link_to,page.name);
     assert.equal(page.module,nav.module);
     const all=groups(nav.items);
-    assert.equal(all.length,10);
+    assert.equal(all.length,11);
+    assert.deepEqual([...all.find(g=>g.title==="采购监管").rows].map(r=>regionLabel(r.label)),
+        ["采购看板","历史采购订单","采购价格监测","食材采购比价","供应商采购分析"]);
     assert.equal(new Set(all.flatMap(g=>g.rows.map(r=>r.href))).size,nav.items.length);
     assert.equal(regionLabel("菜品对比分析"),"跨校对比");
     assert.equal(regionGroups(all,"菜品 跨校")[0].rows[0].label,"菜品对比分析");

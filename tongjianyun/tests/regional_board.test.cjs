@@ -1,16 +1,21 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const {schoolRow,compare,purchases,tabFor,tabRoute}=require("../tongjianyun_supervision/page/regional_supervision/regional_supervision.js");
-test("独立模块的三项菜单和页面标签双向定位，旧地址仍然打开概览",()=>{
+const {schoolRow,compare,purchases,tabFor,tabRoute,subFor}=require("../tongjianyun_supervision/page/regional_supervision/regional_supervision.js");
+test("监管看板及采购分析菜单双向定位，旧地址仍然打开概览",()=>{
     const nav=require("../tongjianyun_supervision/sidebar/区域监管中心/区域监管中心.json");
     const page=require("../tongjianyun_supervision/page/regional_supervision/regional_supervision.json");
     assert.equal(nav.module,page.module);
     assert.equal(nav.title,"区域监管中心");
-    assert.deepEqual(nav.items.filter(i=>i.link_to===page.name).map(i=>i.label),["数据概览","数据运行","采购监管"]);
+    assert.deepEqual(nav.items.filter(i=>i.link_to===page.name).map(i=>i.label),["数据概览","数据运行","采购监管","食材采购比价","供应商采购分析"]);
     nav.items.filter(i=>i.link_to===page.name).forEach((item,i)=>{
         const path=[item.link_to,item.route].filter(Boolean);
         assert.equal(item.link_type,"Page");
         assert.equal(item.link_to,page.name);
+        if(i>2){
+            assert.equal(tabFor(path),2);
+            assert.equal(subFor([nav.title,...path]),i-2);
+            return;
+        }
         assert.deepEqual(tabRoute(i),path);
         assert.equal(tabFor(path),i);
         assert.equal(tabFor([nav.title,...path]),i);

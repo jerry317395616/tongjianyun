@@ -1,0 +1,26 @@
+{
+ "doctype": "Page",
+ "name": "regional-orders",
+ "page_name": "regional-orders",
+ "title": "历史采购订单",
+ "module": "Tongjianyun Supervision",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "市级监管员"
+  },
+  {
+   "role": "区县监管员"
+  },
+  {
+   "role": "集团管理员"
+  },
+  {
+   "role": "监管检查员"
+  }
+ ]
+}
