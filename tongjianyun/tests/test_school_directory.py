@@ -299,12 +299,20 @@ class DirectoryTests(unittest.TestCase):
         import json
 
         files = list((ROOT / "doctype").glob("*/*.json"))
-        self.assertEqual(len(files), 11)
+        expected = {
+            "companion_booking", "companion_slot", "meal_guide_rate", "menu_price_snapshot",
+            "menu_template", "school_access", "school_area", "school_event", "school_menu",
+            "school_profile", "staff_posting", "worker_check", "worker_link",
+        }
+        self.assertCountEqual((file.stem for file in files), ["tongjianyun_" + key for key in expected])
         for file in files:
             dt = json.loads(file.read_text(encoding="utf-8"))
             self.assertEqual(dt["module"], "Tongjianyun Supervision")
             for field in dt["fields"]:
-                self.assertIn(field["fieldtype"], {"Link", "Data", "Check", "Small Text", "Date", "Select", "Int", "Datetime"})
+                if (dt["name"], field["fieldname"]) == ("Tongjianyun Menu Price Snapshot", "payload"):
+                    self.assertEqual(field["fieldtype"], "Long Text")
+                else:
+                    self.assertIn(field["fieldtype"], {"Link", "Data", "Check", "Small Text", "Date", "Select", "Int", "Datetime"})
                 if field["fieldname"] in {"address", "summary"}:
                     self.assertEqual(field["fieldtype"], "Small Text")
             self.assertEqual(dt["permissions"], [dict(role="System Manager", read=1)])
