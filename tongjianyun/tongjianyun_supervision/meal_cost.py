@@ -467,7 +467,7 @@ def guide_list(start=None, end=None):
 def publish_guide(company, code, rate, first, last, source):
     schools, admin = _scope(company)
     permission(admin and company in schools)
-    return prices.publish(company, schools[company]["currency"], code, rate, first, last, source)
+    frappe.throw("请在教育局价格指导中提交文件，经另一人审核后再发布。")
 
 
 @frappe.whitelist(methods=["POST"])
@@ -476,6 +476,7 @@ def withdraw_guide(company, name):
     permission(admin and company in schools and isinstance(name, str) and name)
     row = frappe.get_doc(prices.GUIDE, name, for_update=True)
     permission(row.company == company and row.name == name and not row.voided)
+    directory._event("撤销旧指导价",name,company=company)
     row.voided = 1
     row.save(ignore_permissions=True)
     return True

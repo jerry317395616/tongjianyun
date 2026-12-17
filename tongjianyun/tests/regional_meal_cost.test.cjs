@@ -41,5 +41,5 @@ test("导出防止公式执行且空值不转成数字",()=>{
 });
 test("四个入口使用独立权限页面",()=>{
     const nav=require("../tongjianyun_supervision/sidebar/区域监管中心/区域监管中心.json");
-    assert.deepEqual(nav.items.filter(x=>x.link_to==="regional-meal-cost").map(x=>x.route||""),["menus","","nutrition","prices"]);
+    assert.deepEqual(nav.items.filter(x=>x.link_to==="regional-meal-cost").map(x=>x.route||""),["menus","","nutrition","compliance","prices","monitor"]);
 });

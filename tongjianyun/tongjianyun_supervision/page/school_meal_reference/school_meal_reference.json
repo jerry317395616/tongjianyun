@@ -1,0 +1,17 @@
+{
+ "doctype": "Page",
+ "name": "school-meal-reference",
+ "page_name": "school-meal-reference",
+ "title": "本校膳食参考",
+ "module": "Tongjianyun Supervision",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "采购经办员"
+  },
+  {
+   "role": "保健与食品安全员"
+  }
+ ]
+}

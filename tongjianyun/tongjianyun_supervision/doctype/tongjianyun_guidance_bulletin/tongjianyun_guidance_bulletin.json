@@ -1,0 +1,129 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Guidance Bulletin",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "area_code",
+   "label": "区划代码",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "agency",
+   "label": "发布单位",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reference_no",
+   "label": "文件名称或文号",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "currency",
+   "label": "币种",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "valid_from",
+   "label": "生效日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "valid_to",
+   "label": "截止日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "stage",
+   "label": "状态",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "prices",
+   "label": "食材指导价",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  },
+  {
+   "fieldname": "recipients",
+   "label": "适用学校",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  },
+  {
+   "fieldname": "file_kind",
+   "label": "原件类型",
+   "fieldtype": "Data",
+   "reqd": 0
+  },
+  {
+   "fieldname": "evidence",
+   "label": "原件内容",
+   "fieldtype": "Long Text",
+   "reqd": 0
+  },
+  {
+   "fieldname": "reviewer",
+   "label": "审核人",
+   "fieldtype": "Data",
+   "reqd": 0
+  },
+  {
+   "fieldname": "published_at",
+   "label": "发布时间",
+   "fieldtype": "Datetime",
+   "reqd": 0
+  },
+  {
+   "fieldname": "withdrawn_at",
+   "label": "撤销时间",
+   "fieldtype": "Datetime",
+   "reqd": 0
+  },
+  {
+   "fieldname": "history",
+   "label": "办理记录",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  }
+ ],
+ "field_order": [
+  "area_code",
+  "agency",
+  "reference_no",
+  "currency",
+  "valid_from",
+  "valid_to",
+  "stage",
+  "prices",
+  "recipients",
+  "file_kind",
+  "evidence",
+  "reviewer",
+  "published_at",
+  "withdrawn_at",
+  "history"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

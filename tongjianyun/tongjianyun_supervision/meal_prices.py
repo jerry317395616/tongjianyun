@@ -107,6 +107,11 @@ def orders(company, week, as_of, first):
 
 
 def guides(companies, first, last):
+    from tongjianyun.tongjianyun_supervision.diet_guidance import regional_rates
+    return school_rates(companies, first, last) + regional_rates(companies, first, last)
+
+
+def school_rates(companies, first, last):
     if not companies:
         return []
     return board._rows(
@@ -153,6 +158,11 @@ def contracts(company, first, last):
     ]
 
 
+def preferred(rows):
+    level = max((r.get("priority") or 3 for r in rows), default=0)
+    return [r for r in rows if (r.get("priority") or 3) == level]
+
+
 def _weight(rows, label):
     qty = sum(r["qty"] for r in rows)
     return dict(
@@ -183,6 +193,7 @@ class PriceBook:
                         end=getdate(r.valid_to),
                         rate=positive(r.unit_rate),
                         source=r.authority,
+                        priority=r.get("priority") or 3,
                     )
                 )
 
@@ -198,6 +209,7 @@ class PriceBook:
         when = getdate(day)
         for pool, label in ((self.contracts, "协议价"), (self.guides, "指导价")):
             valid = [r for r in pool[key] if r["start"] <= when <= r["end"]]
+            valid = preferred(valid)
             if len({r["rate"] for r in valid}) > 1:
                 return dict(rate=None, kind="价格冲突", source=label + "存在多个有效价格")
             if valid:

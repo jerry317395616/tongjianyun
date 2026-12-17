@@ -3,7 +3,7 @@
     const route = "school-directory";
     const tabs = {"": "学校管理", areas: "行政区划", quality: "数据完整性", sites: "校区与食堂",
                   access: "学校维护授权", logs: "学校操作日志"};
-    const rights = {read:"查看", create:"建档", edit:"编辑", disable:"启停", import:"导入", export:"导出", menus:"配置本校角色菜单", staff:"人员授权与调动", workers:"工勤人员监管（只读）", health_proof:"查看健康证原件", students:"学生档案（只读）", leaves:"学生请假记录（只读）", attendance:"学生考勤与统计（只读）", leave_reason:"查看请假事由", companion:"陪餐监管（只读）", visit:"监管员本人预约陪餐", meal_media:"查看陪餐现场影像", dishes:"菜品监管（只读）", dish_cost:"查看菜品参考成本", meal_cost:"食谱成本与营养监管（含食材价格及导出）"};
+    const rights = {read:"查看", create:"建档", edit:"编辑", disable:"启停", import:"导入", export:"导出", menus:"配置本校角色菜单", staff:"人员授权与调动", workers:"工勤人员监管（只读）", health_proof:"查看健康证原件", students:"学生档案（只读）", leaves:"学生请假记录（只读）", attendance:"学生考勤与统计（只读）", leave_reason:"查看请假事由", companion:"陪餐监管（只读）", visit:"监管员本人预约陪餐", meal_media:"查看陪餐现场影像", dishes:"菜品监管（只读）", dish_cost:"查看菜品参考成本", meal_cost:"食谱成本与营养监管（含食材价格及导出）", guide_editor:"教育局指导价发布与审核（须分人办理）"};
     function filterRows(rows, area, status, query, areas) {
         const q = query.trim().toLowerCase();
         return rows.filter(r => (!area || areas.get(r.area)?.codes.includes(area)) &&
@@ -40,7 +40,7 @@
         let data,tab,areas,extra,serial=0,search="",area="",status="",offset=0,current=[],busy=false;
         const size=25;
         const rowById=id=>data?.rows.find(r=>r.key===id);
-        const eventNote=note=>String(note||"").replace(/\b(read|create|edit|disable|import|export|menus|staff|workers|health_proof|students|leaves|attendance|leave_reason|companion|visit|meal_media|dishes|dish_cost|meal_cost)\b/g,k=>rights[k]);
+        const eventNote=note=>String(note||"").replace(/\b(read|create|edit|disable|import|export|menus|staff|workers|health_proof|students|leaves|attendance|leave_reason|companion|visit|meal_media|dishes|dish_cost|meal_cost|guide_editor)\b/g,k=>rights[k]);
         const label=r=>`<strong>${esc(r.school_name)}</strong><small>${esc(r.school_code||"未填编码")}${!r.company?" · 待关联公司":""}</small>`;
         const state=r=>r.disabled?badge("已停用","gray"):r.version?badge("已建档"):badge("待建档","amber");
         const areaOptions=(max,min=1)=>data.areas.filter(a=>!a.disabled && a.codes.length<=max && a.codes.length>=min)
@@ -259,6 +259,12 @@
                 const dishes=$('[name="dishes"]'), cost=$('[name="dish_cost"]');
                 dishes.onchange=()=>{cost.disabled=!dishes.checked;if(cost.disabled)cost.checked=false;};
                 dishes.onchange();
+                const meal=$('[name="meal_cost"]'), guide=$('[name="guide_editor"]');
+                meal.onchange=()=>{
+                    guide.disabled=!meal.checked||!["市级监管员","区县监管员"].includes(u.role);
+                    if(guide.disabled)guide.checked=false;
+                };
+                meal.onchange();
             };
             $('[name="user"]').onchange=setChoices;
             setChoices();

@@ -179,7 +179,7 @@ def _external(sites, scope, span, now, samples):
             site["missing"] += 1
 
 
-def _nutrition(week, meals, expected):
+def _nutrition(week, meals, expected, *, evidence=False):
     """Compare frozen per-child recipe quantities against the approved standard.
     Count whole menu weeks, never mix current ingredient profiles into prior weeks.
     """
@@ -216,6 +216,8 @@ def _nutrition(week, meals, expected):
         return None
     totals = recipe_nutrition.weekly_totals(details, sorted(expected), fixed, changed)
     standard = ref["standard"]
+    if evidence:
+        return totals, ref
     if standard.get("template"):
         if not set(expected) <= set(ref["roster"]):
             return None

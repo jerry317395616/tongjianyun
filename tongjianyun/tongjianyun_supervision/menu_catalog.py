@@ -45,6 +45,7 @@ DISH = "DocType:Item"
 
 
 def _entries():
+    yield "食谱编排", "Page", "school-meal-reference", "本校膳食参考"
     for section, _, items in MEALS:
         for kind, target, label, _ in items:
             if kind == "URL":

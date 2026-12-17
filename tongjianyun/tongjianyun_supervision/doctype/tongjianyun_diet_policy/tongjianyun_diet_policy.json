@@ -1,0 +1,57 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Diet Policy",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "field:company",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "warn_at",
+   "label": "关注阈值",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "high_at",
+   "label": "预警阈值",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "buyer_view",
+   "label": "采购员查看本校指导价",
+   "fieldtype": "Check",
+   "reqd": 0
+  },
+  {
+   "fieldname": "health_view",
+   "label": "保健医生查看本校营养",
+   "fieldtype": "Check",
+   "reqd": 0
+  }
+ ],
+ "field_order": [
+  "company",
+  "warn_at",
+  "high_at",
+  "buyer_view",
+  "health_view"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

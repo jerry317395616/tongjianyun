@@ -143,6 +143,9 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "school-meal-reference":
+            from tongjianyun.tongjianyun_supervision.diet_scope import school_views
+            return any(school_views())
         if self.name == "regional-meal-cost":
             return menus.can_manage(frappe.session.user, "meal_cost")
         if self.name == "regional-dishes":
@@ -207,6 +210,16 @@ def boot(bootinfo):
             key: frappe._dict({**sidebar, "items": [r for r in sidebar.get("items", []) if visible(r)]})
             for key, sidebar in (bootinfo.get("module_sidebars") or {}).items()
         }
+    side = (bootinfo.get("module_sidebars") or {}).get("膳食与食堂")
+    if side and not admin and not frappe.flags.in_migrate and not frappe.flags.in_install:
+        from tongjianyun.tongjianyun_supervision.diet_scope import school_views
+        if any(school_views()):
+            row = frappe._dict(
+                type="Link", link_type="Page", link_to="school-meal-reference",
+                label="本校膳食参考", icon="book-open", is_default_module=1,
+            )
+            if not any(i.get("link_to") == row.link_to for i in side.get("items", [])):
+                side["items"] = [*side.get("items", []), row]
     bootinfo["tjy_hidden_menus"] = sorted(hidden)
 
 
