@@ -205,6 +205,41 @@
   },
   {
    "type": "Link",
+   "label": "学校食谱监管",
+   "link_type": "Page",
+   "link_to": "regional-meal-cost",
+   "icon": "book-open",
+   "is_default_module": 1,
+   "route": "menus"
+  },
+  {
+   "type": "Link",
+   "label": "食谱成本分析",
+   "link_type": "Page",
+   "link_to": "regional-meal-cost",
+   "icon": "chart-bar",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "营养分析",
+   "link_type": "Page",
+   "link_to": "regional-meal-cost",
+   "icon": "utensils",
+   "is_default_module": 1,
+   "route": "nutrition"
+  },
+  {
+   "type": "Link",
+   "label": "价格指导管理",
+   "link_type": "Page",
+   "link_to": "regional-meal-cost",
+   "icon": "list-checks",
+   "is_default_module": 1,
+   "route": "prices"
+  },
+  {
+   "type": "Link",
    "label": "学校维护授权",
    "link_type": "Page",
    "link_to": "school-directory",

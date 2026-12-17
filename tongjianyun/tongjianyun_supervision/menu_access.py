@@ -143,6 +143,8 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "regional-meal-cost":
+            return menus.can_manage(frappe.session.user, "meal_cost")
         if self.name == "regional-dishes":
             return menus.can_manage(frappe.session.user, "dishes")
         if self.name == "regional-companions":
@@ -174,6 +176,8 @@ def _link_key(row):
 def boot(bootinfo):
     denied, _ = restrictions()
     hidden = {k for k in denied if unavailable(k)}
+    if not menus.can_manage(frappe.session.user, "meal_cost"):
+        hidden.add("Page:regional-meal-cost")
     if not menus.can_manage(frappe.session.user, "dishes"):
         hidden.add("Page:regional-dishes")
     if not menus.can_manage(frappe.session.user, "companion"):

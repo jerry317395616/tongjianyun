@@ -12,7 +12,7 @@ test("监管首页是模块入口，原看板独立保留，分组覆盖全部�
     assert.equal(nav.items[0].link_to,page.name);
     assert.equal(page.module,nav.module);
     const all=groups(nav.items);
-    assert.equal(all.length,9);
+    assert.equal(all.length,10);
     assert.equal(new Set(all.flatMap(g=>g.rows.map(r=>r.href))).size,nav.items.length);
     assert.equal(regionLabel("菜品对比分析"),"跨校对比");
     assert.equal(regionGroups(all,"菜品 跨校")[0].rows[0].label,"菜品对比分析");

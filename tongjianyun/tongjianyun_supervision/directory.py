@@ -15,8 +15,8 @@ from tongjianyun.tongjianyun_supervision import geography as geo, regional_board
 ACCESS = "Tongjianyun School Access"
 EVENT = "Tongjianyun School Event"
 ADMIN = ("系统管理员", roles.ADMIN)
-ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost")
-INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost"}
+ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost")
+INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost"}
 OPTIONS = {
     "stage": [
         "幼儿园",

@@ -19,7 +19,7 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261216.region.js",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261217.cost.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.quote.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261215.admin.js"]
 app_include_css = ["/assets/tongjianyun/css/suite_navigation.css?v=20261216.region",
@@ -165,7 +165,8 @@ doc_events = {
         "validate": ["tongjianyun.weekly_menu_editor.validate_menu_for_submission",
                      "tongjianyun.canteen_ops.task_menus.validate_week_owner"],
         "before_submit": "tongjianyun.recipe_nutrition.freeze_week",
-        "on_submit": "tongjianyun.canteen_ops.publication_data.prepare",
+        "on_submit": ["tongjianyun.canteen_ops.publication_data.prepare",
+                      "tongjianyun.tongjianyun_supervision.meal_cost.freeze"],
         "on_update": "tongjianyun.canteen_ops.menu_workflow.after_save",
         "on_trash": ["tongjianyun.weekly_menu_editor.delete_draft_meal_plans", "tongjianyun.canteen_ops.task_menus.sync_menu"],
         "on_cancel": "tongjianyun.canteen_ops.task_menus.sync_menu",
@@ -188,7 +189,8 @@ doc_events = {
     "Task": {"validate": "tongjianyun.canteen_ops.term_projects.protect_task"},
     "Production Plan": {"before_validate": "tongjianyun.meal_portions.validate_plan_scope"},
     "Meal Plan Adjustment": {
-        "on_submit": "tongjianyun.canteen_ops.family_menu.refresh_publication",
+        "on_submit": ["tongjianyun.canteen_ops.family_menu.refresh_publication",
+                      "tongjianyun.tongjianyun_supervision.meal_cost.freeze"],
         "on_cancel": "tongjianyun.canteen_ops.family_menu.refresh_publication",
         "validate": "tongjianyun.meal_portions.validate_adjustment",
         "before_submit": ["tongjianyun.meal_portions.submit_adjustment", "tongjianyun.recipe_nutrition.freeze_adjustment"],

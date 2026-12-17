@@ -68,6 +68,7 @@
             ["学生监管","辖区学生档案 学生请假记录 辖区学生考勤 出勤统计分析",false,"book-open"],
             ["陪餐监管","陪餐记录 陪餐预约 陪餐执行分析 陪餐异常与整改",false,"utensils"],
             ["菜品监管","学校菜品档案 菜品配方监管 菜品使用分析 菜品对比分析",false,"layers"],
+            ["营养膳食监管","学校食谱监管 食谱成本分析 营养分析 价格指导管理",false,"utensils"],
             ["系统管理","学校操作日志",false,"settings"],
         ]],
     ];
@@ -106,7 +107,7 @@
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
                 if(item.link_to==="meal-companion-booking" && shell!==MEAL)continue;
-                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes"].includes(item.link_to)&&shell!==REGION)continue;
+                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost"].includes(item.link_to)&&shell!==REGION)continue;
                 if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
                     &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;

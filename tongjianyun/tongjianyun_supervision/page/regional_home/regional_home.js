@@ -80,7 +80,7 @@
                 t.workers?coverage(t.workerSchools):"暂无已登记人员","users","工勤人员档案"):"";
             const entries=[
                 ["学校管理","学校档案","school"],["人员与角色管理","人员管理","users"],["学校菜品档案","菜品监管","layers"],
-                ["采购监管","采购看板","shopping-cart"],["健康证监管","健康证","shield-check"],["陪餐记录","陪餐记录","utensils"],
+                ["食谱成本分析","食谱成本","chart-bar"],["采购监管","采购看板","shopping-cart"],["健康证监管","健康证","shield-check"],["陪餐记录","陪餐记录","utensils"],
                 ["数据运行","运行看板","list-checks"],["数据概览","数据概览","chart-bar"]
             ].filter(([to])=>links.has(to)).slice(0,6);
             const all=tasks(rows,records.fields,records.admin).filter(a=>links.has(a.to));
