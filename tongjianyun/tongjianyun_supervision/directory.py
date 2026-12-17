@@ -15,8 +15,8 @@ from tongjianyun.tongjianyun_supervision import geography as geo, regional_board
 ACCESS = "Tongjianyun School Access"
 EVENT = "Tongjianyun School Event"
 ADMIN = ("系统管理员", roles.ADMIN)
-ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "orders", "order_export")
-INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "orders"}
+ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "orders", "order_export", "vendors", "vendor_add", "vendor_edit", "vendor_cert", "vendor_proof", "vendor_cert_edit")
+INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "orders", "vendors", "vendor_cert", "vendor_proof"}
 OPTIONS = {
     "stage": [
         "幼儿园",
@@ -134,6 +134,12 @@ def _rights(role, grant, location):
         rights &= INSPECTION_RIGHTS
     if "meal_cost" not in rights or role not in roles.SUPERVISION_ROLES[:2]:
         rights.discard("guide_editor")
+    if "vendors" not in rights:
+        rights -= {"vendor_add", "vendor_edit", "vendor_cert"}
+    if "vendor_cert" not in rights:
+        rights.discard("vendor_proof")
+    if "vendor_proof" not in rights:
+        rights.discard("vendor_cert_edit")
     if "orders" not in rights:
         rights.discard("order_export")
     if "workers" not in rights:
@@ -574,6 +580,10 @@ def set_access(data):
     role, allowed = board._scope(user)
     permission(role in roles.SUPERVISION_ROLES and company in allowed and "read" in actions)
     permission(role != "监管检查员" or set(actions) <= INSPECTION_RIGHTS, "监管检查员只允许查看。")
+    require("vendors" in actions or not {"vendor_add","vendor_edit","vendor_cert"}.intersection(actions),
+            "请先开通供应商档案查看权限。")
+    require("vendor_proof" not in actions or "vendor_cert" in actions, "请先开通供应商资质查看权限。")
+    require("vendor_cert_edit" not in actions or "vendor_proof" in actions, "维护资质须先授权查看证照原件。")
     require("order_export" not in actions or "orders" in actions, "导出前须先授权历史采购订单监管。")
     require("guide_editor" not in actions or ("meal_cost" in actions and role in roles.SUPERVISION_ROLES[:2]),
             "指导价办理仅适用于已获食谱成本授权的市、区县监管员。")

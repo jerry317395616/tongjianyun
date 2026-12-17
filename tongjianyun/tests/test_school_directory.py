@@ -301,7 +301,7 @@ class DirectoryTests(unittest.TestCase):
         files = list((ROOT / "doctype").glob("*/*.json"))
         expected = {
             "companion_booking", "companion_slot", "meal_guide_rate", "menu_price_snapshot",
-            "guidance_bulletin", "diet_policy",
+            "guidance_bulletin", "diet_policy", "vendor_profile", "vendor_cooperation",
             "menu_template", "school_access", "school_area", "school_event", "school_menu",
             "school_profile", "staff_posting", "worker_check", "worker_link",
         }

@@ -44,6 +44,7 @@ bench --site "$site" execute tongjianyun.tests.verify_role_upgrade.verify
 bench --site "$site" execute tongjianyun.tests.verify_accounts.verify
 bench --site "$site" execute tongjianyun.tests.verify_publications.verify
 bench --site "$site" execute tongjianyun.tests.verify_companions.verify
+bench --site "$site" execute tongjianyun.tests.verify_vendor_registry.verify
 check_food_groups
 food_after="$(bench --site "$site" execute tongjianyun.tests.test_food_reference_import.installed_profiles)"
 if [[ "$food_before" != "$food_after" ]]; then

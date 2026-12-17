@@ -56,6 +56,32 @@
   },
   {
    "type": "Link",
+   "label": "辖区供应商档案",
+   "link_type": "Page",
+   "link_to": "regional-vendors",
+   "icon": "truck",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "合作学校管理",
+   "link_type": "Page",
+   "link_to": "regional-vendors",
+   "icon": "school",
+   "is_default_module": 1,
+   "route": "schools"
+  },
+  {
+   "type": "Link",
+   "label": "供应商资质",
+   "link_type": "Page",
+   "link_to": "regional-vendors",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "certificates"
+  },
+  {
+   "type": "Link",
    "label": "供应商采购分析",
    "link_type": "Page",
    "link_to": "regional-supervision",

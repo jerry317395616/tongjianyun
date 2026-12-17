@@ -146,6 +146,8 @@ class SchoolPage:
         if self.name == "school-meal-reference":
             from tongjianyun.tongjianyun_supervision.diet_scope import school_views
             return any(school_views())
+        if self.name == "regional-vendors":
+            return menus.can_manage(frappe.session.user, "vendors")
         if self.name == "regional-orders":
             return menus.can_manage(frappe.session.user, "orders")
         if self.name == "regional-meal-cost":
@@ -181,6 +183,8 @@ def _link_key(row):
 def boot(bootinfo):
     denied, _ = restrictions()
     hidden = {k for k in denied if unavailable(k)}
+    if not menus.can_manage(frappe.session.user, "vendors"):
+        hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "orders"):
         hidden.add("Page:regional-orders")
     if not menus.can_manage(frappe.session.user, "meal_cost"):
@@ -201,7 +205,11 @@ def boot(bootinfo):
     user = frappe.session.user
     admin = user == "Administrator" or roles.is_app_admin(user)
 
+    certificates = menus.can_manage(user,"vendor_cert")
+
     def visible(row):
+        if row.get("link_to") == "regional-vendors" and row.get("route") == "certificates" and not certificates:
+            return False
         if row.get("link_to") == "regional-students":
             return STUDENT_ROUTES.get(row.get("route") or "") in student_pages
         if row.get("link_to") == "school-directory" and row.get("route") in ("access", "logs") and not admin:

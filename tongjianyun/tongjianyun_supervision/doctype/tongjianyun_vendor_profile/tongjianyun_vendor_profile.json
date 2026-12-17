@@ -1,0 +1,67 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Vendor Profile",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "supplier",
+   "label": "供应商",
+   "fieldtype": "Link",
+   "options": "Supplier",
+   "reqd": 1,
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "credit_code",
+   "label": "统一社会信用代码",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "legal_person",
+   "label": "法定代表人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "contact_name",
+   "label": "业务联系人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "phone",
+   "label": "联系电话",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "address",
+   "label": "经营地址",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "categories",
+   "label": "供应类别",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "field_order": [
+  "supplier",
+  "credit_code",
+  "legal_person",
+  "contact_name",
+  "phone",
+  "address",
+  "categories"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

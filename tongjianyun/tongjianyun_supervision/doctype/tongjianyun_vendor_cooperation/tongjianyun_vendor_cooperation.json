@@ -1,0 +1,84 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Vendor Cooperation",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "relation_id",
+   "label": "合作关系编号",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "supplier",
+   "label": "供应商",
+   "fieldtype": "Link",
+   "options": "Supplier",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "sites",
+   "label": "合作食堂",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "supply_scope",
+   "label": "供货范围",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "contract_no",
+   "label": "合同编号",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "starts_on",
+   "label": "合作开始",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "ends_on",
+   "label": "合作截止",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "stage",
+   "label": "合作状态",
+   "fieldtype": "Select",
+   "options": "合作中\n已暂停\n已终止",
+   "reqd": 1
+  }
+ ],
+ "field_order": [
+  "relation_id",
+  "supplier",
+  "company",
+  "sites",
+  "supply_scope",
+  "contract_no",
+  "starts_on",
+  "ends_on",
+  "stage"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

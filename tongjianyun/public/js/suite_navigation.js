@@ -69,7 +69,8 @@
             ["陪餐监管","陪餐记录 陪餐预约 陪餐执行分析 陪餐异常与整改",false,"utensils"],
             ["菜品监管","学校菜品档案 菜品配方监管 菜品使用分析 菜品对比分析",false,"layers"],
             ["营养膳食监管","学校食谱监管 食谱成本分析 营养分析 营养达标分析 教育局价格指导",false,"utensils"],
-            ["采购监管","采购监管 历史采购订单 采购价格监测 食材采购比价 供应商采购分析",false,"shopping-cart"],
+            ["采购监管","采购监管 历史采购订单 采购价格监测 食材采购比价",false,"shopping-cart"],
+            ["供应商监管","辖区供应商档案 合作学校管理 供应商资质 供应商采购分析",false,"truck"],
             ["系统管理","学校操作日志",false,"settings"],
         ]],
     ];
@@ -108,7 +109,7 @@
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
                 if(["meal-companion-booking","school-meal-reference"].includes(item.link_to) && shell!==MEAL)continue;
-                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost","regional-orders"].includes(item.link_to)&&shell!==REGION)continue;
+                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost","regional-orders","regional-vendors"].includes(item.link_to)&&shell!==REGION)continue;
                 if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
                     &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;
@@ -287,7 +288,7 @@
         return Array.isArray(pins)?pins.filter(x=>typeof x==="string").slice(0,8):[];
     }
     const aliases={
-        "数据运行":"运行看板","采购监管":"采购看板","学校管理":"学校档案","调动与交接":"人员调动与交接",
+        "辖区供应商档案":"供应商档案","数据运行":"运行看板","采购监管":"采购看板","学校管理":"学校档案","调动与交接":"人员调动与交接",
         "工勤人员配置分析":"人员配置分析","辖区学生档案":"学生档案","学生请假记录":"请假记录",
         "辖区学生考勤":"考勤记录","出勤统计分析":"出勤分析","陪餐异常与整改":"异常与整改",
         "学校菜品档案":"菜品档案","菜品配方监管":"配方监管","菜品使用分析":"使用分析",

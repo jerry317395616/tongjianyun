@@ -261,6 +261,11 @@ class CanteenDocument(Document):
         return handlers[self.doctype](self)
 
     def validate(self):
+        if self.doctype == CREDENTIAL and self.subject_kind == "供应商":
+            from tongjianyun.tongjianyun_supervision.vendor_certificates import validate_registration
+
+            if validate_registration(self):
+                return
         if self.doctype == COMPANION:
             from tongjianyun.tongjianyun_supervision.companions import validate_visit
 

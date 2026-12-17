@@ -1,0 +1,95 @@
+.tjy-vr {
+    --paper:var(--card-bg,#fff);--ink:light-dark(#193329,#ecf7ed);--dim:light-dark(#63766e,#b4ccbf);
+    --green:light-dark(#146743,#8ae0ae);--tint:light-dark(#ecf7ef,#243f35);
+    --line:light-dark(#dce8df,#445849);--wash:light-dark(#f6f9f7,#18251f);
+    display:flex;flex-direction:column;gap:12px;height:calc(100dvh - 92px);min-height:520px;
+    padding:12px 16px;background:var(--wash);color:var(--ink);font:inherit;font-size:14px;line-height:1.5;
+    font-variant-numeric:tabular-nums;
+}
+.tjy-vr,.tjy-vr * {box-sizing:border-box;min-width:0}
+.tjy-vr :is(header,header>div,footer,footer>div,nav,.vr-sites,.vr-search) {
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.tjy-vr :is(header,footer) {justify-content:space-between}
+.tjy-vr :is(button,input:not([type=checkbox]),select) {
+    background:var(--paper);border:1px solid var(--line);border-radius:8px;min-height:34px;color:inherit;
+    padding:6px 10px;font:inherit;line-height:1.4;max-width:100%;
+}
+.tjy-vr :is(button,select) {cursor:pointer}
+.tjy-vr button:disabled {opacity:.5;cursor:default}
+.tjy-vr button:is(:hover,.active){color:var(--green);background:var(--tint);border-color:#92c7a5}
+.tjy-vr :is(input,select,button):focus-visible {outline:2px solid var(--green);outline-offset:1px}
+.tjy-vr nav button,.tjy-vr .link {background:none;border:0;font-weight:600}
+.tjy-vr nav button.active {box-shadow:inset 0 -2px 0 var(--green)}
+.tjy-vr button.link {text-align:left;color:var(--green);padding:0;min-height:22px;overflow-wrap:anywhere}
+.tjy-vr button.primary {padding-inline:15px;background:#177248;border-color:#177248;color:white;font-weight:600}
+.tjy-vr .vr-metrics {display:flex;gap:10px}
+.tjy-vr .vr-metrics button {display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;
+    flex:1;border-radius:11px;padding:15px;text-align:left}
+.tjy-vr .vr-metrics strong {font-size:24px;line-height:1.25}
+.tjy-vr .vr-metrics [data-id="即将到期"] strong {color:light-dark(#a54e03,#ffbb7b)}
+.tjy-vr .vr-metrics [data-id="已过期"] strong {color:light-dark(#bc3c29,#ffb1a6)}
+.tjy-vr .vr-search {flex-wrap:wrap}
+.tjy-vr .vr-search input {flex:1.4;min-width:220px}
+.tjy-vr .vr-search select {flex:1;min-width:120px;max-width:280px}
+.tjy-vr .vr-grid {background:var(--paper);overflow:auto;border-radius:10px;border:1px solid var(--line);flex:1;min-height:150px}
+.tjy-vr table {border-spacing:0;border-collapse:separate;min-width:850px;width:100%;color:inherit;font-size:13px}
+.tjy-vr :is(th,td){padding:12px 14px;vertical-align:middle;text-align:left;border-bottom:1px solid var(--line);overflow-wrap:anywhere;max-width:240px}
+.tjy-vr th {position:sticky;top:0;white-space:nowrap;background:var(--tint);z-index:1}
+.tjy-vr :is(th,td):last-child {position:sticky;right:0;box-shadow:-1px 0 var(--line);white-space:nowrap;width:74px;text-align:center}
+.tjy-vr td:last-child {background:var(--paper)}
+.tjy-vr td:first-child {min-width:160px}
+.tjy-vr tbody tr {cursor:pointer}
+.tjy-vr tbody tr:hover td {background:var(--wash)}
+.tjy-vr .vr-empty {padding:36px 14px;color:var(--dim);text-align:center}
+.tjy-vr .vr-tag {display:inline-block;white-space:nowrap;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:550}
+.tjy-vr .good {color:var(--green);background:var(--tint)}
+.tjy-vr .bad {color:light-dark(#b83822,#ffad9e);background:light-dark(#ffefec,#48221f)}
+.tjy-vr .wait {color:light-dark(#984800,#ffbd72);background:light-dark(#fff4e2,#483523)}
+.tjy-vr small,.tjy-vr dt,.tjy-vr>footer {font-size:13px;color:var(--dim)}
+.tjy-vr small {display:block;overflow-wrap:anywhere;line-height:1.6}
+.tjy-vr dialog {
+    width:min(640px,96vw);max-width:100vw;height:100dvh;max-height:100dvh;inset:0 0 0 auto;margin:0 0 0 auto;
+    background:var(--paper);color:var(--ink);padding:0;box-shadow:-12px 0 42px #0a362d26;border:none;
+}
+.tjy-vr dialog[open] {display:flex;flex-direction:column;overflow:hidden}
+.tjy-vr dialog::backdrop {background:#102c2740}
+.tjy-vr dialog>header {border-bottom:1px solid var(--line);padding:15px 20px}
+.tjy-vr dialog>header b {font-size:17px;overflow-wrap:anywhere;flex:1}
+.tjy-vr dialog>footer {padding:13px 20px;border-top:1px solid var(--line);justify-content:flex-end}
+.tjy-vr .vr-pane {overflow:auto;flex:1;padding:16px 20px;overscroll-behavior:contain}
+.tjy-vr .vr-pane [role=alert]:not(:empty) {border-left:3px solid #bf5014;background:var(--wash);padding:10px;margin-bottom:8px}
+.tjy-vr .vr-banner {background:var(--wash);padding:12px 14px;border-radius:10px;overflow-wrap:anywhere}
+.tjy-vr dialog nav {margin:10px 0;position:sticky;top:-16px;z-index:1;background:var(--paper);padding-block:6px;gap:3px}
+.tjy-vr article {margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+.tjy-vr article header b {flex:1}
+.tjy-vr dl,.tjy-vr .vr-fields {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+.tjy-vr dt {font-weight:400;margin-bottom:3px}
+.tjy-vr dd {font-weight:550;overflow-wrap:anywhere;margin:0}
+.tjy-vr h4 {font-size:15px;font-weight:650;border-left:3px solid var(--green);padding-left:8px;margin:16px 0 10px}
+.tjy-vr label {display:block;margin:0;color:var(--ink);font-weight:450;font-size:13px}
+.tjy-vr .vr-fields :is(select,input) {width:100%;margin-top:5px}
+.tjy-vr .vr-fields label:has([name=address]) {grid-column:1/-1}
+.tjy-vr div.vr-sites {margin:8px 0 14px}
+.tjy-vr .vr-sites label {background:var(--wash);padding:6px 10px;border-radius:6px;cursor:pointer}
+.tjy-vr input[type=checkbox] {accent-color:var(--green);vertical-align:middle}
+@media(max-width:1250px){
+    .tjy-vr .vr-metrics {gap:6px}
+    .tjy-vr .vr-metrics button {padding:9px}
+}
+@media(max-width:950px){
+    .tjy-vr .vr-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+    .tjy-vr {min-height:670px}
+}
+@media(max-width:650px){
+    .tjy-vr {padding:8px;gap:8px;min-height:740px}
+    .tjy-vr .vr-metrics strong {font-size:19px}
+    .tjy-vr .vr-metrics button {font-size:13px}
+    .tjy-vr .vr-search input {flex-basis:100%}
+    .tjy-vr dialog {width:100vw}
+    .tjy-vr .vr-pane {padding:10px}
+    .tjy-vr nav {gap:2px}
+    .tjy-vr nav button {font-size:13px;padding:7px}
+    .tjy-vr .vr-fields {grid-template-columns:1fr}
+    .tjy-vr dialog nav {top:-10px}
+}
