@@ -55,6 +55,9 @@ def verify():
         assert row["editable"] and row["restricted"]
         registry.edit(vendor, row["version"], dict(info, title="验收用供应企业甲", phone="12345678"))
         row = registry.detail(vendor)
+        assert any(
+            log["event_type"] == "供应商·更新档案" and log["summary"] == "名称、电话" for log in row["logs"]
+        )
         assert row["title"] == "验收用供应企业甲" and row["profile"]["phone"] == "12345678"
         registry.cooperate(
             vendor, row["cooperation"][0]["version"], dict(agreement, contract="合同01"), "update"

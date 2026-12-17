@@ -243,7 +243,8 @@ def edit(vendor, version, info):
     require(changes or extra, "未修改任何资料。")
     # Preserve the ERP key, tax data, accounting and portal rows. A full save also syncs portal users.
     if changes:
-        frappe.db.set_value("Supplier", vendor, changes)
+        # set_value adds modification metadata to its input. Keep the audit field list business-only.
+        frappe.db.set_value("Supplier", vendor, changes.copy())
         frappe.clear_document_cache("Supplier", vendor)
     if extra:
         _profile(vendor, profile, obj.profile)

@@ -116,6 +116,32 @@ class TestVendorScope(TestCase):
         a.stage = "已暂停"
         self.assertEqual(v.stage(a, DAY), "已暂停")
 
+    def test_write_metadata_is_not_in_audit_log(self):
+        reg = environment()
+        reg.admin = True
+        obj = D(
+            doc=D(name="S", supplier_name="旧名称", supplier_type="Company"),
+            profile=D(),
+            companies={"A"},
+            visible=["A"],
+            editable=True,
+        )
+
+        def set_value(dt, name, fields):
+            fields.update(modified="today", modified_by="test")
+
+        with (
+            patch.object(v.directory, "_locked"),
+            patch.object(v, "scope", return_value=reg),
+            patch.object(api, "_locked_partner", return_value=obj),
+            patch.object(v.board, "_rows", return_value=[]),
+            patch.object(frappe.db, "set_value", side_effect=set_value),
+            patch.object(frappe, "clear_document_cache"),
+            patch.object(v.directory, "_event") as log,
+        ):
+            api.edit("S", v.revision(obj), dict(title="新名称"))
+            log.assert_called_once_with("供应商·更新档案", "S", "名称", "A")
+
     def test_revision_changes_when_another_school_is_added(self):
         obj = D(doc=D(name="s", modified="v1"), profile=D(), companies={"A"})
         previous = v.revision(obj)
