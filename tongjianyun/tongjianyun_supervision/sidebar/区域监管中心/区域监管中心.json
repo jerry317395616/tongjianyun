@@ -47,6 +47,14 @@
   },
   {
    "type": "Link",
+   "label": "食材定价管理",
+   "link_type": "Page",
+   "link_to": "regional-pricing",
+   "icon": "tag",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
    "label": "入库单监管",
    "link_type": "Page",
    "link_to": "regional-receipts",

@@ -128,6 +128,9 @@ def fill(doc, week, order=False, sources=None):
     )
     when = getdate(doc.transaction_date)
     days = [when if order else getdate(line.schedule_date or when) for line in doc.items]
+    from tongjianyun.tongjianyun_supervision import pricing_rules as regional
+
+    rules = regional.index(doc.company, min(days), max(days))
     pool = candidates(doc.company, currency, min(days), max(days), week.get("custom_tjy_canteen"))
     changed = False
     for line, day in zip(doc.items, days, strict=True):
@@ -137,7 +140,11 @@ def fill(doc, week, order=False, sources=None):
             continue
         factor = positive(line.conversion_factor)
         rate = select(pool.get((line.item_code, line.stock_uom), ()), day, doc.supplier if order else None)
-        if not compatible or not rate or not factor:
+        rule = regional.match(rules, line.item_code, day)
+        if rule and not regional.compatible(rule, line.stock_uom, currency):
+            rule = None
+        selected, source_id = regional.estimate(rule, rate, order)
+        if not compatible or not selected or not factor:
             # ERPNext maps MR rates into the PO. An estimate is not another supplier's offer.
             source = (sources or {}).get(line.get("material_request_item")) if order else None
             if source and source.get("custom_tjy_supply_basis"):
@@ -145,13 +152,13 @@ def fill(doc, week, order=False, sources=None):
                 line.discount_percentage = line.discount_amount = 0
                 changed = True
             continue
-        value = positive(rate.unit_rate) * factor
+        value = selected * factor
         line.rate = line.price_list_rate = float(value)
         if order:
             line.discount_percentage = line.discount_amount = 0
         else:
             line.amount = float(value * Decimal(str(line.qty)))
-            line.custom_tjy_supply_basis = rate.name
+            line.custom_tjy_supply_basis = source_id
         changed = True
     if order and changed:
         doc.calculate_taxes_and_totals()

@@ -1,0 +1,98 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Regional Price Sheet",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "format:TJ-PRICE-{#####}",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "mode",
+   "label": "定价方式",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "currency",
+   "label": "本位币",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "stage",
+   "label": "审批状态",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "valid_from",
+   "label": "生效日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "valid_to",
+   "label": "结束日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "stop_before",
+   "label": "停用日期",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "recipients",
+   "label": "适用学校",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  },
+  {
+   "fieldname": "prices",
+   "label": "食材价格",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reason",
+   "label": "定价说明",
+   "fieldtype": "Small Text",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reviewer",
+   "label": "审核人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "history",
+   "label": "操作记录",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  }
+ ],
+ "field_order": [
+  "mode",
+  "currency",
+  "stage",
+  "valid_from",
+  "valid_to",
+  "stop_before",
+  "recipients",
+  "prices",
+  "reason",
+  "reviewer",
+  "history"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

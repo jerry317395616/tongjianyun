@@ -73,7 +73,8 @@ def order_review_status(purchase_order):
         return {}
     confirmed = (frappe.parse_json(order.custom_meal_quote_snapshot or "{}") or {}).get("confirmed") is True
     step = purchasing.pending_price_review(order, canteen) if confirmed else {}
-    result = {"canteen": canteen, **step}
+    blocked, _, warning = purchasing.regional.reasons(purchasing.regional.assessment(order))
+    result = {"canteen": canteen, "blocked": blocked, "regional_warning": warning, **step}
     if not step:
         existing = frappe.db.get_value(purchasing.PRICE, {"purchase_order": order.name, "company": order.company,
             "canteen": canteen, "docstatus": ("<", 2)}, "name", order_by="docstatus desc, creation asc")

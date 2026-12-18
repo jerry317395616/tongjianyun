@@ -147,7 +147,7 @@ frappe.pages["meal-quote-review"].on_page_load = wrapper => {
             past?`<td>${money(i.rate)}</td><td>${money(i.previous)}</td><td>${esc(i.prior_date||"—")}</td><td>${money(i.reference)}</td><td>${i.samples}</td><td>${money(i.ceiling)}</td>`:
             `<td>${i.quantity}</td><td><b>${money(i.rate)}</b></td><td>${money(i.reference)}</td><td class="${issues.length?"qr-red":""}">${delta}</td>
              <td>${money(i.amount)}</td><td>${issues.length?tag(issues.join("、"),"bad"):i.samples?tag("正常"):tag("暂无参考价","muted")}</td>`;
-            return `<tr><th scope="row"><label>${controls(i)}<span>${esc(i.title)} <small>/ ${unit(i.unit)}</small><small>${i.idx}　${day(i.day)}</small></span></label></th>${td}</tr>`;
+            return `<tr><th scope="row"><label>${controls(i)}<span>${esc(i.title)} <small>/ ${unit(i.unit)}</small><small>${i.idx}　${day(i.day)}</small>${i.regional?"<small>"+esc(i.regional)+"</small>":""}</span></label></th>${td}</tr>`;
         }).join("");
         wrap.innerHTML=lines.length?`<table><thead>${heading}</thead><tbody>${markup}</tbody></table>`:hint(term?"没有匹配的食材":"未发现需核对的明细");
         wrap.scrollTop=0;

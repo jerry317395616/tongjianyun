@@ -8,6 +8,7 @@ import frappe
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from tongjianyun.role_controls import needs_independent_receipt
+from tongjianyun.tongjianyun_supervision import pricing_rules as regional
 from tongjianyun.canteen_ops.common import (
     CANTEEN, CREDENTIAL, DELIVERY, DISPATCH, POLICY, PRICE, RECEIVING, WEEK, ZERO, Handler,
     active_policy, attached_file, canteen_for_week, company_doc, dates, decimal, linked,
@@ -316,7 +317,8 @@ def _history(order, item_code):
     return values
 
 
-def price_basis(order, policy, rfq=None, contract=None):
+def price_basis(order, policy, rfq=None, contract=None, regional_rows=None):
+    exceptions = regional.review_basis(regional.assessment(order) if regional_rows is None else regional_rows)
     findings = []
     quotes = quotation_rows(rfq) if rfq else []
     if quotes:
@@ -352,6 +354,9 @@ def price_basis(order, policy, rfq=None, contract=None):
         findings.append({"order_item": row.name, "item_code": row.item_code, "unit_rate": str(value),
                          "history_reference": str(reference) if reference else None,
                          "valid_quotations": len(acceptable), "reasons": reasons})
+        if row.name in exceptions:
+            findings[-1]["regional"] = exceptions[row.name]
+            reasons.append("超最高限价")
     return findings
 
 
@@ -376,7 +381,18 @@ class PriceReview(Handler):
             require(contract.supplier == order.supplier and getdate(contract.from_date) <= on_date <= getdate(contract.to_date),
                     "请选择该供应商有效的框架协议。")
         require(policy.procurement_mode != "框架协议采购" or contract, "框架协议采购须关联框架采购协议。")
-        doc.basis = json.dumps({"policy": policy.name, "rows": price_basis(order, policy, rfq, contract)},
+        entries = regional.assessment(order)
+        blocked, over, _ = regional.reasons(entries)
+        require(not blocked, frappe.utils.escape_html(blocked) + "。请先更正订单。")
+        if over:
+            require((doc.decision_reason or "").strip(), "超最高限价须填写例外理由。")
+            if doc.docstatus == 1:
+                permission(frappe.session.user not in {doc.owner, order.owner}, "超限例外须由制单、申请之外的采购主管复核。")
+                prior = doc.get_doc_before_save()
+                require(prior and prior.decision_reason == doc.decision_reason and
+                        [r.get("regional") for r in json.loads(prior.basis)["rows"] if r.get("regional")] ==
+                        list(regional.review_basis(entries).values()), "请先保存价格复核，核对当前超限依据后再提交。")
+        doc.basis = json.dumps({"policy": policy.name, "rows": price_basis(order, policy, rfq, contract, entries)},
                                ensure_ascii=False, sort_keys=True)
 
     def before_submit(self):
@@ -390,12 +406,16 @@ class PriceReview(Handler):
                 "采购订单已提交，请先处理原单。")
 
 
-def price_review_reason(order, policy):
+def price_review_reason(order, policy, regional_rows=None):
+    entries = regional.assessment(order) if regional_rows is None else regional_rows
+    over = regional.reasons(entries)[1]
+    if over:
+        return over + "。请说明超限原因。"
     if policy.procurement_mode == "框架协议采购":
         return "本食堂按框架协议采购，须核对协议限价。"
     if cint(policy.min_quotations):
         return f"本食堂要求至少 {cint(policy.min_quotations)} 家有效报价，须记录选商依据。"
-    flagged = {row["item_code"] for row in price_basis(order, policy) if row["reasons"]}
+    flagged = {row["item_code"] for row in price_basis(order, policy, regional_rows=entries) if row["reasons"]}
     if flagged:
         names = list(dict.fromkeys(row.item_name or row.item_code for row in order.items if row.item_code in flagged))
         label = "、".join(names[:3])
@@ -431,7 +451,12 @@ def check_order(doc, method=None):
     if not frappe.db.table_exists(DISPATCH):
         return
     canteen = order_site(doc)
+    updating = method == "before_update_after_submit"
+    entries = regional.frozen(doc) if updating else regional.assessment(doc, lock=True)
     if not canteen:
+        if entries and not updating:
+            regional.enforce(entries, None, doc)
+            regional.save_snapshot(doc, entries, None)
         return
     from tongjianyun.tongjianyun_supervision import admission_rules
     admission_rules.check(doc.company, [doc.supplier], canteen, on=doc.transaction_date)
@@ -443,7 +468,9 @@ def check_order(doc, method=None):
                          "请到「基础设置 → 食堂证照与健康证」选择本食堂和该供应商，核对有效期、上传凭证并提交，再回来提交订单。")
     review_name = frappe.db.get_value(PRICE, {"purchase_order": doc.name, "docstatus": 1}, "name")
     review = frappe.get_doc(PRICE, review_name) if review_name else None
-    reason = price_review_reason(doc, policy)
+    if entries and not updating:
+        regional.enforce(entries, review, doc)
+    reason = price_review_reason(doc, policy, entries)
     if reason and not review:
         frappe.throw(frappe.utils.escape_html(reason) + " 请采购经办人在订单中填写价格复核，"
                      "由另一位采购主管审核后，再回来提交订单。", title="采购价格待复核")
@@ -452,8 +479,10 @@ def check_order(doc, method=None):
         contract = frappe.get_doc("Blanket Order", review.contract) if review.contract else None
         require((not rfq or rfq.docstatus == 1) and (not contract or contract.docstatus == 1),
                 "价格复核所用询价单或协议已失效。")
-        current = {"policy": policy.name, "rows": price_basis(doc, policy, rfq, contract)}
+        current = {"policy": policy.name, "rows": price_basis(doc, policy, rfq, contract, entries)}
         require(json.loads(review.basis) == current, "订单、报价或历史价依据有变化，请重做价格复核。")
+    if not updating:
+        regional.save_snapshot(doc, entries, review)
 
 
 def delivery_order(doc, lock=False):

@@ -114,6 +114,7 @@
 			if (state?.dispatch_request) return ["待下发采购申请", "dispatch", "查看采购申请"];
 			return [__(doc.status || "Submitted")];
 		}
+		if (view.priceReview?.blocked) return ["待调整食材价格"];
 		if (snapshot(doc).confirmed) {
 			const step = view.priceReview;
 			if (!step) return ["正在核对采购规则"];
@@ -154,7 +155,7 @@
 		const {doc,panel} = view;
 		panel.find(".mpo-state").attr("data-status", doc.docstatus).text(state);
 		panel.find(".mpo-steps").html(steps(view,key));
-		if (doc.docstatus === 0 && (!snapshot(doc).confirmed || view.priceReview?.reason)) {
+		if (doc.docstatus === 0 && (!snapshot(doc).confirmed || view.priceReview?.reason || view.priceReview?.blocked)) {
 			if (frm.page.btn_primary?.attr("data-label") === __("Submit")) frm.page.clear_primary_action();
 			frm.layout.message?.children(".form-message").filter((_, el) =>
 				el.textContent.trim() === __("Submit this document to confirm")).remove();
@@ -174,6 +175,8 @@
 		else if (key === "delivery" && view.dates.length > 1) note = "本次只安排最早待送日期的食材，发货后可继续安排。";
 		else if (key === "submit") note = permitted ? "报价核对已完成，请确认订单后提交。" : "等待有提交权限的人员提交订单。";
 		else if (doc.docstatus === 1) note = "已收货 " + formatQty(doc.per_received || 0) + "% · 已开票 " + formatQty(doc.per_billed || 0) + "%";
+		if (view.priceReview?.blocked) note = view.priceReview.blocked + "。请更正价格或单位，再提交订单。";
+		if (view.priceReview?.regional_warning) note += " " + view.priceReview.regional_warning + "，仅提醒。";
 		panel.find(".mpo-note").prop("hidden", !note).text(note);
 	}
 	function openPriceReview(view) {

@@ -9,7 +9,7 @@ from frappe.utils import getdate
 
 from tongjianyun.ingredient_library import MARKER
 from tongjianyun.nutrition_math import number, positive
-from tongjianyun.tongjianyun_supervision import regional_board as board
+from tongjianyun.tongjianyun_supervision import pricing_rules, regional_board as board
 from tongjianyun.canteen_ops.common import permission, require
 
 GUIDE = "Tongjianyun Meal Guide Rate"
@@ -176,6 +176,8 @@ def _weight(rows, label):
 class PriceBook:
     def __init__(self, company, week, currency, as_of, first, last, site=None):
         from tongjianyun.tongjianyun_supervision import supply_pricing
+        self.regional = pricing_rules.index(company, first, last)
+        self.currency = currency
         self.supply = supply_pricing.candidates(company, currency, first, last, site)
         self.week = week
         self.as_of = as_of
@@ -215,12 +217,19 @@ class PriceBook:
         if same:
             return _weight(same, "本周订单")
         when = getdate(day)
+        rule = pricing_rules.match(self.regional, code, when)
+        if rule and not pricing_rules.compatible(rule, unit, self.currency):
+            return dict(rate=None, kind="待核价", source="区域定价单位或币种不符")
+        if rule and rule["mode"] == pricing_rules.FIXED:
+            return dict(rate=rule["rate"], kind="统一执行价", source=rule["source"])
         for pool, label in ((self.contracts, "协议价"), (self.guides, "指导价")):
             if pool is self.guides:
                 from tongjianyun.tongjianyun_supervision import supply_pricing
                 offer = supply_pricing.select(self.supply[key], when)
                 if offer:
                     return dict(rate=str(offer.unit_rate), kind="供货价估算", source="最低有效供货价 · " + offer.name)
+                if rule and rule["mode"] == pricing_rules.GUIDE:
+                    return dict(rate=rule["rate"], kind="区域指导价", source=rule["source"])
             valid = [r for r in pool[key] if r["start"] <= when <= r["end"]]
             if pool is self.contracts and self.gate:
                 valid = [
@@ -237,6 +246,8 @@ class PriceBook:
                     kind=label,
                     source="、".join(sorted({r["source"] for r in valid})),
                 )
+        if rule:
+            return dict(rate=rule["rate"], kind="限价估算", source=rule["source"])
         until = min(when, self.as_of)
         history = [r for r in rows if until - timedelta(days=DAYS - 1) <= r["date"] <= until]
         if history:

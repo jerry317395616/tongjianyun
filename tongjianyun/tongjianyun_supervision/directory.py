@@ -15,8 +15,8 @@ from tongjianyun.tongjianyun_supervision import geography as geo, regional_board
 ACCESS = "Tongjianyun School Access"
 EVENT = "Tongjianyun School Event"
 ADMIN = ("系统管理员", roles.ADMIN)
-ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "orders", "order_export", "vendors", "vendor_add", "vendor_edit", "vendor_cert", "vendor_proof", "vendor_cert_edit", "rates", "rate_write", "rate_review", "rate_export", "admissions", "admit_apply", "admit_review", "admit_block", "receipts", "receipt_amount", "receipt_proof", "receipt_export", "tickets", "ticket_download", "ticket_export")
-INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "orders", "vendors", "vendor_cert", "vendor_proof", "rates", "admissions", "receipts", "receipt_amount", "receipt_proof", "tickets"}
+ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "pricing", "pricing_write", "pricing_review", "orders", "order_export", "vendors", "vendor_add", "vendor_edit", "vendor_cert", "vendor_proof", "vendor_cert_edit", "rates", "rate_write", "rate_review", "rate_export", "admissions", "admit_apply", "admit_review", "admit_block", "receipts", "receipt_amount", "receipt_proof", "receipt_export", "tickets", "ticket_download", "ticket_export")
+INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "pricing", "orders", "vendors", "vendor_cert", "vendor_proof", "rates", "admissions", "receipts", "receipt_amount", "receipt_proof", "tickets"}
 OPTIONS = {
     "stage": [
         "幼儿园",
@@ -134,6 +134,8 @@ def _rights(role, grant, location):
         rights &= INSPECTION_RIGHTS
     if "meal_cost" not in rights or role not in roles.SUPERVISION_ROLES[:2]:
         rights.discard("guide_editor")
+    if "pricing" not in rights or role not in roles.SUPERVISION_ROLES[:2]:
+        rights -= {"pricing_write", "pricing_review"}
     if "vendors" not in rights:
         rights -= {"vendor_add", "vendor_edit", "vendor_cert", "rates", "admissions"}
     if "admissions" not in rights:
@@ -608,6 +610,9 @@ def set_access(data):
     require("receipts" in actions or not {"receipt_amount", "receipt_export"}.intersection(actions),
             "请先授权查看入库单。")
     require("order_export" not in actions or "orders" in actions, "导出前须先授权历史采购订单监管。")
+    require(not {"pricing_write", "pricing_review"}.intersection(actions)
+            or ("pricing" in actions and role in roles.SUPERVISION_ROLES[:2]),
+            "食材定价维护、审核仅适用于已获定价查看权限的市、区县监管员。")
     require("guide_editor" not in actions or ("meal_cost" in actions and role in roles.SUPERVISION_ROLES[:2]),
             "指导价办理仅适用于已获食谱成本授权的市、区县监管员。")
     require("dish_cost" not in actions or "dishes" in actions, "查看菜品参考成本须先授权菜品监管。")

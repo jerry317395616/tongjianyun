@@ -223,6 +223,8 @@ def _lines(rfq, q, history, limits, policy):
                            quantity=flt(row.stock_qty), unit=row.stock_uom, day=row.schedule_date or rfq.schedule_date,
                            rate=rate, amount=rate*flt(row.stock_qty) if rate is not None else None,
                            errors=faults, **values))
+    from tongjianyun.tongjianyun_supervision.pricing_rules import quote_lines
+    quote_lines(q, result)
     return result, total
 
 
@@ -388,7 +390,7 @@ def report(site, name):
              "缺少历史参考行": sum(i["reference"] is None for i in data["rows"]),
              "明细不完整行": sum(bool(i["errors"]) for i in data["rows"]),
              "可比有效报价数": data["comparable"], "需核对事项数": len(data["problems"])}
-    for flag in ("零价", "偏离历史价", "超协议限价"):
+    for flag in ("零价", "偏离历史价", "超协议限价", "高于指导价", "超最高限价", "执行价不符", "无法核价"):
         facts[flag+"行数"] = sum(flag in i["alerts"] for i in data["rows"])
     return dict(title="供应商报价审核建议", topic="buy", date=str(data["date"]), period=str(data["date"]),
                 facts=facts, basis=data["version"])
