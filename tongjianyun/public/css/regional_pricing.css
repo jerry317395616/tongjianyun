@@ -46,6 +46,7 @@
 .tjy-rp .rp-foot{border-top:1px solid var(--rule);padding:10px 16px;color:var(--muted);font-size:13px}
 .tjy-rp dialog{position:fixed;inset:0 0 0 auto;margin:0;padding:0;height:100dvh;max-height:none;width:min(760px,100vw);max-width:none;border:0;background:white;color:var(--ink);box-shadow:-8px 0 36px #17382f22}
 .tjy-rp dialog[open]{display:flex;flex-direction:column}
+.tjy-rp .rp-feedback{color:#9b4512;background:#fff6e4;padding:10px 20px;overflow-wrap:anywhere}
 .tjy-rp dialog::backdrop{background:#102b2340}
 .tjy-rp dialog .rp-header{padding:15px 20px;border-bottom:1px solid var(--rule)}
 .tjy-rp dialog h3{font-size:18px}

@@ -83,6 +83,48 @@ def assess(doc, mode=rules.CAP):
         return rules.assessment(doc)
 
 
+def test_native_request_remains_inactive_and_checks_scope_and_version():
+    frappe.db.savepoint("tjy_pricing_request")
+    try:
+        school = "test-" + frappe.generate_hash(length=12)
+        schools = {
+            school: dict(
+                id=school,
+                write=True,
+                review=True,
+                currency="CNY",
+                areas=[],
+                orders=False,
+            )
+        }
+        start = str(frappe.utils.getdate() + timedelta(days=2))
+        item = {k: v for k, v in ITEM.items() if k != "rate"}
+        payload = dict(
+            schools=[school], start=start, end=start, items=[ITEM], reason="单元测试"
+        )
+        with (
+            patch.object(api, "scope", return_value=schools),
+            patch.object(api, "catalog", return_value=[item]),
+        ):
+            with pytest.raises(frappe.PermissionError):
+                api.submit(dict(payload, schools=[school, "not-authorized"]))
+            name = api.submit(payload)
+            doc = next(r for r in api.dashboard()["sheets"] if r["id"] == name)
+            assert doc["mode"] == rules.GUIDE and doc["actions"] == ["撤回"]
+            day = frappe.utils.getdate(start)
+            assert not rules.index(school, day, day)
+            with pytest.raises(frappe.PermissionError):
+                api.decide(name, doc["version"], "审核通过")
+            with pytest.raises(frappe.ValidationError):
+                api.decide(name, "stale", "撤回")
+            with pytest.raises(frappe.ValidationError):
+                api.submit(payload)
+            api.decide(name, doc["version"], "撤回")
+            assert frappe.db.get_value(rules.SHEET, name, "stage") == "已撤回"
+    finally:
+        frappe.db.rollback(save_point="tjy_pricing_request")
+
+
 def test_native_sheet_and_order_snapshot_round_trip():
     # Run on the disposable Frappe test site. Roll back even if the mapping fails.
     frappe.db.savepoint("tjy_regional_rate")

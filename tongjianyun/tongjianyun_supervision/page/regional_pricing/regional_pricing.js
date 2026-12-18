@@ -42,11 +42,25 @@
     }</tbody></table>`;
     const small=v=>`<small>${esc(v)}</small>`;
     const food=i=>`<b>${esc(i.title)}</b>${small(i.code+" · "+i.unit)}`;
-    const warn=msg=>frappe.show_alert({message:msg,indicator:"orange"});
+    function warn(msg){
+        const area=document.querySelector(".tjy-rp dialog[open] .rp-feedback");
+        if(!area)return frappe.show_alert({message:msg,indicator:"orange"});
+        area.textContent=msg;
+        area.hidden=false;
+    }
+    function errorText(err){
+        try{
+            const raw=err?.responseJSON?._server_messages||err?._server_messages;
+            const first=JSON.parse(raw)[0];
+            const text=typeof first==="string"?JSON.parse(first).message:first.message;
+            if(typeof text==="string"&&text.length<=400)return text;
+        }catch{ /* Transport failures do not carry Frappe validation messages. */ }
+        return "操作未完成，请核对学校权限、定价日期与食材单价，或刷新后重试。";
+    }
     const api=async(method,args={})=>{
         const res=await frappe.call({method:"tongjianyun.tongjianyun_supervision.regional_pricing."+method,
             type:["reference","dashboard"].includes(method)?"GET":"POST",args});
-        if(res.exc||res.message==null)throw new Error("请求未完成");
+        if(res.exc||res.message==null)throw res;
         return res.message;
     };
     function chart(points,currency,unit){
@@ -170,7 +184,7 @@
         function drawer(title,body,footer){
             const d=$("dialog");
             d.innerHTML=`<div class="rp-header"><h3>${esc(title)}</h3>${btn("close","关闭")}</div>
-                <div class="rp-body">${body}</div><div class="rp-foot">${footer}</div>`;
+                <div class="rp-body">${body}</div><div class="rp-feedback" role="alert" hidden></div><div class="rp-foot">${footer}</div>`;
             if(!d.open)d.showModal();
         }
         function details(s){
@@ -310,7 +324,7 @@
                 case "group":editing.offset=0;return editGrid();
                 case "rule":return tips();
                 case "start":$('[name="end"]').min=t.value;return;
-                case "file":if(t.files[0])excel(t.files[0]).catch(()=>warn("请检查导入文件。"));t.value="";return;
+                case "file":if(t.files[0])excel(t.files[0]).catch(err=>warn(errorText(err)));t.value="";return;
                 case "school":school=t.value;refs={};reference();break;
                 case "category":category=t.value;break;
                 case "mode":mode=t.value;break;
@@ -324,6 +338,7 @@
             if(!b||working)return;
             const {rp,id}=b.dataset;
             working=true;
+            if($(".rp-feedback"))$(".rp-feedback").hidden=true;
             try{
                 switch(rp){
                     case "refresh":return await load();
@@ -359,7 +374,7 @@
                     default:return;
                 }
                 render();
-            }catch{warn("未完成操作，请核对提示后重试。");}
+            }catch(err){warn(errorText(err));}
             finally{working=false;}
         });
         wrapper.refreshPricing=load;
