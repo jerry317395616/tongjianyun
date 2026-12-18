@@ -125,7 +125,7 @@
 		try {
 			const d=await api("detail",{name});
 			if(seq!==v.detailSeq||!active())return;
-			v.detail=d;v.offer=d.award||d.quotes.find(x=>x.recommended)?.name||d.quotes[0]?.name;draw(v);
+			v.detail=d;v.offer=d.award||d.quotes.find(x=>x.recommended)?.name||d.quotes.find(x=>!x.admission_issue)?.name;draw(v);
 		} catch(err){if(seq===v.detailSeq)drawer.html(drawerHead()+btn("reopen","重新读取"));console.error(err);}
 	}
 	function compare(v,d) {
@@ -135,7 +135,7 @@
 			const diff=d.reference>0&&q.amount!=null?(q.amount/d.reference-1)*100:null;
 			return `<tr class="${q.name===v.offer?"iq-selected":""}"><td>${esc(q.supplier_name||q.supplier)}<small>${btn("quote-doc",esc(q.name),"db-link",attr(q.name))}</small></td>
 				<td>${cash(q.amount,d.currency)}<small>${q.covered}/${d.total} 项</small></td><td>${diff==null?"—":(diff>0?"+":"")+diff.toFixed(1)+"%"}</td><td>${q.score??"—"}</td>
-				<td>${q.name===d.award?badge("已选定"):q.recommended?badge("推荐"):q.returned?"待重报":!q.approved?"待审核":!q.current?"已过期":"已审核"}</td><td><input type="radio" name="offer" aria-label="选择 ${esc(q.supplier_name||q.supplier)} 报价" value="${esc(q.name)}" ${v.offer===q.name?"checked":""}></td></tr>`;
+				<td>${q.admission_issue?badge("准入受限"):q.name===d.award?badge("已选定"):q.recommended?badge("推荐"):q.returned?"待重报":!q.approved?"待审核":!q.current?"已过期":"已审核"}</td><td><input type="radio" name="offer" aria-label="选择 ${esc(q.supplier_name||q.supplier)} 报价" value="${esc(q.name)}" ${v.offer===q.name?"checked":""}></td></tr>`;
 		}).join("")+pending.map(s=>`<tr><td>${esc(s.title)}</td><td colspan="5">${esc(s.channel||"等待报价")}</td></tr>`).join("");
 		const item=d.materials[v.material];
 		const change=item?.mean && item.low!=null?100*(item.low/item.mean-1):null;
@@ -195,7 +195,7 @@
 		const live=d.docstatus===1&&!d.closed,write=!frappe.boot.read_only;
 		const q=d.quotes.find(x=>x.name===v.offer);
 		const review=write && live && q?.reviewable && !d.award;
-		const award=write && live && d.manage && !d.orders.length && q?.approved && q.current && q.amount!=null && d.award!==q.name;
+		const award=write && live && d.manage && !d.orders.length && q?.approved && !q.admission_issue && q.current && q.amount!=null && d.award!==q.name;
 		const invite=write && live && !d.overdue && !d.orders.length && !d.award && d.writable && d.invited.some(s=>s.mail_enabled&&!s.emailed&&s.channel!=="已报价");
 		const actions=(invite?btn("invite","邀请供应商报价"):"")+(review?btn("review","审核该报价","primary"):"")+
 			(award?btn("award","前往比价选商","primary"):"")+(d.orders.length?btn("related","查看采购订单","primary"):

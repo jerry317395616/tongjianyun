@@ -171,6 +171,23 @@ class Gate:
         return ""
 
 
+def unavailable(company, suppliers, site=None, on=None):
+    """Filter recommendations without recording a blocked transaction or changing the historical offer."""
+    names = {s for s in suppliers if s}
+    if not company or not names:
+        return {}
+    gate = Gate(company, names)
+    days = sorted({getdate(), getdate(on)})
+    result = {}
+    for vendor in names:
+        for day in days:
+            reason = gate.reason(vendor, day, site)
+            if reason:
+                result[vendor] = reason
+                break
+    return result
+
+
 def check(company, suppliers, site=None, order=None, on=None):
     suppliers = {s for s in suppliers if s}
     if not company or not suppliers or not frappe.db.table_exists(CASE):

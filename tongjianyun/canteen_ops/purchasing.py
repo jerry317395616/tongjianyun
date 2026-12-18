@@ -319,6 +319,12 @@ def _history(order, item_code):
 def price_basis(order, policy, rfq=None, contract=None):
     findings = []
     quotes = quotation_rows(rfq) if rfq else []
+    if quotes:
+        from tongjianyun.tongjianyun_supervision.admission_rules import unavailable
+        blocked = unavailable(order.company, (q.supplier for q in quotes), policy.canteen, rfq.transaction_date)
+        for q in quotes:
+            if q.supplier in blocked:
+                q.active = False
     history = {}
     for row in order.items:
         value = comparable_rate(row)
@@ -471,9 +477,6 @@ class Delivery(Handler):
         doc = self.doc
         lock_company(doc.company)
         order = delivery_order(doc, lock=True)
-        if doc.progress != "拒接" or not doc.get_doc_before_save():
-            from tongjianyun.tongjianyun_supervision import admission_rules
-            admission_rules.check(doc.company, [doc.supplier], doc.canteen, doc.purchase_order)
         last = doc.get_doc_before_save()
         for field in ("company", "canteen", "supplier", "purchase_order", "qr_token"):
             require(not last or doc.get(field) == last.get(field), "配送身份及来源订单须保留。")
@@ -483,6 +486,8 @@ class Delivery(Handler):
         else:
             doc.progress, doc.progress_at = "待接单", now_datetime()
         if doc.progress != "拒接":
+            from tongjianyun.tongjianyun_supervision import admission_rules
+            admission_rules.check(doc.company, [order.get("supplier")], doc.get("canteen"), order.name)
             require(doc.items, "请填写配送明细。")
         order_items = {row.name: row for row in order.items}
         previous_deliveries = locked_rows(DELIVERY, {"purchase_order": order.name, "docstatus": 1,
@@ -550,6 +555,9 @@ class Delivery(Handler):
 
     def before_update_after_submit(self):
         doc = self.doc
+        if doc.flags.get("changing_progress") and doc.progress != "拒接":
+            from tongjianyun.tongjianyun_supervision import admission_rules
+            admission_rules.check(doc.company, [doc.supplier], doc.canteen, doc.purchase_order)
         permission(doc.flags.get("changing_progress") or doc.flags.get("adding_evidence"),
                    "已发货配送单的票证和批次须保留。")
 

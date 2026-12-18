@@ -112,6 +112,34 @@ class TestAdmissions(unittest.TestCase):
                 api.submit("A", "V", "rev", "准入", "合作", last=str(day - DAY), scope="蔬菜")
             make.return_value.insert.assert_called_once()
 
+    def test_recommendations_exclude_blocked_firms_and_expiring_offers(self):
+        g = gate(event("准入", ends_on=TODAY), strict=False)
+        with (
+            patch.object(rules, "Gate", return_value=g),
+            patch.object(rules, "getdate", side_effect=lambda day=None: day or TODAY),
+        ):
+            self.assertEqual(rules.unavailable("A", ["V", "B"], "K"), {})
+            self.assertEqual(rules.unavailable("A", ["V", "B"], "K", TODAY + DAY), {"V": "已过期"})
+            g.rows["A", "V"].append(event("列入黑名单", 1))
+            self.assertEqual(rules.unavailable("A", ["V", "B"], "K"), {"V": "黑名单"})
+
+    def test_delivery_checks_the_locked_order_after_initialization(self):
+        from types import SimpleNamespace
+        from tongjianyun.canteen_ops import purchasing
+
+        doc = SimpleNamespace(company="A", canteen="K", get_doc_before_save=lambda: None)
+        doc.get = lambda k: getattr(doc, k, None)
+        order = D(name="PO", supplier="V")
+        with (
+            patch.object(purchasing, "lock_company"),
+            patch.object(purchasing, "delivery_order", return_value=order),
+            patch.object(rules, "check", side_effect=frappe.ValidationError("已暂停")) as check,
+        ):
+            with self.assertRaisesRegex(frappe.ValidationError, "已暂停"):
+                purchasing.Delivery(doc).validate()
+            self.assertEqual(doc.progress, "待接单")
+            check.assert_called_once_with("A", ["V"], "K", "PO")
+
     def test_source_specific_gate(self):
         doc = D(company="A", supplier="V", transaction_date=TODAY)
         with patch.object(rules, "sites_for", return_value={"K"}), patch.object(rules, "check") as check:

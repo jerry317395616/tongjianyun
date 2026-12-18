@@ -192,16 +192,21 @@ def project(doc, info, detailed=False):
                            [PO,"company","=",doc.company],[PO,"docstatus","<",2]], fields=["name","docstatus","transaction_date"], distinct=True, limit_page_length=0) if quote_items and frappe.has_permission(PO,"read") else []
     today = getdate()
     pricing_day = min((getdate(p.transaction_date) for p in po_links), default=today)
+    from tongjianyun.tongjianyun_supervision.admission_rules import unavailable
+    blocked = unavailable(doc.company, (q.supplier for q in quotes), info.canteen, doc.transaction_date)
     selected = []
     submitted_rates = defaultdict(list)
     for q in quotes:
         rates, total = basket(doc.items, grouped[q.name])
         q.amount, q.covered = total, len(rates)
         q.approved = q.docstatus == 1
+        q.admission_issue = blocked.get(q.supplier, "")
         q.current = bool(q.valid_till and getdate(q.valid_till) >= today and getdate(q.transaction_date) <= today
                          and q.status not in ("Expired", "Stopped"))
         comparable = q.approved and (q.current or (bool(po_links) and q.valid_till and
                      getdate(q.transaction_date) <= pricing_day <= getdate(q.valid_till)) or q.name == doc.get(AWARD))
+        if q.admission_issue and not po_links:
+            comparable = False
         if comparable:
             for key, price in rates.items():
                 submitted_rates[key].append(price)
@@ -244,7 +249,7 @@ def project(doc, info, detailed=False):
         low=low,high=high,reference=reference if full else None,saving=delta,pct=100*delta/reference if delta is not None and reference else None,
         materials=list(materials.values()),suppliers=[s.supplier_name or s.supplier for s in doc.suppliers],rule=rule)
     if detailed:
-        recommended = selected[0].name if selected else None
+        recommended = next((q.name for q in selected if not q.admission_issue), None)
         for q in quotes:
             q.recommended = q.name == recommended
         r.update(dict(quotes=sorted(quotes,key=lambda q:(not q.recommended,q.amount is None,q.amount or 0,q.name)),
@@ -254,7 +259,7 @@ def project(doc, info, detailed=False):
             invited=[dict(name=s.supplier,title=s.supplier_name or s.supplier,emailed=bool(s.email_sent),
                           mail_enabled=bool((s.email_id or "").strip() and s.send_email)) for s in doc.suppliers],closed=bool(doc.get(CLOSED)), award=next((q.name for q in quotes if q.name==doc.get(AWARD)),None),
             writable=doc.has_permission("write"), manage=doc.has_permission("write") and meal_purchasing._can_review(doc.company),
-            can_submit=doc.docstatus==0 and doc.has_permission("submit"),can_order=frappe.has_permission(PO,"create"),
+            can_submit=doc.docstatus==0 and doc.has_permission("submit"),can_order=frappe.has_permission(PO,"create") and not any(q.name==doc.get(AWARD) and q.admission_issue for q in quotes),
             phase=4 if po_links or stage=="已完成" else 3 if quotes and any(q.approved for q in quotes) else 2 if doc.docstatus==1 else 0))
         r.step_dates = [doc.creation, None, min((q.creation for q in quotes), default=None), None, None]
         r.history=[dict(label="创建询价",at=doc.creation,ref=doc.name)]

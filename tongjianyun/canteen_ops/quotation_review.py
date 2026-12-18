@@ -261,6 +261,10 @@ def _details(q, rfq, site):
     if q.status in ("Stopped", "Expired", "Cancelled"):
         problems.append("报价已停止或失效")
     bids, items = ib.offers(rfq)
+    from tongjianyun.tongjianyun_supervision.admission_rules import unavailable
+    blocked = unavailable(q.company, {q.supplier, *(b.supplier for b in bids)}, site.name, rfq.transaction_date)
+    if q.supplier in blocked:
+        problems.append("供应商准入受限 · " + blocked[q.supplier])
     comparison = []
     back = returned([b.name for b in bids])
     for bid in bids:
@@ -270,7 +274,7 @@ def _details(q, rfq, site):
         comparison.append(dict(name=bid.name, supplier=bid.supplier_name or bid.supplier, prices=prices,
                                total=amount, state=_status(bid.docstatus, bid.name in back, rfq.get(ib.CLOSED),
                                                           award, bid.name), valid_till=bid.valid_till,
-                               comparable=bool(bid.docstatus == 1 and amount is not None and bid.valid_till
+                               comparable=bool(bid.supplier not in blocked and bid.docstatus == 1 and amount is not None and bid.valid_till
                                  and getdate(bid.transaction_date) <= today <= getdate(bid.valid_till)
                                  and bid.status not in ("Expired","Stopped","Cancelled"))))
     comparison.sort(key=lambda b: (b["name"] != q.name, b["supplier"]))
@@ -297,7 +301,7 @@ def _details(q, rfq, site):
                 comparable=count, can_review=can_review, accepts=ib.accepting(rfq),
                 can_award=bool(open_rfq and state=="已审核" and not problems and rfq.has_permission("write")
                                and meal_purchasing._can_review(q.company)),
-                can_order=bool(state=="已选定" and not rfq.get(ib.CLOSED) and frappe.has_permission(ib.PO,"create")),
+                can_order=bool(state=="已选定" and q.supplier not in blocked and not rfq.get(ib.CLOSED) and frappe.has_permission(ib.PO,"create")),
                 export=frappe.has_permission(ib.QUOTE, "export"))
 
 
