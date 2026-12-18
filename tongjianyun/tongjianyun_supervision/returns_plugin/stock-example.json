@@ -1,0 +1,32 @@
+{
+  "school": "DEMO-01",
+  "as_of": "2026-01-15T12:00:00+08:00",
+  "through": 4,
+  "events": [
+    {
+      "seq": 1, "id": "receipt-101:1", "kind": "入库", "ref": "RK-101",
+      "at": "2026-01-15T08:15:00+08:00", "operator": "示例验收员",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "FOOD-001", "lot": "LOT-01",
+      "food": "大米", "unit": "kg", "supplier": "示例供应商", "expiry": "2027-01-12",
+      "rate": "5.20", "qty": "40"
+    },
+    {
+      "seq": 2, "id": "issue-102:1", "kind": "出库", "ref": "CK-102",
+      "at": "2026-01-15T09:00:00+08:00", "operator": "示例库管",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "FOOD-001", "lot": "LOT-01",
+      "qty": "12"
+    },
+    {
+      "seq": 3, "id": "return-103:1", "kind": "领料退库", "ref": "TK-103",
+      "at": "2026-01-15T11:00:00+08:00", "operator": "示例库管",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "FOOD-001", "lot": "LOT-01",
+      "qty": "2"
+    },
+    {
+      "seq": 4, "id": "count-104:1", "kind": "盘点", "ref": "PD-104",
+      "at": "2026-01-15T11:30:00+08:00", "operator": "示例库管",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "FOOD-001", "lot": "LOT-01",
+      "qty": "29"
+    }
+  ]
+}

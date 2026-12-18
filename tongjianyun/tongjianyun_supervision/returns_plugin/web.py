@@ -10,11 +10,11 @@ from contextlib import closing
 from pathlib import Path
 from threading import Lock
 
-from werkzeug.exceptions import BadRequest, HTTPException, NotFound, TooManyRequests, Unauthorized
+from werkzeug.exceptions import BadRequest, Conflict, HTTPException, NotFound, TooManyRequests, Unauthorized
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.wrappers import Request, Response
 
-from . import ledger, store
+from . import inventory, ledger, stock_report, store
 
 ROOT = "/regional-returns/"
 COOKIE = "tjy_returns"
@@ -22,6 +22,9 @@ ASSETS = {
     "": ("index.html", "text/html"),
     "app.js": ("app.js", "text/javascript"),
     "app.css": ("app.css", "text/css"),
+    "stock/": ("stock.html", "text/html"),
+    "stock/stock.css": ("stock.css", "text/css"),
+    "stock/stock.js": ("stock.js", "text/javascript"),
 }
 FILE_TYPES = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}
 
@@ -90,11 +93,31 @@ class App:
             raise NotFound
         path = request.path[len(ROOT) :]
         if request.method == "HEAD" and path == "":
-            return Response(status=204, headers={"X-TJY-Plugin": "regional-returns"})
+            return Response(status=204, headers={"X-TJY-Plugin": "regional-returns", "X-TJY-Stock": "1"})
         if request.method == "GET" and path in ASSETS:
             name, mime = ASSETS[path]
             return Response(Path(__file__).with_name(name).read_bytes(), mimetype=mime)
         with closing(store.connect(self.home)) as db:
+            if (path, request.method) in {("api/stock/sync", "POST"), ("api/stock/cursor", "GET")}:
+                request.max_content_length = 4 * 1024 * 1024
+                key = re.fullmatch(r"Bearer ([a-zA-Z0-9_-]{43})", request.headers.get("Authorization", ""))
+                if not key:
+                    raise Unauthorized("请使用学校同步凭据")
+                if path == "api/stock/cursor":
+                    src = db.execute(
+                        """SELECT school,cursor AS through,as_of,gap AS missing_through
+                                    FROM stock_sources WHERE token_hash=?""",
+                        (inventory.token_digest(key[1]),),
+                    ).fetchone()
+                    if not src:
+                        raise Unauthorized("无效的学校同步凭据")
+                    return json_response(dict(src))
+                try:
+                    return json_response(inventory.sync(db, request.get_json(), token=key[1]))
+                except inventory.Gap as exc:
+                    raise Conflict(str(exc)) from None
+                except ValueError as exc:
+                    raise BadRequest(str(exc)) from None
             if request.method == "POST" and request.headers.get("X-Returns") == "1":
                 if path == "api/login":
                     return self.login(request, db)
@@ -119,6 +142,17 @@ class App:
             if not session:
                 raise Unauthorized("请使用监管插件账号登录")
             login = session[0]
+            if path == "api/stock/list":
+                return json_response(stock_report.report(db, login, request.args))
+            if path == "api/stock/export":
+                return Response(
+                    stock_report.export(db, login, request.args),
+                    mimetype="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="inventory.csv"'},
+                )
+            lot = re.fullmatch(r"api/stock/lot/([1-9]\d{0,17})", path)
+            if lot:
+                return json_response(stock_report.detail(db, login, lot[1], request.args))
             if path == "api/list":
                 return json_response(
                     {
@@ -164,7 +198,7 @@ class App:
                 msg = exc.description
             response = json_response({"error": msg}, exc.code)
         except Exception:
-            logging.exception("退库查询失败")
+            logging.exception("库存监管请求失败")
             response = json_response({"error": "服务暂时不可用，请稍后重试"}, 500)
         response.headers.update(
             {

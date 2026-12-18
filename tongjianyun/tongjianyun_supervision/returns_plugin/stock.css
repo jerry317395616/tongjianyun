@@ -1,0 +1,55 @@
+#metrics{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.metric{padding:11px 12px;column-gap:10px;grid-template-columns:34px 1fr}
+.metric svg,.metric:nth-child(2) svg{width:34px;height:34px;background:var(--soft);color:var(--green)}
+.metric:nth-child(4) svg{color:#aa5903;background:#fff3de}
+.metric:nth-child(n+5) svg{color:#ba4733;background:#fcece9}
+.metric b{font-size:21px;font-variant-numeric:tabular-nums}
+.metric .masked{font-size:14px;line-height:1.5}
+.metric:nth-child(3){grid-template-columns:1fr}
+.metric:nth-child(3) svg{display:none}
+#filters [name=q]{flex:2 1 190px}
+#filters [name=school]{flex:2 1 136px}
+#filters [name=issue]{flex-basis:110px}
+.include{display:flex;align-items:center;gap:4px;font-size:13px}
+.include input{height:16px;width:16px;accent-color:var(--green)}
+#returns{color:var(--green);font-weight:500;text-decoration:none;font-size:13px}
+#sync{border:0;background:var(--soft);color:var(--green);font-size:13px;height:30px}
+#sync.warning{background:#fff1dd;color:#994909}
+#coverage.warn{color:#985310}
+#drill{display:flex;align-items:center;gap:18px;padding:7px 16px;background:#edf8f0}
+#drill span{overflow-wrap:anywhere}
+#notice{padding-block:5px}
+.grid td,.grid th{padding:10px;max-width:220px}
+.grid th:first-child,.grid td:first-child{padding-left:16px}
+.grid td:first-child .link{text-align:left}
+.grid .tag,article .tag{margin:1px 3px 1px 0}
+.grid td:nth-last-child(3){max-width:200px}
+.red{color:#b23528;background:#fcebe9}
+.issue{color:#b23528;font-weight:600}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);background:#f2f8f4;padding:14px;border-radius:10px}
+.summary dd{color:var(--green);font-size:17px;font-weight:650}
+.chart{width:100%;height:108px;margin-top:8px;background:#f7faf8;border-radius:8px}
+.legend,.history{display:flex;gap:10px;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px}
+.history{margin-top:12px;justify-content:flex-end}
+.history button{height:28px}
+article .table-wrap{max-height:50vh}
+article td:first-child{min-width:100px}
+article .status{min-width:78px}
+article .doc-title small{margin:0}
+@media(max-width:1190px){
+  .metric{display:block;padding:10px}.metric svg{display:none}.metric b{display:block;font-size:18px}
+  #filters{padding:8px 12px}
+}
+@media(max-width:900px){
+  #metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #scope{display:none}.heading{flex-wrap:wrap}.metric{padding:6px 9px}
+}
+@media(max-width:640px){
+  #metrics{gap:6px}.metric span{font-size:12px}.metric b{font-size:16px}
+  .heading{gap:6px}#sync{order:4;width:100%}#returns{display:none}
+  #export{padding:0 10px}#filters [name=q]{flex-basis:100%}
+  #filters [name=school]{flex-basis:110px}#filters select{max-width:100%}
+  .grid table{min-width:910px}.summary{padding:9px}.summary dd{font-size:14px}
+  nav{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:0 4px}
+  nav button{height:36px}.grid td,.grid th{padding:9px}
+}

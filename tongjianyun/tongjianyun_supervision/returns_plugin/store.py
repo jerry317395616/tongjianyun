@@ -63,6 +63,9 @@ def initialize(home):
     db = connect(home)
     try:
         db.executescript(SCHEMA)
+        from .inventory import SCHEMA as stock_schema
+
+        db.executescript(stock_schema)
     finally:
         db.close()
 
