@@ -10,7 +10,7 @@ from pathlib import Path
 
 from werkzeug.serving import run_simple
 
-from . import store, inventory
+from . import store, inventory, counts
 from .web import App
 
 
@@ -33,6 +33,16 @@ def main():
     scope.add_argument("login")
     scope.add_argument("school")
     scope.add_argument("permissions", nargs="+", choices=sorted(inventory.GRANTS | {"撤销"}))
+    rights_cmd = actions.add_parser("count-grant")
+    rights_cmd.add_argument("login")
+    rights_cmd.add_argument("school")
+    rights_cmd.add_argument("permissions", nargs="+", choices=sorted(counts.PERMISSIONS | {"撤销"}))
+    plan = actions.add_parser("count-plan")
+    plan.add_argument("school")
+    plan.add_argument("start")
+    plan.add_argument("cycle", choices=counts.CYCLES)
+    plan.add_argument("--threshold", default="10")
+    actions.add_parser("count-note").add_argument("manifest", type=Path)
     serve = actions.add_parser("serve")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--local-http", action="store_true", help="仅限本机测试，允许非 HTTPS 会话")
@@ -58,9 +68,22 @@ def main():
             print(inventory.rotate_key(db, args.school))
         elif args.command == "stock-import":
             print(inventory.sync(db, json.loads(args.manifest.read_text(encoding="utf-8-sig"))))
-        elif args.command in {"grant", "stock-grant"}:
+        elif args.command == "count-plan":
+            counts.set_plan(db, args.school, args.start, args.cycle, args.threshold)
+            print("盘点周期已登记")
+        elif args.command == "count-note":
+            print(
+                counts.append_note(
+                    db,
+                    json.loads(args.manifest.read_text(encoding="utf-8-sig")),
+                    folder=args.manifest.resolve().parent,
+                )
+            )
+        elif args.command in {"grant", "stock-grant", "count-grant"}:
             rights = set(args.permissions)
-            assign = inventory.grant if args.command == "stock-grant" else store.grant
+            assign = {"stock-grant": inventory.grant, "grant": store.grant, "count-grant": counts.grant}[
+                args.command
+            ]
             assign(db, args.login, args.school, set() if rights == {"撤销"} else rights)
             print("该校权限已更新")
 

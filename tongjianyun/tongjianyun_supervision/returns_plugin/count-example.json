@@ -1,0 +1,31 @@
+{
+  "school": "DEMO-01",
+  "as_of": "2026-01-16T12:00:00+08:00",
+  "through": 5,
+  "events": [
+    {
+      "seq": 1, "id": "rk-1", "kind": "入库", "ref": "RK-01", "at": "2026-01-12T08:10:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "R-1", "lot": "A",
+      "food": "大米", "unit": "kg", "rate": "5.2", "qty": "30", "expiry": "2027-01-01"
+    },
+    {
+      "seq": 2, "id": "rk-2", "kind": "入库", "ref": "RK-01", "at": "2026-01-12T08:11:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "F-2", "lot": "B",
+      "food": "面粉", "unit": "kg", "rate": "4.0", "qty": "20", "expiry": "2027-01-01"
+    },
+    {
+      "seq": 3, "id": "pd-1", "kind": "盘点", "ref": "PD-001", "at": "2026-01-15T10:00:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "R-1", "lot": "A",
+      "operator": "示例库管", "spec": "一级", "qty": "29", "reason": "散装损耗"
+    },
+    {
+      "seq": 4, "id": "pd-2", "kind": "盘点", "ref": "PD-001", "at": "2026-01-15T10:05:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "F-2", "lot": "B",
+      "operator": "示例库管", "spec": "标准粉", "qty": "20.5", "reason": "称重差异", "count_complete": true
+    },
+    {
+      "seq": 5, "id": "tz-1", "kind": "盘点调整", "ref": "TZ-001", "at": "2026-01-16T09:00:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "R-1", "lot": "A", "operator": "示例库管"
+    }
+  ]
+}

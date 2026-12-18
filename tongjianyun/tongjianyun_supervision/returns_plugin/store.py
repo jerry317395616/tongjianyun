@@ -66,6 +66,9 @@ def initialize(home):
         from .inventory import SCHEMA as stock_schema
 
         db.executescript(stock_schema)
+        from . import counts
+
+        counts.install(db)
     finally:
         db.close()
 
@@ -148,6 +151,10 @@ def proof(folder, name):
     ):
         raise ValueError("凭证须在清单同目录，且不超过 8 MB")
     data = path.read_bytes()
+    return validate_proof(name, data)
+
+
+def validate_proof(name, data):
     formats = {b"\x89PNG\r\n\x1a\n": "image/png", b"\xff\xd8\xff": "image/jpeg", b"%PDF-": "application/pdf"}
     for signature, mime in formats.items():
         if data.startswith(signature) and len(data) <= MAX_FILE:

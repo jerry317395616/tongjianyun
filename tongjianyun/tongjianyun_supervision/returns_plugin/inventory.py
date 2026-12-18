@@ -224,6 +224,10 @@ def apply_event(db, school, event, fingerprint, as_of):
             fingerprint,
         ),
     )
+    if kind == "盘点":
+        from .counts import capture
+
+        capture(db, school, event["seq"], event)
 
 
 class Gap(ValueError):

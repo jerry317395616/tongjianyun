@@ -14,7 +14,7 @@ from werkzeug.exceptions import BadRequest, Conflict, HTTPException, NotFound, T
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.wrappers import Request, Response
 
-from . import inventory, ledger, stock_report, store
+from . import inventory, ledger, stock_report, store, counts, count_report
 
 ROOT = "/regional-returns/"
 COOKIE = "tjy_returns"
@@ -25,6 +25,9 @@ ASSETS = {
     "stock/": ("stock.html", "text/html"),
     "stock/stock.css": ("stock.css", "text/css"),
     "stock/stock.js": ("stock.js", "text/javascript"),
+    "counts/": ("counts.html", "text/html"),
+    "counts/counts.css": ("counts.css", "text/css"),
+    "counts/counts.js": ("counts.js", "text/javascript"),
 }
 FILE_TYPES = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}
 
@@ -93,13 +96,20 @@ class App:
             raise NotFound
         path = request.path[len(ROOT) :]
         if request.method == "HEAD" and path == "":
-            return Response(status=204, headers={"X-TJY-Plugin": "regional-returns", "X-TJY-Stock": "1"})
+            return Response(
+                status=204,
+                headers={"X-TJY-Plugin": "regional-returns", "X-TJY-Stock": "1", "X-TJY-Counts": "1"},
+            )
         if request.method == "GET" and path in ASSETS:
             name, mime = ASSETS[path]
             return Response(Path(__file__).with_name(name).read_bytes(), mimetype=mime)
         with closing(store.connect(self.home)) as db:
-            if (path, request.method) in {("api/stock/sync", "POST"), ("api/stock/cursor", "GET")}:
-                request.max_content_length = 4 * 1024 * 1024
+            if (path, request.method) in {
+                ("api/stock/sync", "POST"),
+                ("api/stock/cursor", "GET"),
+                ("api/counts/note", "POST"),
+            }:
+                request.max_content_length = (12 if path == "api/counts/note" else 4) * 1024 * 1024
                 key = re.fullmatch(r"Bearer ([a-zA-Z0-9_-]{43})", request.headers.get("Authorization", ""))
                 if not key:
                     raise Unauthorized("请使用学校同步凭据")
@@ -113,6 +123,8 @@ class App:
                         raise Unauthorized("无效的学校同步凭据")
                     return json_response(dict(src))
                 try:
+                    if path == "api/counts/note":
+                        return json_response(counts.append_note(db, request.get_json(), token=key[1]))
                     return json_response(inventory.sync(db, request.get_json(), token=key[1]))
                 except inventory.Gap as exc:
                     raise Conflict(str(exc)) from None
@@ -142,6 +154,16 @@ class App:
             if not session:
                 raise Unauthorized("请使用监管插件账号登录")
             login = session[0]
+            if path == "api/counts/plans":
+                return json_response(count_report.schedules(db, login))
+            if path == "api/counts/list":
+                return json_response(count_report.report(db, login, request.args))
+            if path == "api/counts/export":
+                return Response(
+                    count_report.export(db, login, request.args),
+                    mimetype="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="stock-counts.csv"'},
+                )
             if path == "api/stock/list":
                 return json_response(stock_report.report(db, login, request.args))
             if path == "api/stock/export":
@@ -167,12 +189,13 @@ class App:
                     mimetype="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="returns.csv"'},
                 )
-            match = re.fullmatch(r"api/doc/([1-9]\d{0,17})(?:/proof/([1-9]\d{0,17}))?", path)
+            match = re.fullmatch(r"api/(?:counts/)?doc/([1-9]\d{0,17})(?:/proof/([1-9]\d{0,17}))?", path)
             if match:
+                service = count_report if path.startswith("api/counts/") else ledger
                 uid, file_id = match.groups()
                 if not file_id:
-                    return json_response(ledger.detail(db, login, uid))
-                row = ledger.evidence(db, login, uid, file_id)
+                    return json_response(service.detail(db, login, uid))
+                row = service.evidence(db, login, uid, file_id)
                 filename = f"proof-{file_id}.{FILE_TYPES[row['mime']]}"
                 return Response(
                     row["content"],
