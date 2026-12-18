@@ -125,9 +125,9 @@
                     ${table(["食材 / 批号","应到","合格","拒收","票证 / 说明"],e.lines.map(i=>[esc(d.lines.find(l=>l.code===i.code)?.title||i.code)+small(i.batch),
                     qty(i.expected,i.unit),qty(i.accepted,i.unit),qty(i.rejected,i.unit),esc(i.evidence)+small(i.reason)]))}`).join("")||empty("暂无可核实的验收记录");
             }else if(tab===3){
-                html=(d.note?small("供应商送货单号 "+d.note):"")+(d.files.length?table(["票证类型 / 来源","食材 / 批号","凭证编号","有效期至","原件"],
+                html=(d.tickets?btn("tickets","查看票证台账",d.name,"view"):"")+(d.note?small("供应商送货单号 "+d.note):"")+(d.files.length?table(["票证类型 / 来源","食材 / 批号","凭证编号","有效期至","原件"],
                     d.files.map((f,i)=>[esc(f.kind)+small(f.source),esc(f.code||"整批")+small(f.lot),esc(f.number),esc(f.until),
-                        !f.available?"待核对":f.file?btn("file","下载原件",i,"link"):"未授权"])):empty("暂无关联票证或现场照片"));
+                        !f.available?"待核对":f.file?btn("file","预览",i,"link"):"未授权"])):empty("暂无关联票证或现场照片"));
             }else if(tab===4){
                 html="<h4>采购订单</h4>"+d.orders.map(name=>d.can_order?btn("order",name,name,"link"):esc(name)).join("　")+
                     "<h4>已提交退货记录</h4>"+(d.returns.length?table(["退货单号 / 日期","入库行","食材","退货数量（原单）"],d.returns.map(t=>[
@@ -161,11 +161,10 @@
             const id=seq,version=detailSeq;
             try{
                 if(kind==="file"){
-                    const file=await call("original",{name:doc.name,key:doc.files[Number(b.dataset.id)].file});
-                    if(id!==seq||version!==detailSeq)return;
-                    const type={"image/png":"png","image/jpeg":"jpg","image/webp":"webp","application/pdf":"pdf"}[file.mime];
-                    if(!type)throw new Error("文件不可用");
-                    save(new Blob([Uint8Array.from(atob(file.content),s=>s.charCodeAt(0))],{type:file.mime}),"入库票证-"+doc.name+"."+type);
+                    await frappe.require("/assets/tongjianyun/js/receipt_proof.js?v=20261218.1.js");
+                    if(id===seq&&version===detailSeq&&doc){
+                        window.tjyReceiptProof.open(root,{name:doc.name,key:doc.files[Number(b.dataset.id)].file,action:"receipts"},doc.download);
+                    }
                 }else{
                     const csv=await call("download",{kind,filters:JSON.stringify(filters)});
                     if(id===seq)save(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}),kind==="lines"?"入库食材明细.csv":"入库单台账.csv");
@@ -196,6 +195,7 @@
             if(rx==="issues"){
                 const f=$("form");f.elements.stage.value=f.elements.stage.value==="异常"?"":"异常";return f.requestSubmit();
             }
+            if(rx==="tickets"){close();return frappe.tjySuite.regionalJump("入库票证监管",{receipt:id});}
             if(rx==="order"){close();return frappe.tjySuite.regionalJump("历史采购订单",{order:id});}
             if(rx==="download"||rx==="file")return download(b,rx==="file"?"file":id);
         });

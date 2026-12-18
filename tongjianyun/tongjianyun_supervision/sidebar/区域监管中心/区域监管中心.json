@@ -55,6 +55,14 @@
   },
   {
    "type": "Link",
+   "label": "入库票证监管",
+   "link_type": "Page",
+   "link_to": "regional-tickets",
+   "icon": "file-text",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
    "label": "食材采购比价",
    "link_type": "Page",
    "link_to": "regional-supervision",

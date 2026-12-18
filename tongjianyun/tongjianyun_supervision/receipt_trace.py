@@ -71,7 +71,7 @@ def _receiving(docs, lines, orders):
     events = board._rows(
         c.RECEIVING,
         dict(purchase_receipt=board._inside(docs), docstatus=1),
-        "name company canteen supplier purchase_receipt inspector reviewer delivery arrived_at received_at photo",
+        "name company canteen supplier purchase_receipt inspector reviewer delivery arrived_at received_at photo verified_delivery_note",
     )
     batches = prices._indexed(
         c.DELIVERY,
@@ -110,7 +110,7 @@ def _inspection(events):
         parentfield="items",
     )
     rows = defaultdict(list)
-    fields = "delivery_item idx uom expected_qty accepted_qty rejected_qty reason evidence_status batch_no"
+    fields = "delivery_item idx uom expected_qty accepted_qty rejected_qty reason evidence_status batch_no evidence_verified"
     for r in order_trace.children(c.RECEIVING, events, fields):
         e = events.get(r.parent)
         m = manifest.get(r.delivery_item)
@@ -130,6 +130,12 @@ def _inspection(events):
                 reason=r.reason,
                 evidence=r.evidence_status,
                 batch=m.lot_number or m.receipt_trace_no,
+                lot=m.lot_number,
+                trace=m.receipt_trace_no,
+                made=m.manufactured_on,
+                expires=m.expires_on,
+                verified=bool(r.evidence_verified),
+                order_item=m.order_item,
             )
         )
     return rows
@@ -164,7 +170,7 @@ def _files(dt, parents):
     return board._rows(
         "File",
         dict(attached_to_doctype=dt, attached_to_name=board._inside(parents), is_private=1, is_folder=0),
-        "name attached_to_name file_url",
+        "name attached_to_name file_url owner creation",
     )
 
 
@@ -176,13 +182,13 @@ def _evidence(events, lines):
     for dt, owners in ((c.DELIVERY, parents), (c.RECEIVING, events)):
         for f in _files(dt, owners):
             if f.attached_to_name in owners and str(f.file_url or "").startswith("/private/files/"):
-                owner_files[dt, f.attached_to_name, f.file_url] = f.name
+                owner_files[dt, f.attached_to_name, f.file_url] = f
     if parents:
         codes = {(i.parent, i.item_code) for i in lines.values()}
         for t in board._rows(
             TICKET,
             dict(parenttype=c.DELIVERY, parentfield="evidence", parent=board._inside(parents)),
-            "name parent evidence_type item_code lot_number reference_no valid_until attachment",
+            "name parent evidence_type item_code lot_number reference_no valid_until attachment added_by added_at",
         ):
             event = parents.get(t.parent)
             if not event or (t.item_code and (event.purchase_receipt, t.item_code) not in codes):
@@ -190,6 +196,9 @@ def _evidence(events, lines):
             links[event.purchase_receipt].append(
                 dict(
                     kind=t.evidence_type,
+                    ticket=t.name,
+                    added_by=t.added_by,
+                    added_at=t.added_at,
                     code=t.item_code,
                     lot=t.lot_number,
                     number=t.reference_no,
@@ -201,11 +210,21 @@ def _evidence(events, lines):
     for event in events.values():
         if event.photo:
             links[event.purchase_receipt].append(
-                dict(kind="验收现场照片", source=event.name, binding=(c.RECEIVING, event.name, event.photo))
+                dict(
+                    kind="验收现场照片",
+                    ticket=event.name,
+                    photo=True,
+                    source=event.name,
+                    binding=(c.RECEIVING, event.name, event.photo),
+                )
             )
     for group in links.values():
         for item in group:
-            item["file"] = owner_files.get(item["binding"])
+            attachment = owner_files.get(item["binding"])
+            item["file"] = attachment.name if attachment else None
+            if attachment:
+                item["added_by"] = item.get("added_by") or attachment.owner
+                item["added_at"] = item.get("added_at") or attachment.creation
     return links
 
 
@@ -239,6 +258,8 @@ def enrich(docs, lines, orders):
                 name=e.name,
                 delivery=e.delivery,
                 order=e.order,
+                site=e.canteen,
+                verified_note=e.verified_delivery_note,
                 inspector=person(e.inspector),
                 reviewer=person(e.reviewer),
                 arrived=e.arrived_at,
@@ -294,7 +315,7 @@ def enrich(docs, lines, orders):
             )
 
 
-def original(key, binding, receipt, company):
+def _content(key, binding):
     dt, name, url = binding
     attachment = frappe.get_doc("File", key)
     c.permission(
@@ -307,5 +328,19 @@ def original(key, binding, receipt, company):
     c.require((attachment.file_size or 0) <= workforce.MAX_BYTES, "原件超过 12 MB。")
     raw = attachment.get_content()
     mime = workforce._mime(raw)
-    directory._event("入库监管·查看原件", receipt, key, company)
+    return raw, mime
+
+
+def original(key, binding, receipt, company):
+    raw, mime = _content(key, binding)
+    directory._event("入库票证·下载", receipt, key, company)
     return dict(mime=mime, content=base64.b64encode(raw).decode("ascii"))
+
+
+def preview(key, binding, receipt, company, page):
+    from tongjianyun.tongjianyun_supervision.ticket_preview import render
+
+    raw, mime = _content(key, binding)
+    result = render(raw, mime, page)
+    directory._event("入库票证·预览", receipt, key, company)
+    return result

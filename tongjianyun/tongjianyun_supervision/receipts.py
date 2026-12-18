@@ -22,8 +22,8 @@ HEADER = "name posting_date posting_time docstatus company supplier supplier_nam
 ITEM = "idx purchase_order purchase_order_item item_name description warehouse qty uom stock_qty stock_uom rate amount base_net_amount rejected_qty batch_no"
 
 
-def _scope(filters):
-    schools, sites = orders.scope("receipts")
+def _scope(filters, action="receipts"):
+    schools, sites = orders.scope(action)
     raw = frappe.parse_json(filters) if isinstance(filters, str) else ({} if filters is None else filters)
     c.require(isinstance(raw, dict), "请核对入库查询条件。")
     q = orders._filters({**raw, "stage": ""}, date_label="入库")
@@ -42,6 +42,8 @@ def _headers(q, targets, name=None):
     if not targets:
         return []
     filters = dict(company=board._inside(targets), is_return=0)
+    if q.posted_only:
+        filters["docstatus"] = 1
     if name:
         filters["name"] = name
     if q.start or q.end:
@@ -137,6 +139,10 @@ def _batches(q, schools, sites, name=None):
             allowed[doc.name] = doc
             scoped.update({i.name: i for i in rows})
         trace.enrich(allowed, scoped, parents)
+        if q.posted_only:
+            catalog = prices._indexed("Item", {i.item_code for i in scoped.values()}, "item_group")
+            for item in scoped.values():
+                item.group = catalog[item.item_code].item_group if item.item_code in catalog else None
         for doc in allowed.values():
             yield doc
 
@@ -226,13 +232,19 @@ def _project(doc, school, sites, details=False):
     if details:
         files = []
         for f in doc.files:
-            item = {k: v for k, v in f.items() if k not in ("file", "binding", "number")}
+            item = {k: f.get(k) for k in ("kind", "source", "lot", "code", "until")}
             item["available"] = bool(f["file"])
             if school["proof"]:
                 item.update(file=f["file"], number=f.get("number"))
             files.append(item)
         result.update(
-            lines=lines, receiving=doc.receiving, returns=doc.returns, files=files, proof=school["proof"]
+            lines=lines,
+            receiving=doc.receiving,
+            returns=doc.returns,
+            files=files,
+            proof=school["proof"],
+            download=school["download"],
+            tickets=school["tickets"],
         )
         if school["proof"]:
             result["note"] = doc.supplier_delivery_note
@@ -289,9 +301,10 @@ def listing(filters=None, page=1, size=20):
     )
 
 
-def _one(name):
+def _one(name, action="receipts"):
     c.permission(isinstance(name, str) and 0 < len(name) <= 140)
-    q, schools, sites, _ = _scope({})
+    q, schools, sites, _ = _scope({}, action)
+    q.posted_only = action == "tickets"
     doc = next(_batches(q, schools, sites, name), None)
     c.permission(doc, "该入库单不可见，请核对学校授权和膳食采购来源。")
     return doc, schools[doc.company], sites
@@ -302,13 +315,23 @@ def detail(name):
     return _project(*_one(name), details=True)
 
 
-@frappe.whitelist(methods=["POST"])
-def original(name, key):
-    doc, school, _ = _one(name)
-    c.permission(school["proof"] and isinstance(key, str) and key)
+def _access_file(name, key, action, download=False):
+    c.require(action in ("receipts", "tickets"), "请核对票证入口。")
+    doc, school, _ = _one(name, action)
+    c.permission(school["proof"] and (not download or school["download"]) and isinstance(key, str) and key)
     match = next((f for f in doc.files if f["file"] == key), None)
     c.permission(match, "无权查看该票证原件。")
-    return trace.original(key, match["binding"], doc.name, doc.company)
+    return key, match["binding"], doc.name, doc.company
+
+
+@frappe.whitelist(methods=["POST"])
+def original(name, key, action="receipts"):
+    return trace.original(*_access_file(name, key, action, True))
+
+
+@frappe.whitelist(methods=["POST"])
+def preview(name, key, page=1, action="receipts"):
+    return trace.preview(*_access_file(name, key, action), page)
 
 
 @frappe.whitelist(methods=["POST"])

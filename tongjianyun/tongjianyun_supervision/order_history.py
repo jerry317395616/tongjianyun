@@ -49,13 +49,15 @@ def scope(action="orders"):
             receipts="receipts" in r["rights"],
             amount="receipt_amount" in r["rights"],
             proof="receipt_proof" in r["rights"],
-            export=("receipt_export" if action == "receipts" else "order_export") in r["rights"],
+            tickets="tickets" in r["rights"],
+            download="ticket_download" in r["rights"] and "receipt_proof" in r["rights"],
+            export={"receipts":"receipt_export","tickets":"ticket_export","orders":"order_export"}[action] in r["rights"],
             compare="meal_cost" in r["rights"],
         )
         for r in rows
         if r["company"] and not r["disabled"] and action in r["rights"]
     }
-    label = "入库单监管" if action == "receipts" else "历史采购订单监管"
+    label = {"receipts":"入库单监管","tickets":"入库票证监管","orders":"历史采购订单监管"}[action]
     c.permission(schools or role in directory.ADMIN, f"请联系管理员逐校开通{label}。")
     if not schools:
         return {}, {}

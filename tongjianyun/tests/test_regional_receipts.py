@@ -226,6 +226,9 @@ class TestReceipts(TestCase):
         self.assertEqual(doc["lines"][0]["lots"][0]["days"], 30)
         self.assertEqual(doc["receiving"][0]["inspector"], "李老师")
         self.assertEqual({i["file"] for i in doc["files"]}, {"IMG", "F"})
+        with self.assertRaises(frappe.PermissionError):
+            api.original("PA", "F")
+        self.rights.append("ticket_download")
         with patch.object(api.trace, "original", return_value="ok") as op:
             self.assertEqual(api.original("PA", "F"), "ok")
             self.assertEqual(op.call_args.args[1], (c.DELIVERY, "D", "/private/files/d.pdf"))
