@@ -422,7 +422,7 @@ def submit(
     row, st, proofs = _pair(reg, company, vendor)
     require(row["version"] == version, "记录或资质已变化，请刷新。")
     permission(operation in row["options"], "当前状态或权限不允许该申请。")
-    date = rules.period(str(getdate()), last, True)[1] if operation in (*rules.ISSUE, "存量履约") else None
+    date = vendors.period(str(getdate()), last, True)[1] if operation in (*rules.ISSUE, "存量履约") else None
     note = vendors.text(reason, 400, True)
     scope = vendors.text(scope, 240, True) if operation in rules.ISSUE else ""
     order = vendors.text(order, 140, True) if operation == "存量履约" else ""

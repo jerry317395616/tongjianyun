@@ -92,6 +92,26 @@ class TestAdmissions(unittest.TestCase):
         self.assertEqual(api._operations(rules.state([event("准入")], TODAY), school, "portal"), ["续期"])
         self.assertFalse(api._operations(rules.state([event("列入黑名单")], TODAY), school, "portal"))
 
+    def test_submission_checks_and_saves_end_date(self):
+        day = date.today()
+        reg = D(vendors={"V": D(doc=D(disabled=0), agreements={})}, schools={"A": {"flow": "两级审批"}})
+        row = {"version": "rev", "options": ["准入"]}
+        with (
+            patch.object(api.directory, "_locked"),
+            patch.object(api.directory, "_event"),
+            patch.object(api, "_scope", return_value=reg),
+            patch.object(api, "_pair", return_value=(row, rules.state([], day), [])),
+            patch.object(api, "getdate", return_value=day),
+            patch.object(frappe, "get_doc") as make,
+        ):
+            api.submit("A", "V", "rev", "准入", "合作", last=str(day + DAY), scope="蔬菜")
+            self.assertEqual(make.call_args.args[0]["ends_on"], day + DAY)
+            self.assertEqual(make.call_args.args[0]["stage"], "待学校审核")
+            make.return_value.insert.assert_called_once()
+            with self.assertRaises(frappe.ValidationError):
+                api.submit("A", "V", "rev", "准入", "合作", last=str(day - DAY), scope="蔬菜")
+            make.return_value.insert.assert_called_once()
+
     def test_source_specific_gate(self):
         doc = D(company="A", supplier="V", transaction_date=TODAY)
         with patch.object(rules, "sites_for", return_value={"K"}), patch.object(rules, "check") as check:
