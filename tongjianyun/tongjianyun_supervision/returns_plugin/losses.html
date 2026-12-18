@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>食材损耗监管 · 童健云</title>
+  <link rel="stylesheet" href="../app.css">
+  <link rel="stylesheet" href="../stock/stock.css">
+  <link rel="stylesheet" href="../counts/counts.css">
+  <link rel="stylesheet" href="losses.css">
+  <script defer src="../journal.js"></script>
+  <script defer src="losses.js"></script>
+</head>
+<body>
+<header>
+  <span class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#14754f"/><path d="M6 16h20a10 9 0 0 1-20 0" fill="#fff"/><path d="M16 15q-1-7 7-8 0 7-7 8M15 15q0-6-7-6 1 6 7 6" fill="#bceb9a"/></svg>童健云</span>
+  <span class="crumb">区域监管中心 <i>›</i> 库存监管 <i>›</i></span>食材损耗监管
+  <span id="user"></span><a hidden id="returns" href="../stock/">实时库存监管</a><button hidden id="logout">退出</button>
+</header>
+<form id="login" hidden>
+  <small>区域监管中心 / 库存监管</small>
+  <h1>食材损耗监管</h1>
+  <p>使用插件账号查看已授权学校的库存。</p>
+  <label>用户名<input name="login" autocomplete="username" required maxlength="80"></label>
+  <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+  <button class="primary">登录</button><div id="login-error" role="alert"></div>
+</form>
+<div id="loading" role="status">正在读取库存…</div>
+<main hidden>
+  <section class="heading">
+    <h1>食材损耗监管</h1>
+    <button id="plans">预警规则</button>
+    <span id="scope"></span>
+    <button id="reload">刷新</button><button id="export" class="primary" disabled>↓ 导出损耗明细</button>
+  </section>
+  <section id="metrics" aria-label="损耗概览"></section>
+  <div id="coverage" class="note"></div>
+  <section class="ledger">
+    <nav aria-label="损耗视图"></nav>
+    <form id="filters">
+      <input type="search" name="q" aria-label="搜索损耗单号、人员、食材、批次" placeholder="损耗单号、人员、食材、批次" maxlength="120">
+      <select name="school" aria-label="学校"></select>
+      <select name="canteen" aria-label="食堂"></select>
+      <select name="warehouse" aria-label="仓库"></select>
+      <select name="category" aria-label="食材类别"></select>
+      <select name="reason" aria-label="损耗原因"></select>
+      <select name="alert" aria-label="预警类型"></select>
+      <div class="dates"><input name="start" type="date" aria-label="起始日期">至<input name="end" type="date" aria-label="结束日期"></div>
+      <button type="button" id="month">本月</button>
+      <button class="primary">查询</button><button id="clear" type="button">清空筛选</button>
+    </form>
+    <div id="drill" hidden><span></span><button class="link">返回汇总</button></div>
+    <div id="notice" role="status"></div>
+    <div class="grid">
+      <table aria-label="损耗记录"><thead></thead><tbody></tbody></table>
+      <p id="empty" hidden></p>
+    </div>
+    <footer>
+      <span id="total"></span>
+      <select id="size" aria-label="每页条数"><option value="10">每页 10 条</option><option value="20" selected>每页 20 条</option><option value="50">每页 50 条</option></select>
+      <button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button>
+    </footer>
+  </section>
+</main>
+<dialog aria-label="损耗详情">
+  <div class="bar"><b></b><button id="close" aria-label="关闭详情">×</button></div>
+  <article></article>
+</dialog>
+</body>
+</html>

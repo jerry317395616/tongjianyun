@@ -76,4 +76,10 @@ test("退库监管只在已提供插件的区域菜单显示，入口不传账�
     assert.equal(counts.label,"库存盘点监管");
     assert.equal(counts.href,"/regional-returns/counts/");
     assert.equal(counts.plugin,true);
+    assert.equal(catalog({},route,true,true,true,true).length,0);
+    assert.equal(catalog(shells,route,true,true,true)[0].blocks[0].rows.length,4);
+    const loss=catalog(shells,route,true,true,true,true)[0].blocks[0].rows[4];
+    assert.equal(loss.label,"食材损耗监管");
+    assert.equal(loss.href,"/regional-returns/losses/");
+    assert.equal(loss.plugin,true);
 });

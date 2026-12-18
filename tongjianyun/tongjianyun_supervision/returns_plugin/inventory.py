@@ -228,6 +228,9 @@ def apply_event(db, school, event, fingerprint, as_of):
         from .counts import capture
 
         capture(db, school, event["seq"], event)
+    from . import losses
+
+    losses.capture(db, school, uid, event["seq"], event)
 
 
 class Gap(ValueError):

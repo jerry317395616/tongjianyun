@@ -10,7 +10,7 @@ from pathlib import Path
 
 from werkzeug.serving import run_simple
 
-from . import store, inventory, counts
+from . import store, inventory, counts, losses
 from .web import App
 
 
@@ -43,6 +43,18 @@ def main():
     plan.add_argument("cycle", choices=counts.CYCLES)
     plan.add_argument("--threshold", default="10")
     actions.add_parser("count-note").add_argument("manifest", type=Path)
+    actions.add_parser("loss-note").add_argument("manifest", type=Path)
+    loss_rights = actions.add_parser("loss-grant")
+    loss_rights.add_argument("login")
+    loss_rights.add_argument("school")
+    loss_rights.add_argument("permissions", nargs="+", choices=sorted(losses.PERMISSIONS | {"撤销"}))
+    policy = actions.add_parser("loss-rule")
+    policy.add_argument("school")
+    policy.add_argument("start")
+    policy.add_argument("--category", default="*")
+    policy.add_argument("--threshold", default=losses.DEFAULT["threshold"])
+    policy.add_argument("--frequency", type=int, default=losses.DEFAULT["frequency"])
+    policy.add_argument("--days", type=int, default=losses.DEFAULT["days"])
     serve = actions.add_parser("serve")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--local-http", action="store_true", help="仅限本机测试，允许非 HTTPS 会话")
@@ -71,19 +83,28 @@ def main():
         elif args.command == "count-plan":
             counts.set_plan(db, args.school, args.start, args.cycle, args.threshold)
             print("盘点周期已登记")
-        elif args.command == "count-note":
+        elif args.command == "loss-rule":
+            losses.policy(
+                db, args.school, args.category, args.start, args.threshold, args.frequency, args.days
+            )
+            print("损耗预警规则已登记")
+        elif args.command in {"count-note", "loss-note"}:
+            service = counts if args.command == "count-note" else losses
             print(
-                counts.append_note(
+                service.append_note(
                     db,
                     json.loads(args.manifest.read_text(encoding="utf-8-sig")),
                     folder=args.manifest.resolve().parent,
                 )
             )
-        elif args.command in {"grant", "stock-grant", "count-grant"}:
+        elif args.command in {"grant", "stock-grant", "count-grant", "loss-grant"}:
             rights = set(args.permissions)
-            assign = {"stock-grant": inventory.grant, "grant": store.grant, "count-grant": counts.grant}[
-                args.command
-            ]
+            assign = {
+                "stock-grant": inventory.grant,
+                "grant": store.grant,
+                "count-grant": counts.grant,
+                "loss-grant": losses.grant,
+            }[args.command]
             assign(db, args.login, args.school, set() if rights == {"撤销"} else rights)
             print("该校权限已更新")
 

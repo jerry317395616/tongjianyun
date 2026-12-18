@@ -1,0 +1,37 @@
+{
+  "school": "DEMO-01",
+  "as_of": "2026-02-01T08:00:00+08:00",
+  "through": 6,
+  "events": [
+    {
+      "seq": 1, "id": "receipt-001", "kind": "入库", "ref": "RK-001", "at": "2026-01-12T08:00:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "V01", "lot": "A-001",
+      "food": "黄瓜", "category": "蔬果类", "spec": "一级", "unit": "kg", "qty": "100", "rate": "4.50",
+      "expiry": "2026-01-20"
+    },
+    {
+      "seq": 2, "id": "issue-001", "kind": "出库", "ref": "CK-001", "at": "2026-01-12T09:00:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "V01", "lot": "A-001", "qty": "5"
+    },
+    {
+      "seq": 3, "id": "use-001", "kind": "耗用", "ref": "HY-001", "at": "2026-01-12T10:00:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "V01", "lot": "A-001", "qty": "36"
+    },
+    {
+      "seq": 4, "id": "loss-001", "kind": "损耗", "ref": "SH-001", "at": "2026-01-12T11:00:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "V01", "lot": "A-001", "qty": "3",
+      "operator": "示例库管", "loss_reason": "意外损坏", "reason": "分拣时发现挤压破损",
+      "method": "隔离处置", "receipt_seq": 1, "issue_seq": 2
+    },
+    {
+      "seq": 5, "id": "count-001", "kind": "盘点", "ref": "PD-001", "at": "2026-01-12T15:00:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "V01", "lot": "A-001", "qty": "55",
+      "operator": "示例盘点员"
+    },
+    {
+      "seq": 6, "id": "adjust-001", "kind": "盘点调整", "ref": "TZ-001", "at": "2026-01-12T16:00:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "V01", "lot": "A-001",
+      "confirmed_loss": true, "count_seq": 5, "operator": "示例库管", "method": "已确认盘亏并调账"
+    }
+  ]
+}
