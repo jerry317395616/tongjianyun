@@ -1,0 +1,44 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Supply Access",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "buyer_mode",
+   "label": "采购员权限",
+   "fieldtype": "Select",
+   "options": "关闭\n查看\n申请"
+  },
+  {
+   "fieldname": "portal_mode",
+   "label": "供应商门户权限",
+   "fieldtype": "Select",
+   "options": "关闭\n查看\n申请"
+  }
+ ],
+ "field_order": [
+  "company",
+  "buyer_mode",
+  "portal_mode"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

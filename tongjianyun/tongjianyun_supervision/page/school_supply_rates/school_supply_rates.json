@@ -1,0 +1,14 @@
+{
+ "doctype": "Page",
+ "name": "school-supply-rates",
+ "page_name": "school-supply-rates",
+ "title": "本校供货价",
+ "module": "Tongjianyun Supervision",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "采购经办员"
+  }
+ ]
+}

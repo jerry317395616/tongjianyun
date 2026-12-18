@@ -173,7 +173,9 @@ def _weight(rows, label):
 
 
 class PriceBook:
-    def __init__(self, company, week, currency, as_of, first, last):
+    def __init__(self, company, week, currency, as_of, first, last, site=None):
+        from tongjianyun.tongjianyun_supervision import supply_pricing
+        self.supply = supply_pricing.candidates(company, currency, first, last, site)
         self.week = week
         self.as_of = as_of
         self.orders, self.unlinked = orders(company, week, as_of, min(as_of, first))
@@ -208,6 +210,11 @@ class PriceBook:
             return _weight(same, "本周订单")
         when = getdate(day)
         for pool, label in ((self.contracts, "协议价"), (self.guides, "指导价")):
+            if pool is self.guides:
+                from tongjianyun.tongjianyun_supervision import supply_pricing
+                offer = supply_pricing.select(self.supply[key], when)
+                if offer:
+                    return dict(rate=str(offer.unit_rate), kind="供货价估算", source="最低有效供货价 · " + offer.name)
             valid = [r for r in pool[key] if r["start"] <= when <= r["end"]]
             valid = preferred(valid)
             if len({r["rate"] for r in valid}) > 1:

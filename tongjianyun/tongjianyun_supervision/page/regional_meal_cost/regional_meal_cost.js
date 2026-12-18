@@ -274,7 +274,7 @@
             if(act==="export"&&data.notes.some(n=>(!state.company||n.company===state.company)&&schools.get(n.company)?.currency===state.currency))return frappe.msgprint("存在无法核对的食谱，请核对或缩小范围后再导出。");
             if(act==="export")return rows.length?download():frappe.msgprint("当前没有可导出的记录。");
             if(act==="help")return dialog("统计口径",`<h4>计划食材成本</h4>
-               <p>按每份配方毛料量、计划人数及对应库存单位单价计算。依次采用本餐或本周已提交订单、有效协议、指导价、近 90 天本校膳食采购加权均价。缺价和冲突不按零计。</p>
+               <p>按每份配方毛料量、计划人数及对应库存单位单价计算。依次采用本餐或本周已提交订单、有效协议、最低有效供货价、指导价、近 90 天本校膳食采购加权均价。缺价和冲突不按零计。</p>
                <p>新审核的食谱及变更餐次保留审核日价格快照。历史回算与草稿预估随计价依据变化。按学校本位币分开汇总。</p>
                <h4>采购与实际耗用</h4><p>采购金额按未税订单行金额和原计划供餐日归集，未扣采购退货。日结食材耗用取核验后的库存账。任一供餐日缺少依据时该项不合计。</p>
                <h4>偏差与排名</h4><p>偏差率为实际耗用减计划成本后除以计划成本。绝对偏差率达到当前阈值时提醒，仅用于核对。每人每餐成本按总金额除以总人次计算。</p>
@@ -295,7 +295,7 @@
                 const host=document.createElement("div");
                 host.className="tjy-diet";root.replaceChildren(host);
                 return frappe.require(["/assets/tongjianyun/css/diet_review.css?v=20261217.1.css",
-                    "/assets/tongjianyun/js/diet_review.js?v=20261217.1.js"]).then(()=>{
+                    "/assets/tongjianyun/js/diet_review.js?v=20261218.1.js"]).then(()=>{
                     if(id===seq)return frappe.tjyDiet.mount(host,tab,tabs,false);
                 });
             }

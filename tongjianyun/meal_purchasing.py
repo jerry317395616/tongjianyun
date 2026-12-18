@@ -638,6 +638,8 @@ def create_purchase_order_draft(week_name, supplier, material_request_items=None
 		po.custom_meal_week = week.name
 		po.custom_meal_quote_snapshot = None
 		_scope(po, for_update=True)
+		from tongjianyun.tongjianyun_supervision.supply_pricing import fill
+		fill(po, week, order=True, sources=current_items)
 		po.insert()
 	return {"purchase_order": po.name, "created": True}
 

@@ -1195,6 +1195,8 @@ def create_material_request(week_name):
 			},
 		)
 	mr.run_method("set_missing_values")
+	from tongjianyun.tongjianyun_supervision.supply_pricing import fill
+	fill(mr, week)
 	mr.insert()
 	week.db_set({"material_request": mr.name, "status": "采购申请已生成"}, update_modified=False)
 	if scope["expired_count"]:

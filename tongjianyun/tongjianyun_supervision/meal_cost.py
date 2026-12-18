@@ -206,7 +206,8 @@ def freeze(doc, method=None):
         return
     currency = frappe.db.get_value("Company", week.company, "default_currency")
     book = prices.PriceBook(
-        week.company, week.name, currency, getdate(today()), getdate(week.week_start), getdate(week.week_end)
+        week.company, week.name, currency, getdate(today()), getdate(week.week_start), getdate(week.week_end),
+        site=week.get("custom_tjy_canteen"),
     )
     payload = _live(week, meals, book)
     frappe.get_doc(
@@ -311,7 +312,8 @@ def _week(week, site, currency, first, last, details):
     fixed = _frozen(week, currency)
     live = [m for m in meals if (m.adjustment or "") not in fixed]
     book = prices.PriceBook(
-        week.company, week.name, currency, getdate(today()), getdate(week.week_start), getdate(week.week_end)
+        week.company, week.name, currency, getdate(today()), getdate(week.week_start), getdate(week.week_end),
+        site=week.get("custom_tjy_canteen"),
     )
     current = _live(week, live, book)
     actual = _actual(week, site, original, first, last)

@@ -85,7 +85,7 @@
             const dialog=$("dialog");
             if(dialog){dialog.close();dialog.replaceChildren();}
         }
-        function clear(){seq++;close();data=null;index=null;visible=[];root.replaceChildren();}
+        function clear(){seq++;close();root.parentNode?.querySelector(".tjy-rates")?.remove();root.style.display="";data=null;index=null;visible=[];root.replaceChildren();}
         function controls(){
             const areas=[...new Set(data.schools.map(s=>s.area).filter(Boolean))];
             const categories=[...new Set(data.rows.flatMap(r=>(r.categories||"").split(/[、，,]/).map(k=>k.trim()).filter(Boolean)))];
@@ -95,7 +95,7 @@
             if(!certAccess()&&tab==="certificates")tab="";
             page.set_title?.(tabs[tab]);
             root.innerHTML=`<header><nav>${Object.entries(tabs).filter(([k])=>k!=="certificates"||certAccess()).map(([k,t])=>btn("tab",t,k,tab===k?"active":"")).join("")}</nav>
-                <div>${btn("reload","刷新")}${data.create?btn("new","＋ 新增供应商","","primary"):""}</div></header>
+                <div>${data.schools.some(s=>s.rates)?btn("rates","供应商供货价"):""}${btn("reload","刷新")}${data.create?btn("new","＋ 新增供应商","","primary"):""}</div></header>
                 <div class="vr-metrics"></div>
                 <div class="vr-search">
                     <input name="q" type="search" value="${esc(filters.q)}" aria-label="搜索" placeholder="${tab==="certificates"?"供应商、证照类型或编号":"供应商名称、编号或信用代码"}">
@@ -155,11 +155,14 @@
         function details(){
             const r=doc;
             const options={"":"基本资料",schools:"合作学校",certificates:"资质证照",logs:"操作记录"};
+            if(r.cooperation.some(a=>index.schools.get(a.company)?.rates))options.prices="供货价格";
             const hasCert=r.cooperation.some(a=>index.schools.get(a.company)?.cert);
             if(!hasCert&&part==="certificates")part="";
             const nav=`<nav>${Object.entries(options).filter(([k])=>k!=="certificates"||hasCert).map(([k,t])=>btn("part",t,k,part===k?"active":"")).join("")}</nav>`;
             let html="",actions="";
-            if(part==="schools"){
+            if(part==="prices"){
+                html=empty("正在读取供货价…");actions=btn("rates","打开供货价管理",r.id,"primary");
+            }else if(part==="schools"){
                 html=r.cooperation.map((a,i)=>`<article><header><b>${esc(a.school)}</b>${badge(a.status)}
                     ${a.editable?btn("update",a.stage?"编辑合作":"登记合作",i,"link"):""}</header>
                     ${summary([["合作食堂",a.invalid?"食堂归属待核对":a.sites.map(siteName).join("、")||"未指定"],["合同编号",a.contract],
@@ -180,6 +183,19 @@
                 if(r.editable)actions=btn("edit","编辑企业资料","","primary");
             }
             drawer(r.title,`<div class="vr-banner">${esc(r.id)}　${badge(r.disabled?"已停用":"已启用")}</div>${nav}${html}`,actions);
+        }
+        async function pricesForVendor(){
+            const current=doc,id=revision;
+            const box=document.createElement("section");
+            $(".vr-pane").lastElementChild.replaceWith(box);
+            try{
+                const result=await call("supply_rates.listing");
+                if(!box.isConnected||id!==revision||current!==doc)return;
+                const rows=result.rows.filter(r=>r.vendor===doc.id);
+                box.innerHTML=rows.map(r=>`<article><header><b>${esc(r.title)}</b>${badge(r.status)}</header>
+                    ${sub(schoolName(r.company)+" · "+r.start+" 至 "+r.end)}
+                    ${esc(r.currency+" "+r.rate+" / "+r.unit)} · 未税</article>`).join("")||empty("暂无可见的供货价格");
+            }catch{box.innerHTML=empty("供货价加载失败，请刷新并核对权限。");}
         }
         async function open(id,section,focus){
             const request=++revision;
@@ -321,7 +337,8 @@
             if(op==="page"){start+=Number(id)*size;render();$(".vr-grid").scrollTop=0;return;}
             if(op==="state"){filters.state=filters.state===id?"":id;start=0;render();return;}
             if(op==="view")return open(visible[id].row.id,tab,visible[id].cert?.id||visible[id].link?.company);
-            if(op==="part"){part=id;return details();}
+            if(op==="part"){part=id;details();if(part==="prices")pricesForVendor();return;}
+            if(op==="rates"){wrapper.preferredVendor=id;return frappe.set_route([route,"prices"]);}
             if(op==="back")return details();
             if(op==="save")return perform(()=>$("#vr-editor").save(id));
             if(op==="original")return perform(()=>original(+id));
@@ -330,6 +347,16 @@
         frappe.router?.on("change",()=>{if(!frappe.get_route().includes(route))clear();});
         wrapper.refreshVendors=()=>{
             const path=frappe.get_route(),key=path[path.indexOf(route)+1];
+            if(key==="prices"){
+                clear();const id=seq;
+                page.set_title?.("供应商供货价");
+                const vendor=wrapper.preferredVendor||"";wrapper.preferredVendor="";
+                root.style.display="none";
+                const host=document.createElement("section");host.className="tjy-rates";root.after(host);
+                return frappe.require(["/assets/tongjianyun/js/supply_rates.js?v=20261218.1.js","/assets/tongjianyun/css/supply_rates.css?v=20261218.1.css"]).then(()=>{
+                    if(id===seq)return window.tjyRates.mount(host,"region",vendor);
+                });
+            }
             tab=Object.hasOwn(tabs,key)?key:"";start=0;filters.state="";
             clear();return load();
         };

@@ -7,6 +7,16 @@ from pathlib import Path
 import frappe
 
 
+SUPPLY_ESTIMATE_FIELD = {
+	"dt": "Material Request Item",
+	"fieldname": "custom_tjy_supply_basis",
+	"label": "供货价估算版本",
+	"fieldtype": "Data",
+	"insert_after": "rate",
+	"read_only": 1,
+}
+
+
 def install_meal_planning():
 	if frappe.session.user != "Administrator" and "System Manager" not in frappe.get_roles():
 		frappe.throw("需要系统管理员配置食谱业务。", frappe.PermissionError)
@@ -27,6 +37,7 @@ def install_meal_planning():
 	definitions = json.loads((Path(__file__).parent / "meal_planning_fields.json").read_text(encoding="utf-8"))
 	definitions += [
 		STUDENT_BATCH_CUSTOM_FIELD,
+		SUPPLY_ESTIMATE_FIELD,
 		{
 			"dt": "Production Plan",
 			"fieldname": "custom_meal_week",

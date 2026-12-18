@@ -11,7 +11,7 @@
             const labels={prices:"本校指导价",compliance:"本校营养达标分析"};
             const tabs=Object.fromEntries(res.message.map(k=>[k,labels[k]]));
             await frappe.require(["/assets/tongjianyun/css/diet_review.css?v=20261217.1.css",
-                "/assets/tongjianyun/js/diet_review.js?v=20261217.1.js"]);
+                "/assets/tongjianyun/js/diet_review.js?v=20261218.1.js"]);
             if(id!==serial)return;
             const host=document.createElement("section");host.className="tjy-diet school-diet";
             page.main.append(host);

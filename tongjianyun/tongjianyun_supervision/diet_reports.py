@@ -110,6 +110,16 @@ def monitor(start=None, end=None):
         and d.custom_meal_week in weeks
         and weeks[d.custom_meal_week].company == d.company
     }
+    from tongjianyun.tongjianyun_supervision import directory, supply_pricing
+    if admin:
+        accessible = set(schools)
+    else:
+        role, allowed = board._scope()
+        records, _ = directory._records(role, allowed)
+        accessible = {r["company"] for r in records if r["company"] in schools and "rates" in r["rights"]}
+    offers = defaultdict(list)
+    for rate in supply_pricing.approved(accessible, first, last):
+        offers[rate.company, rate.item_code].append(rate)
     guides = defaultdict(list)
     for r in prices.guides(schools, first, last):
         guides[r.company, r.item_code].append(r)
@@ -129,6 +139,16 @@ def monitor(start=None, end=None):
             result = _price(
                 line, line.stock_uom, day, s["currency"], s["limits"], guides[doc.company, line.item_code]
             )
+            if doc.company in accessible:
+                result.update(supply_pricing.comparison(
+                    offers[doc.company, line.item_code], doc.supplier, line.stock_uom,
+                    s["currency"], day, result["actual"], s["limits"]
+                ))
+                result["guide_status"] = result["status"]
+                if result["supply_status"] == "预警" or (
+                    result["supply_status"] == "关注" and result["status"] != "预警"
+                ):
+                    result["status"] = result["supply_status"]
             rows.append(
                 dict(
                     company=doc.company,

@@ -47,15 +47,15 @@ def original(encoded, kind):
     return encoded
 
 
-def workbook(items):
+def workbook(items, header=HEADER, title="指导价"):
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
 
     wb = Workbook()
     ws = wb.active
-    ws.title = "指导价"
+    ws.title = title
     ws.freeze_panes = "A2"
-    ws.append(HEADER)
+    ws.append(header)
     for cell in ws[1]:
         cell.fill = PatternFill(patternType="solid", fgColor="176845")
         cell.font = Font(color="FFFFFF", bold=True)
@@ -70,7 +70,7 @@ def workbook(items):
     return base64.b64encode(output.getvalue()).decode("ascii")
 
 
-def parse(encoded, items):
+def parse(encoded, items, header=HEADER):
     from openpyxl import load_workbook
 
     raw = decode(encoded, 2 * 1024 * 1024)
@@ -86,7 +86,7 @@ def parse(encoded, items):
             )
         book = load_workbook(io.BytesIO(raw), read_only=True, data_only=False, keep_links=False)
         try:
-            require(len(book.worksheets) == 1, "请只保留一个指导价工作表。")
+            require(len(book.worksheets) == 1, "请只保留一个价格工作表。")
             ws = book.worksheets[0]
             ws.reset_dimensions()
             rows = []
@@ -103,7 +103,7 @@ def parse(encoded, items):
         raise
     except Exception:
         frappe.throw("文件无法读取，请使用未加密的 .xlsx 模板。")
-    require(rows and rows[0] == HEADER, "表头与模板不一致，请下载最新模板。")
+    require(rows and rows[0] == header, "表头与模板不一致，请下载最新模板。")
     return validate(rows[1:], items)
 
 
@@ -127,5 +127,5 @@ def validate(rows, items):
             f"第 {idx} 行须填写正数单价，最多六位小数。",
         )
         result[code] = dict(**item, rate=format(price, "f"))
-    require(result, "请至少填写一项指导单价，空白价格会跳过。")
+    require(result, "请至少填写一项单价，空白价格会跳过。")
     return list(result.values())

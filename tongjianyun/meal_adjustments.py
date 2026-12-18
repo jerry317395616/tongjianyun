@@ -518,6 +518,8 @@ def _create_delta_request(adjustment, week, plan, rows):
 				},
 			)
 		request.run_method("set_missing_values")
+		from tongjianyun.tongjianyun_supervision.supply_pricing import fill
+		fill(request, week)
 		request.insert()
 		return request
 	finally:

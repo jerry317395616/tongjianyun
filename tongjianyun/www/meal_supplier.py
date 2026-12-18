@@ -23,8 +23,12 @@ def get_context(context):
         "supplier": selected, "suppliers": suppliers,
         "urls": {key: portal._address(selected, tab=key) for key in ("work", "sent", "delivery")},
     }
+    from tongjianyun.tongjianyun_supervision.supply_access import portal as price_scope
+    if price_scope(selected):
+        context.model["urls"]["supply"] = portal._address(selected, tab="supply")
+        context.model["supply"] = tab=="supply" and not rfq
     if rfq:
         context.model["detail"] = portal.quote_details(rfq, selected)
-    else:
+    elif not context.model.get("supply"):
         context.model["dashboard"] = portal.dashboard(selected, tab)
     context.model_json = frappe.as_json(context.model)

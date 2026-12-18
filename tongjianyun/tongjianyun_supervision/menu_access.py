@@ -143,6 +143,9 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "school-supply-rates":
+            from tongjianyun.tongjianyun_supervision.supply_access import buyers
+            return bool(buyers())
         if self.name == "school-meal-reference":
             from tongjianyun.tongjianyun_supervision.diet_scope import school_views
             return any(school_views())
@@ -206,8 +209,11 @@ def boot(bootinfo):
     admin = user == "Administrator" or roles.is_app_admin(user)
 
     certificates = menus.can_manage(user,"vendor_cert")
+    rates = menus.can_manage(user,"rates")
 
     def visible(row):
+        if row.get("link_to")=="regional-vendors" and row.get("route")=="prices" and not rates:
+            return False
         if row.get("link_to") == "regional-vendors" and row.get("route") == "certificates" and not certificates:
             return False
         if row.get("link_to") == "regional-students":
@@ -232,6 +238,11 @@ def boot(bootinfo):
             )
             if not any(i.get("link_to") == row.link_to for i in side.get("items", [])):
                 side["items"] = [*side.get("items", []), row]
+        from tongjianyun.tongjianyun_supervision.supply_access import buyers
+        if buyers() and not any(i.get("link_to")=="school-supply-rates" for i in side.get("items", [])):
+            link=frappe._dict(type="Link",link_type="Page",link_to="school-supply-rates",
+                label="本校供货价",icon="tag",is_default_module=1)
+            side["items"]=[*side.get("items", []), link]
     bootinfo["tjy_hidden_menus"] = sorted(hidden)
 
 

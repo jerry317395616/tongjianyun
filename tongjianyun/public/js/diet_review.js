@@ -106,7 +106,7 @@
             $(".dr-help").innerHTML=`<strong>${esc(data.start)} 至 ${esc(data.end)}</strong>　${guide?
                 "按有效期查找。已发布指导价按单校、区县、市级依次取用。":nutrition?
                 "只统计已审核食谱。分龄按同一食谱与对应年龄目标比较，未配置上限不判超标。":
-                "按订单交易日匹配有效指导价，使用本位币未税库存单价。预警仅供核对。"}`;
+                "按订单交易日匹配有效供货价及指导价，使用本位币未税库存单价。预警仅供核对。"}`;
             let html="";
             if(guide){
                 const count=k=>shown.filter(r=>(r.stage||r.status)===k).length;
@@ -129,9 +129,9 @@
                 const count=k=>shown.filter(r=>r.status===k).length;
                 $(".dr-sum").innerHTML=metric("采购明细",shown.length)+metric("正常",count("正常"))+metric("关注",count("关注"))+
                     metric("预警",count("预警"))+metric("缺价或待核对",shown.filter(r=>r.delta==null).length);
-                html=table(["学校 / 交易日","食材 / 单位","供应商","采购单价","指导价","偏差率","状态","操作"],part.map((r,i)=>[
+                html=table(["学校 / 交易日","食材 / 单位","供应商","采购单价","供货价 / 偏差","指导价 / 偏差","状态","操作"],part.map((r,i)=>[
                     esc(schoolName(r.company))+small(r.day),esc(r.title)+small(r.currency+" / "+r.unit),esc(r.supplier)+small(r.order),
-                    num(r.actual,6),num(r.guide,6),pct(r.delta),pill(r.status,r.status==="预警"?"bad":r.status==="正常"?"":"warn"),
+                    num(r.actual,6),num(r.supply,6)+small(pct(r.supply_delta)),num(r.guide,6)+small(pct(r.delta)),pill(r.status,r.status==="预警"?"bad":r.status==="正常"?"":"warn"),
                     button("open","追溯",start+i,"link")]));
             }
             const pane=nutrition?analysis():!guide?settings():"";
@@ -173,9 +173,10 @@
                 ${small(schoolName(r.company)+" · "+r.day+" · "+r.currency+" / "+r.unit)}
                 ${table(["核对项","内容"],[["供应商",esc(r.supplier)],["采购订单",esc(r.order)+" · 第 "+num(r.idx)+" 行"],
                     ["来源周食谱",esc(r.week)],["采购数量",num(r.qty,6)+" "+esc(r.unit)],["未税单价",num(r.actual,6)],
-                    ["指导价",num(r.guide,6)],["指导文件",esc(r.reference||"无有效依据")],["偏差率",pct(r.delta)],
+                    ["供货价",num(r.supply,6)],["供货价偏差",pct(r.supply_delta)+" · "+esc(r.supply_status||"未授权")],["供货价版本",esc(r.supply_ref||"—")],
+                    ["指导价",num(r.guide,6)],["指导文件",esc(r.reference||"无有效依据")],["指导价偏差",pct(r.delta)+" · "+esc(r.guide_status||r.status)],
                     ["提醒阈值",esc("关注 "+r.thresholds[0]+"% · 预警 "+r.thresholds[1]+"%")]])}
-                 ${small("偏差率为采购单价与指导价之差除以指导价。赠品、涉及退货或缺少有效价格的明细单独核对。") }`);
+                 ${small("偏差率按采购单价相对各参考价计算。赠品、涉及退货或缺少有效价格的明细单独核对。") }`);
         }
         function configuration(r){
             drawer("监管设置",`<h3>${esc(r.title)}</h3><form>
@@ -263,8 +264,8 @@
             const records=nutrition?[["学校","食堂","日期","食谱","年龄","范围","指标","单位","计划值","目标下限","上限","含估算","核对结果","日达标率(%)","期间达标率(%)"],
                 ...shown.flatMap(r=>(r.metrics.length?r.metrics:[{status:r.status}]).map(m=>[schoolName(r.company),r.site,r.day,r.week,s.age||"食谱标准",
                     m.scope,m.label,m.unit,m.value,m.min,m.max,m.estimated?"是":"",m.status,r.rate,ranking.find(k=>k.company===r.company)?.rate]))]:
-                [["学校","交易日","供应商","订单","行","食谱","食材","编码","币种","单位","数量","采购单价","指导单价","依据","偏差率(%)","关注(%)","预警(%)","状态"],
-                ...shown.map(r=>[schoolName(r.company),r.day,r.supplier,r.order,r.idx,r.week,r.title,r.code,r.currency,r.unit,r.qty,r.actual,r.guide,r.reference,r.delta,...r.thresholds,r.status])];
+                [["学校","交易日","供应商","订单","行","食谱","食材","编码","币种","单位","数量","采购单价","供货单价","供货偏差(%)","供货价版本","指导单价","依据","指导价偏差(%)","关注(%)","预警(%)","状态"],
+                ...shown.map(r=>[schoolName(r.company),r.day,r.supplier,r.order,r.idx,r.week,r.title,r.code,r.currency,r.unit,r.qty,r.actual,r.supply,r.supply_delta,r.supply_ref,r.guide,r.reference,r.delta,...r.thresholds,r.status])];
             saveFile("\uFEFF"+records.map(row=>row.map(safeCell).join(",")).join("\r\n"),tabs[tab]+"-"+data.start+"-"+data.end+".csv","text/csv;charset=utf-8");
         }
         async function save(method,args){

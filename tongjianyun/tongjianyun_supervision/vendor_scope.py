@@ -46,6 +46,7 @@ def scope():
             id=r["company"],
             title=r["school_name"],
             area=r["area_label"],
+            rates="rates" in r["rights"],
             add="vendor_add" in r["rights"],
             edit="vendor_edit" in r["rights"],
             cert="vendor_cert" in r["rights"],

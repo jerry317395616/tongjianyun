@@ -15,6 +15,70 @@ from tongjianyun.tongjianyun_supervision import (
 )
 
 
+def _verify_rates(user, co, site, vendor):
+    from datetime import timedelta
+
+    from frappe.utils import getdate
+    from openpyxl import load_workbook
+    from tongjianyun.tongjianyun_supervision import supply_access, supply_pricing, supply_rates as api
+
+    assert frappe.local.site == "tjy-demo.test"
+    today = getdate()
+    tomorrow = today + timedelta(days=1)
+    last = str(today + timedelta(days=30))
+    workbook = load_workbook(io.BytesIO(base64.b64decode(api.template(co, vendor))))
+    assert workbook.active.max_row > 2
+    workbook.active["D2"] = 4
+    workbook.active["D3"] = 5
+    buf = io.BytesIO()
+    workbook.save(buf)
+    lines = api.preview(co, vendor, base64.b64encode(buf.getvalue()).decode())
+    assert len(lines) == 2
+    batch = api.propose(co, vendor, str(today), last, lines, "测试站供货")
+
+    def selected():
+        return {r["id"]: r["version"] for r in api.listing()["rows"] if r["batch"] == batch}
+
+    selection = selected()
+    assert len(selection) == 2
+    try:
+        api.decide(selection, "通过")
+    except frappe.PermissionError:
+        frappe.clear_messages()
+    else:
+        raise AssertionError("Supply rate maker approved own batch")
+    frappe.set_user("Administrator")
+    assert api.decide(selection, "通过") == 2
+    supply_access.configure(co, "申请", "关闭")
+    frappe.set_user("buyer@example.com")
+    visible = api.listing("buyer")
+    rows = [r for r in visible["rows"] if r["batch"] == batch]
+    assert len(rows) == 2 and all(r["status"] == "生效中" and not r["review"] for r in rows)
+    assert all(r["company"] == co for r in visible["rows"])
+    frappe.set_user(user)
+    row = next(r for r in rows if r["code"] == lines[0]["code"])
+    assert api.export_rates(selected())
+    batch = api.propose(
+        co,
+        vendor,
+        str(tomorrow),
+        last,
+        [dict(lines[0], rate="6")],
+        "换价",
+        replaces={row["code"]: row["id"]},
+    )
+    frappe.set_user("Administrator")
+    assert api.decide(selected(), "通过") == 1
+    prices = supply_pricing.candidates(co, row["currency"], today, tomorrow, site)[row["code"], row["unit"]]
+    assert float(supply_pricing.select(prices, today, vendor).unit_rate) == 4
+    assert float(supply_pricing.select(prices, tomorrow, vendor).unit_rate) == 6
+    assert supply_pricing.select(prices, today, "other") is None
+    assert not supply_pricing.candidates(co, row["currency"], today, tomorrow, "other").get(
+        (row["code"], row["unit"])
+    )
+    frappe.set_user(user)
+
+
 def verify():
     demo._require_demo()
     assert frappe.local.site == "tjy-demo.test"
@@ -40,6 +104,10 @@ def verify():
                     "vendor_cert",
                     "vendor_proof",
                     "vendor_cert_edit",
+                    "rates",
+                    "rate_write",
+                    "rate_review",
+                    "rate_export",
                 ],
             )
         )
@@ -62,6 +130,7 @@ def verify():
         registry.cooperate(
             vendor, row["cooperation"][0]["version"], dict(agreement, contract="合同01"), "update"
         )
+        _verify_rates(user, co, site, vendor)
         payload = dict(
             company=co,
             site=site,
@@ -108,4 +177,4 @@ def verify():
         frappe.set_user(initial)
         frappe.db.rollback()
         frappe.clear_cache(user=user)
-    return "Verified regional supplier registration, shared record boundaries and private credentials"
+    return "Verified regional supplier registration, shared record boundaries, private credentials and supply rates"

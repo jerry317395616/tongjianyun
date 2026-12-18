@@ -101,8 +101,22 @@ def _prices(week, items, days):
         return "", {}
     currency = frappe.db.get_value("Company", week.company, "default_currency")
     price_list = frappe.db.get_single_value("Buying Settings", "buying_price_list")
+    result = {}
+    if currency and days and getattr(week, "name", None):
+        from frappe.utils import getdate
+        from tongjianyun.tongjianyun_supervision import supply_pricing
+        pool = supply_pricing.candidates(
+            week.company, currency, getdate(min(days)), getdate(max(days)), week.get("custom_tjy_canteen")
+        )
+        for (code, unit), offers in pool.items():
+            if code not in items or items[code].stock_uom != unit:
+                continue
+            for day in days:
+                rate = supply_pricing.select(offers, getdate(day))
+                if rate:
+                    result[day, code] = positive(rate.unit_rate)
     if not currency or not price_list or not frappe.has_permission("Item Price", "read"):
-        return currency, {}
+        return currency, result
     filters = {"buying": 1, "price_list": price_list, "currency": currency,
                "item_code": ["in", sorted(items)], "supplier": ["is", "not set"], "customer": ["is", "not set"]}
     if frappe.get_meta("Item Price").has_field("batch_no"):
@@ -110,7 +124,6 @@ def _prices(week, items, days):
     rows = frappe.get_list("Item Price", filters=filters,
         fields=["item_code", "price_list_rate", "uom", "valid_from", "valid_upto"],
         order_by="valid_from desc, modified desc, name asc", limit_page_length=0)
-    result = {}
     factors = conversion_rows(items.values())
     for row in rows:
         factor = positive(configured_conversion(items[row.item_code], row.uom, factors))

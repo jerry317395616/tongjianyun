@@ -1,0 +1,154 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Supply Rate",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "supplier",
+   "label": "供应商",
+   "fieldtype": "Link",
+   "options": "Supplier",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "item_code",
+   "label": "食材编码",
+   "fieldtype": "Data",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "item_title",
+   "label": "食材名称",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "currency",
+   "label": "本位币",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "stock_uom",
+   "label": "库存单位",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "unit_rate",
+   "label": "未税供货价",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "valid_from",
+   "label": "开始日期",
+   "fieldtype": "Date",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "valid_to",
+   "label": "结束日期",
+   "fieldtype": "Date",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "batch",
+   "label": "申请批次",
+   "fieldtype": "Data",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "stage",
+   "label": "办理状态",
+   "fieldtype": "Select",
+   "search_index": 1,
+   "reqd": 1,
+   "options": "待审核\n已通过\n已驳回\n已撤回"
+  },
+  {
+   "fieldname": "origin",
+   "label": "申请来源",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "replaces_rate",
+   "label": "前一版本",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "stop_before",
+   "label": "停止适用日期",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "successor",
+   "label": "后续版本",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "reason",
+   "label": "变价说明",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "reviewer",
+   "label": "审核人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "reviewed_at",
+   "label": "办理时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "review_note",
+   "label": "办理意见",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "supplier",
+  "item_code",
+  "item_title",
+  "currency",
+  "stock_uom",
+  "unit_rate",
+  "valid_from",
+  "valid_to",
+  "batch",
+  "stage",
+  "origin",
+  "replaces_rate",
+  "stop_before",
+  "successor",
+  "reason",
+  "reviewer",
+  "reviewed_at",
+  "review_note"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}
