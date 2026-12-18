@@ -427,6 +427,8 @@ def check_order(doc, method=None):
     canteen = order_site(doc)
     if not canteen:
         return
+    from tongjianyun.tongjianyun_supervision import admission_rules
+    admission_rules.check(doc.company, [doc.supplier], canteen, on=doc.transaction_date)
     policy = active_policy(canteen, doc.transaction_date)
     if policy.require_supplier_credential:
         if not credentials(canteen, doc.supplier, getdate(doc.transaction_date)):
@@ -469,6 +471,9 @@ class Delivery(Handler):
         doc = self.doc
         lock_company(doc.company)
         order = delivery_order(doc, lock=True)
+        if doc.progress != "拒接" or not doc.get_doc_before_save():
+            from tongjianyun.tongjianyun_supervision import admission_rules
+            admission_rules.check(doc.company, [doc.supplier], doc.canteen, doc.purchase_order)
         last = doc.get_doc_before_save()
         for field in ("company", "canteen", "supplier", "purchase_order", "qr_token"):
             require(not last or doc.get(field) == last.get(field), "配送身份及来源订单须保留。")
@@ -812,6 +817,9 @@ class Receiving(Handler):
                 require((row.reason or "").strip() not in ("", "待现场核对"),
                         f"第 {row.idx} 行：请填写实际短送或拒收原因后再提交。")
         acceptance = [row for row in doc.items if decimal(row.accepted_qty) > 0]
+        if acceptance:
+            from tongjianyun.tongjianyun_supervision import admission_rules
+            admission_rules.check(doc.company, [delivery.supplier], doc.canteen, delivery.purchase_order)
         if acceptance and policy.require_supplier_credential:
             require(credentials(doc.canteen, doc.supplier, getdate(doc.arrived_at)), "供应商资质在验收日期无效。")
         date = getdate(doc.arrived_at)

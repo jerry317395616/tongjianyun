@@ -1,0 +1,54 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Admission Policy",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "search_index": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "review_mode",
+   "label": "审批方式",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "enforced",
+   "label": "强制准入",
+   "fieldtype": "Check"
+  },
+  {
+   "fieldname": "school_enabled",
+   "label": "学校端",
+   "fieldtype": "Check"
+  },
+  {
+   "fieldname": "portal_enabled",
+   "label": "供应商门户",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "company",
+  "review_mode",
+  "enforced",
+  "school_enabled",
+  "portal_enabled"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

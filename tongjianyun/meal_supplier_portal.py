@@ -371,6 +371,8 @@ def quote_details(name, supplier):
 def save_quote(name, supplier, prices, revision=0, notes="", send=0, valid_till=None, correction=None):
     _records, supplier = _supplier_scope(supplier)
     rfq = _rfq(name, supplier, lock=True)
+    from tongjianyun.tongjianyun_supervision import admission_rules
+    admission_rules.rfq(rfq, [supplier])
     existing = _quotations(supplier, [name], lock=True).get(name)
     from tongjianyun.canteen_ops import quotation_review as review
     original = None

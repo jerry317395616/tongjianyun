@@ -143,6 +143,9 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "school-admissions":
+            from tongjianyun.tongjianyun_supervision.admissions import local_schools
+            return bool(local_schools())
         if self.name == "school-supply-rates":
             from tongjianyun.tongjianyun_supervision.supply_access import buyers
             return bool(buyers())
@@ -210,8 +213,11 @@ def boot(bootinfo):
 
     certificates = menus.can_manage(user,"vendor_cert")
     rates = menus.can_manage(user,"rates")
+    admissions = menus.can_manage(user, "admissions")
 
     def visible(row):
+        if row.get("link_to") == "regional-vendors" and row.get("route") in ("admission","blacklist") and not admissions:
+            return False
         if row.get("link_to")=="regional-vendors" and row.get("route")=="prices" and not rates:
             return False
         if row.get("link_to") == "regional-vendors" and row.get("route") == "certificates" and not certificates:
@@ -239,6 +245,11 @@ def boot(bootinfo):
             if not any(i.get("link_to") == row.link_to for i in side.get("items", [])):
                 side["items"] = [*side.get("items", []), row]
         from tongjianyun.tongjianyun_supervision.supply_access import buyers
+        from tongjianyun.tongjianyun_supervision.admissions import local_schools
+        if local_schools() and not any(i.get("link_to")=="school-admissions" for i in side.get("items", [])):
+            link=frappe._dict(type="Link",link_type="Page",link_to="school-admissions",
+                label="本校供应商准入",icon="shield-check",is_default_module=1)
+            side["items"]=[*side.get("items", []), link]
         if buyers() and not any(i.get("link_to")=="school-supply-rates" for i in side.get("items", [])):
             link=frappe._dict(type="Link",link_type="Page",link_to="school-supply-rates",
                 label="本校供货价",icon="tag",is_default_module=1)

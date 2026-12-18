@@ -301,7 +301,7 @@ class DirectoryTests(unittest.TestCase):
         files = list((ROOT / "doctype").glob("*/*.json"))
         expected = {
             "companion_booking", "companion_slot", "meal_guide_rate", "menu_price_snapshot",
-            "guidance_bulletin", "diet_policy", "vendor_profile", "vendor_cooperation", "supply_access", "supply_rate",
+            "guidance_bulletin", "diet_policy", "vendor_profile", "vendor_cooperation", "supply_access", "supply_rate", "admission_case", "admission_policy",
             "menu_template", "school_access", "school_area", "school_event", "school_menu",
             "school_profile", "staff_posting", "worker_check", "worker_link",
         }
@@ -312,6 +312,7 @@ class DirectoryTests(unittest.TestCase):
             for field in dt["fields"]:
                 if (dt["name"], field["fieldname"]) in {
                     ("Tongjianyun Menu Price Snapshot", "payload"),
+                    ("Tongjianyun Admission Case", "evidence"),
                     *(("Tongjianyun Guidance Bulletin", k) for k in ("evidence","history","prices","recipients"))
                 }:
                     self.assertEqual(field["fieldtype"], "Long Text")

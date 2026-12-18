@@ -79,6 +79,71 @@ def _verify_rates(user, co, site, vendor):
     frappe.set_user(user)
 
 
+def _verify_admission(user, co, other, site, vendor, image):
+    from datetime import timedelta
+    from frappe.utils import getdate
+    from tongjianyun.tongjianyun_supervision import admission_rules as rules, admissions as api
+
+    assert frappe.local.site == "tjy-demo.test"
+    today = getdate()
+    admin = "Administrator"
+    buyer = "buyer@example.com"
+    director = "director-qht@example.com"
+
+    def select(mode="region", company=co):
+        return next(r for r in api.listing(mode)["rows"] if r["company"] == company and r["vendor"] == vendor)
+
+    assert select()["status"] == "待补充准入"
+    assert not rules.Gate(co, [vendor]).reason(vendor, today, site)
+    api.configure(co, "两级审批", 1, 1, 0)
+    assert rules.Gate(co, [vendor]).reason(vendor, today, site) == "待补充准入"
+    frappe.set_user(buyer)
+    assert frappe.get_doc("Page", "school-admissions").is_permitted()
+    ver = select("school")["version"]
+    case = api.submit(
+        co,
+        vendor,
+        ver,
+        "准入",
+        "食材合作",
+        mode="school",
+        scope="蔬菜",
+        last=str(today + timedelta(days=60)),
+        attachment=image,
+        kind="png",
+    )
+    pending = select("school")
+    assert pending["actions"] == ["撤回"]
+    try:
+        api.decide(co, vendor, pending["version"], "通过", "本人审核", mode="school")
+    except frappe.PermissionError:
+        frappe.clear_messages()
+    else:
+        raise AssertionError("Self approval accepted")
+    frappe.set_user(director)
+    assert api.original(co, vendor, case, mode="school")["content"] == image
+    assert (
+        api.decide(co, vendor, select("school")["version"], "通过", "核对资质", mode="school") == "待区域审核"
+    )
+    frappe.set_user(user)
+    assert all(r["company"] == co for r in api.listing()["rows"])
+    assert api.decide(co, vendor, select()["version"], "通过", "复审通过") == "已通过"
+    assert select()["status"] == "已准入"
+    assert not rules.Gate(co, [vendor]).reason(vendor, today, site)
+    assert rules.Gate(co, [vendor]).reason(vendor, today, "其他食堂")
+    api.submit(co, vendor, select()["version"], "列入黑名单", "测试站隔离")
+    frappe.set_user(admin)
+    assert api.decide(co, vendor, select()["version"], "通过", "核对完成") == "已通过"
+    assert rules.Gate(co, [vendor]).reason(vendor, today, site) == "黑名单"
+    assert select(company=other)["status"] == "待补充准入"
+    assert not rules.Gate(other, [vendor]).reason(vendor, today)
+    api.submit(co, vendor, select()["version"], "解除黑名单", "记录留存")
+    frappe.set_user(user)
+    api.decide(co, vendor, select()["version"], "通过", "核对解除")
+    assert select()["status"] == "已清退"
+    frappe.set_user(admin)
+
+
 def verify():
     demo._require_demo()
     assert frappe.local.site == "tjy-demo.test"
@@ -108,6 +173,10 @@ def verify():
                     "rate_write",
                     "rate_review",
                     "rate_export",
+                    "admissions",
+                    "admit_apply",
+                    "admit_review",
+                    "admit_block",
                 ],
             )
         )
@@ -158,6 +227,7 @@ def verify():
         )
         assert {a.company for a in frappe.get_doc("Supplier", vendor).allowed_companies} == {co, second}
         assert len(registry.detail(vendor)["cooperation"]) == 2
+        _verify_admission(user, co, second, site, vendor, image)
         frappe.set_user(user)
         row = registry.detail(vendor)
         assert (
@@ -177,4 +247,4 @@ def verify():
         frappe.set_user(initial)
         frappe.db.rollback()
         frappe.clear_cache(user=user)
-    return "Verified regional supplier registration, shared record boundaries, private credentials and supply rates"
+    return "Verified regional supplier registration, shared record boundaries, private credentials, supply rates and admission controls"

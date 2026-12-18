@@ -1,0 +1,17 @@
+{
+ "doctype": "Page",
+ "name": "school-admissions",
+ "page_name": "school-admissions",
+ "title": "本校供应商准入",
+ "module": "Tongjianyun Supervision",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "园务负责人"
+  },
+  {
+   "role": "采购经办员"
+  }
+ ]
+}

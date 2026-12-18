@@ -42,6 +42,7 @@ function navigation() {
   return [
     nav("home", "工作台", model.urls.work, board?.tab === "work"),
     nav("quote", "询价与报价", model.urls.sent, quoteTab || board?.tab === "sent"),
+    model.urls.admission?nav("list","我的准入",model.urls.admission,model.admission):"",
     model.urls.supply?nav("list","我的供货价",model.urls.supply,model.supply):"",
     nav("cart", "采购订单", "/purchase-orders", false),
     nav("truck", "待配送", model.urls.delivery, board?.tab === "delivery"),
@@ -61,7 +62,7 @@ function frame(content) {
     </aside>
     <main class="main">
       <header class="topbar">
-        <div class="crumbs">${quoteTab ? `<a href="${safe(model.urls.work)}">工作台</a>${icon("chevron")}<strong>${safe(quote.name)}</strong>` : model.supply?"<strong>我的供货价</strong>":"<strong>供应商工作台</strong>"}</div>
+        <div class="crumbs">${quoteTab ? `<a href="${safe(model.urls.work)}">工作台</a>${icon("chevron")}<strong>${safe(quote.name)}</strong>` : model.admission?"<strong>我的准入</strong>":model.supply?"<strong>我的供货价</strong>":"<strong>供应商工作台</strong>"}</div>
         <details class="account-menu">
           <summary class="account"><span class="avatar">供</span><span>${safe(supplier.supplier_name || supplier.name)}</span>${icon("down")}</summary>
           <div class="account-links">
@@ -783,7 +784,8 @@ function bindLogout(quoteEditor) {
   };
 }
 
-root.innerHTML = frame(model.supply?'<section class="tjy-rates"></section>':quoteTab ? quoteView() : boardView());
+root.innerHTML = frame(model.supply||model.admission?'<section class="tjy-rates"></section>':quoteTab ? quoteView() : boardView());
+if(model.admission)window.tjyAdmissions.mount(root.querySelector(".tjy-rates"),"portal",model.supplier);
 if(model.supply)window.tjyRates.mount(root.querySelector(".tjy-rates"),"portal",model.supplier);
 bindLogout(quoteTab ? runQuote() : null);
 if(board?.tab==="delivery")bindDelivery();

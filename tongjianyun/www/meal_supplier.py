@@ -27,8 +27,12 @@ def get_context(context):
     if price_scope(selected):
         context.model["urls"]["supply"] = portal._address(selected, tab="supply")
         context.model["supply"] = tab=="supply" and not rfq
+    from tongjianyun.tongjianyun_supervision.admissions import local_schools
+    if local_schools(selected):
+        context.model["urls"]["admission"] = portal._address(selected, tab="admission")
+        context.model["admission"] = tab == "admission" and not rfq
     if rfq:
         context.model["detail"] = portal.quote_details(rfq, selected)
-    elif not context.model.get("supply"):
+    elif not context.model.get("supply") and not context.model.get("admission"):
         context.model["dashboard"] = portal.dashboard(selected, tab)
     context.model_json = frappe.as_json(context.model)

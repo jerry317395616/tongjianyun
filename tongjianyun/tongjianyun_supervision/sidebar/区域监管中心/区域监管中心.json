@@ -73,6 +73,15 @@
   },
   {
    "type": "Link",
+   "label": "供应商准入管理",
+   "link_type": "Page",
+   "link_to": "regional-vendors",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "admission"
+  },
+  {
+   "type": "Link",
    "label": "供应商资质",
    "link_type": "Page",
    "link_to": "regional-vendors",
@@ -88,6 +97,15 @@
    "icon": "tag",
    "is_default_module": 1,
    "route": "prices"
+  },
+  {
+   "type": "Link",
+   "label": "供应商黑名单",
+   "link_type": "Page",
+   "link_to": "regional-vendors",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "blacklist"
   },
   {
    "type": "Link",

@@ -23,6 +23,6 @@ test("供应商监管页面与学校采购员档案分开",()=>{
     const page=require("../tongjianyun_supervision/page/regional_vendors/regional_vendors.json");
     assert.equal(page.module,nav.module);
     assert.equal(page.roles.length,5);
-    assert.deepEqual(nav.items.filter(i=>i.link_to===page.name).map(i=>i.route||""),["","schools","certificates","prices"]);
+    assert.deepEqual(nav.items.filter(i=>i.link_to===page.name).map(i=>i.route||""),["","schools","admission","certificates","prices","blacklist"]);
     assert.equal(nav.items.filter(i=>i.label==="供应商采购分析").length,1);
 });

@@ -144,6 +144,7 @@ def contracts(company, first, last):
         dict(
             code=r.item_code,
             unit=r.stock_uom,
+            supplier=valid[r.parent].supplier,
             start=getdate(valid[r.parent].from_date),
             end=getdate(valid[r.parent].to_date),
             rate=positive(r.base_rate),
@@ -185,7 +186,12 @@ class PriceBook:
         for row in self.orders:
             if row["rate"]:
                 self.by_item[row["code"], row["unit"]].append(row)
-        for row in contracts(company, first, last):
+        from tongjianyun.tongjianyun_supervision.admission_rules import Gate
+        agreements = contracts(company, first, last)
+        vendors = {r["supplier"] for r in agreements if r.get("supplier")}
+        self.gate = Gate(company, vendors) if vendors else None
+        self.site = site
+        for row in agreements:
             self.contracts[row["code"], row["unit"]].append(row)
         for r in guides([company], first, last):
             if r.company == company and r.currency == currency and positive(r.unit_rate):
@@ -216,6 +222,12 @@ class PriceBook:
                 if offer:
                     return dict(rate=str(offer.unit_rate), kind="供货价估算", source="最低有效供货价 · " + offer.name)
             valid = [r for r in pool[key] if r["start"] <= when <= r["end"]]
+            if pool is self.contracts and self.gate:
+                valid = [
+                    r for r in valid
+                    if not self.gate.reason(r["supplier"], getdate(), self.site)
+                    and not self.gate.reason(r["supplier"], when, self.site)
+                ]
             valid = preferred(valid)
             if len({r["rate"] for r in valid}) > 1:
                 return dict(rate=None, kind="价格冲突", source=label + "存在多个有效价格")

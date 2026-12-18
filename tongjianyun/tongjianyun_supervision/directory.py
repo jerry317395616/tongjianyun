@@ -15,8 +15,8 @@ from tongjianyun.tongjianyun_supervision import geography as geo, regional_board
 ACCESS = "Tongjianyun School Access"
 EVENT = "Tongjianyun School Event"
 ADMIN = ("系统管理员", roles.ADMIN)
-ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "orders", "order_export", "vendors", "vendor_add", "vendor_edit", "vendor_cert", "vendor_proof", "vendor_cert_edit", "rates", "rate_write", "rate_review", "rate_export")
-INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "orders", "vendors", "vendor_cert", "vendor_proof", "rates"}
+ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "orders", "order_export", "vendors", "vendor_add", "vendor_edit", "vendor_cert", "vendor_proof", "vendor_cert_edit", "rates", "rate_write", "rate_review", "rate_export", "admissions", "admit_apply", "admit_review", "admit_block")
+INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "orders", "vendors", "vendor_cert", "vendor_proof", "rates", "admissions"}
 OPTIONS = {
     "stage": [
         "幼儿园",
@@ -135,7 +135,9 @@ def _rights(role, grant, location):
     if "meal_cost" not in rights or role not in roles.SUPERVISION_ROLES[:2]:
         rights.discard("guide_editor")
     if "vendors" not in rights:
-        rights -= {"vendor_add", "vendor_edit", "vendor_cert", "rates"}
+        rights -= {"vendor_add", "vendor_edit", "vendor_cert", "rates", "admissions"}
+    if "admissions" not in rights:
+        rights -= {"admit_apply", "admit_review", "admit_block"}
     if "rates" not in rights:
         rights -= {"rate_write", "rate_review", "rate_export"}
     if "vendor_cert" not in rights:
@@ -582,6 +584,9 @@ def set_access(data):
     role, allowed = board._scope(user)
     permission(role in roles.SUPERVISION_ROLES and company in allowed and "read" in actions)
     permission(role != "监管检查员" or set(actions) <= INSPECTION_RIGHTS, "监管检查员只允许查看。")
+    require("admissions" not in actions or "vendors" in actions, "准入查看需先开通供应商档案。")
+    require("admissions" in actions or not {"admit_apply", "admit_review", "admit_block"}.intersection(actions),
+            "请先授权查看供应商准入。")
     require("rates" not in actions or "vendors" in actions, "供货价查看需先开通供应商档案。")
     require("rates" in actions or not {"rate_write","rate_review","rate_export"}.intersection(actions),
             "请先授权查看供应商供货价。")

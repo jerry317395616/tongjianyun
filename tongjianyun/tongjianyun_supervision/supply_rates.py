@@ -28,7 +28,9 @@ ORIGINS = {"region": "区域监管", "buyer": "学校采购", "portal": "供应�
 
 
 def _eligible(obj, co, first, last):
+    from tongjianyun.tongjianyun_supervision.admission_rules import check
     require(not obj.doc.disabled, "该供应商已停用。")
+    check(co, [obj.doc.name], on=first)
     agreement = obj.agreements.get(co)
     if agreement:
         require(

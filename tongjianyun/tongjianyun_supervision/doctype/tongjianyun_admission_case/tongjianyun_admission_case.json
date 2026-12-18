@@ -1,0 +1,146 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Admission Case",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "supplier",
+   "label": "供应商",
+   "fieldtype": "Link",
+   "options": "Supplier",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "operation",
+   "label": "业务",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "review_mode",
+   "label": "审批方式",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "origin",
+   "label": "来源",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "stage",
+   "label": "办理状态",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "starts_on",
+   "label": "开始日期",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "ends_on",
+   "label": "截止日期",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "purchase_order",
+   "label": "专项订单",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "supply_scope",
+   "label": "供货范围",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "reason",
+   "label": "申请说明",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "evidence",
+   "label": "补充材料",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "file_kind",
+   "label": "文件类型",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "prechecker",
+   "label": "初审人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "prechecked_at",
+   "label": "初审时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "first_note",
+   "label": "初审意见",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "reviewer",
+   "label": "办理人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "decided_at",
+   "label": "办理时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "decision_note",
+   "label": "办理意见",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "basis",
+   "label": "审核依据",
+   "fieldtype": "Data"
+  }
+ ],
+ "field_order": [
+  "company",
+  "supplier",
+  "operation",
+  "review_mode",
+  "origin",
+  "stage",
+  "starts_on",
+  "ends_on",
+  "purchase_order",
+  "supply_scope",
+  "reason",
+  "evidence",
+  "file_kind",
+  "prechecker",
+  "prechecked_at",
+  "first_note",
+  "reviewer",
+  "decided_at",
+  "decision_note",
+  "basis"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

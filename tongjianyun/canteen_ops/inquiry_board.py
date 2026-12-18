@@ -46,6 +46,8 @@ def guard_new_quote(doc, method=None):
 
 
 def validate_rfq(doc, method=None):
+    from tongjianyun.tongjianyun_supervision import admission_rules
+    admission_rules.rfq(doc)
     old = doc.get_doc_before_save()
     for field in (CLOSED, RULE, AWARD):
         previous = old.get(field) if old else None
@@ -376,6 +378,8 @@ def decide(name, action, quotation=None, rule=None):
             require(q and q.approved and q.current and q.amount is not None,"请选择已审核、有效且覆盖全部需求的报价。")
             if doc.get(AWARD)==q.name:
                 return doc.name
+            from tongjianyun.tongjianyun_supervision import admission_rules
+            admission_rules.rfq(doc, [q.supplier])
             doc.db_set(AWARD,q.name)
             note = "确定评审结果 · "+q.name
         else:
@@ -400,6 +404,8 @@ def invite(name):
     # Native sending also creates the supplier's portal contact. Only include unsent, configured recipients.
     pending = [s for s in doc.suppliers if s.send_email and (s.email_id or "").strip() and not s.email_sent and s.supplier not in answered]
     require(pending,"没有可发送的邀请。请在询价详情核对受邀供应商的门户账号和邮箱。")
+    from tongjianyun.tongjianyun_supervision import admission_rules
+    admission_rules.rfq(doc, [row.supplier for row in pending])
     pending_names = {row.name for row in pending}
     for row in doc.suppliers:
         if row.name not in pending_names:

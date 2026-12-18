@@ -16,7 +16,7 @@ test("监管首页是模块入口，原看板独立保留，分组覆盖全部�
     assert.deepEqual([...all.find(g=>g.title==="采购监管").rows].map(r=>regionLabel(r.label)),
         ["采购看板","历史采购订单","采购价格监测","食材采购比价"]);
     assert.deepEqual([...all.find(g=>g.title==="供应商监管").rows].map(r=>regionLabel(r.label)),
-        ["供应商档案","合作学校管理","供应商资质","供应商供货价","供应商采购分析"]);
+        ["供应商档案","合作学校管理","供应商准入管理","供应商资质","供应商供货价","供应商黑名单","供应商采购分析"]);
     assert.equal(new Set(all.flatMap(g=>g.rows.map(r=>r.href))).size,nav.items.length);
     assert.equal(regionLabel("菜品对比分析"),"跨校对比");
     assert.equal(regionGroups(all,"菜品 跨校")[0].rows[0].label,"菜品对比分析");

@@ -231,7 +231,7 @@
                 ${field("合同编号","contract",a?.contract)}${field("供货范围","scope",a?.scope,false,"text",400)}
                 ${field("合作开始","start",a?.start,false,"date")}${field("合作截止","end",a?.end,false,"date")}</div>
                 <h4>合作食堂（可多选）</h4><div class="vr-sites"></div>
-                ${sub("合作状态和期限只用于登记与提醒，暂停或终止不会自动停用供应商账号、暂停下单或撤销历史单据。")}`;
+                ${sub("合作状态影响自动取价和已准入供应商的交易。暂停、清退或列入黑名单请在准入管理中办理。")}`;
         }
         function certForm(c){
             const choices=certSchools().filter(s=>!c||c.company===s.id);
@@ -347,6 +347,15 @@
         frappe.router?.on("change",()=>{if(!frappe.get_route().includes(route))clear();});
         wrapper.refreshVendors=()=>{
             const path=frappe.get_route(),key=path[path.indexOf(route)+1];
+            if(key==="admission"||key==="blacklist"){
+                clear();const id=seq;
+                page.set_title?.(key==="blacklist"?"供应商黑名单":"供应商准入管理");
+                root.style.display="none";
+                const host=document.createElement("section");host.className="tjy-rates";root.after(host);
+                return frappe.require(["/assets/tongjianyun/js/admissions.js?v=20261218.1.js","/assets/tongjianyun/css/supply_rates.css?v=20261218.1.css"]).then(()=>{
+                    if(id===seq)return window.tjyAdmissions.mount(host,"region","",key==="blacklist");
+                });
+            }
             if(key==="prices"){
                 clear();const id=seq;
                 page.set_title?.("供应商供货价");

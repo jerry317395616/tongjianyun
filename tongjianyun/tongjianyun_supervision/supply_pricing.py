@@ -61,7 +61,9 @@ def candidates(company, currency, first, last, site=None):
     pool = defaultdict(list)
     if not rows:
         return pool
+    from tongjianyun.tongjianyun_supervision.admission_rules import Gate
     ids = {r.supplier for r in rows}
+    gate = Gate(company, ids)
     links = vendors.affiliations(ids)
     enabled = {
         r.name
@@ -91,13 +93,23 @@ def candidates(company, currency, first, last, site=None):
                 r.valid_from = max(getdate(r.valid_from), getdate(agreement.starts_on))
             if agreement.ends_on:
                 r.valid_to = min(getdate(r.valid_to), getdate(agreement.ends_on))
+        if gate.reason(r.supplier, getdate(), site):
+            continue
+        r._admission = (gate, site)
         pool[r.item_code, r.stock_uom].append(r)
     return pool
 
 
 def select(rows, day, supplier=None):
     """Before a supplier is chosen use a labelled estimate. Never substitute another vendor on an order."""
-    valid = [r for r in rows if active(r, day) and (not supplier or r.supplier == supplier)]
+    valid = []
+    for r in rows:
+        if not active(r, day) or (supplier and r.supplier != supplier):
+            continue
+        scope = getattr(r, "_admission", None)
+        if scope and scope[0].reason(r.supplier, day, scope[1]):
+            continue
+        valid.append(r)
     if not valid or len({r.supplier for r in valid}) != len(valid):
         return None
     return min(valid, key=lambda r: (positive(r.unit_rate), r.supplier))

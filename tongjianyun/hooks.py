@@ -19,7 +19,7 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261218.supply.js",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261218.admission.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.quote.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261215.admin.js"]
 app_include_css = ["/assets/tongjianyun/css/suite_navigation.css?v=20261216.region",
@@ -138,7 +138,8 @@ doc_events = {
         ],
     },
     "Request for Quotation": {"validate": "tongjianyun.canteen_ops.inquiry_board.validate_rfq"},
-    "Supplier Quotation": {"before_save": "tongjianyun.canteen_ops.quotation_review.protect_returned",
+    "Supplier Quotation": {"validate": "tongjianyun.tongjianyun_supervision.admission_rules.quotation",
+                           "before_save": "tongjianyun.canteen_ops.quotation_review.protect_returned",
                            "before_insert": "tongjianyun.canteen_ops.inquiry_board.guard_new_quote", "before_submit": "tongjianyun.canteen_ops.purchasing.validate_meal_quote_submission"},
     "Company": {"on_update": [
         "tongjianyun.dish_guide_catalog.on_company_created",
@@ -200,6 +201,7 @@ doc_events = {
         "on_cancel": "tongjianyun.canteen_ops.term_projects.queue_request",
     },
     "Purchase Order": {
+        "validate": "tongjianyun.tongjianyun_supervision.admission_rules.purchase",
         "before_submit": "tongjianyun.canteen_ops.purchasing.check_order",
         "before_update_after_submit": "tongjianyun.canteen_ops.purchasing.check_order",
     },

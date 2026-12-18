@@ -4,7 +4,7 @@
 {% block banner %}{% endblock %}
 {% block style %}{{ super() }}
 <link rel="stylesheet" href="/assets/tongjianyun/css/meal_supplier_portal.css?v=20261215.delivery.css">
-{% if model.get("supply") %}<link rel="stylesheet" href="/assets/tongjianyun/css/supply_rates.css?v=20261218.1.css">{% endif %}
+{% if model.get("supply") or model.get("admission") %}<link rel="stylesheet" href="/assets/tongjianyun/css/supply_rates.css?v=20261218.1.css">{% endif %}
 {% endblock %}
 {% block content %}
 <div class="tjy-supplier-root" id="supplier-portal" data-model="{{ model_json | forceescape }}">
@@ -13,5 +13,6 @@
 {% endblock %}
 {% block script %}{{ super() }}
 {% if model.get("supply") %}<script src="/assets/tongjianyun/js/supply_rates.js?v=20261218.1.js"></script>{% endif %}
-<script src="/assets/tongjianyun/js/meal_supplier_portal.js?v=20261218.rates.js"></script>
+{% if model.get("admission") %}<script src="/assets/tongjianyun/js/admissions.js?v=20261218.1.js"></script>{% endif %}
+<script src="/assets/tongjianyun/js/meal_supplier_portal.js?v=20261218.admit.js"></script>
 {% endblock %}
