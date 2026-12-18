@@ -66,10 +66,11 @@ def initialize(home):
         from .inventory import SCHEMA as stock_schema
 
         db.executescript(stock_schema)
-        from . import counts, losses
+        from . import counts, losses, issues
 
         counts.install(db)
         losses.install(db)
+        issues.install(db)
     finally:
         db.close()
 

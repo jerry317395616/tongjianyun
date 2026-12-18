@@ -70,7 +70,7 @@
             ["菜品监管","学校菜品档案 菜品配方监管 菜品使用分析 菜品对比分析",false,"layers"],
             ["营养膳食监管","学校食谱监管 食谱成本分析 营养分析 营养达标分析 教育局价格指导",false,"utensils"],
             ["采购监管","采购监管 历史采购订单 采购价格监测 食材采购比价",false,"shopping-cart"],
-            ["库存监管","入库单监管 入库票证监管 退库单监管 实时库存监管 库存盘点监管 食材损耗监管",false,"package"],
+            ["库存监管","入库单监管 入库票证监管 退库单监管 出库单监管 实时库存监管 库存盘点监管 食材损耗监管",false,"package"],
             ["供应商监管","辖区供应商档案 合作学校管理 供应商准入管理 供应商资质 供应商供货价 供应商黑名单 供应商采购分析",false,"truck"],
             ["系统管理","学校操作日志",false,"settings"],
         ]],
@@ -105,8 +105,8 @@
     const preference=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(sessionKey()+key))??fallback;}catch{return fallback;}};
     function remember(key,value){try{localStorage.setItem(sessionKey()+key,JSON.stringify(value));}catch{}}
     const returnsPath="/regional-returns/";
-    let returnsAvailable=false,returnsChecked=false,stockAvailable=false,countsAvailable=false,lossesAvailable=false;
-    function catalog(shells,route,returnsEnabled=false,stockEnabled=false,countsEnabled=false,lossesEnabled=false){
+    let returnsAvailable=false,returnsChecked=false,stockAvailable=false,countsAvailable=false,lossesAvailable=false,issuesAvailable=false;
+    function catalog(shells,route,returnsEnabled=false,stockEnabled=false,countsEnabled=false,lossesEnabled=false,issuesEnabled=false){
         const links=new Map();
         for(const shell of [MEAL,EDU,REGION,...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
@@ -133,6 +133,7 @@
         // The independent plugin owns its login and grants. This link carries no identity or filters.
         if(returnsEnabled&&[...links.values()].some(link=>link.shell===REGION)){
             links.set("退库单监管",{label:"退库单监管",shell:REGION,href:returnsPath,plugin:true});
+            if(issuesEnabled)links.set("出库单监管",{label:"出库单监管",shell:REGION,href:returnsPath+"issues/",plugin:true});
             if(stockEnabled)links.set("实时库存监管",{label:"实时库存监管",shell:REGION,href:returnsPath+"stock/",plugin:true});
             if(countsEnabled)links.set("库存盘点监管",{label:"库存盘点监管",shell:REGION,href:returnsPath+"counts/",plugin:true});
             if(lossesEnabled)links.set("食材损耗监管",{label:"食材损耗监管",shell:REGION,href:returnsPath+"losses/",plugin:true});
@@ -166,7 +167,7 @@
     }
     let binding, surface, stateKey, activeModal, listener, lastItems;
     function grouped(){
-        const areas=catalog(frappe.boot.module_sidebars,frappe.ui.sidebar_item.get_route,returnsAvailable,stockAvailable,countsAvailable,lossesAvailable);
+        const areas=catalog(frappe.boot.module_sidebars,frappe.ui.sidebar_item.get_route,returnsAvailable,stockAvailable,countsAvailable,lossesAvailable,issuesAvailable);
         if(!frappe.model?.can_read?.("Item")){
             for(const area of areas)for(const section of area.blocks){
                 section.rows=section.rows.filter(row=>row.label!=="标准食材库");
@@ -383,6 +384,7 @@
                         stockAvailable=response.headers.get("X-TJY-Stock")==="1";
                         countsAvailable=response.headers.get("X-TJY-Counts")==="1";
                         lossesAvailable=response.headers.get("X-TJY-Losses")==="1";
+                        issuesAvailable=response.headers.get("X-TJY-Issues")==="1";
                         mount(true);
                     }
                 }).catch(()=>{}); // Do not show a broken entry when the plugin is not installed.

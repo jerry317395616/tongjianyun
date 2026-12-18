@@ -14,7 +14,18 @@ from werkzeug.exceptions import BadRequest, Conflict, HTTPException, NotFound, T
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.wrappers import Request, Response
 
-from . import inventory, ledger, stock_report, store, counts, count_report, losses, loss_report
+from . import (
+    inventory,
+    ledger,
+    stock_report,
+    store,
+    counts,
+    count_report,
+    losses,
+    loss_report,
+    issues,
+    issue_report,
+)
 
 ROOT = "/regional-returns/"
 COOKIE = "tjy_returns"
@@ -32,6 +43,9 @@ ASSETS = {
     "losses/": ("losses.html", "text/html"),
     "losses/losses.css": ("losses.css", "text/css"),
     "losses/losses.js": ("losses.js", "text/javascript"),
+    "issues/": ("issues.html", "text/html"),
+    "issues/issues.css": ("issues.css", "text/css"),
+    "issues/issues.js": ("issues.js", "text/javascript"),
 }
 FILE_TYPES = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}
 
@@ -107,6 +121,7 @@ class App:
                     "X-TJY-Stock": "1",
                     "X-TJY-Counts": "1",
                     "X-TJY-Losses": "1",
+                    "X-TJY-Issues": "1",
                 },
             )
         if request.method == "GET" and path in ASSETS:
@@ -118,6 +133,7 @@ class App:
                 ("api/stock/cursor", "GET"),
                 ("api/counts/note", "POST"),
                 ("api/losses/note", "POST"),
+                ("api/issues/note", "POST"),
             }:
                 request.max_content_length = (12 if path.endswith("/note") else 4) * 1024 * 1024
                 key = re.fullmatch(r"Bearer ([a-zA-Z0-9_-]{43})", request.headers.get("Authorization", ""))
@@ -134,7 +150,11 @@ class App:
                     return json_response(dict(src))
                 try:
                     if path.endswith("/note"):
-                        service = counts if path == "api/counts/note" else losses
+                        service = {
+                            "api/counts/note": counts,
+                            "api/losses/note": losses,
+                            "api/issues/note": issues,
+                        }[path]
                         return json_response(service.append_note(db, request.get_json(), token=key[1]))
                     return json_response(inventory.sync(db, request.get_json(), token=key[1]))
                 except inventory.Gap as exc:
@@ -165,6 +185,14 @@ class App:
             if not session:
                 raise Unauthorized("请使用监管插件账号登录")
             login = session[0]
+            if path == "api/issues/list":
+                return json_response(issue_report.report(db, login, request.args))
+            if path == "api/issues/export":
+                return Response(
+                    issue_report.export(db, login, request.args),
+                    mimetype="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="outbound.csv"'},
+                )
             if path == "api/losses/rules":
                 return json_response({"defaults": losses.DEFAULT, "rules": loss_report.policies(db, login)})
             if path == "api/losses/list":
@@ -211,17 +239,22 @@ class App:
                     headers={"Content-Disposition": 'attachment; filename="returns.csv"'},
                 )
             match = re.fullmatch(
-                r"api/(?:(counts|losses)/)?doc/([1-9]\d{0,17})(?:/proof/([1-9]\d{0,17}))?", path
+                r"api/(?:(counts|losses|issues)/)?doc/([1-9]\d{0,17})(?:/proof/([1-9]\d{0,17}))?", path
             )
             if match:
                 name, uid, file_id = match.groups()
-                service = {None: ledger, "counts": count_report, "losses": loss_report}[name]
+                service = {
+                    None: ledger,
+                    "counts": count_report,
+                    "losses": loss_report,
+                    "issues": issue_report,
+                }[name]
                 if not file_id:
                     return json_response(service.detail(db, login, uid))
                 row = service.evidence(db, login, uid, file_id)
                 filename = f"proof-{file_id}.{FILE_TYPES[row['mime']]}"
                 if (
-                    name == "losses"
+                    name in {"losses", "issues"}
                     and row["mime"] in {"image/jpeg", "image/png"}
                     and request.args.get("preview") == "1"
                 ):

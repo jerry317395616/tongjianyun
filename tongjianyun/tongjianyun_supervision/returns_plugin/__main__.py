@@ -10,7 +10,7 @@ from pathlib import Path
 
 from werkzeug.serving import run_simple
 
-from . import store, inventory, counts, losses
+from . import store, inventory, counts, losses, issues
 from .web import App
 
 
@@ -44,6 +44,11 @@ def main():
     plan.add_argument("--threshold", default="10")
     actions.add_parser("count-note").add_argument("manifest", type=Path)
     actions.add_parser("loss-note").add_argument("manifest", type=Path)
+    actions.add_parser("issue-note").add_argument("manifest", type=Path)
+    issue_rights = actions.add_parser("issue-grant")
+    issue_rights.add_argument("login")
+    issue_rights.add_argument("school")
+    issue_rights.add_argument("permissions", nargs="+", choices=sorted(issues.PERMISSIONS | {"撤销"}))
     loss_rights = actions.add_parser("loss-grant")
     loss_rights.add_argument("login")
     loss_rights.add_argument("school")
@@ -88,8 +93,8 @@ def main():
                 db, args.school, args.category, args.start, args.threshold, args.frequency, args.days
             )
             print("损耗预警规则已登记")
-        elif args.command in {"count-note", "loss-note"}:
-            service = counts if args.command == "count-note" else losses
+        elif args.command in {"count-note", "loss-note", "issue-note"}:
+            service = {"count-note": counts, "loss-note": losses, "issue-note": issues}[args.command]
             print(
                 service.append_note(
                     db,
@@ -97,13 +102,14 @@ def main():
                     folder=args.manifest.resolve().parent,
                 )
             )
-        elif args.command in {"grant", "stock-grant", "count-grant", "loss-grant"}:
+        elif args.command in {"grant", "stock-grant", "count-grant", "loss-grant", "issue-grant"}:
             rights = set(args.permissions)
             assign = {
                 "stock-grant": inventory.grant,
                 "grant": store.grant,
                 "count-grant": counts.grant,
                 "loss-grant": losses.grant,
+                "issue-grant": issues.grant,
             }[args.command]
             assign(db, args.login, args.school, set() if rights == {"撤销"} else rights)
             print("该校权限已更新")

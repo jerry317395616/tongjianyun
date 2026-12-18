@@ -27,9 +27,9 @@ def attachment(value, folder):
 
 
 def append(db, raw, service, kinds, *, token=None, folder=None):
-    if service not in {"count", "loss"}:
+    if service not in {"count", "loss", "issue"}:
         raise ValueError("未知业务")
-    label = "盘点" if service == "count" else "损耗"
+    label = {"count": "盘点", "loss": "损耗", "issue": "出库"}[service]
     if not isinstance(raw, dict):
         raise ValueError("记录格式不正确")
     school = store.text(raw, "school", required=True)

@@ -1,0 +1,35 @@
+{
+  "school": "DEMO-01",
+  "as_of": "2026-01-16T12:00:00+08:00",
+  "through": 5,
+  "events": [
+    {
+      "seq": 1, "id": "in-1", "kind": "入库", "ref": "RK-001", "at": "2026-01-15T07:00:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "R1", "lot": "A", "unit": "kg",
+      "food": "大米", "spec": "一级", "category": "粮油", "qty": "20", "rate": "5", "expiry": "2027-01-10"
+    },
+    {
+      "seq": 2, "id": "in-2", "kind": "入库", "ref": "RK-002", "at": "2026-01-15T07:05:00+08:00",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "R1", "lot": "B", "unit": "kg",
+      "food": "大米", "spec": "一级", "category": "粮油", "qty": "10", "rate": "6", "expiry": "2027-02-10"
+    },
+    {
+      "seq": 3, "id": "out-1", "kind": "出库", "issue_type": "领料出库", "ref": "CK-001",
+      "at": "2026-01-16T09:00:00+08:00", "operator": "示例库管", "recipient": "示例厨师",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "R1", "lot": "A", "qty": "6",
+      "receipt_seq": 1, "purpose": "午餐备料", "menu": "W03-V1", "service_day": "2026-01-16",
+      "meal": "午餐", "planned_qty": "10"
+    },
+    {
+      "seq": 4, "id": "out-2", "kind": "出库", "issue_type": "领料出库", "ref": "CK-001",
+      "at": "2026-01-16T09:05:00+08:00", "operator": "示例库管", "recipient": "示例厨师",
+      "canteen": "中心食堂", "warehouse": "原料仓", "code": "R1", "lot": "B", "qty": "5",
+      "receipt_seq": 2, "purpose": "午餐备料", "menu": "W03-V1", "service_day": "2026-01-16", "meal": "午餐"
+    },
+    {
+      "seq": 5, "id": "return-1", "kind": "采购退货", "ref": "TH-001", "at": "2026-01-16T10:30:00+08:00",
+      "operator": "示例库管", "canteen": "中心食堂", "warehouse": "原料仓", "code": "R1", "lot": "A",
+      "qty": "2", "purpose": "供应商回收"
+    }
+  ]
+}

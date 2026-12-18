@@ -67,6 +67,7 @@ async function load(page=1){
     const params=new URLSearchParams(new FormData(form));
     params.set("view",view);params.set("size",$("#size").value);params.set("page",page);
     if(drill?.code){params.set("code",drill.code);params.set("unit",drill.unit);}
+    if(drill?.params)for(const [key,value] of Object.entries(drill.params))params.set(key,value);
     $("#export").disabled=true;
     try{
         const d=await request(config.path+"/list?"+params);
@@ -109,6 +110,8 @@ form.onchange=e=>{
     if(e.target.name==="school"){
         form.elements.canteen.value=form.elements.warehouse.value="";drill=null;
         if(form.elements.category)form.elements.category.value="";
+        if(form.elements.meal)form.elements.meal.value="";
+        if(form.elements.purpose)form.elements.purpose.value="";
     }
     if(e.target.name!=="q")load();
 };
