@@ -70,7 +70,7 @@
             ["菜品监管","学校菜品档案 菜品配方监管 菜品使用分析 菜品对比分析",false,"layers"],
             ["营养膳食监管","学校食谱监管 食谱成本分析 营养分析 营养达标分析 教育局价格指导",false,"utensils"],
             ["采购监管","采购监管 历史采购订单 采购价格监测 食材采购比价",false,"shopping-cart"],
-            ["库存监管","入库单监管 入库票证监管",false,"package"],
+            ["库存监管","入库单监管 入库票证监管 退库单监管",false,"package"],
             ["供应商监管","辖区供应商档案 合作学校管理 供应商准入管理 供应商资质 供应商供货价 供应商黑名单 供应商采购分析",false,"truck"],
             ["系统管理","学校操作日志",false,"settings"],
         ]],
@@ -104,7 +104,9 @@
     const sessionKey=()=> "tjy:nav:v1:"+frappe.session.user;
     const preference=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(sessionKey()+key))??fallback;}catch{return fallback;}};
     function remember(key,value){try{localStorage.setItem(sessionKey()+key,JSON.stringify(value));}catch{}}
-    function catalog(shells,route){
+    const returnsPath="/regional-returns/";
+    let returnsAvailable=false,returnsChecked=false;
+    function catalog(shells,route,returnsEnabled=false){
         const links=new Map();
         for(const shell of [MEAL,EDU,REGION,...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
@@ -127,6 +129,10 @@
                 if(typeof href!=="string"||!href.startsWith("/desk/"))continue;
                 links.set(label,{label,href,shell,target:item.link_to,tab:item.route||""});
             }
+        }
+        // The independent plugin owns its login and grants. This link carries no identity or filters.
+        if(returnsEnabled&&[...links.values()].some(link=>link.shell===REGION)){
+            links.set("退库单监管",{label:"退库单监管",shell:REGION,href:returnsPath,plugin:true});
         }
         // Show any site-added links in this same catalog, with their native permission checks.
         const known=new Set(sections.flatMap(([, ,blocks])=>blocks.flatMap(([,items])=>items.split(" "))));
@@ -157,7 +163,7 @@
     }
     let binding, surface, stateKey, activeModal, listener, lastItems;
     function grouped(){
-        const areas=catalog(frappe.boot.module_sidebars,frappe.ui.sidebar_item.get_route);
+        const areas=catalog(frappe.boot.module_sidebars,frappe.ui.sidebar_item.get_route,returnsAvailable);
         if(!frappe.model?.can_read?.("Item")){
             for(const area of areas)for(const section of area.blocks){
                 section.rows=section.rows.filter(row=>row.label!=="标准食材库");
@@ -365,6 +371,16 @@
         if(!force&&surface?.isConnected&&surface.nextElementSibling===target&&stateKey===key&&lastItems===all)return;
         const areas=grouped();
         const region=areas.find(a=>a.name===REGION);
+        if(shell===REGION&&region&&!returnsChecked){
+            returnsChecked=true;
+            fetch(returnsPath,{method:"HEAD",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"})
+                .then(response=>{
+                    if(response.status===204&&response.headers.get("X-TJY-Plugin")==="regional-returns"){
+                        returnsAvailable=true;
+                        mount(true);
+                    }
+                }).catch(()=>{}); // Do not show a broken entry when the plugin is not installed.
+        }
         const links=shell===REGION?region?.blocks||[]:common(areas,roles(),shell,getPins());
         if(!links.length){surface?.remove();surface=null;return;}
         stateKey=key;lastItems=all;
@@ -449,6 +465,7 @@
     function regionalJump(label,filters){
         const row=frappe.tjySuite.regionalLinks().find(r=>r.label===label);
         if(!row)return;
+        if(row.plugin)return location.assign(row.href);
         jump={target:row.target,tab:row.tab,user:frappe.session.user,filters,until:Date.now()+30000};
         return frappe.set_route([row.target,...(row.tab?[row.tab]:[])]);
     }

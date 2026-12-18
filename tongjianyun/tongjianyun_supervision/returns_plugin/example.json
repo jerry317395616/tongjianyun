@@ -1,0 +1,63 @@
+{
+  "school": "DEMO-01",
+  "title": "示例学校",
+  "documents": [
+    {
+      "kind": "采购退货",
+      "number": "TH-001",
+      "revision": 1,
+      "state": "已提交",
+      "day": "2026-12-16",
+      "canteen": "中心食堂",
+      "warehouse": "原料仓",
+      "supplier": "示例供应商",
+      "operator": "示例经办人",
+      "reason": "复核发现规格不符",
+      "receipt": "RK-001",
+      "purchase": "PO-001",
+      "acceptance": "YS-001",
+      "lines": [
+        {"food": "小白菜", "spec": "一级", "lot": "L-001", "qty": "2.5", "unit": "kg", "rate": "4.20", "source_line": "1"}
+      ],
+      "sources": {
+        "receipt": {
+          "school": "DEMO-01",
+          "number": "RK-001",
+          "day": "2026-12-15",
+          "operator": "示例收货人",
+          "lines": [
+            {"food": "小白菜", "lot": "L-001", "qty": "10", "unit": "kg", "source_line": "1"}
+          ]
+        }
+      },
+      "proofs": []
+    },
+    {
+      "kind": "领料退库",
+      "number": "TK-001",
+      "state": "已提交",
+      "day": "2026-12-16",
+      "canteen": "中心食堂",
+      "warehouse": "原料仓",
+      "issue": "LL-001",
+      "reason": "实际领用量少于计划",
+      "lines": [
+        {"food": "大米", "qty": "3", "unit": "kg", "rate": "5.00"}
+      ]
+    },
+    {
+      "kind": "验收拒收",
+      "number": "JS-001",
+      "state": "已提交",
+      "day": "2026-12-15",
+      "canteen": "中心食堂",
+      "supplier": "示例供应商",
+      "acceptance": "YS-001",
+      "purchase": "PO-001",
+      "reason": "包装破损，未入库",
+      "lines": [
+        {"food": "胡萝卜", "qty": "1", "unit": "kg", "rate": "3.00"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>退库单监管 · 童健云</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <span class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#14754f"/><path d="M6 16h20a10 9 0 0 1-20 0" fill="#fff"/><path d="M16 15q-1-7 7-8 0 7-7 8M15 15q0-6-7-6 1 6 7 6" fill="#bceb9a"/></svg>童健云</span>
+    <span class="crumb">区域监管中心 <i>›</i> 库存监管 <i>›</i></span>退库单监管
+    <span id="user"></span><button id="logout" hidden>退出</button>
+  </header>
+  <form id="login" hidden>
+    <small>区域监管中心 / 库存监管</small>
+    <h1>退库单监管</h1>
+    <p>使用监管插件账号登录，查看授权学校的记录。</p>
+    <label>用户名<input name="login" required maxlength="80" autocomplete="username"></label>
+    <label>密码<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
+    <button class="primary">登录</button>
+    <div role="alert" id="login-error"></div>
+  </form>
+  <main hidden>
+    <section class="heading"><h1>退库单监管</h1><span id="scope"></span>
+      <button id="reload">刷新</button><button id="export" class="primary" disabled>↓ 导出明细</button></section>
+    <section id="metrics" aria-label="已提交退库概览"></section>
+    <div class="note">指标仅统计筛选范围内已提交的采购退货和领料退库。验收拒收未入库，单独列示。金额按单价计算，不代表实退资金。</div>
+    <section class="ledger">
+      <nav id="kinds" aria-label="业务类型"></nav>
+      <form id="filters">
+        <input name="q" type="search" maxlength="120" placeholder="单号、原单、食材、批次" aria-label="搜索单号、原单、食材、批次或供应商">
+        <select name="school" aria-label="学校"></select>
+        <select name="canteen" aria-label="食堂"></select>
+        <select name="warehouse" aria-label="仓库"></select>
+        <select name="supplier" aria-label="供应商"></select>
+        <select name="state" aria-label="单据状态"></select>
+        <div class="dates"><input name="start" type="date" aria-label="开始日期">至<input name="end" type="date" aria-label="结束日期"></div>
+        <button class="primary">查询</button><button id="clear" type="button">重置</button>
+      </form>
+      <div id="notice" role="status"></div>
+      <div class="grid">
+        <table>
+          <thead><tr><th>单号 / 日期</th><th>学校 / 食堂</th><th>业务类型</th><th>仓库</th><th>供应商</th>
+          <th class="num">明细行数</th><th class="num">金额（元）</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p id="empty" hidden></p>
+      </div>
+      <footer><span id="total"></span>
+        <select id="size" aria-label="每页条数"><option value="10">每页 10 条</option><option value="20" selected>每页 20 条</option><option value="50">每页 50 条</option></select>
+        <button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button>
+      </footer>
+    </section>
+  </main>
+  <dialog aria-label="单据详情">
+    <div class="bar"><button id="back" hidden>‹ 返回</button><b>单据详情</b><button id="close" aria-label="关闭详情">×</button></div>
+    <article></article>
+  </dialog>
+  <div id="loading" role="status">正在读取监管台账…</div>
+</body>
+</html>

@@ -54,3 +54,15 @@ test("区域监管独立显示，历史食堂链接和无权限的看板不重�
     assert.equal(orders.filter(row=>row.label==="采购监管").length,1);
     assert.ok(links.every(row=>row.shell===nav.name));
 });
+test("退库监管只在已提供插件的区域菜单显示，入口不传账号和筛选数据",()=>{
+    const region="区域监管中心";
+    const shells={[region]:{items:[item("入库单监管","regional-receipts",{link_type:"Page"})]}};
+    assert.equal(catalog(shells,route)[0].blocks[0].rows.length,1);
+    assert.equal(catalog({},route,true).length,0);
+    const group=catalog(shells,route,true)[0].blocks[0];
+    assert.equal(group.title,"库存监管");
+    const row=group.rows[1];
+    assert.equal(row.label,"退库单监管");
+    assert.equal(row.href,"/regional-returns/");
+    assert.equal(row.plugin,true);
+});
