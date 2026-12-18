@@ -154,6 +154,8 @@ class SchoolPage:
             return any(school_views())
         if self.name == "regional-vendors":
             return menus.can_manage(frappe.session.user, "vendors")
+        if self.name == "regional-receipts":
+            return menus.can_manage(frappe.session.user, "receipts")
         if self.name == "regional-orders":
             return menus.can_manage(frappe.session.user, "orders")
         if self.name == "regional-meal-cost":
@@ -191,6 +193,8 @@ def boot(bootinfo):
     hidden = {k for k in denied if unavailable(k)}
     if not menus.can_manage(frappe.session.user, "vendors"):
         hidden.add("Page:regional-vendors")
+    if not menus.can_manage(frappe.session.user, "receipts"):
+        hidden.add("Page:regional-receipts")
     if not menus.can_manage(frappe.session.user, "orders"):
         hidden.add("Page:regional-orders")
     if not menus.can_manage(frappe.session.user, "meal_cost"):

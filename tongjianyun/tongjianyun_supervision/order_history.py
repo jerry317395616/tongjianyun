@@ -37,7 +37,7 @@ STAGES = (
 BATCH = 80
 
 
-def scope():
+def scope(action="orders"):
     role, allowed = board._scope()
     rows, _ = directory._records(role, allowed)
     schools = {
@@ -45,13 +45,18 @@ def scope():
             id=r["company"],
             title=r["school_name"],
             area=r["area_label"],
-            export="order_export" in r["rights"],
+            orders="orders" in r["rights"],
+            receipts="receipts" in r["rights"],
+            amount="receipt_amount" in r["rights"],
+            proof="receipt_proof" in r["rights"],
+            export=("receipt_export" if action == "receipts" else "order_export") in r["rights"],
             compare="meal_cost" in r["rights"],
         )
         for r in rows
-        if r["company"] and not r["disabled"] and "orders" in r["rights"]
+        if r["company"] and not r["disabled"] and action in r["rights"]
     }
-    c.permission(schools or role in directory.ADMIN, "请联系管理员逐校开通历史采购订单监管。")
+    label = "入库单监管" if action == "receipts" else "历史采购订单监管"
+    c.permission(schools or role in directory.ADMIN, f"请联系管理员逐校开通{label}。")
     if not schools:
         return {}, {}
     companies = board._inside(schools)
@@ -69,7 +74,7 @@ def scope():
     return schools, sites
 
 
-def _filters(data):
+def _filters(data, date_label="采购"):
     data = frappe.parse_json(data) if isinstance(data, str) else data
     keys = ("company", "site", "start", "end", "supplier", "order", "item", "stage")
     c.require(
@@ -84,10 +89,10 @@ def _filters(data):
             if query[key]:
                 query[key] = date.fromisoformat(query[key])
     except ValueError:
-        frappe.throw("请核对采购日期。")
+        frappe.throw(f"请核对{date_label}日期。")
     c.require(
         not query.start or not query.end or query.start <= query.end,
-        "采购开始日期不能晚于结束日期。",
+        f"{date_label}开始日期不能晚于结束日期。",
     )
     return query
 
@@ -276,6 +281,7 @@ def _collect(docs, q, schools, mode):
                     events=events,
                     refs=trace.sources(doc, lines),
                     movements=trace.movements(doc, lines),
+                    can_receipts=school.get("receipts", False),
                 )
             doc.pop("results", None)
             yield result

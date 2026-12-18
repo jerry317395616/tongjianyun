@@ -111,3 +111,28 @@
     .tjy-oh dialog header {padding:10px}
     .tjy-oh .oh-content table {min-width:430px}
 }
+
+.tjy-rx .oh-summary {grid-template-columns:repeat(3,1fr) 1.75fr 1fr}
+.tjy-rx .oh-summary .active {border-color:var(--orange);box-shadow:0 0 0 1px var(--orange)}
+.tjy-rx form {grid-template-columns:repeat(6,minmax(0,1fr))}
+.tjy-rx .oh-actions {grid-column:auto}
+.tjy-rx .oh-period input {width:105px}
+.tjy-rx .oh-info {max-height:30vh;overflow:auto}
+.tjy-rx dialog {width:min(900px,98vw)}
+.tjy-rx .oh-info button {overflow-wrap:anywhere}
+@media(max-width:1420px){
+    .tjy-rx form {grid-template-columns:repeat(4,minmax(0,1fr))}
+    .tjy-rx .oh-period {grid-column:span 2}
+}
+@media(max-width:1060px) {
+    .tjy-rx .oh-summary {grid-template-columns:repeat(3,minmax(0,1fr))}
+    .tjy-rx form {grid-template-columns:repeat(3,minmax(0,1fr))}
+    .tjy-rx .oh-period {grid-column:1/-1;grid-row:auto}
+    .tjy-rx .oh-actions {grid-column:span 2}
+}
+@media(max-width:700px) {
+    .tjy-rx form,.tjy-rx .oh-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .tjy-rx .oh-summary .oh-money {grid-column:1/-1;grid-row:3}
+    .tjy-rx .oh-actions {grid-column:auto}
+    .tjy-rx dialog {width:100vw}
+}

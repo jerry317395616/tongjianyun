@@ -15,8 +15,8 @@ from tongjianyun.tongjianyun_supervision import geography as geo, regional_board
 ACCESS = "Tongjianyun School Access"
 EVENT = "Tongjianyun School Event"
 ADMIN = ("系统管理员", roles.ADMIN)
-ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "orders", "order_export", "vendors", "vendor_add", "vendor_edit", "vendor_cert", "vendor_proof", "vendor_cert_edit", "rates", "rate_write", "rate_review", "rate_export", "admissions", "admit_apply", "admit_review", "admit_block")
-INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "orders", "vendors", "vendor_cert", "vendor_proof", "rates", "admissions"}
+ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "orders", "order_export", "vendors", "vendor_add", "vendor_edit", "vendor_cert", "vendor_proof", "vendor_cert_edit", "rates", "rate_write", "rate_review", "rate_export", "admissions", "admit_apply", "admit_review", "admit_block", "receipts", "receipt_amount", "receipt_proof", "receipt_export")
+INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "orders", "vendors", "vendor_cert", "vendor_proof", "rates", "admissions", "receipts", "receipt_amount", "receipt_proof"}
 OPTIONS = {
     "stage": [
         "幼儿园",
@@ -144,6 +144,8 @@ def _rights(role, grant, location):
         rights.discard("vendor_proof")
     if "vendor_proof" not in rights:
         rights.discard("vendor_cert_edit")
+    if "receipts" not in rights:
+        rights -= {"receipt_amount", "receipt_proof", "receipt_export"}
     if "orders" not in rights:
         rights.discard("order_export")
     if "workers" not in rights:
@@ -594,6 +596,8 @@ def set_access(data):
             "请先开通供应商档案查看权限。")
     require("vendor_proof" not in actions or "vendor_cert" in actions, "请先开通供应商资质查看权限。")
     require("vendor_cert_edit" not in actions or "vendor_proof" in actions, "维护资质须先授权查看证照原件。")
+    require("receipts" in actions or not {"receipt_amount", "receipt_proof", "receipt_export"}.intersection(actions),
+            "请先授权查看入库单。")
     require("order_export" not in actions or "orders" in actions, "导出前须先授权历史采购订单监管。")
     require("guide_editor" not in actions or ("meal_cost" in actions and role in roles.SUPERVISION_ROLES[:2]),
             "指导价办理仅适用于已获食谱成本授权的市、区县监管员。")

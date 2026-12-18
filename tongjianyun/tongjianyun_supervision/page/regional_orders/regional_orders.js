@@ -132,7 +132,7 @@
                     `<h4>逐批验收</h4>`+(checks.length?table(["批次 / 验收单","食材","应到","合格","拒收","票证 / 原因"],checks):blank("未见已提交验收明细"));
             }else if(section===3){
                 html=small("按已提交的入库单及退货单逐行展示，退货数量保留原单正负号。")+
-                    (r.movements.length?table(["类型","单据编号 / 日期","订单行","食材","数量"],r.movements.map(v=>tr([tag(v.kind,tone(v.kind)),esc(v.name)+small(v.day),v.idx,esc(v.title),qty(v.qty,v.unit)]))):
+                    (r.movements.length?table(["类型","单据编号 / 日期","订单行","食材","数量"],r.movements.map(v=>tr([tag(v.kind,tone(v.kind)),(r.can_receipts&&v.kind==="入库"?button("receipt",v.name,v.name,"link"):esc(v.name))+small(v.day),v.idx,esc(v.title),qty(v.qty,v.unit)]))):
                         blank("未见关联入库或退货记录"));
             }else{
                 const warnings=r.lines.flatMap(line=>{
@@ -150,8 +150,8 @@
             $(".oh-content").innerHTML=html;
             if(!section)lines();
         }
-        async function detail(index){
-            const revisionId=++revision,row=data.rows[index],dialog=$("dialog");
+        async function detail(index,linkedName){
+            const revisionId=++revision,row=linkedName?{name:linkedName}:data.rows[index],dialog=$("dialog");
             const closeButton=button("close","关闭");
             dialog.innerHTML=`<header><b>采购订单详情</b>${closeButton}</header>`+blank("正在核对订单明细…");
             dialog.showModal();
@@ -200,6 +200,10 @@
             }
             if(oh==="page")return load(Number(id));
             if(oh==="detail")return detail(Number(id));
+            if(oh==="receipt"){
+                close();
+                return frappe.tjySuite.regionalJump("入库单监管",{receipt:id});
+            }
             if(oh==="close")return close();
             if(oh==="section"){section=Number(id);return body();}
             if(oh==="download")return download(id);
@@ -208,6 +212,11 @@
         wrapper.refreshOrders=()=>{
             const jump=frappe.tjySuite?.takeRegional?.(route);
             if(jump)filters={company:jump.school||"",start:jump.start||"",end:jump.end||""};
+            if(jump?.order){
+                filters.order=jump.order;
+                const token=seq+1;
+                return load().then(()=>{if(token===seq&&data)return detail(null,jump.order);});
+            }
             return load();
         };
     };
