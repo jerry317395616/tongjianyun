@@ -1,0 +1,20 @@
+{
+ "doctype": "Page",
+ "name": "school-foods",
+ "page_name": "school-foods",
+ "title": "本校食材库",
+ "module": "Tongjianyun Supervision",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "保健与食品安全员"
+  },
+  {
+   "role": "园务负责人"
+  },
+  {
+   "role": "采购经办员"
+  }
+ ]
+}

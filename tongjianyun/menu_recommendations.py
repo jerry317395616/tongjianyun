@@ -113,7 +113,10 @@ def _pool(company, age):
         fields=["name", "item_name", "image", *planning.SLOT_FIELDS.values()], limit_page_length=0)}
     lines = frappe.get_all("BOM Item", filters={"parenttype": "BOM", "parentfield": "items",
         "parent": ["in", [r.name for r in recipes]]}, fields=["parent", "item_code", "bom_no", "stock_qty", "conversion_factor", NET_QTY], order_by="idx")
-    codes = sorted({r.item_code for r in lines})
+    from tongjianyun.tongjianyun_supervision.food_scope import blocked
+
+    denied = blocked(company)
+    codes = sorted({r.item_code for r in lines} - denied)
     materials = {r.name: r for r in frappe.get_all("Item", filters={"name": ["in", codes], "disabled": 0},
         fields=["name", "item_name", "item_group"])} if codes else {}
     parents = dict(frappe.get_all("Item Group", fields=["name", "parent_item_group"], as_list=True))

@@ -402,9 +402,16 @@ def dishes(week_name: str, meal_type: str, search: str = "", category: str = "",
     standard = {MARKER: 1, "company": week.company, SOURCE: ["is", "not set"]}
     active_filters = {"docstatus": 1, "is_active": 1, "quantity": 1, STATE: PUBLISHED}
     ready = bool(cint(selectable))
+    from tongjianyun.tongjianyun_supervision.food_scope import blocked, restricted_recipes
+
+    excluded = {}
+    if blocked(week.company):
+        excluded = restricted_recipes(week.company, frappe.get_all("BOM", filters={**standard, **active_filters}, pluck="name"))
     if ready:
         recipes = Engine().get_query("BOM", fields=["item"], filters={**standard, **active_filters},
                                      ignore_permissions=False, or_filters=_catalog_read_scope("BOM"))
+        if excluded:
+            recipes = recipes.where(frappe.qb.DocType("BOM").name.notin(list(excluded)))
         query = query.where(item.name.isin(recipes))
     rows = query.offset(max(0, start)).limit(PAGE_SIZE + 1).run(as_dict=True)
     choices = rows[:PAGE_SIZE]
@@ -420,9 +427,9 @@ def dishes(week_name: str, meal_type: str, search: str = "", category: str = "",
     result = []
     for row in choices:
         recipes = by_item.get(row.name, [])
-        active = next((bom for bom in recipes if bom.docstatus == 1 and bom.is_active and bom.quantity == 1
+        active = next((bom for bom in recipes if bom.name not in excluded and bom.docstatus == 1 and bom.is_active and bom.quantity == 1
                        and bom.get(STATE) == PUBLISHED), None)
-        status = "可选" if active else _unavailable_status(recipes)
+        status = "可选" if active else ("含本校未启用食材" if any(b.name in excluded for b in recipes) else _unavailable_status(recipes))
         result.append(dict(
             item=row.name, name=row.item_name, image=row.get("image"), category=row.get(DISH_CATEGORY),
             meal_slots=[slot for slot, field in planning.SLOT_FIELDS.items() if cint(row.get(field)) == 1],
@@ -537,6 +544,8 @@ def dish_portions(week_name: str, meal_date: str, meal_type: str, modified: str,
         frappe.throw("这道菜已不在本餐，请刷新周食谱。")
     requested = _dish_portion_changes(bom_name, portions) if portions is not None else None
     result = preview(week, day, meal_type, bom_name, requested)
+    if requested is None:
+        result["week_name"] = week.name
     if requested is not None:
         return result
     rows = result["rows"] + result.get("standard_rows", [])

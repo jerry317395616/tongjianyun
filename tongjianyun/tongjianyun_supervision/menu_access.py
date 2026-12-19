@@ -143,6 +143,11 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "school-foods":
+            from tongjianyun.tongjianyun_supervision.food_scope import local_schools
+            return bool(local_schools())
+        if self.name == "regional-foods":
+            return menus.can_manage(frappe.session.user, "foods")
         if self.name == "school-admissions":
             from tongjianyun.tongjianyun_supervision.admissions import local_schools
             return bool(local_schools())
@@ -201,6 +206,8 @@ def boot(bootinfo):
         hidden.add("Page:regional-tickets")
     if not menus.can_manage(frappe.session.user, "receipts"):
         hidden.add("Page:regional-receipts")
+    if not menus.can_manage(frappe.session.user, "foods"):
+        hidden.add("Page:regional-foods")
     if not menus.can_manage(frappe.session.user, "pricing"):
         hidden.add("Page:regional-pricing")
     if not menus.can_manage(frappe.session.user, "orders"):
@@ -226,6 +233,7 @@ def boot(bootinfo):
     certificates = menus.can_manage(user,"vendor_cert")
     rates = menus.can_manage(user,"rates")
     admissions = menus.can_manage(user, "admissions")
+    food_requests = menus.can_manage(user,"food_nutrition")
 
     def visible(row):
         if row.get("link_to") == "regional-vendors" and row.get("route") in ("admission","blacklist") and not admissions:
@@ -233,6 +241,8 @@ def boot(bootinfo):
         if row.get("link_to")=="regional-vendors" and row.get("route")=="prices" and not rates:
             return False
         if row.get("link_to") == "regional-vendors" and row.get("route") == "certificates" and not certificates:
+            return False
+        if row.get("link_to")=="regional-foods" and row.get("route")=="requests" and not food_requests:
             return False
         if row.get("link_to") == "regional-students":
             return STUDENT_ROUTES.get(row.get("route") or "") in student_pages
@@ -248,6 +258,11 @@ def boot(bootinfo):
         }
     side = (bootinfo.get("module_sidebars") or {}).get("膳食与食堂")
     if side and not admin and not frappe.flags.in_migrate and not frappe.flags.in_install:
+        from tongjianyun.tongjianyun_supervision.food_scope import local_schools as school_foods
+        if school_foods() and not any(i.get("link_to")=="school-foods" for i in side.get("items", [])):
+            link=frappe._dict(type="Link",link_type="Page",link_to="school-foods",
+                label="本校食材库",icon="package",is_default_module=1)
+            side["items"]=[*side.get("items", []),link]
         from tongjianyun.tongjianyun_supervision.diet_scope import school_views
         if any(school_views()):
             row = frappe._dict(

@@ -302,6 +302,7 @@ class DirectoryTests(unittest.TestCase):
         expected = {
             "companion_booking", "companion_slot", "meal_guide_rate", "menu_price_snapshot",
             "regional_price_sheet", "regional_price_snapshot",
+            "food_folder", "food_setting", "food_library_access", "food_proposal",
             "guidance_bulletin", "diet_policy", "vendor_profile", "vendor_cooperation", "supply_access", "supply_rate", "admission_case", "admission_policy",
             "menu_template", "school_access", "school_area", "school_event", "school_menu",
             "school_profile", "staff_posting", "worker_check", "worker_link",
@@ -314,6 +315,7 @@ class DirectoryTests(unittest.TestCase):
                 if (dt["name"], field["fieldname"]) in {
                     ("Tongjianyun Menu Price Snapshot", "payload"),
                     ("Tongjianyun Regional Price Snapshot", "entries"),
+                    *(("Tongjianyun Food Proposal", k) for k in ("payload", "history")),
                     *(("Tongjianyun Regional Price Sheet", k) for k in ("history","prices","recipients")),
                     ("Tongjianyun Admission Case", "evidence"),
                     *(("Tongjianyun Guidance Bulletin", k) for k in ("evidence","history","prices","recipients"))

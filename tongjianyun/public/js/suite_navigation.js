@@ -30,7 +30,7 @@
             ["食谱管理","自定义周食谱 周食谱报表 食谱分析 食谱公示 本校膳食参考"],
             ["今日供餐","逐餐供餐与日结 到园成品交接 班级进餐反馈 陪餐预约与审核 陪餐登记与评价"],
             ["特殊膳食","特殊膳食安排 特殊餐交接"],
-            ["菜品与食材","标准菜品库 标准菜品配方审核 标准食材库 配餐推荐规则"],
+            ["菜品与食材","标准菜品库 标准菜品配方审核 标准食材库 本校食材库 配餐推荐规则"],
         ]],
         [STOCK,"truck",[
             ["需求与下单","采购申请 食材询价 供应商报价审核 采购订单 供应商档案 本校供应商准入 本校供货价"],
@@ -70,7 +70,7 @@
             ["菜品监管","学校菜品档案 菜品配方监管 菜品使用分析 菜品对比分析",false,"layers"],
             ["营养膳食监管","学校食谱监管 食谱成本分析 营养分析 营养达标分析 教育局价格指导",false,"utensils"],
             ["采购监管","采购监管 历史采购订单 采购价格监测 食材采购比价",false,"shopping-cart"],
-            ["食材监管","食材定价管理",false,"tag"],
+            ["食材监管","食材分类管理 区域食材库 学校食材管理 食材营养素管理 新品审批 食材定价管理",false,"tag"],
             ["库存监管","入库单监管 入库票证监管 退库单监管 出库单监管 实时库存监管 库存盘点监管 食材损耗监管",false,"package"],
             ["供应商监管","辖区供应商档案 合作学校管理 供应商准入管理 供应商资质 供应商供货价 供应商黑名单 供应商采购分析",false,"truck"],
             ["系统管理","学校操作日志",false,"settings"],
@@ -112,8 +112,8 @@
         for(const shell of [MEAL,EDU,REGION,...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
-                if(["meal-companion-booking","school-meal-reference","school-supply-rates","school-admissions"].includes(item.link_to) && shell!==MEAL)continue;
-                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost","regional-pricing","regional-orders","regional-receipts","regional-tickets","regional-vendors"].includes(item.link_to)&&shell!==REGION)continue;
+                if(["meal-companion-booking","school-meal-reference","school-supply-rates","school-admissions","school-foods"].includes(item.link_to) && shell!==MEAL)continue;
+                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost","regional-pricing","regional-foods","regional-orders","regional-receipts","regional-tickets","regional-vendors"].includes(item.link_to)&&shell!==REGION)continue;
                 if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
                     &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;

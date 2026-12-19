@@ -1,0 +1,35 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Food Library Access",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "enabled",
+   "label": "开放校方申请",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "company",
+  "enabled"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

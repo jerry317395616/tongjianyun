@@ -111,7 +111,7 @@ def _ingredient_filters():
 
 
 @frappe.whitelist(methods=["GET"])
-def ingredient_options(search: str = "", start: int = 0):
+def ingredient_options(search: str = "", start: int = 0, week_name: str = ""):
     from frappe.database.query import Engine
     from tongjianyun.food_reference_import import REFERENCE_FIELD
     from tongjianyun.ingredient_library import ALIASES
@@ -124,6 +124,12 @@ def ingredient_options(search: str = "", start: int = 0):
                                fields=["name", "item_name", "image", "stock_uom"], ignore_permissions=False,
                                order_by="item_name asc, name asc")
     item = frappe.qb.DocType("Item")
+    if week_name:
+        from tongjianyun.tongjianyun_supervision.food_scope import blocked
+
+        denied = blocked(_visible("Meal Planning Week", week_name).company)
+        if denied:
+            query = query.where(item.name.notin(sorted(denied)))
     reference = getattr(item, REFERENCE_FIELD)
     query = query.where(reference.isnull() | ~reference.like("tjy-guide:%"))
     if term := search.strip()[:100]:
@@ -280,6 +286,9 @@ def resolve(week, date, slot, name, requested):
     current, standard = _recipes(name, week.company, scope)
     _check_recipe(standard, week.company)
     planned = _planned_rows(current, standard, requested)
+    from tongjianyun.tongjianyun_supervision.food_scope import require_available
+
+    require_available([week.company], [row.item_code for _, row, _, _ in planned])
     composed, changes = _recipe_changes(standard, planned)
     if not changes:
         return standard.name

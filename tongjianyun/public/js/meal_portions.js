@@ -343,7 +343,7 @@
 				$result.text("正在查找…");
 				try {
 					const {message} = await frappe.call({method:"tongjianyun.meal_portions.ingredient_options",
-						type:"GET", args:{search:$search.val(), start}});
+						type:"GET", args:{search:$search.val(), start, week_name:data.week_name || ""}});
 					if (closed || own !== ticket) return;
 					$result.empty();
 					if (!message.rows.length) node($result, "p", "", "没有找到符合条件的标准食材。");

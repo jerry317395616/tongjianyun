@@ -1,0 +1,85 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Food Proposal",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "format:TJ-FOOD-{#####}",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "申请学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "operation",
+   "label": "申请类别",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "food_name",
+   "label": "食材名称",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "item_code",
+   "label": "食材编码",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "stage",
+   "label": "办理状态",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "submitted_by",
+   "label": "提交人",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reviewer",
+   "label": "审核人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "payload",
+   "label": "申报与核准资料",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  },
+  {
+   "fieldname": "history",
+   "label": "办理记录",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  }
+ ],
+ "field_order": [
+  "company",
+  "operation",
+  "food_name",
+  "item_code",
+  "stage",
+  "submitted_by",
+  "reviewer",
+  "payload",
+  "history"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

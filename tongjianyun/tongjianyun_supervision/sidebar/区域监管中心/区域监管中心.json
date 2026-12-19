@@ -47,6 +47,50 @@
   },
   {
    "type": "Link",
+   "label": "食材分类管理",
+   "link_type": "Page",
+   "link_to": "regional-foods",
+   "icon": "folder",
+   "is_default_module": 1,
+   "route": "categories"
+  },
+  {
+   "type": "Link",
+   "label": "区域食材库",
+   "link_type": "Page",
+   "link_to": "regional-foods",
+   "icon": "package",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "学校食材管理",
+   "link_type": "Page",
+   "link_to": "regional-foods",
+   "icon": "building",
+   "is_default_module": 1,
+   "route": "schools"
+  },
+  {
+   "type": "Link",
+   "label": "食材营养素管理",
+   "link_type": "Page",
+   "link_to": "regional-foods",
+   "icon": "heart",
+   "is_default_module": 1,
+   "route": "nutrition"
+  },
+  {
+   "type": "Link",
+   "label": "新品审批",
+   "link_type": "Page",
+   "link_to": "regional-foods",
+   "icon": "check-square",
+   "is_default_module": 1,
+   "route": "requests"
+  },
+  {
+   "type": "Link",
    "label": "食材定价管理",
    "link_type": "Page",
    "link_to": "regional-pricing",

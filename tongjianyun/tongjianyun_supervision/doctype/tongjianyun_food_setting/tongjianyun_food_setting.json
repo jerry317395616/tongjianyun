@@ -1,0 +1,63 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Food Setting",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "field:setting_key",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "setting_key",
+   "label": "记录标识",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "item_code",
+   "label": "食材编码",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "use_state",
+   "label": "使用范围",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "folder",
+   "label": "自定义分类",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "details",
+   "label": "补充档案",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "field_order": [
+  "setting_key",
+  "company",
+  "item_code",
+  "use_state",
+  "folder",
+  "details"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

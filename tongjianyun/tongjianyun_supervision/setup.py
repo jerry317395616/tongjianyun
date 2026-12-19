@@ -16,7 +16,7 @@ def install():
     if owner != APP:
         frappe.throw("请先同步童健云的区域监管模块。")
     for page in ("regional-home", PAGE, DIRECTORY, "school-role-menus", "regional-staff", "regional-workforce", "regional-students",
-                 "regional-companions", "meal-companion-booking", "regional-dishes", "regional-meal-cost", "school-meal-reference", "regional-pricing", "regional-orders", "regional-receipts", "regional-tickets", "regional-vendors", "school-supply-rates", "school-admissions"):
+                 "regional-companions", "meal-companion-booking", "regional-dishes", "regional-meal-cost", "school-meal-reference", "regional-foods", "school-foods", "regional-pricing", "regional-orders", "regional-receipts", "regional-tickets", "regional-vendors", "school-supply-rates", "school-admissions"):
         page_module = frappe.db.get_value("Page", page, "module")
         if page_module is None or (page == PAGE and page_module == "Tongjianyun"):
             frappe.reload_doc(frappe.scrub(MODULE), "page", frappe.scrub(page), force=True)

@@ -75,6 +75,19 @@ def catalog():
     ]
 
 
+def available_catalog(schools):
+    from tongjianyun.tongjianyun_supervision.food_scope import unavailable
+
+    if not schools:
+        return []
+    excluded = unavailable(schools)
+    return [
+        r
+        for r in catalog()
+        if any(r["code"] not in excluded.get(co, ()) for co in schools)
+    ]
+
+
 def _validate(rows):
     require(
         isinstance(rows, list)
@@ -234,7 +247,7 @@ def dashboard(first=None, last=None):
         last=str(end),
         schools=list(schools.values()),
         areas=areas,
-        catalog=catalog() if schools else [],
+        catalog=available_catalog(schools),
         sheets=cards[::-1],
         exceptions=_exceptions(schools, start, end),
     )
@@ -274,10 +287,12 @@ def reference(company, day):
 
 @frappe.whitelist(methods=["POST"])
 def spreadsheet(encoded=None):
-    permission(any(s["write"] for s in scope().values()))
+    allowed = [co for co, s in scope().items() if s["write"]]
+    permission(allowed)
+    items = available_catalog(allowed)
     if encoded is None:
-        return diet_files.workbook(catalog(), HEADER, "食材定价")
-    return diet_files.parse(encoded, catalog(), HEADER)
+        return diet_files.workbook(items, HEADER, "食材定价")
+    return diet_files.parse(encoded, items, HEADER)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -306,6 +321,9 @@ def submit(data):
     first, last = diet_guidance._period(data.get("start"), data.get("end"))
     require(first >= getdate(), "不得追溯定价，请从今天或以后生效。")
     items = _validate(data.get("items"))
+    from tongjianyun.tongjianyun_supervision.food_scope import require_available
+
+    require_available(companies, [r["code"] for r in items])
     _conflicts(set(companies), items, first, last)
     doc = frappe.get_doc(
         dict(
@@ -346,6 +364,9 @@ def decide(name, version, action, note=""):
             "适用学校币种变更，请重新申请。",
         )
         items = _validate(json.loads(doc.prices))
+        from tongjianyun.tongjianyun_supervision.food_scope import require_available
+
+        require_available(targets, [r["code"] for r in items])
         _conflicts(
             targets, items, getdate(doc.valid_from), getdate(doc.valid_to), doc.name
         )

@@ -19,7 +19,7 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261219.pricing.js",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261219.food.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.quote.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261215.admin.js"]
 app_include_css = ["/assets/tongjianyun/css/regional_pricing.css?v=20261219.1.css",
@@ -167,7 +167,7 @@ doc_events = {
         "before_validate": "tongjianyun.canteen_ops.service_calendar.apply_calendar",
         "validate": ["tongjianyun.weekly_menu_editor.validate_menu_for_submission",
                      "tongjianyun.canteen_ops.task_menus.validate_week_owner"],
-        "before_submit": "tongjianyun.recipe_nutrition.freeze_week",
+        "before_submit": ["tongjianyun.tongjianyun_supervision.food_scope.week", "tongjianyun.recipe_nutrition.freeze_week"],
         "on_submit": ["tongjianyun.canteen_ops.publication_data.prepare",
                       "tongjianyun.tongjianyun_supervision.meal_cost.freeze"],
         "on_update": "tongjianyun.canteen_ops.menu_workflow.after_save",
@@ -190,20 +190,24 @@ doc_events = {
         "on_trash": "tongjianyun.canteen_ops.term_projects.close_management_task",
     },
     "Task": {"validate": "tongjianyun.canteen_ops.term_projects.protect_task"},
-    "Production Plan": {"before_validate": "tongjianyun.meal_portions.validate_plan_scope"},
+    "Production Plan": {"before_validate": "tongjianyun.meal_portions.validate_plan_scope",
+                        "validate": "tongjianyun.tongjianyun_supervision.food_scope.plan"},
     "Meal Plan Adjustment": {
         "on_submit": ["tongjianyun.canteen_ops.family_menu.refresh_publication",
                       "tongjianyun.tongjianyun_supervision.meal_cost.freeze"],
         "on_cancel": "tongjianyun.canteen_ops.family_menu.refresh_publication",
         "validate": "tongjianyun.meal_portions.validate_adjustment",
-        "before_submit": ["tongjianyun.meal_portions.submit_adjustment", "tongjianyun.recipe_nutrition.freeze_adjustment"],
+        "before_submit": ["tongjianyun.meal_portions.submit_adjustment", "tongjianyun.tongjianyun_supervision.food_scope.adjustment",
+                          "tongjianyun.recipe_nutrition.freeze_adjustment"],
     },
     "Material Request": {
         "before_validate": "tongjianyun.meal_purchasing.check_meal_request_submit_access",
+        "validate": "tongjianyun.tongjianyun_supervision.food_scope.procurement",
         "on_cancel": "tongjianyun.canteen_ops.term_projects.queue_request",
     },
     "Purchase Order": {
-        "validate": "tongjianyun.tongjianyun_supervision.admission_rules.purchase",
+        "validate": ["tongjianyun.tongjianyun_supervision.admission_rules.purchase",
+                     "tongjianyun.tongjianyun_supervision.food_scope.procurement"],
         "before_submit": "tongjianyun.canteen_ops.purchasing.check_order",
         "before_update_after_submit": "tongjianyun.canteen_ops.purchasing.check_order",
     },

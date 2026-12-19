@@ -1,0 +1,39 @@
+.tjy-foods{gap:10px}
+.tjy-foods .rp-header select{max-width:min(340px,55vw);font-weight:550}
+.tjy-foods .fl-stats{display:flex;gap:10px;overflow:auto;flex-shrink:0}
+.tjy-foods .fl-stats button{display:flex;gap:12px;flex:1;align-items:center;justify-content:space-between;padding:10px 16px;border-color:#dbe8df;font-weight:500}
+.tjy-foods .fl-stats b{font-size:21px;color:#127452;font-weight:660}
+.tjy-foods .fl-stats button:nth-child(n+3) b{color:#855526}
+.tjy-foods .fl-layout{display:grid;grid-template-columns:clamp(194px,19%,254px) minmax(0,1fr);flex:1;min-height:0}
+.tjy-foods .fl-layout.fl-simple{grid-template-columns:minmax(0,1fr)}
+.tjy-foods .fl-layout aside{overflow:auto;border-right:1px solid var(--rule);padding:0 10px 12px;background:#fcfefd;scrollbar-width:thin}
+.tjy-foods .fl-tree-head{display:flex;justify-content:space-between;align-items:center;padding:8px 0 8px 10px;font-weight:650;position:sticky;top:0;background:#fcfefd;border-bottom:1px solid var(--rule);z-index:2}
+.tjy-foods .fl-node{display:flex;align-items:center}
+.tjy-foods .fl-node button,.tjy-foods .fl-children button{background:none;white-space:normal;border:0;color:var(--ink);font-size:13px;min-height:32px;padding:5px 7px;text-align:left}
+.tjy-foods button.fl-leaf{width:100%;flex:1;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.tjy-foods .fl-layout button.on,.tjy-foods .fl-node button:hover,.tjy-foods .fl-children button:hover{background:#e7f4ec;color:#0c6747}
+.tjy-foods .fl-leaf em{font-style:normal;font-weight:450;font-size:12px;color:var(--muted)}
+.tjy-foods .fl-children{margin:0 0 4px 12px;padding-left:13px;border-left:1px solid var(--rule)}
+.tjy-foods .fl-children button{font-weight:450}
+.tjy-foods .fl-main{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.tjy-foods .fl-food,.tjy-foods .fl-focus{display:flex;align-items:center;gap:11px}
+.tjy-foods .fl-food b{max-width:280px;white-space:normal;display:block}
+.tjy-foods :is(.fl-food,.fl-focus) :is(img,.fl-img){width:38px;height:38px;border-radius:8px;background:#eff6e9;object-fit:cover;display:grid;place-items:center;font-weight:600;color:#598244}
+.tjy-foods .fl-focus{padding:12px;margin-bottom:18px;background:#f1f8f1;border-radius:10px}
+.tjy-foods .fl-focus :is(img,.fl-img){width:66px;height:66px}
+.tjy-foods .fl-focus div{flex:1}
+.tjy-foods .rp-scroll td{padding:6px 12px}
+.tjy-foods .fl-batch{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:13px}
+.tjy-foods .rp-note .link{min-height:24px;padding:1px 10px;margin-left:10px}
+.tjy-foods .rp-fields{gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tjy-foods .fl-full{grid-column:1/-1}
+.tjy-foods .rp-fields :is(input:not([type=checkbox]),select,b){display:block;width:100%;margin-top:5px}
+.tjy-foods dialog label{font-size:14px}
+.tjy-foods .rp-fields .rp-tag{margin-top:5px}
+.tjy-foods .fl-source{white-space:pre-line;background:#f4f8f6;border-radius:6px;padding:10px;margin:8px 0;max-height:135px;overflow:auto}
+.tjy-foods .fl-duplicate{color:#b34919}
+.tjy-foods .rp-body p{padding:10px 0;border-bottom:1px solid var(--rule)}
+.tjy-foods .rp-schools{max-height:40vh;margin-top:12px}
+.tjy-foods .rp-panel input[type=checkbox]{cursor:pointer;width:15px;height:15px}
+@media(max-width:1200px){.tjy-foods .rp-scroll :is(th,td){padding:6px 8px}.tjy-foods .fl-stats button{padding:7px 10px}.tjy-foods .rp-tabs{gap:10px}}
+@media(max-width:760px){.tjy-foods .fl-layout{display:flex;flex-direction:column}.tjy-foods .fl-layout aside{max-height:152px;border-right:0;border-bottom:1px solid var(--rule)}.tjy-foods .fl-stats{gap:6px}.tjy-foods .fl-stats button{display:block}.tjy-foods .fl-stats b{display:block;font-size:17px}.tjy-foods .rp-fields{grid-template-columns:1fr}.tjy-foods .rp-fields label{max-width:100%}.tjy-foods .rp-scroll{max-height:62dvh}.tjy-foods .fl-food b{max-width:180px}.tjy-foods .rp-header select{flex:1}}
