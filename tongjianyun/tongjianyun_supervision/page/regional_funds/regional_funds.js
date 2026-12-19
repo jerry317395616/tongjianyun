@@ -63,10 +63,10 @@
     function kpis(d,income){
         const issues=d.by_school.filter(r=>r.issues_text.length);
         const cards=indicators(d,income).map(([label,value,hint])=>`<article><span>${label}</span><b title="${money(value)}">${money(value)}</b>${small(hint)}</article>`).join("");
-        const tip=issues.length===1?issues[0].issues_text[0]:`${issues.length} 所学校需核对数据`;
+        const tip=issues.length===1?(d.by_school.length>1?issues[0].title+" · ":"")+issues[0].issues_text[0]:`${issues.length} 所学校需核对数据`;
         return `<div class="rf-cards">${cards}</div><div class="rf-summary">
             <span>${esc(coverageText(d))}</span>${income?`<span>应收 ${cash(d.summary.billed)}</span><span>退款 ${cash(d.summary.refund)}</span><span>净到账 ${cash(d.summary.net)}</span>`:""}
-            <span>环比 ${percent(d.summary.previous_rate)}</span><span>同比 ${percent(d.summary.year_ago_rate)}</span>
+            <span>收入环比 ${percent(d.summary.previous_rate)}</span><span>同比 ${percent(d.summary.year_ago_rate)}</span>
             ${issues.length?btn("coverage",tip+" ›","","rf-warning"):""}</div>`;
     }
     function schoolsTable(d,income){
@@ -180,7 +180,7 @@
                 ${btn("view",income?"收支总览":"收入监管 →","","primary")}
                 ${d.can_export?btn("export",list?"导出明细":"导出学校汇总","","",!canExport):tag("当前范围未获导出权限")}</div>
                 ${filters(d,preset)}${kpis(d,income)}
-                <section class="rp-panel"><div class="rp-tabs">${t.map((label,i)=>btn("tab",label,i,i===tab?"active":"")).join("")}</div>
+                <section class="rp-panel"><div class="rp-tabs">${t.map((label,i)=>income&&!d.detailed&&(i===0||i===4)?"":btn("tab",label,i,i===tab?"active":"")).join("")}${income&&!d.detailed?tag("仅可查汇总"):""}</div>
                 ${list&&d.detailed?listTools(d,tab):""}
                 ${isTrend()?`<div class="rp-filters">${sel("grain","统计粒度",d.filters.grain,[["day","按日"],["week","按周"],["month","按月"]])}${small("按记账日期统计，金额空缺不补零")}</div>`:""}
                 <div class="rp-scroll">${content[tab](d,income)}</div>
