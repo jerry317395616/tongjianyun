@@ -3,7 +3,7 @@
     const route = "school-directory";
     const tabs = {"": "学校管理", areas: "行政区划", quality: "数据完整性", sites: "校区与食堂",
                   access: "学校维护授权", logs: "学校操作日志"};
-    const rights = {read:"查看", create:"建档", edit:"编辑", disable:"启停", import:"导入", export:"导出", menus:"配置本校角色菜单", staff:"人员授权与调动", workers:"工勤人员监管（只读）", health_proof:"查看健康证原件", students:"学生档案（只读）", leaves:"学生请假记录（只读）", attendance:"学生考勤与统计（只读）", leave_reason:"查看请假事由", companion:"陪餐监管（只读）", visit:"监管员本人预约陪餐", meal_media:"查看陪餐现场影像", dishes:"菜品监管（只读）", dish_cost:"查看菜品参考成本", meal_cost:"食谱成本与营养监管（含食材价格及导出）", foods:"食材库查看", food_edit:"分类与校内档案维护", food_assign:"分校下发与停用", food_nutrition:"营养资料与新品申报", food_review:"新品与营养审核", pricing:"食材定价查看", pricing_write:"定价与发布", pricing_review:"定价审核", guide_editor:"教育局指导价发布与审核（须分人办理）", receipts:"入库单监管（只读）", receipt_amount:"查看入库单价和金额", receipt_export:"导出入库单及食材明细", tickets:"入库票证监管（含票证编号）", receipt_proof:"预览入库票证及现场照片", ticket_download:"下载入库票证及照片原件", ticket_export:"导出入库票证台账", orders:"历史采购订单监管（只读，含单价）", order_export:"导出历史订单及食材明细", vendors:"查看供应商档案与合作学校", vendor_add:"新增供应商及关联学校", vendor_edit:"修改供应商及本校合作信息", vendor_cert:"查看供应商资质", vendor_proof:"查看供应商证照原件", vendor_cert_edit:"登记及提交供应商证照", rates:"查看供应商供货价", rate_write:"申请新增与调整供货价", rate_review:"审核供货价（不能自审）", rate_export:"导出供货价", admissions:"查看准入和黑名单", admit_apply:"申请准入与变更", admit_review:"区域准入审核", admit_block:"黑名单及存量履约处置"};
+    const rights = {read:"查看", create:"建档", edit:"编辑", disable:"启停", import:"导入", export:"导出", menus:"配置本校角色菜单", staff:"人员授权与调动", workers:"工勤人员监管（只读）", health_proof:"查看健康证原件", students:"学生档案（只读）", leaves:"学生请假记录（只读）", attendance:"学生考勤与统计（只读）", leave_reason:"查看请假事由", companion:"陪餐监管（只读）", visit:"监管员本人预约陪餐", meal_media:"查看陪餐现场影像", dishes:"菜品监管（只读）", dish_cost:"查看菜品参考成本", meal_cost:"食谱成本与营养监管（含食材价格及导出）", foods:"食材库查看", food_edit:"分类与校内档案维护", food_assign:"分校下发与停用", food_nutrition:"营养资料与新品申报", food_review:"新品与营养审核", funds:"资金收支汇总", fund_detail:"收入明细与凭证核对", fund_export:"资金收入导出", pricing:"食材定价查看", pricing_write:"定价与发布", pricing_review:"定价审核", guide_editor:"教育局指导价发布与审核（须分人办理）", receipts:"入库单监管（只读）", receipt_amount:"查看入库单价和金额", receipt_export:"导出入库单及食材明细", tickets:"入库票证监管（含票证编号）", receipt_proof:"预览入库票证及现场照片", ticket_download:"下载入库票证及照片原件", ticket_export:"导出入库票证台账", orders:"历史采购订单监管（只读，含单价）", order_export:"导出历史订单及食材明细", vendors:"查看供应商档案与合作学校", vendor_add:"新增供应商及关联学校", vendor_edit:"修改供应商及本校合作信息", vendor_cert:"查看供应商资质", vendor_proof:"查看供应商证照原件", vendor_cert_edit:"登记及提交供应商证照", rates:"查看供应商供货价", rate_write:"申请新增与调整供货价", rate_review:"审核供货价（不能自审）", rate_export:"导出供货价", admissions:"查看准入和黑名单", admit_apply:"申请准入与变更", admit_review:"区域准入审核", admit_block:"黑名单及存量履约处置"};
     function filterRows(rows, area, status, query, areas) {
         const q = query.trim().toLowerCase();
         return rows.filter(r => (!area || areas.get(r.area)?.codes.includes(area)) &&
@@ -40,7 +40,7 @@
         let data,tab,areas,extra,serial=0,search="",area="",status="",offset=0,current=[],busy=false;
         const size=25;
         const rowById=id=>data?.rows.find(r=>r.key===id);
-        const eventNote=note=>String(note||"").replace(/\b(read|create|edit|disable|import|export|menus|staff|workers|health_proof|students|leaves|attendance|leave_reason|companion|visit|meal_media|dishes|dish_cost|meal_cost|guide_editor|foods|food_edit|food_assign|food_nutrition|food_review|pricing|pricing_write|pricing_review|receipts|receipt_amount|receipt_proof|receipt_export|tickets|ticket_download|ticket_export|orders|order_export|vendors|vendor_add|vendor_edit|vendor_cert|vendor_proof|vendor_cert_edit|rates|rate_write|rate_review|rate_export|admissions|admit_apply|admit_review|admit_block)\b/g,k=>rights[k]);
+        const eventNote=note=>String(note||"").replace(/\b(read|create|edit|disable|import|export|menus|staff|workers|health_proof|students|leaves|attendance|leave_reason|companion|visit|meal_media|dishes|dish_cost|meal_cost|guide_editor|foods|food_edit|food_assign|food_nutrition|food_review|funds|fund_detail|fund_export|pricing|pricing_write|pricing_review|receipts|receipt_amount|receipt_proof|receipt_export|tickets|ticket_download|ticket_export|orders|order_export|vendors|vendor_add|vendor_edit|vendor_cert|vendor_proof|vendor_cert_edit|rates|rate_write|rate_review|rate_export|admissions|admit_apply|admit_review|admit_block)\b/g,k=>rights[k]);
         const label=r=>`<strong>${esc(r.school_name)}</strong><small>${esc(r.school_code||"未填编码")}${!r.company?" · 待关联公司":""}</small>`;
         const state=r=>r.disabled?badge("已停用","gray"):r.version?badge("已建档"):badge("待建档","amber");
         const areaOptions=(max,min=1)=>data.areas.filter(a=>!a.disabled && a.codes.length<=max && a.codes.length>=min)
@@ -240,7 +240,7 @@
                     list.length?"":"没有可授权学校");
                 const actions=old?.actions.split(",")||[];
                 $(".sd-options").innerHTML=Object.entries(rights).map(([k,v])=>`<label class="sd-check"><input type="checkbox" name="${k}"
-                    ${k==="read"||actions.includes(k)?"checked":""} ${k==="read"||(u.role==="监管检查员"&&!["workers","health_proof","students","leaves","attendance","leave_reason","companion","visit","meal_media","dishes","dish_cost","meal_cost","foods","pricing","orders","receipts","receipt_amount","receipt_proof","tickets","vendors","vendor_cert","vendor_proof","rates","admissions"].includes(k))?"disabled":""}>${v}</label>`).join("");
+                    ${k==="read"||actions.includes(k)?"checked":""} ${k==="read"||(u.role==="监管检查员"&&!["workers","health_proof","students","leaves","attendance","leave_reason","companion","visit","meal_media","dishes","dish_cost","meal_cost","foods","pricing","funds","orders","receipts","receipt_amount","receipt_proof","tickets","vendors","vendor_cert","vendor_proof","rates","admissions"].includes(k))?"disabled":""}>${v}</label>`).join("");
                 const workers=$('[name="workers"]'), proof=$('[name="health_proof"]');
                 workers.onchange=()=>{proof.disabled=!workers.checked;if(proof.disabled)proof.checked=false;};
                 workers.onchange();
@@ -274,6 +274,14 @@
                     }
                 };
                 foods.onchange();
+                const funds=$('[name="funds"]'), detail=$('[name="fund_detail"]'), fundExport=$('[name="fund_export"]');
+                funds.onchange=detail.onchange=()=>{
+                    detail.disabled=u.role==="监管检查员"||!funds.checked;
+                    if(detail.disabled)detail.checked=false;
+                    fundExport.disabled=!detail.checked;
+                    if(fundExport.disabled)fundExport.checked=false;
+                };
+                funds.onchange();
                 const pricing=$('[name="pricing"]');
                 pricing.onchange=()=>{
                     for(const key of ["pricing_write","pricing_review"]){

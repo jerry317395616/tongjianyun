@@ -99,6 +99,23 @@
   },
   {
    "type": "Link",
+   "label": "资金收支总览",
+   "link_type": "Page",
+   "link_to": "regional-funds",
+   "icon": "chart-bar",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "资金收入监管",
+   "link_type": "Page",
+   "link_to": "regional-funds",
+   "route": "income",
+   "icon": "file-text",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
    "label": "入库单监管",
    "link_type": "Page",
    "link_to": "regional-receipts",
