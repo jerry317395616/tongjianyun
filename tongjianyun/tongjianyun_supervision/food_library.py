@@ -275,6 +275,16 @@ def nutrition(company, code, local=0):
         profile=profile.name,
         values={k: profile.get(k) for k in NUTRIENTS},
         estimates=list(profile.estimates),
+        provenance=[
+            dict(
+                label=NUTRIENTS[k][0],
+                donor=row.get("source"),
+                ref=row.get("fdc_id"),
+                method=row.get("method"),
+            )
+            for k, row in profile.estimates.items()
+            if k in NUTRIENTS
+        ],
         source=profile.source_reference or "",
     )
 
@@ -327,6 +337,28 @@ def save_folder(data):
         ),
         "已有同名分类，请使用其他名称。",
     )
+    additional = data.get("additional", [])
+    require(
+        isinstance(additional, list)
+        and all(isinstance(c, str) for c in additional)
+        and len(set(additional)) == len(additional)
+        and co not in additional
+        and not (additional and old),
+        "批量新增时请选择不同的学校。",
+    )
+    for target in additional:
+        access.eligible(schools, target, "food_edit")
+    if additional:
+        existing = board._rows(
+            access.FOLDER, dict(company=board._inside(additional)), "category_name"
+        )
+        require(
+            not any(
+                lib.name_key(row.category_name) == lib.name_key(title)
+                for row in existing
+            ),
+            "目标学校已有同名分类，请调整范围后重试。",
+        )
     if old and (data.get("remove") or group != doc.standard_group):
         require(
             not frappe.db.exists(access.SETTING, dict(folder=old)),
@@ -336,19 +368,22 @@ def save_folder(data):
         frappe.delete_doc(access.FOLDER, old, ignore_permissions=True)
         directory._event("删除食材分类", old, title, co)
         return True
-    doc = doc or frappe.new_doc(access.FOLDER)
-    doc.update(
-        dict(
-            company=co,
-            category_name=title,
-            standard_group=group,
-            disabled=int(bool(data.get("disabled"))),
-            sort_index=int(index),
+    for target in [co, *additional]:
+        folder = doc or frappe.new_doc(access.FOLDER)
+        folder.update(
+            dict(
+                company=target,
+                category_name=title,
+                standard_group=group,
+                disabled=int(bool(data.get("disabled"))),
+                sort_index=int(index),
+            )
         )
-    )
-    doc.save(ignore_permissions=True)
-    directory._event("维护食材分类", doc.name, title, co)
-    return doc.name
+        folder.save(ignore_permissions=True)
+        directory._event("维护食材分类", folder.name, title, target)
+        if target == co:
+            result = folder.name
+    return result
 
 
 @frappe.whitelist(methods=["POST"])

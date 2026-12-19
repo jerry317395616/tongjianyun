@@ -150,7 +150,12 @@ def test_native_library_and_assignment_round_trip(schools):
     assert api._item(code, b, False)["details"].get("spec") != "示例规格"
     parent = next(r["parent"] for r in data["groups"] if r["id"] == f["group"])
     folder = dict(company=a, title="区域分类测试", parent=parent)
-    key = api.save_folder(folder)
+    with pytest.raises(frappe.PermissionError):
+        api.save_folder(dict(folder, additional=["unauthorized"]))
+    key = api.save_folder(dict(folder, additional=[b]))
+    assert (
+        api.folders(b)[0]["id"] != key and api.folders(b)[0]["title"] == folder["title"]
+    )
     batch = dict(companies=[a], codes=[code], action="分类", folder=key)
     api.batch(batch, api.batch(batch)["token"])
     with pytest.raises(frappe.ValidationError):

@@ -185,12 +185,16 @@
         function editFolder(f){
             const parentsList=[...new Set(parents.values())];
             const current=group.startsWith("p:")?group.slice(2):parents.get(group.slice(2));
-            drawer(f?"编辑校内分类":"新建校内分类",`<div class="rp-note">${esc(school.title)} · 自定义分类用于本校管理，原有标准分类不变。</div>
+            const others=data.schools.filter(c=>c.id!==school.id&&c.rights.includes("food_edit"));
+            drawer(f?"编辑校内分类":"新建食材分类",`<div class="rp-note">${esc(school.title)} · 自定义分类用于本校管理，原有标准分类不变。</div>
                 <div class="rp-fields">${field("分类名称",input("title",f?.title,"如 当季叶菜","text",60))}
                 ${field("所属大类",select("parent",parentsList,f?.parent||current))}
                 ${field("排序（由小到大）",input("sort",f?.sort||0,"0 至 9999","number"))}
                 ${field("状态",select("disabled",["启用","停用"],f?.disabled?"停用":"启用"))}</div>
-                ${f?small("当前关联 "+f.used+" 种食材。有引用时不能删除或更换上级。"):""}`,
+                ${f?small("当前关联 "+f.used+" 种食材。有引用时不能删除或更换上级。"):others.length?
+                    `<h4>同步新增至其他学校（可选）</h4>${small("各校分别保存，后续编辑只影响当前学校。")}
+                     ${btn("folder-all","全选可维护学校","","link")}${btn("folder-none","清空","","link")}
+                     <div class="rp-schools">${others.map(s=>`<label><input type="checkbox" data-extra="${esc(s.id)}">${esc(s.title)}</label>`).join("")}</div>`:""}`,
                 (f&&!f.used?btn("remove-folder","删除分类"):btn("close","取消"))+btn("save-folder","保存分类","","primary"),{f});
         }
         function assignment(move){
@@ -220,6 +224,7 @@
             drawer(i.title+(revise?" · 申请营养修订":" · 营养档案"),`<div class="rp-note">每 100 克可食部 · 空缺不计为零。${revise?"修订共享数据须经复核入库，保留已有数值和来源。":"星号为新品审核必填项。"}</div>
                 <div class="rp-fields">${numFields(profile.values,profile.estimates,!revise)}</div>
                 <h4>来源依据</h4>${revise?area("source",profile.source,500):`<div class="fl-source">${esc(profile.source||"暂无已审核的营养来源")}</div>`}
+                ${profile.provenance?.length?`<details><summary>估算依据 · ${profile.provenance.length} 项</summary>${profile.provenance.map(r=>`<p>${esc(r.label)} · FDC ${esc(r.ref)} · ${esc(r.donor)}${small(r.method)}</p>`).join("")}</details>`:""}
                 ${revise?field("修订原因",area("reason")):""}`,
                 btn("view","食材详情",i.code)+(has("food_nutrition")&&i.enabled?btn(revise?"send-nutrition":"revise",revise?"提交修订":"申请修订",i.code,"primary"):""),{i,profile});
         }
@@ -319,12 +324,16 @@
                     }
                     case "folder":return editFolder(folders.get(id));
                     case "add-folder":return editFolder();
+                    case "folder-all":case "folder-none":
+                        root.querySelectorAll("[data-extra]").forEach(box=>box.checked=act==="folder-all");return;
                     case "save-folder":case "remove-folder":{
                         const f=active.f,remove=act==="remove-folder";
                         if(remove&&!window.confirm("确认删除未使用的分类 "+f.title+"？"))return;
                         group="";
                         expanded.add(val("parent"));
-                        return await post("library.save_folder",{id:f?.id,version:f?.version||"",title:val("title"),
+                        const additional=Array.from(root.querySelectorAll("[data-extra]:checked"),x=>x.dataset.extra);
+                        if(additional.length&&!window.confirm("将在包含本校的 "+(additional.length+1)+" 所学校新增同一分类，确认继续？"))return;
+                        return await post("library.save_folder",{additional,id:f?.id,version:f?.version||"",title:val("title"),
                             parent:val("parent"),sort:val("sort"),disabled:val("disabled")==="停用",remove},"分类已更新");
                     }
                     case "view":return view(i);
