@@ -13,9 +13,9 @@ test("监管首页是模块入口，原看板独立保留，分组覆盖全部�
     assert.equal(page.module,nav.module);
     const all=groups(nav.items);
     assert.equal(all.length,15);
-    assert.deepEqual([...all.find(g=>g.title==="资金监管").rows].map(r=>r.label),["资金收支总览","资金收入监管","资金支出监管"]);
+    assert.deepEqual([...all.find(g=>g.title==="资金监管").rows].map(r=>r.label),["资金收支总览","资金收入监管","资金支出监管","库存资金监管"]);
     assert.deepEqual([...all.find(g=>g.title==="食材监管").rows].map(r=>r.label),["食材分类管理","区域食材库","学校食材管理","食材营养素管理","新品审批","食材定价管理"]);
-    assert.deepEqual([...all.find(g=>g.title==="库存监管").rows].map(r=>r.label),["入库单监管","入库票证监管"]);
+    assert.deepEqual([...all.find(g=>g.title==="库存监管").rows].map(r=>r.label),["入库单监管","入库票证监管","实时库存监管"]);
     assert.deepEqual([...all.find(g=>g.title==="采购监管").rows].map(r=>regionLabel(r.label)),
         ["采购看板","历史采购订单","采购价格监测","食材采购比价"]);
     assert.deepEqual([...all.find(g=>g.title==="供应商监管").rows].map(r=>regionLabel(r.label)),

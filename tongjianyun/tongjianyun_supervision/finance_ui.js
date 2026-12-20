@@ -205,6 +205,6 @@ function tjyFinanceUI(){
         };
         frappe.pages[route].on_page_show=wrapper=>wrapper.loadFunds();
     }
-    return {money,percent,share,period,esc,small,tag,btn,sel,table,empty,cash,schoolTitle,schoolLink,flags,coverageText,blankHint,chart,mount};
+    return {money,percent,share,period,esc,small,tag,btn,sel,table,empty,cash,schoolTitle,schoolLink,flags,coverageText,blankHint,chart,mount,filters,footer,saveCsv};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports=tjyFinanceUI;

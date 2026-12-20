@@ -124,6 +124,23 @@
   },
   {
    "type": "Link",
+   "label": "库存资金监管",
+   "link_type": "Page",
+   "link_to": "regional-stock-funds",
+   "icon": "chart-bar",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "实时库存监管",
+   "link_type": "Page",
+   "link_to": "regional-stock-funds",
+   "route": "current",
+   "icon": "package",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
    "label": "入库单监管",
    "link_type": "Page",
    "link_to": "regional-receipts",

@@ -78,3 +78,17 @@
 .tjy-funds .ex-step{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
 .tjy-funds .ex-step b{font-size:13px}
 .tjy-funds .ex-step .rp-tag{margin:2px 0;white-space:normal}
+
+.tjy-rp.tjy-stock-funds .sf-cards article:first-child{background:white;border-color:var(--rule)}
+.tjy-stock-funds .sf-cards article:nth-child(4){background:linear-gradient(120deg,#e5f7ec,#f6fbf6);border-color:#bfdecb}
+.tjy-stock-funds .sf-cards article:nth-child(4) b{color:#0c704c}
+.tjy-stock-funds .sf-cards article:nth-child(5) b{color:#ac6316}
+.tjy-stock-funds .sf-tools select{max-width:155px}
+.tjy-stock-funds .sf-tools input[type=search]{min-width:155px;max-width:265px}
+.tjy-stock-funds .rp-scroll td .rp-tag{margin:2px 1px}
+.tjy-stock-funds .rp-scroll td:has(>.rp-tag){max-width:235px;white-space:normal}
+.tjy-stock-funds .rp-scroll td .rp-tag{white-space:nowrap}
+.tjy-stock-funds .rf-summary .rf-warning+.rf-warning{margin-left:0}
+.tjy-stock-funds .rp-tabs button.active{background:#f6fbf8}
+.tjy-stock-funds .rp-box th{top:0}
+@media(max-width:760px){.tjy-rp.tjy-stock-funds .sf-tools input[type=search]{max-width:100%}}

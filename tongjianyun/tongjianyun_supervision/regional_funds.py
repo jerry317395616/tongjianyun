@@ -25,10 +25,16 @@ from tongjianyun.tongjianyun_supervision import (
 )
 
 
-def scope(*, expenses=False):
+def scope(*, expenses=False, stock=False):
     summary_right = "expenses" if expenses else "funds"
     detail_right = "expense_detail" if expenses else "fund_detail"
     export_right = "expense_export" if expenses else "fund_export"
+    if stock:
+        summary_right, detail_right, export_right = (
+            "stock_funds",
+            "stock_detail",
+            "stock_export",
+        )
     role, allowed = board._scope()
     rows, _ = directory._records(role, allowed)
     records = {
@@ -38,7 +44,9 @@ def scope(*, expenses=False):
     }
     c.permission(
         records or role in directory.ADMIN,
-        "请联系管理员逐校开通资金支出汇总。"
+        "请联系管理员逐校开通库存资金汇总。"
+        if stock
+        else "请联系管理员逐校开通资金支出汇总。"
         if expenses
         else "请联系管理员逐校开通资金收支汇总。",
     )
@@ -96,7 +104,7 @@ def _terms(schools):
     return [dict(start=a, end=b, title=t) for a, b, t in sorted(terms, reverse=True)]
 
 
-def _query(filters, schools, now, categories=book.CATEGORIES):
+def _query(filters, schools, now, categories=book.CATEGORIES, extra_fields=()):
     raw = (
         frappe.parse_json(filters)
         if isinstance(filters, str)
@@ -114,6 +122,7 @@ def _query(filters, schools, now, categories=book.CATEGORIES):
         "search",
         "grain",
         "exception",
+        *extra_fields,
     ):
         val = raw.get(key, "")
         c.require(isinstance(val, str) and len(val) <= 180, "请核对资金查询条件。")
@@ -131,8 +140,9 @@ def _query(filters, schools, now, categories=book.CATEGORIES):
     )
     q.grain = q.grain or ("month" if (q.end - q.start).days > 62 else "day")
     c.require(
-        q.grain in ("day", "week", "month") and q.category in ("", *categories),
-        "请核对统计粒度或收入分类。",
+        q.grain in ("day", "week", "month")
+        and (categories is None or q.category in ("", *categories)),
+        "请核对统计粒度或分类。",
     )
     if q.company:
         c.permission(q.company in schools)
