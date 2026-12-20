@@ -27,7 +27,11 @@ def add_tasks(q, active, site):
     invoices = common.records(finance.INVOICE, {"name": ("in", list(active)), "docstatus": 1,
         "company": site.company, "is_return": 0, "outstanding_amount": (">", 0)},
         ["name", "supplier", "due_date", "on_hold", "party_account_currency", "currency", "outstanding_amount"])
+    from tongjianyun.canteen_ops import meal_settlement
+
     drafts = draft_references([r.name for r in invoices])
+    requests = meal_settlement.applications([r.name for r in invoices])
+    permissions = meal_settlement.authority(site.company)
     can_create = frappe.has_permission(PAYMENT, "create")
     for invoice in invoices:
         refs = drafts.get(invoice.name, ())
@@ -48,6 +52,10 @@ def add_tasks(q, active, site):
             q.add(("payment-progress", invoice.name), "等待付款草稿复核",
                   dict(kind="form", doctype=finance.INVOICE, name=invoice.name, label="查看发票"),
                   group="buying", date=invoice.due_date, waiting=True, detail=detail)
+        if not refs and not invoice.on_hold and meal_settlement.pending_task(
+            q, invoice, site, requests[invoice.name], permissions, detail
+        ):
+            continue
         if refs or not can_create:
             continue
         held = bool(invoice.on_hold)
@@ -66,6 +74,9 @@ def payment_source(invoice, canteen, lock=False):
                              "purchase_invoice": source.name, "disputed": 0}, pluck="parent")
     common.permission(bool(parents and common.records(common.STATEMENT, {"name": ("in", parents),
                       "company": site.company, "canteen": site.name, "docstatus": 1})), "该发票须来自本食堂有权查看的已复核对账单。")
+    from tongjianyun.canteen_ops import meal_settlement
+
+    meal_settlement.ensure_authorized(source, meal_settlement.applications([source.name], lock)[source.name])
     return source
 
 

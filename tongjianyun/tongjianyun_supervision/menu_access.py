@@ -161,6 +161,8 @@ class SchoolPage:
             return menus.can_manage(frappe.session.user, "vendors")
         if self.name == "regional-tickets":
             return menus.can_manage(frappe.session.user, "tickets")
+        if self.name == "regional-settlements":
+            return menus.can_manage(frappe.session.user, "settlements")
         if self.name == "regional-meal-balance":
             return menus.can_manage(frappe.session.user, "meal_balance")
         if self.name == "regional-stock-funds":
@@ -212,6 +214,8 @@ def boot(bootinfo):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
         hidden.add("Page:regional-tickets")
+    if not menus.can_manage(frappe.session.user, "settlements"):
+        hidden.add("Page:regional-settlements")
     if not menus.can_manage(frappe.session.user, "meal_balance"):
         hidden.add("Page:regional-meal-balance")
     if not menus.can_manage(frappe.session.user, "stock_funds"):
@@ -321,6 +325,7 @@ RPC = {
     "canteen_ops.term_assignments": "DocType:Tongjianyun Meal Term Project",
     "canteen_ops.term_schedule": "DocType:Tongjianyun Meal Term Project",
     "canteen_ops.weekly_task_form": "DocType:Tongjianyun Meal Weekly Task",
+    "canteen_ops.meal_settlement": "DocType:Purchase Invoice",
     "canteen_ops.reconciliation_tasks": "DocType:Tongjianyun Canteen Reconciliation",
     "weekly_menu_editor": "DocType:Meal Planning Week",
     "weekly_menu_checks": "DocType:Meal Planning Week",

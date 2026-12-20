@@ -113,3 +113,12 @@
 .tjy-balance .rf-trend .rp-row small{margin-left:auto}
 .tjy-balance .rp-tabs .active{background:#f5fbf7}
 @media(max-width:760px){.tjy-rp.tjy-balance .rp-header{gap:5px}.tjy-balance .rf-summary small{margin-left:0}}
+
+.tjy-settlements .rp-filters input[type=search]{min-width:min(260px,100%);max-width:100%}
+.tjy-settlements .rf-cards article:nth-child(2) b{color:#167151}
+.tjy-settlements .rf-cards article:nth-child(3) b{color:#98540e}
+.tjy-settlements .rp-body .st-output{white-space:pre-wrap;margin-top:12px}
+.tjy-settlements .rp-fields b,.tjy-settlements .rf-event{overflow-wrap:anywhere}
+.tjy-settlements .rp-body .rp-box{overflow:auto}
+.tjy-settlements .rp-body .rp-box table{min-width:410px}
+.tjy-settlements .rp-body h4{margin:18px 0 9px;font-size:15px}

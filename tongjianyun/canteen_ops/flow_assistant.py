@@ -243,7 +243,10 @@ def result(run):
     canteen, topic, date, fingerprint, session_name, started = scope
     if topic == "regional_meal_balance":
         from tongjianyun.tongjianyun_supervision import regional_meal_balance
-        site, balance_report = regional_meal_balance.ai_report(date)
+        site, regional_report = regional_meal_balance.ai_report(date)
+    elif topic == "regional_settlements":
+        from tongjianyun.tongjianyun_supervision import regional_settlements
+        site, regional_report = regional_settlements.ai_report(date)
     else:
         site = _scope(canteen)
         briefing.check_access(topic)
@@ -262,8 +265,8 @@ def result(run):
         doc.reload()
         check_binding()
     if doc.status == "Completed" and doc.output and doc.output.strip():
-        if topic == "regional_meal_balance":
-            fresh = balance_report
+        if topic in ("regional_meal_balance", "regional_settlements"):
+            fresh = regional_report
         elif isinstance(date, dict) and "quotation" in date:
             from tongjianyun.canteen_ops import quotation_review
             fresh = quotation_review.report(site, date["quotation"])

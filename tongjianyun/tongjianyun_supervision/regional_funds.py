@@ -25,7 +25,7 @@ from tongjianyun.tongjianyun_supervision import (
 )
 
 
-def scope(*, expenses=False, stock=False, balance=False):
+def scope(*, expenses=False, stock=False, balance=False, settlements=False):
     summary_right = "expenses" if expenses else "funds"
     detail_right = "expense_detail" if expenses else "fund_detail"
     export_right = "expense_export" if expenses else "fund_export"
@@ -35,6 +35,8 @@ def scope(*, expenses=False, stock=False, balance=False):
             "stock_detail",
             "stock_export",
         )
+    if settlements:
+        summary_right, detail_right, export_right = "settlements", "settle_detail", "settle_export"
     if balance:
         summary_right = "meal_balance"
     role, allowed = board._scope()
@@ -46,7 +48,9 @@ def scope(*, expenses=False, stock=False, balance=False):
     }
     c.permission(
         records or role in directory.ADMIN,
-        "请联系管理员逐校开通膳食经费收支平衡。"
+        "请联系管理员逐校开通线上结算汇总。"
+        if settlements
+        else "请联系管理员逐校开通膳食经费收支平衡。"
         if balance
         else "请联系管理员逐校开通库存资金汇总。"
         if stock
@@ -80,6 +84,8 @@ def scope(*, expenses=False, stock=False, balance=False):
                 else {}
             ),
         )
+        if settlements:
+            schools[co.name]["proof"] = detail_right in rights and "settle_proof" in rights
         if balance:
             schools[co.name].update(
                 receipts="funds" in rights,

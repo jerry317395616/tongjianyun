@@ -1,0 +1,117 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Meal Settlement",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "format:JS-{YYYY}-{#####}",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "reqd": 1
+  },
+  {
+   "fieldname": "supplier",
+   "label": "供应商",
+   "fieldtype": "Link",
+   "options": "Supplier",
+   "reqd": 1
+  },
+  {
+   "fieldname": "statement_id",
+   "label": "对账单号",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "invoice_id",
+   "label": "采购发票号",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "currency",
+   "label": "结算币种",
+   "fieldtype": "Link",
+   "options": "Currency",
+   "reqd": 1
+  },
+  {
+   "fieldname": "applied_on",
+   "label": "申请日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "amount_text",
+   "label": "申请时应付余额",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "baseline_paid",
+   "label": "申请前付款分摊额",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "state",
+   "label": "审核状态",
+   "fieldtype": "Select",
+   "options": "待审核\n已通过\n已驳回\n已撤回",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reviewer",
+   "label": "处理人",
+   "fieldtype": "Link",
+   "options": "User"
+  },
+  {
+   "fieldname": "reviewed_at",
+   "label": "处理时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "reason",
+   "label": "处理说明",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "supplier",
+  "statement_id",
+  "invoice_id",
+  "currency",
+  "applied_on",
+  "amount_text",
+  "baseline_paid",
+  "state",
+  "reviewer",
+  "reviewed_at",
+  "reason"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

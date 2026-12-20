@@ -19,10 +19,10 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261220.balance.js",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261220.settlement.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.quote.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261215.admin.js"]
-app_include_css = ["/assets/tongjianyun/css/regional_funds.css?v=20261220.balance.css",
+app_include_css = ["/assets/tongjianyun/css/regional_funds.css?v=20261220.settlement.css",
                    "/assets/tongjianyun/css/regional_pricing.css?v=20261219.1.css",
                    "/assets/tongjianyun/css/regional_trade.css?v=20261218.2.css",
                    "/assets/tongjianyun/css/suite_navigation.css?v=20261216.region",
@@ -86,6 +86,7 @@ doctype_js = {
     "Student": "public/js/education_meal_students.js",
     "Fee Term": "public/js/education_fees.js",
     "BOM": "public/js/standard_recipes.js",
+    "Purchase Invoice": "public/js/meal_settlement.js",
     "Payment Entry": "public/js/canteen_payment_entry.js",
     "Item": ["public/js/standard_dishes.js", "public/js/standard_ingredients.js"],
     "Meal Planning Week": ["public/js/meal_portions.js", "public/js/weekly_menu_workspace.js",
@@ -220,7 +221,8 @@ doc_events = {
     "Stock Entry": {"before_submit": "tongjianyun.canteen_ops.inventory.check_stock_entry",
                     "before_cancel": "tongjianyun.canteen_ops.inventory.check_cancel"},
     "Payment Entry": {"onload": "tongjianyun.canteen_ops.supplier_payments.add_report_link",
-                      "before_submit": "tongjianyun.role_controls.independent_payment"},
+                      "before_submit": ["tongjianyun.role_controls.independent_payment",
+                                        "tongjianyun.canteen_ops.meal_settlement.check_payment"]},
     "Purchase Invoice": {"before_submit": ["tongjianyun.canteen_ops.finance.check_invoice",
                                          "tongjianyun.canteen_ops.weekly_settlement.confirm_portions"]},
     "Journal Entry": {"before_submit": "tongjianyun.canteen_ops.finance.check_journal"},
