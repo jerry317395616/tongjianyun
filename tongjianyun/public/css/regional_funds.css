@@ -70,3 +70,11 @@
 .tjy-funds .rf-trend .rp-row span:nth-child(4){margin:0}
 .tjy-funds dialog .rp-body{padding:12px}
 }
+
+.tjy-rp.tjy-funds .ex-cards article:last-child{background:#fffbf4;border-color:#f0e4d3}
+.tjy-rp.tjy-funds button.ex-issues{display:block;text-align:left;border:none;padding:0;background:transparent;font:inherit;width:100%}
+.tjy-rp.tjy-funds button.ex-issues:hover>span{text-decoration:underline}
+.tjy-rp.tjy-funds .ex-cards article:last-child b{color:#aa5425}
+.tjy-funds .ex-step{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+.tjy-funds .ex-step b{font-size:13px}
+.tjy-funds .ex-step .rp-tag{margin:2px 0;white-space:normal}

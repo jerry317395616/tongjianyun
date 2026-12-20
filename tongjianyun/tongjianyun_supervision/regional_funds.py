@@ -25,16 +25,22 @@ from tongjianyun.tongjianyun_supervision import (
 )
 
 
-def scope():
+def scope(*, expenses=False):
+    summary_right = "expenses" if expenses else "funds"
+    detail_right = "expense_detail" if expenses else "fund_detail"
+    export_right = "expense_export" if expenses else "fund_export"
     role, allowed = board._scope()
     rows, _ = directory._records(role, allowed)
     records = {
         s["company"]: s
         for s in rows
-        if s["company"] and not s["disabled"] and "funds" in s["rights"]
+        if s["company"] and not s["disabled"] and summary_right in s["rights"]
     }
     c.permission(
-        records or role in directory.ADMIN, "请联系管理员逐校开通资金收支汇总。"
+        records or role in directory.ADMIN,
+        "请联系管理员逐校开通资金支出汇总。"
+        if expenses
+        else "请联系管理员逐校开通资金收支汇总。",
     )
     if not records:
         return {}, []
@@ -54,8 +60,13 @@ def scope():
             areas=areas.get(co.name, {}).get("codes", []),
             currency=co.default_currency,
             sites={},
-            detail="fund_detail" in rights,
-            export="fund_detail" in rights and "fund_export" in rights,
+            detail=detail_right in rights,
+            export=detail_right in rights and export_right in rights,
+            **(
+                {"proof": detail_right in rights and "expense_proof" in rights}
+                if expenses
+                else {}
+            ),
         )
     if schools:
         for r in board._rows(
@@ -85,7 +96,7 @@ def _terms(schools):
     return [dict(start=a, end=b, title=t) for a, b, t in sorted(terms, reverse=True)]
 
 
-def _query(filters, schools, now):
+def _query(filters, schools, now, categories=book.CATEGORIES):
     raw = (
         frappe.parse_json(filters)
         if isinstance(filters, str)
@@ -120,7 +131,7 @@ def _query(filters, schools, now):
     )
     q.grain = q.grain or ("month" if (q.end - q.start).days > 62 else "day")
     c.require(
-        q.grain in ("day", "week", "month") and q.category in ("", *book.CATEGORIES),
+        q.grain in ("day", "week", "month") and q.category in ("", *categories),
         "请核对统计粒度或收入分类。",
     )
     if q.company:
@@ -153,13 +164,13 @@ def comparisons(first, last):
     return [(prior_start, prior_end), (shift(first, -12), shift(last, -12))]
 
 
-def _prior(school, first, last, policies, centers):
+def _prior(school, first, last, policies, centers, *, root="Income"):
     periods, issues = book.coverage(first, last, school["sites"], policies, centers)
     if not periods or issues:
         return None
     co = school["id"]
     accounts = [
-        a.name for a in sources.accounts_for(co).values() if a.root_type == "Income"
+        a.name for a in sources.accounts_for(co).values() if a.root_type == root
     ]
     if not accounts:
         return None
@@ -175,7 +186,7 @@ def _prior(school, first, last, policies, centers):
         "company posting_date cost_center credit debit",
     )
     values = [
-        book.money(r.credit) - book.money(r.debit)
+        (book.money(r.credit) - book.money(r.debit)) * (-1 if root == "Expense" else 1)
         for r in lines
         if r.company == co
         and book.match(periods, r.cost_center, book.day(r.posting_date))

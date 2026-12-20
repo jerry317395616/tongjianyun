@@ -154,7 +154,11 @@ def _header_rows(dt, company, first, last, centers, also, fields):
             dict(
                 **base,
                 posting_date=("between", [first, last]),
-                cost_center=board._inside(centers),
+                **(
+                    {"cost_center": board._inside(centers)}
+                    if centers is not None
+                    else {}
+                ),
             ),
             fields,
         )
