@@ -591,6 +591,86 @@
    "icon": "history",
    "is_default_module": 1,
    "route": "logs"
+  },
+  {
+   "type": "Link",
+   "label": "台账监管总览",
+   "link_type": "Page",
+   "link_to": "regional-ledgers",
+   "icon": "book-open",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "学校综合台账",
+   "link_type": "Page",
+   "link_to": "regional-ledgers",
+   "icon": "school",
+   "is_default_module": 1,
+   "route": "schools"
+  },
+  {
+   "type": "Link",
+   "label": "食品安全台账",
+   "link_type": "Page",
+   "link_to": "regional-ledgers",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "safety"
+  },
+  {
+   "type": "Link",
+   "label": "采购与库存台账",
+   "link_type": "Page",
+   "link_to": "regional-ledgers",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "inventory"
+  },
+  {
+   "type": "Link",
+   "label": "营养与供餐台账",
+   "link_type": "Page",
+   "link_to": "regional-ledgers",
+   "icon": "utensils",
+   "is_default_module": 1,
+   "route": "meals"
+  },
+  {
+   "type": "Link",
+   "label": "人员健康台账",
+   "link_type": "Page",
+   "link_to": "regional-ledgers",
+   "icon": "users",
+   "is_default_module": 1,
+   "route": "workers"
+  },
+  {
+   "type": "Link",
+   "label": "财务收支台账",
+   "link_type": "Page",
+   "link_to": "regional-ledgers",
+   "icon": "wallet",
+   "is_default_module": 1,
+   "route": "finance"
+  },
+  {
+   "type": "Link",
+   "label": "台账完整性检查",
+   "link_type": "Page",
+   "link_to": "regional-ledgers",
+   "icon": "clipboard-check",
+   "is_default_module": 1,
+   "route": "completeness"
+  },
+  {
+   "type": "Link",
+   "label": "台账异常与整改",
+   "link_type": "Page",
+   "link_to": "regional-ledgers",
+   "icon": "triangle-alert",
+   "is_default_module": 1,
+   "route": "issues"
   }
  ],
  "module": "Tongjianyun Supervision",

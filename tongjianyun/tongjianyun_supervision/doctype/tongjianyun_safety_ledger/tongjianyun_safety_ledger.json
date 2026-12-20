@@ -1,0 +1,106 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Safety Ledger",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "record_key",
+   "label": "登记键",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "台账类别",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "service_date",
+   "label": "业务日期",
+   "fieldtype": "Date",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "reported_at",
+   "label": "首次填报时间",
+   "fieldtype": "Datetime",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reporter",
+   "label": "填报人",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "details",
+   "label": "填报内容",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  },
+  {
+   "fieldname": "history",
+   "label": "修订记录",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "evidence",
+   "label": "私有图片编号",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "exception",
+   "label": "异常说明",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "no_activity",
+   "label": "未发生",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "record_key",
+  "kind",
+  "service_date",
+  "reported_at",
+  "reporter",
+  "details",
+  "history",
+  "evidence",
+  "exception",
+  "no_activity"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

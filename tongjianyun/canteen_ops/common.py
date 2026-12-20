@@ -271,7 +271,7 @@ class CanteenDocument(Document):
 
             if validate_visit(self):
                 return
-        if self.doctype == FINDING and str(self.get("finding_key") or "").startswith("TJA-"):
+        if self.doctype == FINDING and str(self.get("finding_key") or "").startswith(("TJA-", "TJL-")):
             from tongjianyun.tongjianyun_supervision import alarm_findings
 
             if not alarm_findings.authorized_write(self):

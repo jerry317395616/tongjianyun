@@ -143,6 +143,11 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "regional-ledgers":
+            return menus.can_manage(frappe.session.user, "ledgers")
+        if self.name == "school-ledgers":
+            from tongjianyun.tongjianyun_supervision.school_ledgers import local_sites
+            return bool(local_sites())
         if self.name == "school-foods":
             from tongjianyun.tongjianyun_supervision.food_scope import local_schools
             return bool(local_schools())
@@ -218,6 +223,8 @@ def boot(bootinfo):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
         hidden.add("Page:regional-tickets")
+    if not menus.can_manage(frappe.session.user, "ledgers"):
+        hidden.add("Page:regional-ledgers")
     if not menus.can_manage(frappe.session.user, "alarms"):
         hidden.add("Page:regional-alarms")
     if not menus.can_manage(frappe.session.user, "video"):
@@ -290,6 +297,13 @@ def boot(bootinfo):
             for key, sidebar in (bootinfo.get("module_sidebars") or {}).items()
         }
     side = (bootinfo.get("module_sidebars") or {}).get("膳食与食堂")
+    if side and "Page:school-ledgers" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:
+        from tongjianyun.tongjianyun_supervision.school_ledgers import local_sites
+        if local_sites() and not any(i.get("link_to")=="school-ledgers" for i in side.get("items", [])):
+            link = frappe._dict(type="Link", link_type="Page", link_to="school-ledgers",
+                                label="专项台账填报", icon="clipboard-list", is_default_module=1)
+            side = frappe._dict({**side, "items": [*side.get("items", []), link]})
+            bootinfo["module_sidebars"]["膳食与食堂"] = side
     if side and not admin and not frappe.flags.in_migrate and not frappe.flags.in_install:
         from tongjianyun.tongjianyun_supervision.food_scope import local_schools as school_foods
         if school_foods() and not any(i.get("link_to")=="school-foods" for i in side.get("items", [])):

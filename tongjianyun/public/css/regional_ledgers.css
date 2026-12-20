@@ -1,0 +1,25 @@
+.tjy-rp.tjy-lg{gap:10px;min-height:495px}
+.tjy-lg .lg-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;flex:1;min-height:0}
+.tjy-lg .lg-tree{padding:10px}
+.tjy-lg .lg-tree summary{padding:12px 6px;cursor:pointer;font-weight:600}
+.tjy-lg.tjy-rp button.lg-org{width:100%;text-align:left;border:0;white-space:normal;overflow-wrap:anywhere;margin-bottom:3px;padding:9px 14px}
+.tjy-lg.tjy-rp .lg-org.active{background:#e8f6ed;color:#08704a;font-weight:650}
+.tjy-lg.tjy-rp .rp-kpis button:nth-child(5) b{color:#bd383e}
+.tjy-lg.tjy-rp .rp-kpis button:last-child b{color:var(--acc)}
+.tjy-lg .lg-clip{max-width:205px;overflow:hidden;text-overflow:ellipsis}
+.tjy-lg .lg-output{white-space:pre-wrap}
+.tjy-lg .lg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:18px 0}
+.tjy-lg .lg-grid>div{border-bottom:1px solid var(--rule);padding-bottom:8px}
+.tjy-lg .lg-image img{max-height:46vh;max-width:100%;object-fit:contain;border-radius:10px;margin-top:12px}
+.tjy-lg.tjy-rp dialog{width:min(580px,100vw)}
+.tjy-lg textarea,.tjy-lg input:is([name=change],[name=reason]){width:100%;margin-top:8px}
+.tjy-lg .lg-form{padding:20px 26px}
+.tjy-lg .lg-form p{font-size:13px;color:var(--muted);margin:9px 0 18px}
+.tjy-lg .lg-entry{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;gap:14px;padding:14px;background:#f3f8f5;margin:10px 0;border-radius:9px;align-items:end}
+.tjy-lg .lg-entry label{margin:0;font-weight:500}
+.tjy-lg .lg-entry :is(input,select){width:100%;margin-top:6px}
+.tjy-lg [disabled]{opacity:.5;cursor:default}
+.tjy-lg[aria-busy=true]{opacity:.65;pointer-events:none}
+.tjy-lg.tjy-rp .rp-note button{padding:0 6px;min-height:20px}
+@media(max-width:1250px){.tjy-lg .lg-layout{grid-template-columns:164px minmax(0,1fr)}.tjy-lg .lg-entry{grid-template-columns:repeat(3,minmax(0,1fr))}.tjy-lg.tjy-rp :is(th,td){padding:8px 10px}}
+@media(max-width:900px){.tjy-lg .lg-layout{display:flex;flex-direction:column}.tjy-lg .lg-tree{max-height:125px;flex:none}.tjy-lg.tjy-rp .rp-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.tjy-lg.tjy-rp{height:auto}.tjy-lg .rp-scroll{max-height:65vh;flex:auto}.tjy-lg .lg-entry{grid-template-columns:repeat(2,minmax(0,1fr))}.tjy-lg .lg-form{padding:12px}}

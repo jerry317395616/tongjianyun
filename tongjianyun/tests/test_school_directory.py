@@ -301,7 +301,7 @@ class DirectoryTests(unittest.TestCase):
         files = list((ROOT / "doctype").glob("*/*.json"))
         expected = {
             "companion_booking", "companion_slot", "meal_guide_rate", "menu_price_snapshot",
-            "regional_price_sheet", "regional_price_snapshot", "meal_balance_basis", "meal_balance_rule", "meal_settlement", "video_point", "video_log", "video_alarm",
+            "regional_price_sheet", "regional_price_snapshot", "meal_balance_basis", "meal_balance_rule", "meal_settlement", "video_point", "video_log", "video_alarm", "safety_ledger",
             "food_folder", "food_setting", "food_library_access", "food_proposal",
             "guidance_bulletin", "diet_policy", "vendor_profile", "vendor_cooperation", "supply_access", "supply_rate", "admission_case", "admission_policy",
             "menu_template", "school_access", "school_area", "school_event", "school_menu",
@@ -318,6 +318,7 @@ class DirectoryTests(unittest.TestCase):
                     *(("Tongjianyun Food Proposal", k) for k in ("payload", "history")),
                     *(("Tongjianyun Regional Price Sheet", k) for k in ("history","prices","recipients")),
                     ("Tongjianyun Video Alarm", "history"),
+                    *(("Tongjianyun Safety Ledger", k) for k in ("details", "history")),
                     ("Tongjianyun Admission Case", "evidence"),
                     *(("Tongjianyun Guidance Bulletin", k) for k in ("evidence","history","prices","recipients"))
                 }:

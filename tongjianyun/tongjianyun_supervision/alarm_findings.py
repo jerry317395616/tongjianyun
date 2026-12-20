@@ -16,7 +16,7 @@ STALE = "记录已变化，请刷新报警详情后核对。"
 
 
 def key(doc):
-    return "TJA-" + doc.name
+    return ("TJL-" if getattr(doc, "ledger_issue", False) else "TJA-") + doc.name
 
 
 def matches(doc, f):
@@ -81,7 +81,7 @@ def authorized_write(f):
         and old.assigned_to == frappe.session.user
         and old.progress == f.progress == "待整改"
         and all(str(old.get(k) or "") == str(f.get(k) or "") for k in LOCKED),
-        "报警整改由指定责任人补充证据，核实和复核请在区域监管中心办理。",
+        "监管整改由指定责任人补充证据，核实和复核请在区域监管中心办理。",
     )
     return False
 
@@ -95,19 +95,25 @@ def linked(doc, lock=False):
 
 
 def submit(f, action):
-    c.require(action == "提交整改", "请在区域监管中心的违规整改跟踪中复核。")
+    c.require(action == "提交整改", "请在区域监管中心对应的整改页复核。")
     c.permission(f.assigned_to == frappe.session.user, "请由指定的整改责任人提交。")
     c.require(
         f.progress == "待整改" and (f.rectification or "").strip(),
         "请先保存整改说明和照片。",
     )
-    doc = frappe.get_doc(incoming.DT, f.finding_key[4:])
-    c.permission(matches(doc, f) and doc.decision == "已确认")
+    ledger = f.finding_key.startswith("TJL-")
+    if ledger:
+        doc = frappe._dict(name=f.finding_key[4:], company=f.company, canteen=f.canteen,
+                           ledger_issue=True, finding_id=f.name)
+        c.permission(matches(doc, f))
+    else:
+        doc = frappe.get_doc(incoming.DT, f.finding_key[4:])
+        c.permission(matches(doc, f) and doc.decision == "已确认")
     c.attached_file(f, f.evidence, required=True, image=True)
     incoming.picture(doc, "整改", f)
     f.progress = "待复核"
     _save(doc, f, False)
-    directory._event("报警整改提交", doc.name, f.name, doc.company)
+    directory._event("台账整改提交" if ledger else "报警整改提交", doc.name, f.name, doc.company)
     return f.progress
 
 
@@ -126,6 +132,7 @@ def _assign(doc, assignee, due):
         isinstance(due, str) and due and getdate(due) >= getdate(today()),
         "整改期限不能早于今天。",
     )
+    ledger = getattr(doc, "ledger_issue", False)
     f = frappe.get_doc(
         dict(
             doctype=c.FINDING,
@@ -138,8 +145,8 @@ def _assign(doc, assignee, due):
             due_date=due,
             category="食品安全",
             progress="待整改",
-            finding_title=f"AI 报警 · {doc.alarm_type} · {doc.point_label}",
-            description=f"{doc.occurred_at} {doc.zone} / {doc.point_label}，{doc.alarm_type}（{doc.severity}）。报警单 {doc.name}，请上传整改照片。",
+            finding_title=doc.title if ledger else f"AI 报警 · {doc.alarm_type} · {doc.point_label}",
+            description=doc.description if ledger else f"{doc.occurred_at} {doc.zone} / {doc.point_label}，{doc.alarm_type}（{doc.severity}）。报警单 {doc.name}，请上传整改照片。",
         )
     )
     _save(doc, f, True)

@@ -19,10 +19,11 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261220.alarm1.js",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261220.ledgers.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.quote.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261215.admin.js"]
-app_include_css = ["/assets/tongjianyun/css/regional_alarms.css?v=20261220.alarm1.css",
+app_include_css = ["/assets/tongjianyun/css/regional_ledgers.css?v=20261220.ledgers.css",
+    "/assets/tongjianyun/css/regional_alarms.css?v=20261220.alarm1.css",
                    "/assets/tongjianyun/css/regional_video.css?v=20261220.video1.css",
                    "/assets/tongjianyun/css/regional_funds.css?v=20261220.settlement.css",
                    "/assets/tongjianyun/css/regional_pricing.css?v=20261219.1.css",
