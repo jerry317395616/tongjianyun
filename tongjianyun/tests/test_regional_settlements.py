@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import frappe
 import pytest
+from frappe.utils import getdate, today
 
 from tongjianyun.canteen_ops import meal_settlement as app
 from tongjianyun.tongjianyun_supervision import directory, fund_sources as src
@@ -308,6 +309,7 @@ def test_real_record_with_independent_approval_and_rollback():
             can_review=True,
             can_apply=True,
         )
+        current = getdate(today())
         with patch.object(app, "_snapshot", return_value=snapshot):
             no = app.decide(snapshot.invoice_id, "v", "发起结算")
             snapshot.active = app.applications([snapshot.invoice_id], True)[
@@ -325,8 +327,8 @@ def test_real_record_with_independent_approval_and_rollback():
             assert (
                 b.load(
                     dict(S, id=site.company, currency=currency),
-                    D(start=app.getdate(), end=app.getdate(), currency=currency),
-                    app.getdate(),
+                    D(start=current, end=current, currency=currency),
+                    current,
                 )[0]["stage"]
                 == "待核对"
             )
