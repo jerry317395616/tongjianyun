@@ -287,8 +287,12 @@ def test_disposable_camera_to_private_picture_and_school_review():
             assert api.image(name, "整改", r["version"])["content"]
             with pytest.raises(frappe.PermissionError):
                 api.act(name, r["version"], "通过", "自行审核")
-            with patch.object(frappe.session, "user", "canteen-reader@example.com"):
+            original_user = frappe.session.user
+            try:
+                frappe.set_user("canteen-reader@example.com")
                 assert api.act(name, r["version"], "通过", "复核属实") == "已闭环"
+            finally:
+                frappe.set_user(original_user)
             assert (
                 api.dashboard(dict(company=site.company, view="analysis"))["summary"][
                     "rate"
@@ -297,3 +301,20 @@ def test_disposable_camera_to_private_picture_and_school_review():
             )
     finally:
         frappe.db.rollback(save_point="tjy_alarm")
+
+
+def test_sender_requires_token_identity_and_explicit_point_mapping():
+    with (
+        patch.object(frappe, "session", D(user="gateway@example.invalid")),
+        patch.object(
+            frappe, "conf", D(tjy_alarm_sources={"gateway@example.invalid": ["id1"]})
+        ),
+        patch.object(frappe, "get_request_header", return_value="") as header,
+    ):
+        with pytest.raises(frappe.PermissionError):
+            source._sender()
+        header.return_value = "token sample-only"
+        assert source._sender() == ["id1"]
+        frappe.session.user = "another-user"
+        with pytest.raises(frappe.PermissionError):
+            source._sender()
