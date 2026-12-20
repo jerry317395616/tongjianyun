@@ -161,6 +161,8 @@ class SchoolPage:
             return menus.can_manage(frappe.session.user, "vendors")
         if self.name == "regional-tickets":
             return menus.can_manage(frappe.session.user, "tickets")
+        if self.name == "regional-alarms":
+            return menus.can_manage(frappe.session.user, "alarms")
         if self.name == "regional-video":
             return menus.can_manage(frappe.session.user, "video")
         if self.name == "regional-settlements":
@@ -216,6 +218,8 @@ def boot(bootinfo):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
         hidden.add("Page:regional-tickets")
+    if not menus.can_manage(frappe.session.user, "alarms"):
+        hidden.add("Page:regional-alarms")
     if not menus.can_manage(frappe.session.user, "video"):
         hidden.add("Page:regional-video")
     if not menus.can_manage(frappe.session.user, "settlements"):

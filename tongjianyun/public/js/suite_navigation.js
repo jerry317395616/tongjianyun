@@ -71,7 +71,7 @@
             ["营养膳食监管","学校食谱监管 食谱成本分析 营养分析 营养达标分析 教育局价格指导",false,"utensils"],
             ["采购监管","采购监管 历史采购订单 采购价格监测 食材采购比价",false,"shopping-cart"],
             ["食材监管","食材分类管理 区域食材库 学校食材管理 食材营养素管理 新品审批 食材定价管理",false,"tag"],
-            ["明厨亮灶","实时视频监控 摄像头管理 设备运行状态 视频巡查记录",false,"video"],
+            ["明厨亮灶","实时视频监控 摄像头管理 设备运行状态 视频巡查记录 AI违规报警 违规整改跟踪 AI报警统计分析",false,"video"],
             ["资金监管","资金收支总览 资金收入监管 资金支出监管 库存资金监管 膳食经费收支平衡 线上结算监管",false,"chart-bar"],
             ["库存监管","入库单监管 入库票证监管 退库单监管 出库单监管 实时库存监管 库存盘点监管 食材损耗监管",false,"package"],
             ["供应商监管","辖区供应商档案 合作学校管理 供应商准入管理 供应商资质 供应商供货价 供应商黑名单 供应商采购分析",false,"truck"],
@@ -115,7 +115,7 @@
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
                 if(["meal-companion-booking","school-meal-reference","school-supply-rates","school-admissions","school-foods"].includes(item.link_to) && shell!==MEAL)continue;
-                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost","regional-pricing","regional-foods","regional-orders","regional-funds","regional-expenses","regional-stock-funds","regional-meal-balance","regional-settlements","regional-video","regional-receipts","regional-tickets","regional-vendors"].includes(item.link_to)&&shell!==REGION)continue;
+                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost","regional-pricing","regional-foods","regional-orders","regional-funds","regional-expenses","regional-stock-funds","regional-meal-balance","regional-settlements","regional-video","regional-alarms","regional-receipts","regional-tickets","regional-vendors"].includes(item.link_to)&&shell!==REGION)continue;
                 if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
                     &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;

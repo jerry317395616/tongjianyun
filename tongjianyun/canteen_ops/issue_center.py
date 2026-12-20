@@ -22,6 +22,10 @@ def _may_assign():
 def _candidates(site):
     if not _may_assign():
         return []
+    return _school_writers(site)
+
+
+def _school_writers(site):
     users = frappe.get_all("User Permission", filters={
         "allow": "Company", "for_value": site.company, "apply_to_all_doctypes": 1}, pluck="user")
     if not users:

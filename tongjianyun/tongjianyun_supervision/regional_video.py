@@ -22,7 +22,9 @@ RIGHTS = ("video_live", "video_manage", "video_patrol", "video_audit")
 STALE = "设备或权限已有变化，请刷新后重试。"
 
 
-def _scope():
+def _scope(*, alarms=False):
+    core = "alarms" if alarms else "video"
+    rights = ("alarm_image", "alarm_handle", "alarm_review") if alarms else RIGHTS
     role, allowed = board._scope()
     rows, _ = directory._records(role, allowed)
     schools = {
@@ -31,13 +33,13 @@ def _scope():
             title=r["school_name"],
             area=r["area_label"] or "未划分区域",
             sites={},
-            **{k: k in r["rights"] for k in RIGHTS},
+            **{k: k in r["rights"] for k in rights},
         )
         for r in rows
-        if r["company"] and not r["disabled"] and "video" in r["rights"]
+        if r["company"] and not r["disabled"] and core in r["rights"]
     }
     c.permission(
-        schools or role in directory.ADMIN, "请联系管理员逐校开通视频设备目录。"
+        schools or role in directory.ADMIN, "请联系管理员逐校开通 AI 报警查看。" if alarms else "请联系管理员逐校开通视频设备目录。"
     )
     if schools:
         for r in board._rows(

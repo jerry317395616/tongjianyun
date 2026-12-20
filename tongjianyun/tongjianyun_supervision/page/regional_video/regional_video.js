@@ -213,7 +213,7 @@
                 el.innerHTML=empty("暂无匹配的摄像头",view==="devices"?"点击「新增点位」，将平台通道绑定到学校和食堂。":"请核对筛选条件或设备接入情况。");return;
             }
             el.innerHTML=table(["学校 / 食堂","点位名称","安装区域","平台通道","状态","操作"],data.map(p=>[
-                esc(title(p))+`<small>${esc(site(p))}</small>`,`<b>${esc(p.label)}</b>`,esc(p.zone),esc(p.channel||"—"),tag(p),
+                esc(title(p))+`<small>${esc(site(p))}</small>`,`<b>${esc(p.label)}</b>`,esc(p.zone),esc(p.channel||"—")+(p.channel?`<small>上报点位 ID · ${esc(p.id)}</small>`:""),tag(p),
                 (school(p.company).video_manage?btn("edit","编辑",p.id,"link"):"")+
                 (school(p.company).video_live&&eligible(p)?btn("open","调阅",p.id,"link"):"")||"—"]));
         }

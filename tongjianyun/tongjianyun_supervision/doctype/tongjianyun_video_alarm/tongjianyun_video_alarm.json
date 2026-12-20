@@ -1,0 +1,139 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Video Alarm",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "point_label",
+   "label": "点位名称",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "zone",
+   "label": "安装区域",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "camera",
+   "label": "点位",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Video Point",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "event_key",
+   "label": "事件标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "payload_hash",
+   "label": "事件摘要",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "occurred_at",
+   "label": "违规时间",
+   "fieldtype": "Datetime",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "alarm_type",
+   "label": "违规类型",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "severity",
+   "label": "风险等级",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "confidence",
+   "label": "置信度百分比",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "snapshot_id",
+   "label": "抓拍文件标识",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "snapshot_hash",
+   "label": "图片摘要",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "decision",
+   "label": "核实结果",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "finding_id",
+   "label": "整改记录",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "history",
+   "label": "办理记录",
+   "fieldtype": "Long Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "point_label",
+  "zone",
+  "camera",
+  "event_key",
+  "payload_hash",
+  "occurred_at",
+  "alarm_type",
+  "severity",
+  "confidence",
+  "snapshot_id",
+  "snapshot_hash",
+  "decision",
+  "finding_id",
+  "history"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

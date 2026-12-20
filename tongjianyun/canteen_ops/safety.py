@@ -393,6 +393,10 @@ class Finding(Handler):
 def advance_finding(name, action, note=None):
     doc = linked(FINDING, name, "write", lock=True)
     actor = frappe.session.user
+    if str(doc.get("finding_key") or "").startswith("TJA-"):
+        from tongjianyun.tongjianyun_supervision import alarm_findings
+
+        return alarm_findings.submit(doc, action)
     if action == "提交整改":
         require(doc.progress == "待整改" and doc.rectification, "请先记录整改情况。")
         permission(actor == doc.assigned_to or "System Manager" in roles(), "须由整改责任人提交。")

@@ -365,10 +365,18 @@
 		setup: setSiteQuery,
 		refresh(frm) {
 			if (!saved(frm) || !allowed(finding, "write")) return;
-			if (frm.doc.progress === "待整改" && (frm.doc.assigned_to === f.session.user || role("System Manager"))) {
+			const alarm = String(frm.doc.finding_key || "").startsWith("TJA-");
+			if (alarm) {
+				for (const key of ["assigned_to", "due_date", "finding_title", "review_note", "source_type", "source"])
+					frm.set_df_property(key, "read_only", 1);
+				frm.set_intro(frm.doc.progress === "待整改"
+					? "AI 报警整改由责任人填写说明并上传私有照片（JPEG、PNG 或 WebP），保存后提交。"
+					: "该记录由区域监管中心复核，请在「明厨亮灶 → 违规整改跟踪」核对结果。", "blue");
+			}
+			if (frm.doc.progress === "待整改" && (frm.doc.assigned_to === f.session.user || (!alarm && role("System Manager")))) {
 				frm.add_custom_button("提交整改", () => change(frm, "safety.advance_finding", { action: "提交整改" }));
 			}
-			if (frm.doc.progress === "待复核" && role("System Manager", "园务负责人")) {
+			if (!alarm && frm.doc.progress === "待复核" && role("System Manager", "园务负责人")) {
 				for (const action of ["通过", "退回"]) {
 					frm.add_custom_button(action, () => dialog("复核整改",
 						[option("note", "复核意见", "Small Text")], ({ note }) =>

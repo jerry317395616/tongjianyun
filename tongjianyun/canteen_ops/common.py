@@ -271,7 +271,13 @@ class CanteenDocument(Document):
 
             if validate_visit(self):
                 return
-        validate_scope(self)
+        if self.doctype == FINDING and str(self.get("finding_key") or "").startswith("TJA-"):
+            from tongjianyun.tongjianyun_supervision import alarm_findings
+
+            if not alarm_findings.authorized_write(self):
+                validate_scope(self)
+        else:
+            validate_scope(self)
         self._handler().validate()
 
     def before_insert(self):
