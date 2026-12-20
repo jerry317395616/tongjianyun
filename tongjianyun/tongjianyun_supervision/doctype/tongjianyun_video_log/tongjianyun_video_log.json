@@ -1,0 +1,101 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Video Log",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "point_label",
+   "label": "点位名称",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "zone",
+   "label": "安装区域",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "camera",
+   "label": "点位",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Video Point",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "event_kind",
+   "label": "业务类型",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "result",
+   "label": "办理结果",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "description",
+   "label": "巡查说明",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "source_log",
+   "label": "来源调阅",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "confirmed_at",
+   "label": "确认时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "expires_at",
+   "label": "调阅到期时间",
+   "fieldtype": "Datetime"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "point_label",
+  "zone",
+  "camera",
+  "event_kind",
+  "result",
+  "description",
+  "source_log",
+  "confirmed_at",
+  "expires_at"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

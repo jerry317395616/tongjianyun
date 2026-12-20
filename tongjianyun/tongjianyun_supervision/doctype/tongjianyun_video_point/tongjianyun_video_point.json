@@ -1,0 +1,73 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Video Point",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "point_label",
+   "label": "点位名称",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "zone",
+   "label": "安装区域",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "channel_id",
+   "label": "平台通道编号",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "binding_key",
+   "label": "通道绑定",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "disabled",
+   "label": "已停用",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "point_label",
+  "zone",
+  "channel_id",
+  "binding_key",
+  "disabled"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

@@ -161,6 +161,8 @@ class SchoolPage:
             return menus.can_manage(frappe.session.user, "vendors")
         if self.name == "regional-tickets":
             return menus.can_manage(frappe.session.user, "tickets")
+        if self.name == "regional-video":
+            return menus.can_manage(frappe.session.user, "video")
         if self.name == "regional-settlements":
             return menus.can_manage(frappe.session.user, "settlements")
         if self.name == "regional-meal-balance":
@@ -214,6 +216,8 @@ def boot(bootinfo):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
         hidden.add("Page:regional-tickets")
+    if not menus.can_manage(frappe.session.user, "video"):
+        hidden.add("Page:regional-video")
     if not menus.can_manage(frappe.session.user, "settlements"):
         hidden.add("Page:regional-settlements")
     if not menus.can_manage(frappe.session.user, "meal_balance"):
@@ -256,6 +260,11 @@ def boot(bootinfo):
     food_requests = menus.can_manage(user,"food_nutrition")
 
     def visible(row):
+        if row.get("link_to") == "regional-video":
+            panel = row.get("route") or ""
+            rights = {"": ("video_live",), "devices": ("video_manage",),
+                      "patrol": ("video_patrol", "video_audit"), "status": ("video",)}
+            return "Page:regional-video" not in hidden and any(menus.can_manage(user, key) for key in rights.get(panel, ()))
         if row.get("link_to") == "regional-vendors" and row.get("route") in ("admission","blacklist") and not admissions:
             return False
         if row.get("link_to")=="regional-vendors" and row.get("route")=="prices" and not rates:
