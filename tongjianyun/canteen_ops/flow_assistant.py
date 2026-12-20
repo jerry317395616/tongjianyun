@@ -241,8 +241,12 @@ def result(run):
     scope = frappe.cache.get_value(_key("run:" + run))
     c.permission(scope)
     canteen, topic, date, fingerprint, session_name, started = scope
-    site = _scope(canteen)
-    briefing.check_access(topic)
+    if topic == "regional_meal_balance":
+        from tongjianyun.tongjianyun_supervision import regional_meal_balance
+        site, balance_report = regional_meal_balance.ai_report(date)
+    else:
+        site = _scope(canteen)
+        briefing.check_access(topic)
     c.permission(_configured())
     doc = frappe.get_doc("Flow Run", run)
     session = frappe.get_doc("Flow Session", session_name)
@@ -258,7 +262,9 @@ def result(run):
         doc.reload()
         check_binding()
     if doc.status == "Completed" and doc.output and doc.output.strip():
-        if isinstance(date, dict) and "quotation" in date:
+        if topic == "regional_meal_balance":
+            fresh = balance_report
+        elif isinstance(date, dict) and "quotation" in date:
             from tongjianyun.canteen_ops import quotation_review
             fresh = quotation_review.report(site, date["quotation"])
         else:

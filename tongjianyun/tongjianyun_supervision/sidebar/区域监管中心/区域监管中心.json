@@ -132,6 +132,14 @@
   },
   {
    "type": "Link",
+   "label": "膳食经费收支平衡",
+   "link_type": "Page",
+   "link_to": "regional-meal-balance",
+   "icon": "chart-bar",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
    "label": "实时库存监管",
    "link_type": "Page",
    "link_to": "regional-stock-funds",

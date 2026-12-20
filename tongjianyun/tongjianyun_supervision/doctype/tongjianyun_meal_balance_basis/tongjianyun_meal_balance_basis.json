@@ -1,0 +1,95 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Meal Balance Basis",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "currency",
+   "label": "本位币",
+   "fieldtype": "Link",
+   "reqd": 1,
+   "options": "Currency"
+  },
+  {
+   "fieldname": "basis_type",
+   "label": "核对项目",
+   "fieldtype": "Select",
+   "reqd": 1,
+   "options": "期初结余\n就餐人数"
+  },
+  {
+   "fieldname": "start_date",
+   "label": "起始日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "end_date",
+   "label": "截止日期",
+   "fieldtype": "Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "value_text",
+   "label": "核对数值",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "evidence",
+   "label": "依据编号",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "state",
+   "label": "复核状态",
+   "fieldtype": "Select",
+   "reqd": 1,
+   "options": "待复核\n已复核\n已驳回"
+  },
+  {
+   "fieldname": "reviewer",
+   "label": "复核人",
+   "fieldtype": "Link",
+   "options": "User"
+  },
+  {
+   "fieldname": "reviewed_at",
+   "label": "复核时间",
+   "fieldtype": "Datetime"
+  }
+ ],
+ "field_order": [
+  "company",
+  "currency",
+  "basis_type",
+  "start_date",
+  "end_date",
+  "value_text",
+  "evidence",
+  "state",
+  "reviewer",
+  "reviewed_at"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

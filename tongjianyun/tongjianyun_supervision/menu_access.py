@@ -161,6 +161,8 @@ class SchoolPage:
             return menus.can_manage(frappe.session.user, "vendors")
         if self.name == "regional-tickets":
             return menus.can_manage(frappe.session.user, "tickets")
+        if self.name == "regional-meal-balance":
+            return menus.can_manage(frappe.session.user, "meal_balance")
         if self.name == "regional-stock-funds":
             return menus.can_manage(frappe.session.user, "stock_funds")
         if self.name == "regional-expenses":
@@ -210,6 +212,8 @@ def boot(bootinfo):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
         hidden.add("Page:regional-tickets")
+    if not menus.can_manage(frappe.session.user, "meal_balance"):
+        hidden.add("Page:regional-meal-balance")
     if not menus.can_manage(frappe.session.user, "stock_funds"):
         hidden.add("Page:regional-stock-funds")
     if not menus.can_manage(frappe.session.user, "expenses"):

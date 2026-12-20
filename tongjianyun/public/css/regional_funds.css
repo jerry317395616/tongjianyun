@@ -92,3 +92,24 @@
 .tjy-stock-funds .rp-tabs button.active{background:#f6fbf8}
 .tjy-stock-funds .rp-box th{top:0}
 @media(max-width:760px){.tjy-rp.tjy-stock-funds .sf-tools input[type=search]{max-width:100%}}
+
+.tjy-balance .mb-cards article:nth-child(4){background:#f2faf5;border-color:#c9e5d5}
+.tjy-balance .mb-cards article:nth-child(4) b{color:var(--acc)}
+.tjy-balance .mb-cards article b.mb-negative{color:#b6403d}
+.tjy-balance .rf-summary .rf-warning{margin-left:0}
+.tjy-balance .rf-summary small{margin-left:auto}
+.tjy-balance .rp-scroll tr td:first-child:has(.link){white-space:normal}
+.tjy-balance .rp-scroll td .rp-tag{margin:2px}
+.tjy-balance .rp-scroll td:has(br){white-space:normal;min-width:190px}
+.tjy-balance dialog .rf-message{border-radius:8px;margin:8px 0 12px}
+.tjy-balance dialog details{margin:12px 0;border:1px solid var(--rule);padding:10px 14px;border-radius:9px}
+.tjy-balance dialog summary{cursor:pointer;color:var(--acc);font-weight:650}
+.tjy-balance dialog details[open] summary{margin-bottom:12px}
+.tjy-balance dialog form{display:grid;gap:14px;padding:10px 0}
+.tjy-rp.tjy-balance dialog form input[type=number],.tjy-balance dialog form input[name=reference]{display:block;width:100%;margin-top:6px}
+.tjy-balance dialog form button.primary{justify-self:end}
+.tjy-balance dialog .mb-ai{white-space:pre-wrap;margin-top:10px}
+.tjy-balance dialog .mb-voucher{scroll-margin:20px}
+.tjy-balance .rf-trend .rp-row small{margin-left:auto}
+.tjy-balance .rp-tabs .active{background:#f5fbf7}
+@media(max-width:760px){.tjy-rp.tjy-balance .rp-header{gap:5px}.tjy-balance .rf-summary small{margin-left:0}}
