@@ -1,7 +1,7 @@
 /* Project the current user's Frappe links into work areas. The native tree remains intact. */
 (() => {
     "use strict";
-    const MEAL="膳食与食堂", EDU="Education", REGION="区域监管中心";
+    const MEAL="膳食与食堂", EDU="Education", REGION="区域监管中心", COCKPIT="智慧食堂驾驶舱";
     const WORK="我的工作台", SCHOOL="园务管理", CLASS="教育教学", FOOD="膳食管理",
         STOCK="采购与库存", SAFE="食品安全", STAFF="人事管理", FIN="财务与资产", BI="经营分析";
     const sections=[
@@ -59,6 +59,7 @@
             ["采购与消耗","食材采购与消耗分析 食材采购报表"],
             ["经营与收支","食堂经营报表 食堂收支报表"],
         ]],
+        [COCKPIT,"chart-bar",[["智慧食堂","驾驶舱总览 组织机构 食安公示 智慧台账 食材溯源 带量营养 AI抓拍 厨房环境 设备点位"]]],
         [REGION,"chart-bar",[
             ["首页","监管首页"],
             ["监管看板","数据概览 数据运行",false,"chart-bar"],
@@ -117,7 +118,7 @@
     let returnsAvailable=false,returnsChecked=false,stockAvailable=false,countsAvailable=false,lossesAvailable=false,issuesAvailable=false;
     function catalog(shells,route,returnsEnabled=false,stockEnabled=false,countsEnabled=false,lossesEnabled=false,issuesEnabled=false){
         const links=new Map();
-        for(const shell of [MEAL,EDU,REGION,...Object.keys(native)]){
+        for(const shell of [MEAL,EDU,REGION,COCKPIT,...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
                 if(["meal-companion-booking","school-meal-reference","school-supply-rates","school-admissions","school-ledgers","school-complaints","school-warnings","school-nutrition-reports","school-foods"].includes(item.link_to) && shell!==MEAL)continue;

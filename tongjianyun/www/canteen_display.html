@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>食品经营安全监督公示</title>
+<style>body{font:16px/1.6 system-ui;background:#f3f8f7;color:#17372d;max-width:990px;margin:auto;padding:20px}h1{font-size:24px}main{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}article{background:white;border-radius:14px;padding:20px}small{color:#187960}img{width:100%}p{white-space:pre-wrap;overflow-wrap:anywhere}</style></head>
+<body><h1>食品经营安全监督公示</h1><main>
+{% for item in postings %}
+<article><small>{{ item.kind | e }} · {{ item.day | e }}</small><h2>{{ item.title | e }}</h2>
+<p>{{ item.note | e }}</p>
+{% if item.image %}<img alt="已审核公示材料" data-id="{{ item.id | e }}">{% endif %}</article>
+{% else %}<p>暂无已发布的公示信息。</p>{% endfor %}
+</main><script>
+for(const image of document.images){
+ const query=new URLSearchParams({site:new URLSearchParams(location.search).get("site"),key:image.dataset.id});
+ fetch("/api/method/tongjianyun.tongjianyun_cockpit.registry.public_image?"+query,{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.message)image.src="data:image/jpeg;base64,"+d.message;});
+}
+</script></body></html>

@@ -316,7 +316,22 @@
 	function importWeights(v){
 		const d=v.detail,headers=["配送明细编号","食材名称","毛重kg","皮重kg"];
 		const dlg=new frappe.ui.Dialog({title:"导入称重数据",fields:[
-			{fieldname:"template",fieldtype:"Button",label:"下载本批次模板",click:()=>downloadCsv(d.name+"-称重模板.csv",[headers,...d.lines.map(r=>[r.id,r.title,"",""])])},
+			{fieldname:"read_scale",fieldtype:"Button",label:"读取电子秤最新净重",async click(){
+                if(!editable(v)||d!==v.detail)return;
+                const weights=await api("scale_readings",{name:d.name,receipt:d.receipt});
+                if(!editable(v)||d!==v.detail)return;
+                const rows=d.lines.filter(r=>weights[r.id]&&!v.changes.has(r.id)&&r.actual==null);
+                if(!rows.length)return frappe.msgprint("没有匹配的未填写明细。请核对电子秤上报的配送明细编号。");
+                for(const r of rows){
+                    const u=(r.unit||"").trim().toLowerCase(),factor=["kg","kilogram","kilograms","千克","公斤"].includes(u)?1:["g","gram","grams","克"].includes(u)?1000:u==="斤"?2:null;
+                    const gross=weights[r.id].kg;
+                    Object.assign(r,{weight:true,gross,tare:0,result:"待检查",accepted:0,rejected:0});
+                    if(factor)r.actual=Number((gross*factor).toFixed(9));
+                    changed(v,r);
+                }
+                dlg.hide();draw(v);feedback(v,"已读取 "+rows.length+" 行净重，请核对数量和质量后保存。");
+            }},
+            {fieldname:"template",fieldtype:"Button",label:"下载本批次模板",click:()=>downloadCsv(d.name+"-称重模板.csv",[headers,...d.lines.map(r=>[r.id,r.title,"",""])])},
 			{fieldname:"file",fieldtype:"HTML",options:'<label>选择 UTF-8 CSV 文件<input type="file" accept=".csv,.tsv,text/csv"></label><p>按配送明细编号匹配。公斤、克和斤按净重填入实收数量，其他单位仅登记称重。导入后须核对质量。</p>'}],
 			primary_action_label:"导入到当前草稿",async primary_action(){
 				const file=dlg.$wrapper.find("input[type=file]")[0]?.files[0];if(!file)return frappe.msgprint("请选择称重文件。");

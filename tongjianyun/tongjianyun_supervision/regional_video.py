@@ -141,7 +141,10 @@ def save_point(
     company, canteen, label, zone, channel, disabled=0, camera="", version=""
 ):
     directory._locked()
-    schools = _scope()
+    return _save_point(_scope(),company,canteen,label,zone,channel,disabled,camera,version)
+
+
+def _save_point(schools,company,canteen,label,zone,channel,disabled=0,camera="",version=""):
     c.permission(
         isinstance(company, str)
         and company in schools
@@ -228,7 +231,11 @@ def _selection(items, schools):
 
 @frappe.whitelist(methods=["POST"])
 def play(items):
-    points = _selection(items, _scope())
+    return _play(items, _scope())
+
+
+def _play(items, schools):
+    points = _selection(items, schools)
     cfg = gateway.config()
     c.require(cfg, "本站尚未接入视频平台。")
     started = now_datetime()

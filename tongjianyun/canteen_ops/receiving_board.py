@@ -593,3 +593,28 @@ def apply_line(row, edit):
         "短送或拒收须填写原因。",
     )
     row.reason = reason
+
+
+@frappe.whitelist(methods=["POST"])
+def scale_readings(name, receipt):
+    """Return the last net sample for each authorized delivery line, never mutate a draft."""
+    from datetime import timedelta
+    from json import loads
+    from tongjianyun.tongjianyun_cockpit.access import READING
+
+    access()
+    doc = linked(RECEIVING, receipt, "write")
+    require(doc.delivery == name and not doc.docstatus, "请先打开可编辑的验收草稿。")
+    ids = {item.delivery_item for item in doc.items if item.delivery_item}
+    weights = {}
+    for row in frappe.get_all(
+        READING,
+        filters=dict(company=doc.company, canteen=doc.canteen, kind="智能电子秤",
+                     day=(">=", getdate(doc.creation) - timedelta(days=7))),
+        fields=["observed", "payload"], order_by="observed desc, creation desc", limit_page_length=0,
+    ):
+        data = loads(row.payload)
+        key = data.get("reference")
+        if key in ids and key not in weights and data.get("kg"):
+            weights[key] = dict(kg=data["kg"], at=str(row.observed))
+    return weights

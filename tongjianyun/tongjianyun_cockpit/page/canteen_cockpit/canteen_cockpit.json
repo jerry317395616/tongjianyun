@@ -1,0 +1,32 @@
+{
+ "doctype": "Page",
+ "name": "canteen-cockpit",
+ "page_name": "canteen-cockpit",
+ "title": "智慧食堂驾驶舱",
+ "module": "Tongjianyun Cockpit",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "市级监管员"
+  },
+  {
+   "role": "区县监管员"
+  },
+  {
+   "role": "集团管理员"
+  },
+  {
+   "role": "监管检查员"
+  },
+  {
+   "role": "园务负责人"
+  },
+  {
+   "role": "食品安全员"
+  }
+ ]
+}

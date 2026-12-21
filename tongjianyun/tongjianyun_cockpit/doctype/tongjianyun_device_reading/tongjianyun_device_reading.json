@@ -1,0 +1,97 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Device Reading",
+ "module": "Tongjianyun Cockpit",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "device",
+   "label": "设备",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "event_key",
+   "label": "事件标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "类型",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "observed",
+   "label": "采集时间",
+   "fieldtype": "Datetime",
+   "search_index": 1
+  },
+  {
+   "fieldname": "day",
+   "label": "采集日期",
+   "fieldtype": "Date",
+   "search_index": 1
+  },
+  {
+   "fieldname": "slot",
+   "label": "餐次",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "person",
+   "label": "人员",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "title",
+   "label": "项目",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "state",
+   "label": "状态",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "payload",
+   "label": "指标",
+   "fieldtype": "Long Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "device",
+  "event_key",
+  "kind",
+  "observed",
+  "day",
+  "slot",
+  "person",
+  "title",
+  "state",
+  "payload"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

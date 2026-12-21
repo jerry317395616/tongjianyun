@@ -1,0 +1,91 @@
+{
+ "app": "tongjianyun",
+ "doctype": "Sidebar",
+ "header_icon": "chart-bar",
+ "items": [
+  {
+   "type": "Link",
+   "label": "驾驶舱总览",
+   "link_type": "Page",
+   "link_to": "canteen-cockpit",
+   "icon": "chart-bar",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "组织机构",
+   "link_type": "Page",
+   "link_to": "canteen-cockpit",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "teams"
+  },
+  {
+   "type": "Link",
+   "label": "食安公示",
+   "link_type": "Page",
+   "link_to": "canteen-cockpit",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "notices"
+  },
+  {
+   "type": "Link",
+   "label": "智慧台账",
+   "link_type": "Page",
+   "link_to": "canteen-cockpit",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "records"
+  },
+  {
+   "type": "Link",
+   "label": "食材溯源",
+   "link_type": "Page",
+   "link_to": "canteen-cockpit",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "trace"
+  },
+  {
+   "type": "Link",
+   "label": "带量营养",
+   "link_type": "Page",
+   "link_to": "canteen-cockpit",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "meals"
+  },
+  {
+   "type": "Link",
+   "label": "AI抓拍",
+   "link_type": "Page",
+   "link_to": "canteen-cockpit",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "alerts"
+  },
+  {
+   "type": "Link",
+   "label": "厨房环境",
+   "link_type": "Page",
+   "link_to": "canteen-cockpit",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "environment"
+  },
+  {
+   "type": "Link",
+   "label": "设备点位",
+   "link_type": "Page",
+   "link_to": "canteen-cockpit",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "devices"
+  }
+ ],
+ "module": "Tongjianyun Cockpit",
+ "name": "智慧食堂驾驶舱",
+ "standard": 1,
+ "title": "智慧食堂驾驶舱"
+}

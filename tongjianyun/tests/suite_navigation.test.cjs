@@ -11,14 +11,14 @@ const meal="膳食与食堂", edu="Education";
 const item=(label,link_to,extra={})=>({label,type:"Link",link_type:"DocType",link_to,...extra});
 const route=(link,editing,shell)=>link.link_to?"/desk/"+shell+"/"+link.link_to:undefined;
 
-test("十个模块只收录已有的可访问链接，禁止从星标恢复无权限页面",()=>{
+test("十一个模块只收录已有的可访问链接，禁止从星标恢复无权限页面",()=>{
     const areas=catalog({
         [meal]:{items:[item("主页",meal,{link_type:"Workspace"}),item("采购申请","MR"),
             item("采购订单","PO",{hidden:true}),item("食材询价",null)]},
         Education:{items:[item("学生请假","Student Leave Application")]},
         Accounts:{items:[item("财务","Payment Entry",{hidden:true})]},
     },route);
-    assert.equal(sections.length,10);
+    assert.equal(sections.length,11);
     assert.deepEqual(Array.from(areas,x=>x.name),["我的工作台","教育教学","采购与库存"]);
     const links=common(areas,["采购经办员"],meal,["采购订单","付款记录","学生请假"]);
     assert.deepEqual(Array.from(links,x=>x.label),["我的工作台","学生请假","采购申请"]);
@@ -87,4 +87,12 @@ test("退库监管只在已提供插件的区域菜单显示，入口不传账�
     assert.equal(inventory[2].label,"出库单监管");
     assert.equal(inventory[2].href,"/regional-returns/issues/");
     assert.equal(inventory[2].plugin,true);
+});
+
+test("驾驶舱独立导航仅展示授权页面",()=>{
+    const name="智慧食堂驾驶舱";
+    const links=[item("驾驶舱总览","canteen-cockpit",{link_type:"Page"}),item("设备点位","canteen-cockpit",{link_type:"Page",hidden:true})];
+    const areas=catalog({[name]:{items:links}},route);
+    assert.deepEqual(Array.from(areas,x=>x.name),[name]);
+    assert.deepEqual(Array.from(areas[0].blocks[0].rows,x=>x.label),["驾驶舱总览"]);
 });

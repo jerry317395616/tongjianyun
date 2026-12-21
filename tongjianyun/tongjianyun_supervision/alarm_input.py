@@ -203,6 +203,7 @@ def ingest(event):
         "抓拍图片未成功绑定。",
     )
     doc.db_set("snapshot_id", photo.name)
+    frappe.publish_realtime("tjy_cockpit_refresh", {}, after_commit=True)
     return dict(id=doc.name, duplicate=False)
 
 

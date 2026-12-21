@@ -152,6 +152,8 @@ class SchoolPage:
         if self.name == "school-nutrition-reports":
             from tongjianyun.tongjianyun_supervision.regional_nutrition_reports import local
             return bool(local())
+        if self.name == "canteen-cockpit":
+            return _cockpit_allowed()
         if self.name == "regional-complaints":
             return menus.can_manage(frappe.session.user, "complaints")
         if self.name == "school-complaints":
@@ -235,9 +237,26 @@ def _link_key(row):
     return (row.get("link_type") or "") + ":" + (row.get("link_to") or "")
 
 
+def _cockpit_allowed():
+    user = frappe.session.user
+    if user != "Administrator" and (not user or user == "Guest" or not set(frappe.get_roles(user)).intersection(
+        (roles.ADMIN, roles.DIRECTOR, roles.SAFETY, *roles.SUPERVISION_ROLES)
+    )):
+        return False
+    if not frappe.db.table_exists("Tongjianyun Smart Device"):
+        return False
+    from tongjianyun.tongjianyun_cockpit.access import scope
+    try:
+        return bool(scope())
+    except frappe.PermissionError:
+        return False
+
+
 def boot(bootinfo):
     denied, _ = restrictions()
     hidden = {k for k in denied if unavailable(k)}
+    if not _cockpit_allowed():
+        hidden.add("Page:canteen-cockpit")
     if not menus.can_manage(frappe.session.user, "vendors"):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
