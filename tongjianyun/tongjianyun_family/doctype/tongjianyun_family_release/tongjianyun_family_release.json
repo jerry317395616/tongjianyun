@@ -1,0 +1,97 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Family Release",
+ "module": "Tongjianyun Family",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "公示项目",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "day",
+   "label": "起始日期",
+   "fieldtype": "Date",
+   "search_index": 1
+  },
+  {
+   "fieldname": "until",
+   "label": "截至日期",
+   "fieldtype": "Date",
+   "search_index": 0
+  },
+  {
+   "fieldname": "audience",
+   "label": "查看范围",
+   "fieldtype": "Data",
+   "search_index": 0
+  },
+  {
+   "fieldname": "subject",
+   "label": "关联对象",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "stage",
+   "label": "状态",
+   "fieldtype": "Data",
+   "search_index": 0
+  },
+  {
+   "fieldname": "reviewer",
+   "label": "审核人",
+   "fieldtype": "Data",
+   "search_index": 0
+  },
+  {
+   "fieldname": "payload",
+   "label": "公示内容",
+   "fieldtype": "Long Text",
+   "search_index": 0
+  },
+  {
+   "fieldname": "history",
+   "label": "操作记录",
+   "fieldtype": "Long Text",
+   "search_index": 0
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "kind",
+  "day",
+  "until",
+  "audience",
+  "subject",
+  "stage",
+  "reviewer",
+  "payload",
+  "history"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0
+}

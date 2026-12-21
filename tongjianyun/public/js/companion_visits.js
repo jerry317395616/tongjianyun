@@ -333,6 +333,7 @@
         window.addEventListener("pagehide",clear);
         return {show(){
             reset();
+            if(family&&root.dataset.familySite){site=root.dataset.familySite;return load(root.dataset.familyDay||"");}
             if(region){
                 tab=panel(frappe.get_route());schedule=false;
                 const jump=frappe.tjySuite?.takeRegional?.(mode);

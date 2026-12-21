@@ -72,6 +72,7 @@ after_migrate = [
     "tongjianyun.tongjianyun_supervision.setup.install",
     "tongjianyun.tongjianyun_cockpit.setup.install",
     "tongjianyun.tongjianyun_school.setup.install",
+    "tongjianyun.tongjianyun_family.setup.install",
     "tongjianyun.canteen_ops.warehouse_setup.install",
 ]
 _clean_item_groups = "tongjianyun.item_group_cleanup.remove_unused_presets"

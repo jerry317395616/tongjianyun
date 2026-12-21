@@ -151,7 +151,7 @@
     function top() {
       return `<div class="sc-top"><div><h2>${esc(area.title)}</h2><small>更新于 ${esc(
         data.now.slice(11)
-      )}</small></div><div class="sc-tools">${select(
+      )}</small></div><div class="sc-tools">${data.publishing ? button("publish", "家校公示管理", "", "primary") : ""}${select(
         "company",
         "选择学校",
         Object.fromEntries(opt.schools.map((r) => [r.name, r.name])),
@@ -738,6 +738,9 @@
           }
           return;
         }
+        case "publish":
+          frappe.route_options = scope();
+          return frappe.set_route("family-publishing");
         case "menus":
           return frappe.set_route("school-role-menus");
         case "record":

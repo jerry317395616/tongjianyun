@@ -1,0 +1,16 @@
+{% extends "templates/base.html" %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block banner %}{% endblock %}
+{% block style %}{{ super() }}
+<link rel="stylesheet" href="/assets/tongjianyun/css/companion_visits.css?v=20261221.1">
+<link rel="stylesheet" href="/assets/tongjianyun/css/family_center.css?v=20261221.1">
+{% endblock %}
+{% block content %}
+<main id="tjy-family" class="tjy-fam">
+  <div class="fm-empty" role="status">正在核对学校和家长身份…</div>
+  <noscript>请开启 JavaScript 后查看学校公示。</noscript>
+</main>
+<script src="/assets/tongjianyun/js/companion_visits.js?v=20261221.1.js" defer></script>
+<script src="/assets/tongjianyun/js/family_center.js?v=20261221.1.js" defer></script>
+{% endblock %}

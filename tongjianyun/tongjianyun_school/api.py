@@ -43,6 +43,11 @@ def areas(ctx):
     ]
 
 
+def _publishing(ctx):
+    from tongjianyun.tongjianyun_family.access import staff_allowed
+    return bool(ctx.id and staff_allowed(ctx))
+
+
 def safety(ctx, day):
     if not ctx.id or not ac.can(ctx, [r.HEALTH, r.SAFETY, r.KITCHEN]):
         return []
@@ -147,6 +152,7 @@ def dashboard(company, canteen="", day=""):
         )
     return dict(
         areas=areas(ctx),
+        publishing=_publishing(ctx),
         date=str(date),
         now=str(ctx.now)[:19],
         reports=reports.catalog(ctx),

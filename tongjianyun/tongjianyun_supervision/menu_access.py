@@ -152,6 +152,9 @@ class SchoolPage:
         if self.name == "school-nutrition-reports":
             from tongjianyun.tongjianyun_supervision.regional_nutrition_reports import local
             return bool(local())
+        if self.name == "family-publishing":
+            from tongjianyun.tongjianyun_family.access import managed
+            return bool(managed())
         if self.name == "school-center":
             from tongjianyun.tongjianyun_school.access import schools
             return bool(schools())
