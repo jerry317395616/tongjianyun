@@ -1,0 +1,89 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Warning Dispatch",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "record_key",
+   "label": "唯一键",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "预警类型",
+   "fieldtype": "Data",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "event_id",
+   "label": "事件标识",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "receiver",
+   "label": "接收人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "stage",
+   "label": "阶段",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "sent_on",
+   "label": "执行日期",
+   "fieldtype": "Date",
+   "search_index": 1
+  },
+  {
+   "fieldname": "outcome",
+   "label": "发送结果",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "notification",
+   "label": "站内信",
+   "fieldtype": "Data"
+  }
+ ],
+ "field_order": [
+  "company",
+  "record_key",
+  "kind",
+  "canteen",
+  "event_id",
+  "receiver",
+  "stage",
+  "sent_on",
+  "outcome",
+  "notification"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

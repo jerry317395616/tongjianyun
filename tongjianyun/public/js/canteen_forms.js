@@ -365,13 +365,13 @@
 		setup: setSiteQuery,
 		refresh(frm) {
 			if (!saved(frm) || !allowed(finding, "write")) return;
-			const alarm = /^TJ[AL]-/.test(frm.doc.finding_key || "");
+			const alarm = /^TJ[ALW]-/.test(frm.doc.finding_key || "");
 			if (alarm) {
 				for (const key of ["assigned_to", "due_date", "finding_title", "review_note", "source_type", "source"])
 					frm.set_df_property(key, "read_only", 1);
 				frm.set_intro(frm.doc.progress === "待整改"
 					? "监管整改由责任人填写说明并上传私有照片（JPEG、PNG 或 WebP），保存后提交。"
-					: "该记录由区域监管中心复核，请在对应的监管台账或违规整改跟踪中核对结果。", "blue");
+					: "该记录由区域监管中心复核，请在对应的预警、监管台账或违规整改跟踪中核对结果。", "blue");
 			}
 			if (frm.doc.progress === "待整改" && (frm.doc.assigned_to === f.session.user || (!alarm && role("System Manager")))) {
 				frm.add_custom_button("提交整改", () => change(frm, "safety.advance_finding", { action: "提交整改" }));

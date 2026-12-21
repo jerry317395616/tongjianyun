@@ -16,6 +16,8 @@ STALE = "记录已变化，请刷新报警详情后核对。"
 
 
 def key(doc):
+    if getattr(doc, "warning_issue", False):
+        return "TJW-" + doc.name
     return ("TJL-" if getattr(doc, "ledger_issue", False) else "TJA-") + doc.name
 
 
@@ -102,9 +104,10 @@ def submit(f, action):
         "请先保存整改说明和照片。",
     )
     ledger = f.finding_key.startswith("TJL-")
-    if ledger:
+    warning = f.finding_key.startswith("TJW-")
+    if warning or ledger:
         doc = frappe._dict(name=f.finding_key[4:], company=f.company, canteen=f.canteen,
-                           ledger_issue=True, finding_id=f.name)
+                           ledger_issue=ledger, warning_issue=warning, finding_id=f.name)
         c.permission(matches(doc, f))
     else:
         doc = frappe.get_doc(incoming.DT, f.finding_key[4:])
@@ -113,7 +116,7 @@ def submit(f, action):
     incoming.picture(doc, "整改", f)
     f.progress = "待复核"
     _save(doc, f, False)
-    directory._event("台账整改提交" if ledger else "报警整改提交", doc.name, f.name, doc.company)
+    directory._event("预警整改提交" if warning else "台账整改提交" if ledger else "报警整改提交", doc.name, f.name, doc.company)
     return f.progress
 
 
@@ -132,7 +135,7 @@ def _assign(doc, assignee, due):
         isinstance(due, str) and due and getdate(due) >= getdate(today()),
         "整改期限不能早于今天。",
     )
-    ledger = getattr(doc, "ledger_issue", False)
+    ledger = getattr(doc, "ledger_issue", False) or getattr(doc, "warning_issue", False)
     f = frappe.get_doc(
         dict(
             doctype=c.FINDING,
@@ -143,7 +146,7 @@ def _assign(doc, assignee, due):
             finding_key=key(doc),
             assigned_to=assignee,
             due_date=due,
-            category="食品安全",
+            category=doc.category if getattr(doc, "warning_issue", False) else "食品安全",
             progress="待整改",
             finding_title=doc.title if ledger else f"AI 报警 · {doc.alarm_type} · {doc.point_label}",
             description=doc.description if ledger else f"{doc.occurred_at} {doc.zone} / {doc.point_label}，{doc.alarm_type}（{doc.severity}）。报警单 {doc.name}，请上传整改照片。",

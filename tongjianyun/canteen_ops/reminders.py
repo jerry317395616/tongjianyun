@@ -22,7 +22,15 @@ def _notify(user, doc, code, prefix, date):
 
 
 def send_expiry_reminders():
+    from tongjianyun.tongjianyun_supervision import warning_engine, warning_rules
+
     today = getdate()
+    ready = all(frappe.db.table_exists(dt) for dt in (warning_rules.RULE, warning_rules.EVENT, warning_rules.LOG))
+    overrides = set()
+    if ready:
+        overrides = {(r.company, r.kind) for r in frappe.get_all(
+            warning_rules.RULE, filters={"mode": ["in", ["自定义", "关闭"]]}, fields=["company", "kind"]
+        )}
     for site in frappe.get_all(CANTEEN, filters={"disabled": 0, "manager": ("is", "set")},
                                fields=["name", "company", "manager", "raw_warehouse", "kitchen_warehouse", "quarantine_warehouse"]):
         policy = active_policy(site.name, today, required=False)
@@ -31,10 +39,14 @@ def send_expiry_reminders():
         deadline = today + timedelta(days=cint(policy.credential_warning_days))
         for row in frappe.get_all(CREDENTIAL, filters={"company": site.company, "canteen": site.name,
                                                       "docstatus": 1, "to_date": ("<=", deadline)},
-                                  fields=["name", "credential_type", "to_date"]):
+                                  fields=["name", "credential_type", "to_date", "subject_kind"]):
+            if (site.company, warning_rules.credential(row)) in overrides:
+                continue
             prefix = "证照已到期" if getdate(row.to_date) < today else "证照临期"
             _notify(site.manager, frappe.get_doc(CREDENTIAL, row.name), row.credential_type, prefix, row.to_date)
 
+        if (site.company, "expiry") in overrides:
+            continue
         batch_limit = today + timedelta(days=cint(policy.stock_warning_days))
         balances, lots = lot_balances(live_movements(site.company, canteen=site.name))
         relevant = {(key, receiving) for (warehouse, key, receiving), qty in balances.items()
@@ -45,3 +57,5 @@ def send_expiry_reminders():
             if date <= batch_limit:
                 prefix = "食材批次已过期" if date < today else "食材批次临期"
                 _notify(site.manager, frappe.get_doc(LOT_MOVEMENT, lot.name), lot.lot_number or lot.receipt_trace_no, prefix, date)
+    if ready:
+        warning_engine.daily(today)

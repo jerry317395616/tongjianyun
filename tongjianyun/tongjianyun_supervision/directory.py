@@ -15,8 +15,8 @@ from tongjianyun.tongjianyun_supervision import geography as geo, regional_board
 ACCESS = "Tongjianyun School Access"
 EVENT = "Tongjianyun School Event"
 ADMIN = ("系统管理员", roles.ADMIN)
-ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "foods", "food_edit", "food_assign", "food_nutrition", "food_review", "pricing", "pricing_write", "pricing_review", "funds", "fund_detail", "fund_export", "expenses", "expense_detail", "expense_proof", "expense_export", "stock_funds", "stock_detail", "stock_export", "meal_balance", "balance_export", "balance_basis", "balance_rule", "settlements", "settle_detail", "settle_proof", "settle_export", "video", "video_live", "video_manage", "video_patrol", "video_audit", "alarms", "alarm_image", "alarm_handle", "alarm_review", "ledgers", "ledger_media", "ledger_assign", "ledger_review", "ledger_export", "orders", "order_export", "vendors", "vendor_add", "vendor_edit", "vendor_cert", "vendor_proof", "vendor_cert_edit", "rates", "rate_write", "rate_review", "rate_export", "admissions", "admit_apply", "admit_review", "admit_block", "receipts", "receipt_amount", "receipt_proof", "receipt_export", "tickets", "ticket_download", "ticket_export")
-INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "foods", "pricing", "funds", "expenses", "stock_funds", "meal_balance", "settlements", "video", "video_live", "alarms", "alarm_image", "ledgers", "ledger_media", "orders", "vendors", "vendor_cert", "vendor_proof", "rates", "admissions", "receipts", "receipt_amount", "receipt_proof", "tickets"}
+ACTIONS = ("read", "create", "edit", "disable", "import", "export", "menus", "staff", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "guide_editor", "foods", "food_edit", "food_assign", "food_nutrition", "food_review", "pricing", "pricing_write", "pricing_review", "funds", "fund_detail", "fund_export", "expenses", "expense_detail", "expense_proof", "expense_export", "stock_funds", "stock_detail", "stock_export", "meal_balance", "balance_export", "balance_basis", "balance_rule", "settlements", "settle_detail", "settle_proof", "settle_export", "video", "video_live", "video_manage", "video_patrol", "video_audit", "alarms", "alarm_image", "alarm_handle", "alarm_review", "ledgers", "ledger_media", "ledger_assign", "ledger_review", "ledger_export", "warnings", "warn_cycles", "warn_people", "warn_edit", "warn_assign", "warn_review", "orders", "order_export", "vendors", "vendor_add", "vendor_edit", "vendor_cert", "vendor_proof", "vendor_cert_edit", "rates", "rate_write", "rate_review", "rate_export", "admissions", "admit_apply", "admit_review", "admit_block", "receipts", "receipt_amount", "receipt_proof", "receipt_export", "tickets", "ticket_download", "ticket_export")
+INSPECTION_RIGHTS = {"read", "workers", "health_proof", "students", "leaves", "attendance", "leave_reason", "companion", "visit", "meal_media", "dishes", "dish_cost", "meal_cost", "foods", "pricing", "funds", "expenses", "stock_funds", "meal_balance", "settlements", "video", "video_live", "alarms", "alarm_image", "ledgers", "ledger_media", "warnings", "warn_cycles", "warn_people", "orders", "vendors", "vendor_cert", "vendor_proof", "rates", "admissions", "receipts", "receipt_amount", "receipt_proof", "tickets"}
 OPTIONS = {
     "stage": [
         "幼儿园",
@@ -138,6 +138,10 @@ def _rights(role, grant, location):
         rights -= {"food_edit", "food_assign", "food_nutrition", "food_review"}
     if "food_nutrition" not in rights:
         rights.discard("food_review")
+    if "warnings" not in rights:
+        rights -= {"warn_cycles", "warn_people", "warn_edit", "warn_assign", "warn_review"}
+    if not {"warn_cycles", "warn_people"} <= rights:
+        rights.discard("warn_edit")
     if "ledgers" not in rights:
         rights -= {"ledger_media", "ledger_assign", "ledger_review", "ledger_export"}
     if "ledger_media" not in rights:
@@ -645,6 +649,10 @@ def set_access(data):
     require("ticket_download" not in actions or "receipt_proof" in actions, "下载前请先开通票证原件预览。")
     require("receipts" in actions or not {"receipt_amount", "receipt_export"}.intersection(actions),
             "请先授权查看入库单。")
+    require("warnings" in actions or not {"warn_cycles","warn_people","warn_edit","warn_assign","warn_review"}.intersection(actions),
+            "请先授权预警监管查看。")
+    require("warn_edit" not in actions or {"warn_cycles","warn_people"} <= set(actions),
+            "维护预警需要查看周期和接收配置。")
     require("ledgers" in actions or not {"ledger_media","ledger_assign","ledger_review","ledger_export"}.intersection(actions),
             "请先授权台账监管查看。")
     require("ledger_review" not in actions or "ledger_media" in actions, "复核台账整改需要查看整改证据。")

@@ -1,0 +1,17 @@
+{
+ "doctype": "Page",
+ "name": "school-warnings",
+ "page_name": "school-warnings",
+ "title": "本校预警设置",
+ "module": "Tongjianyun Supervision",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "园务负责人"
+  }
+ ]
+}

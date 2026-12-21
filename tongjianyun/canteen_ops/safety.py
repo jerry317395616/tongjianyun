@@ -393,7 +393,7 @@ class Finding(Handler):
 def advance_finding(name, action, note=None):
     doc = linked(FINDING, name, "write", lock=True)
     actor = frappe.session.user
-    if str(doc.get("finding_key") or "").startswith(("TJA-", "TJL-")):
+    if str(doc.get("finding_key") or "").startswith(("TJA-", "TJL-", "TJW-")):
         from tongjianyun.tongjianyun_supervision import alarm_findings
 
         return alarm_findings.submit(doc, action)

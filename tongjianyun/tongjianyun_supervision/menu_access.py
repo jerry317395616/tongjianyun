@@ -143,6 +143,11 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "regional-warnings":
+            return menus.can_manage(frappe.session.user, "warnings")
+        if self.name == "school-warnings":
+            from tongjianyun.tongjianyun_supervision.warning_rules import local
+            return bool(local())
         if self.name == "regional-ledgers":
             return menus.can_manage(frappe.session.user, "ledgers")
         if self.name == "school-ledgers":
@@ -223,6 +228,8 @@ def boot(bootinfo):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
         hidden.add("Page:regional-tickets")
+    if not menus.can_manage(frappe.session.user, "warnings"):
+        hidden.add("Page:regional-warnings")
     if not menus.can_manage(frappe.session.user, "ledgers"):
         hidden.add("Page:regional-ledgers")
     if not menus.can_manage(frappe.session.user, "alarms"):
@@ -297,6 +304,13 @@ def boot(bootinfo):
             for key, sidebar in (bootinfo.get("module_sidebars") or {}).items()
         }
     side = (bootinfo.get("module_sidebars") or {}).get("膳食与食堂")
+    if side and "Page:school-warnings" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:
+        from tongjianyun.tongjianyun_supervision.warning_rules import local
+        if local() and not any(i.get("link_to")=="school-warnings" for i in side.get("items", [])):
+            link = frappe._dict(type="Link", link_type="Page", link_to="school-warnings",
+                                label="本校预警设置", icon="bell", is_default_module=1)
+            side = frappe._dict({**side, "items": [*side.get("items", []), link]})
+            bootinfo["module_sidebars"]["膳食与食堂"] = side
     if side and "Page:school-ledgers" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:
         from tongjianyun.tongjianyun_supervision.school_ledgers import local_sites
         if local_sites() and not any(i.get("link_to")=="school-ledgers" for i in side.get("items", [])):

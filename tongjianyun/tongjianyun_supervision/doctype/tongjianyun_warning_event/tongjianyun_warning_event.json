@@ -1,0 +1,107 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Warning Event",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "record_key",
+   "label": "唯一键",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "预警类型",
+   "fieldtype": "Data",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "origin",
+   "label": "来源标识",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "due_on",
+   "label": "业务日期",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "summary",
+   "label": "内容摘要",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "severity",
+   "label": "严重程度",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "seen_on",
+   "label": "最近发现",
+   "fieldtype": "Date",
+   "search_index": 1
+  },
+  {
+   "fieldname": "first_seen",
+   "label": "首次发现",
+   "fieldtype": "Date",
+   "search_index": 1
+  },
+  {
+   "fieldname": "finding_id",
+   "label": "关联整改",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "route",
+   "label": "原业务",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "closed_on",
+   "label": "恢复日期",
+   "fieldtype": "Date"
+  }
+ ],
+ "field_order": [
+  "company",
+  "record_key",
+  "kind",
+  "canteen",
+  "origin",
+  "due_on",
+  "summary",
+  "severity",
+  "seen_on",
+  "first_seen",
+  "finding_id",
+  "route",
+  "closed_on"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

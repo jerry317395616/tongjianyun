@@ -671,6 +671,68 @@
    "icon": "triangle-alert",
    "is_default_module": 1,
    "route": "issues"
+  },
+  {
+   "type": "Link",
+   "label": "预警监管总览",
+   "link_type": "Page",
+   "link_to": "regional-warnings",
+   "icon": "bell",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "学校预警记录",
+   "link_type": "Page",
+   "link_to": "regional-warnings",
+   "icon": "list",
+   "is_default_module": 1,
+   "route": "records"
+  },
+  {
+   "type": "Link",
+   "label": "预警周期配置",
+   "link_type": "Page",
+   "link_to": "regional-warnings",
+   "icon": "clock",
+   "is_default_module": 1,
+   "route": "cycles"
+  },
+  {
+   "type": "Link",
+   "label": "预警接收配置",
+   "link_type": "Page",
+   "link_to": "regional-warnings",
+   "icon": "users",
+   "is_default_module": 1,
+   "route": "receivers"
+  },
+  {
+   "type": "Link",
+   "label": "预警发送记录",
+   "link_type": "Page",
+   "link_to": "regional-warnings",
+   "icon": "send",
+   "is_default_module": 1,
+   "route": "messages"
+  },
+  {
+   "type": "Link",
+   "label": "预警处理与整改",
+   "link_type": "Page",
+   "link_to": "regional-warnings",
+   "icon": "clipboard-check",
+   "is_default_module": 1,
+   "route": "cases"
+  },
+  {
+   "type": "Link",
+   "label": "预警统计分析",
+   "link_type": "Page",
+   "link_to": "regional-warnings",
+   "icon": "chart-column",
+   "is_default_module": 1,
+   "route": "analysis"
   }
  ],
  "module": "Tongjianyun Supervision",
