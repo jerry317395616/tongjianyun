@@ -45,6 +45,7 @@ DISH = "DocType:Item"
 
 
 def _entries():
+    yield "学校管理", "Page", "mobile-work", "移动作业中心"
     yield "学校管理", "Page", "family-publishing", "家校公示管理"
     yield "学校管理", "Page", "school-center", "学校管理中心"
     yield "台账分析", "Page", "school-nutrition-reports", "本校营养餐报表"

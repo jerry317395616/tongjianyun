@@ -73,6 +73,7 @@ after_migrate = [
     "tongjianyun.tongjianyun_cockpit.setup.install",
     "tongjianyun.tongjianyun_school.setup.install",
     "tongjianyun.tongjianyun_family.setup.install",
+    "tongjianyun.tongjianyun_mobile.setup.install",
     "tongjianyun.canteen_ops.warehouse_setup.install",
 ]
 _clean_item_groups = "tongjianyun.item_group_cleanup.remove_unused_presets"
@@ -216,6 +217,7 @@ doc_events = {
                           "tongjianyun.recipe_nutrition.freeze_adjustment"],
     },
     "Material Request": {
+        "before_submit": "tongjianyun.tongjianyun_mobile.stock.guard",
         "before_validate": "tongjianyun.meal_purchasing.check_meal_request_submit_access",
         "validate": "tongjianyun.tongjianyun_supervision.food_scope.procurement",
         "on_cancel": "tongjianyun.canteen_ops.term_projects.queue_request",
@@ -227,11 +229,11 @@ doc_events = {
         "before_update_after_submit": "tongjianyun.canteen_ops.purchasing.check_order",
     },
     "Purchase Receipt": {
-        "before_submit": ["tongjianyun.canteen_ops.purchasing.check_receipt",
+        "before_submit": ["tongjianyun.tongjianyun_mobile.stock.guard", "tongjianyun.canteen_ops.purchasing.check_receipt",
                           "tongjianyun.canteen_ops.inventory.on_purchase_return"],
         "before_cancel": "tongjianyun.canteen_ops.inventory.check_cancel",
     },
-    "Stock Entry": {"before_submit": "tongjianyun.canteen_ops.inventory.check_stock_entry",
+    "Stock Entry": {"before_submit": ["tongjianyun.tongjianyun_mobile.stock.guard", "tongjianyun.canteen_ops.inventory.check_stock_entry"],
                     "before_cancel": "tongjianyun.canteen_ops.inventory.check_cancel"},
     "Payment Entry": {"onload": "tongjianyun.canteen_ops.supplier_payments.add_report_link",
                       "before_submit": ["tongjianyun.role_controls.independent_payment",

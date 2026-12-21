@@ -1,0 +1,1447 @@
+(() => {
+  "use strict";
+  const root = document.querySelector("#mobile-work");
+  if (!root) return;
+  const q = (s) => root.querySelector(s),
+    all = (s) => Array.from(root.querySelectorAll(s));
+  const e = (x) =>
+    String(x ?? "").replace(
+      /[<>&"']/g,
+      (v) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" }[v])
+    );
+  const fmt = (x) =>
+    typeof x === "object" && x !== null
+      ? Array.isArray(x)
+        ? x.map(fmt).join("、")
+        : Object.entries(x)
+            .map(([k, v]) => k + " " + fmt(v))
+            .join(" · ")
+      : String(x ?? "");
+  const fail = (s) => {
+    throw Error(s);
+  };
+  async function rpc(name, args = {}, post = false) {
+    const path = "/api/method/tongjianyun.tongjianyun_mobile.api." + name,
+      body = new URLSearchParams(args);
+    let r;
+    try {
+      r = await fetch(path + (post ? "" : "?" + body), {
+        method: post ? "POST" : "GET",
+        headers: { "X-Frappe-CSRF-Token": window.frappe?.csrf_token || window.csrf_token || "" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: post ? body : undefined,
+        signal: (typeof AbortSignal !== "undefined" && AbortSignal.timeout?.(60000)) || undefined,
+      });
+    } catch {
+      throw Object.assign(Error("网络不可用，请检查连接"), { network: true });
+    }
+    let data;
+    try {
+      data = await r.json();
+    } catch {
+      throw Object.assign(Error("未收到处理结果，请重新登录或检查网络"), { network: true });
+    }
+    if (!r.ok || data.exc_type || !Object.hasOwn(data, "message")) {
+      let msg = "";
+      try {
+        msg = JSON.parse(data._server_messages)
+          .map((x) => JSON.parse(x).message)
+          .join(" · ");
+      } catch {}
+      const err =
+        msg ||
+        data._error_message ||
+        data.message?.message ||
+        (r.status === 403 ? "登录已失效或岗位权限不足" : "操作未完成，请核对现场信息");
+      throw Object.assign(
+        Error(
+          String(err)
+            .replace(/<[^>]*>/g, " ")
+            .slice(0, 480)
+        ),
+        { network: r.status >= 502 }
+      );
+    }
+    return data.message;
+  }
+  const submit = (data) => rpc("submit", { data: JSON.stringify(data) }, true);
+  const paths = {
+    home: "M3 10l9-7 9 7v10h-6v-7H9v7H3z",
+    stock: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 4.5l9 5",
+    photo: "M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+    safety: "M12 2l8 3v7q0 6-8 10-8-4-8-10V5z M8 12l3 3 5-6",
+    mine: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2z",
+    request: "M2 4h3l3 12h11l3-9H6 M10 20a1 1 0 1 0-2 0 1 1 0 1 0 2 0 M19 20a1 1 0 1 0-2 0 1 1 0 1 0 2 0",
+    issue: "M13 4H4v16h9 M10 12h12l-5-5 M22 12l-5 5",
+    accept: "M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6 M7 12h10",
+    sample: "M3 7h18 M9 3h6v4 M5 7v14h14V7 M9 12h6v5H9z",
+    visit: "M2 18h20 M4 15a8 8 0 0 1 16 0z M12 4v3",
+    history: "M3 10a9 9 0 1 1 1 7 M3 5v5h5 M12 7v6l4 2",
+    checks: "M5 4h14v17H5z M9 4V2h6v2 M8 13l3 3 5-6",
+    devices: "M8 21H4V3h16v18H8 M7 7h10v5H7z M12 12l2-3 M8 17h1 M14 17h2",
+    mealphoto: "M6 3v6h6V3 M9 3v18 M18 3v18 M18 3q-6 7 0 10",
+    daily: "M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M8 15l3 3 5-5",
+    refresh: "M20 9a8 8 0 1 0 0 7 M20 4v5h-5",
+    back: "M15 5l-7 7 7 7",
+    next: "M9 5l7 7-7 7",
+  };
+  const icon = (k) =>
+    `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${
+      paths[k] ||
+      paths[
+        {
+          orders: "request",
+          inventory: "stock",
+          in: "stock",
+          out: "issue",
+          return: "history",
+          count: "checks",
+          dispatch: "issue",
+          loss: "stock",
+          weekly: "daily",
+          monthly: "daily",
+          training: "checks",
+          test: "sample",
+          food: "checks",
+        }[k]
+      ] ||
+      paths.safety
+    }"/></svg>`;
+  const tabs = { home: "首页", stock: "进销存", photo: "拍照", safety: "食安", mine: "我的" };
+  const groups = [
+    ["采购与验收", ["request", "orders", "accept"]],
+    ["库房作业", ["issue", "dispatch", "inventory", "count", "history", "return", "in", "out", "loss", "devices"]],
+    ["拍照登记", ["visit", "sample", "mealphoto", "test"]],
+    ["检查与管理", ["checks", "food", "training", "exam", "fix"]],
+    ["日周月上报", ["daily", "weekly", "monthly"]],
+    ["卫生台账", ["清洗消毒", "食品添加剂使用", "餐厨废弃物处理", "废油脂处理"]],
+  ];
+  const url = new URL(location.href),
+    tab0 = url.searchParams.get("tab");
+  let opt,
+    place = {},
+    desk,
+    tab = Object.hasOwn(tabs, tab0) ? tab0 : "home",
+    kind = "",
+    panel = null,
+    key = "",
+    draft = {},
+    queue,
+    items = [],
+    busy = false,
+    syncing = false,
+    dirty = false,
+    seq = 0,
+    online = navigator.onLine,
+    noticeTimer;
+  let scan = new URLSearchParams(url.hash.slice(1)).get("scan");
+  if (scan) history.replaceState(null, "", url.pathname + url.search);
+  const notice = document.createElement("div");
+  notice.className = "mw-toast";
+  notice.setAttribute("role", "status");
+  document.body.append(notice);
+  function tell(s) {
+    clearTimeout(noticeTimer);
+    notice.textContent = s;
+    notice.hidden = false;
+    noticeTimer = setTimeout(() => (notice.hidden = true), 4200);
+  }
+  function problem(err) {
+    const msg = q("#mw-error");
+    if (msg) {
+      msg.textContent = err.message;
+      msg.hidden = false;
+    }
+    tell(err.message);
+  }
+  const opts = (values, sel, placeholder = "请选择") =>
+    (placeholder ? `<option value="">${e(placeholder)}</option>` : "") +
+    (Array.isArray(values) ? values.map((x) => [x, x]) : Object.entries(values || {}))
+      .map(([v, t]) => `<option value="${e(v)}" ${String(sel) === String(v) ? "selected" : ""}>${e(t)}</option>`)
+      .join("");
+  const btn = (text, act, cls = "", id = "") =>
+    `<button type="button" class="${cls}" data-do="${e(act)}" data-id="${e(id)}">${text}</button>`;
+  const hint = (s) => `<p class="hint">${e(s)}</p>`;
+  const card = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
+  const empty = (s) => `<p class="quiet">${e(s)}</p>`;
+  function scope(co, site, day) {
+    const schools = opt.schools;
+    const company = Object.hasOwn(schools, co) ? co : Object.keys(schools)[0],
+      sites = schools[company];
+    return { company, canteen: Object.hasOwn(sites, site) ? site : Object.keys(sites)[0], day: day || opt.today };
+  }
+  function queueRows() {
+    return (
+      items
+        .map(
+          ({ data, status, reason }, i) =>
+            `<article><h3>${e(desk.actions[data.kind] || data.kind)}<em>${e(status)}</em></h3>${hint(
+              [data.company, data.day, data.reason, reason].filter(Boolean).join(" · ")
+            )}<div class="actions">${
+              status === "草稿" ? btn("继续填写", "resume", "", i) : btn("重试原单", "retry", "", i)
+            }${btn("移除", "removeLocal", "link", i)}</div></article>`
+        )
+        .join("") || empty("暂时没有本地记录")
+    );
+  }
+  function tiles(keys) {
+    return `<div class="tiles">${keys
+      .filter((k) => desk.actions[k])
+      .map((k) => btn(icon(k) + e(desk.actions[k]), "open", "tile", k))
+      .join("")}</div>`;
+  }
+  function dashboard() {
+    if (tab === "mine")
+      return (
+        card(
+          e(opt.label),
+          hint(opt.roles.join(" · ")) +
+            hint(place.company + " / " + opt.schools[place.company][place.canteen]) +
+            btn("退出登录", "logout")
+        ) +
+        card(
+          "草稿与待同步 · " + items.length,
+          hint(queue ? "本机保存 72 小时。草稿需手动提交，待同步记录联网后重试。" : "当前浏览器仅支持在线办理。") +
+            queueRows()
+        )
+      );
+    if (tab !== "home")
+      return (
+        groups
+          .filter((_, i) => (tab === "stock" ? i < 2 : tab === "photo" ? i === 2 : i >= 3))
+          .filter(([, ks]) => ks.some((k) => desk.actions[k]))
+          .map(([s, ks]) => card(s, tiles(ks)))
+          .join("") || empty("当前岗位未开通这类作业")
+      );
+    const tasks = desk.tasks,
+      hot = [
+        ...new Set([
+          "request",
+          "issue",
+          "accept",
+          "inventory",
+          "sample",
+          "visit",
+          "mealphoto",
+          "checks",
+          "daily",
+          ...Object.keys(desk.actions),
+        ]),
+      ]
+        .filter((k) => desk.actions[k])
+        .slice(0, 8);
+    return (
+      `<section class="hero"><div><small>${e(opt.roles[0] || "食堂")}　/　${e(opt.label)}</small><h2>${
+        place.day === opt.today ? "今日" : "当日"
+      }作业</h2></div>${icon("visit")}
+ <div class="numbers"><div><b>${tasks.reduce((s, t) => s + t.count, 0)}</b>待办理</div><div><b>${
+        desk.done
+      }</b>我已办理</div>${btn("<b>" + items.length + "</b>本机暂存", "tab", "", "mine")}</div></section>` +
+      (tasks.length
+        ? card(
+            "待办提醒",
+            tasks
+              .map((t) =>
+                btn(
+                  icon(t.kind) + `<strong>${e(t.title)}</strong><em>${t.count}</em>` + icon("next"),
+                  "open",
+                  "task",
+                  t.kind
+                )
+              )
+              .join("")
+          )
+        : "") +
+      card("常用作业", tiles(hot)) +
+      card(
+        "我的办理记录",
+        desk.recent
+          .map((t) =>
+            btn(
+              `<time>${e(t.time)}</time><strong>${e(t.title)}</strong><small>${e(t.id)}</small>` + icon("next"),
+              "open",
+              "task",
+              t.kind
+            )
+          )
+          .join("") || empty("当日暂无办理记录")
+      )
+    );
+  }
+
+  const carts = ["request", "issue", "in", "out", "count"];
+  const binding = (obj, path) => path.split(".").reduce((v, k) => v?.[k], obj);
+  function set(path, x) {
+    const ks = path.split("."),
+      last = ks.pop();
+    let obj = draft;
+    for (const k of ks) obj = obj[k] ??= {};
+    obj[last] = x;
+  }
+  function input(label, path, type = "text", required = true, values = null, placeholder = "") {
+    const val = binding(draft, path),
+      attrs = `data-field="${e(path)}" ${required ? "required" : ""} aria-label="${e(label)}"`;
+    let tag = values
+      ? `<select ${attrs}>${opts(values, val, placeholder || "请选择")}</select>`
+      : type === "area"
+      ? `<textarea ${attrs} placeholder="${e(placeholder)}">${e(val)}</textarea>`
+      : `<input type="${type}" ${attrs} ${
+          type === "number" ? 'min="0" step="any" inputmode="decimal"' : ""
+        } value="${e(val)}" placeholder="${e(placeholder)}">`;
+    if (type === "check")
+      return `<label class="tick"><input type="checkbox" ${attrs} ${val ? "checked" : ""}>${e(label)}</label>`;
+    return `<label>${e(label)}${required ? " <i>*</i>" : ""}${tag}</label>`;
+  }
+  const pick = (label, path, values, required = true, placeholder) =>
+    input(label, path, "select", required, values, placeholder);
+  function proof(needed = false) {
+    return `<div class="proof">${
+      draft.photo
+        ? `<img alt="现场照片预览" src="data:image/jpeg;base64,${e(draft.photo)}">${btn(
+            "移除照片",
+            "erase",
+            "link"
+          )}`
+        : ""
+    }<div class="pair">${["拍摄现场", "选择照片"]
+      .map(
+        (s, i) =>
+          `<label>${icon("photo")}${s}${needed ? " *" : ""}<input type="file" accept="image/*" ${
+            i ? "" : 'capture="environment"'
+          }></label>`
+      )
+      .join("")}</div></div>`;
+  }
+  const now = () => panel.now.slice(11, 16);
+  function initDraft() {
+    const v = { ...place, kind, user: opt.user, uid: crypto.randomUUID() };
+    if (carts.includes(kind)) Object.assign(v, { store: panel.stores[0] || "", lines: [], due: opt.today });
+    if (panel.spec) {
+      v.fields = {};
+      for (const f of panel.spec)
+        if (f.type === "time") v.fields[f.label] = now();
+        else if (["记录人", "取样人"].includes(f.label)) v.fields[f.label] = opt.label;
+    }
+    if (panel.labels)
+      Object.assign(v, {
+        version: panel.previous?.version || "",
+        entry: panel.labels.map((f) => (f === "时间" ? now() : f === "经办人" ? opt.label : "")),
+      });
+    if (panel.controls) v.checks = {};
+    if (panel.sources) v.time = now();
+    if (key) v.key = key;
+    if (kind === "accept" && key) {
+      const r = panel.receipt;
+      Object.assign(v, {
+        op: "save",
+        key: r.receipt,
+        version: r.modified,
+        note: r.note || "",
+        lines: r.lines.map(({ id, actual, result, reason, rejected, verified, note_exception, hold }) => ({
+          id,
+          actual,
+          result: result || "待检查",
+          reason,
+          rejected,
+          verified: verified ? 1 : 0,
+          note_exception,
+          hold,
+        })),
+      });
+    }
+    return v;
+  }
+  const submitBar = (label, canSave = true) =>
+    `<div class="submit">${
+      queue && canSave ? btn("存草稿", "saveLocal") : ""
+    }<button type="submit" class="primary">${e(label)}</button></div>`;
+  const form = (body, label, save = true) => `<form>${body}${submitBar(label, save)}</form>`;
+  function meter(path, ref, purpose, unit) {
+    const k = path ? path + "." : "",
+      sel = binding(draft, k + "reading");
+    const list = (panel.weights || []).filter((x) => x.purpose === purpose && x.ref === ref && !x.used);
+    return `<div class="meter"><small>秤端关联码 · ${e(ref)}</small> ${btn("刷新称重", "weigh", "link")}${
+      list.length || sel
+        ? pick(
+            "称重净重",
+            k + "reading",
+            Object.fromEntries(list.map((x) => [x.key, x.kg + " kg · " + x.at.slice(11, 19)])),
+            false,
+            "手动录入（" + unit + "）"
+          ) + (sel ? input("修改称重原因", k + "override", "text", false) : "")
+        : hint("暂无匹配读数，可手动录入")
+    }</div>`;
+  }
+  const favoriteKey = () => "mw.freq." + opt.user + "." + place.canteen;
+  function favorites() {
+    try {
+      return JSON.parse(localStorage.getItem(favoriteKey()) || "[]");
+    } catch {
+      return [];
+    }
+  }
+  function balance(code) {
+    return panel.balances?.find((x) => x.store === draft.store && x.code === code);
+  }
+  function matches(row, s) {
+    return JSON.stringify(row).toLowerCase().includes(s.trim().toLowerCase());
+  }
+  function foods(s) {
+    const fav = favorites(),
+      codes = Object.keys(panel.foods).filter((k) => matches([k, panel.foods[k].name], s));
+    codes.sort((a, b) => Number(fav.includes(b)) - Number(fav.includes(a)));
+    return (
+      codes
+        .slice(0, s ? 30 : 6)
+        .map((k) => {
+          const item = panel.foods[k],
+            b = balance(k);
+          return btn(
+            `<strong>${fav.includes(k) ? "★ " : ""}${e(item.name)}<small>${e(k)}</small></strong><small>${
+              b ? "库存 " + e(b.qty) + " " : ""
+            }${e(item.unit)}</small><b>＋</b>`,
+            "add",
+            "task",
+            k
+          );
+        })
+        .join("") || empty("未找到可用食材")
+    );
+  }
+  function cartLines() {
+    return (
+      draft.lines
+        .map((l, i) => {
+          const k = "lines." + i,
+            food = panel.foods[l.code],
+            b = balance(l.code),
+            act = { in: "入库", out: "出库", count: "盘点" }[kind];
+          return `<article><h3>${e(food?.name || l.code)}${btn("移除", "drop", "link", i)}</h3>
+ <small>单位 · ${e(l.unit)}</small><div class="stepper">${btn("−", "less", "", i)}${input(
+            "数量（" + l.unit + "）",
+            k + ".qty",
+            "number"
+          )}${btn("＋", "more", "", i)}<small>${b ? "账面 " + e(b.qty) : ""}</small></div>
+ ${kind === "in" ? input("入库单位成本", k + ".rate", "number") : ""}${
+            act ? meter(k, l.code, act, l.unit) : ""
+          }</article>`;
+        })
+        .join("") || empty("点击上方食材加入清单")
+    );
+  }
+  function cart() {
+    const stock = ["in", "out"].includes(kind);
+    if (!panel.stores.length) return empty("本食堂尚未关联可用库房，请联系管理员");
+    return form(
+      card(
+        "作业信息",
+        pick("库房", "store", panel.stores) +
+          (kind === "request" ? input("需用日期", "due", "date") : "") +
+          input(stock ? "补录原因" : "用途或说明", "reason")
+      ) +
+        card(
+          "选择食材",
+          '<input type="search" id="mw-search" placeholder="搜索食材名称或编码" aria-label="搜索食材"><div id="choices">' +
+            foods("") +
+            "</div>"
+        ) +
+        card("已选食材 · " + draft.lines.length, cartLines()) +
+        (stock || kind === "count"
+          ? card(
+              "现场凭证",
+              hint(
+                stock
+                  ? "保留业务日期及上传时间，由其他授权人员复核入账。"
+                  : "盘点只登记实盘量，库存调整需另行复核。"
+              ) + proof(stock)
+            )
+          : ""),
+      stock ? "提交补录待复核" : kind === "count" ? "登记盘点" : "提交申请"
+    );
+  }
+  function sourceForm() {
+    const visit = kind === "visit",
+      sources = panel.sources;
+    const s = sources.find((x) => (x.day || x.external) === draft.source && x.slot === draft.slot);
+    let content = visit
+      ? pick("为已签到人员拍照", "booking", panel.visitors, false, panel.create ? "本人陪餐" : "请选择签到记录") +
+        hint("代拍只上传照片，领导或家长本人评价后生成陪餐记录。")
+      : "";
+    if (!draft.booking) {
+      if (!panel.create || !sources.length)
+        return card(
+          "现场登记",
+          content +
+            empty(!panel.create ? "当前岗位只可查看记录或为已签到人员拍照" : "当日暂无已确认实际供餐的餐次")
+        );
+      content +=
+        `<label>供餐餐次 <i>*</i><select id="source" required>${opts(
+          Object.fromEntries(sources.map((x, i) => [i, x.slot + " · " + (x.day || x.external)])),
+          sources.indexOf(s)
+        )}</select></label>` + input("现场时间", "time", "time");
+      content += visit
+        ? pick("陪餐评价", "evaluation", ["满意", "需改进", "发现食品安全问题"]) +
+          input("意见反馈", "feedback", "area") +
+          input("我已到场并实际参加陪餐", "attested", "check")
+        : pick("留样菜品", "dish", s?.dishes || {}) +
+          input("留样量（克）", "weight", "number") +
+          input("存放位置", "place");
+    }
+    return form(card("现场登记", content + proof(true)), draft.booking ? "上传陪餐照片" : "提交记录");
+  }
+  function logForm() {
+    if (panel.spec)
+      return form(
+        card(
+          "新增记录",
+          panel.spec
+            .map((f) => {
+              const p = "fields." + f.label,
+                values = panel.options[f.type] || (f.type.includes("/") ? f.type.split("/") : null);
+              return input(
+                f.label,
+                p,
+                ["temp", "qty", "pct"].includes(f.type)
+                  ? "number"
+                  : ["date", "time"].includes(f.type)
+                  ? f.type
+                  : "text",
+                f.required,
+                values
+              );
+            })
+            .join("") + proof(kind === "mealphoto")
+        ),
+        kind === "loss" ? "提交审核" : "上传记录"
+      );
+    if (panel.labels) {
+      const prev = panel.previous;
+      return (
+        form(
+          card(
+            "新增明细",
+            panel.labels
+              .map((x, i) =>
+                input(
+                  x,
+                  "entry." + i,
+                  x === "时间" ? "time" : /（克|（千克/.test(x) ? "number" : "text",
+                  true,
+                  x === "检查结果" ? ["正常", "异常"] : null,
+                  x === "场所或器具" ? "餐厅、餐具、消毒柜等" : ""
+                )
+              )
+              .join("") +
+              input("异常与处置", "exception", "area", false) +
+              proof() +
+              hint("追加至当天台账。上传新照片会更新当日凭证。")
+          ),
+          "上传明细"
+        ) +
+        (prev?.entries
+          ? card(
+              "当日台账",
+              prev.entries.map((v) => `<article>${e(v.join(" · "))}</article>`).join("") +
+                (prev.photo ? btn("查看凭证", "photo", "", prev.id) : "")
+            )
+          : "")
+      );
+    }
+    if (kind === "training" && !panel.create) return "";
+    if (kind === "training")
+      return form(
+        card(
+          "安全培训",
+          pick("参加人员", "worker", panel.workers) +
+            input("培训主题", "topic") +
+            input("讲师", "trainer") +
+            input("时长（小时）", "hours", "number") +
+            pick("考核结果", "result", ["合格", "待补训", "未通过"]) +
+            proof(true)
+        ),
+        "登记培训"
+      );
+    if (panel.controls) {
+      const prior = panel.prior?.length
+        ? card(
+            "上期记录 · " + panel.prior.length,
+            panel.prior
+              .map((x) => hint([x.service_date, x.summary, x.signed_by, x.finding].filter(Boolean).join(" · ")))
+              .join("")
+          )
+        : "";
+      if (panel.rows.length || panel.create === false) return prior;
+      return (
+        prior +
+        form(
+          card(
+            "逐项检查",
+            panel.controls
+              .map(
+                (x) =>
+                  `<article>${pick(x, "checks." + x + ".result", ["正常", "异常", "不适用"])}${input(
+                    "检查说明",
+                    "checks." + x + ".note",
+                    "text",
+                    false
+                  )}</article>`
+              )
+              .join("") +
+              input("检查总结", "note", "area") +
+              pick("异常整改责任人", "worker", panel.workers, false) +
+              input("整改期限", "due", "date", false) +
+              proof()
+          ),
+          "本人签字上报"
+        )
+      );
+    }
+    return "";
+  }
+
+  function incoming() {
+    const r = panel.receipt;
+    if (!r)
+      return form(
+        card(
+          "配送批次",
+          input("随货码", "token", "text", true, null, "请输入或扫描批次码") +
+            (window.BarcodeDetector ? btn("相机扫码", "scan") : "") +
+            hint("扫描随货单上的批次二维码，或使用扫码枪。")
+        ),
+        "打开验收单",
+        false
+      );
+    const body =
+      card(
+        e(r.vendor),
+        hint(r.name + " · " + r.receipt) +
+          hint("随货票证 " + (fmt(r.notes) || "暂无")) +
+          (r.has_photo ? btn("查看现场凭证", "photo", "", r.receipt) : "")
+      ) +
+      card(
+        "验收明细 · " + r.lines.length,
+        '<input type="search" id="filter-lines" placeholder="输入食材名称、条码或编码">' +
+          r.lines
+            .map((l, i) => {
+              const p = "lines." + i;
+              return `<details class="inspection" data-line="${i}"><summary>${e(l.title)} · ${e(l.expected)} ${e(
+                l.unit
+              )} <em>${e(draft.lines[i].result)}</em></summary>
+ ${hint([l.code, l.lot, fmt(l.issues)].filter(Boolean).join(" · "))}
+ ${input("实收量", "lines." + i + ".actual", "number", false)}
+ ${meter(p, l.id, "采购", l.unit)}
+ ${pick("质量结果", p + ".result", ["待检查", "合格", "部分拒收", "拒收", "未到货"])}
+ ${input("拒收数量", p + ".rejected", "number", false)}${input("差异原因", p + ".reason", "text", false)}
+ ${input("已核验票证", p + ".verified", "check", false)}${input(
+                "票证异常说明",
+                p + ".note_exception",
+                "text",
+                false
+              )}
+ </details>`;
+            })
+            .join("")
+      ) +
+      card(
+        "到货凭证",
+        input("已核验送货单号", "note", "text", false) +
+          btn("采集当前位置", "geo") +
+          hint(draft.position || r.position || "未采集位置") +
+          proof()
+      );
+    return (
+      (r.writable ? form(body, "保存验收现场") : `<fieldset disabled>${body}</fieldset>`) +
+      (r.submit
+        ? card(
+            "复核入库",
+            hint("仅对已保存的验收信息生效，修改后请先保存。") + btn("复核并提交入库", "post", "primary")
+          )
+        : "")
+    );
+  }
+  function returnForm() {
+    if (!panel.receipt)
+      return card("选择采购入库单", input("入库单号", "key") + btn("调取入库明细", "lookup", "primary"));
+    const r = panel.receipt.find((x) => x.id === draft.line);
+    return form(
+      card(
+        e(key),
+        pick(
+          "退库食材",
+          "line",
+          Object.fromEntries(
+            panel.receipt.map((x) => [x.id, x.title + " · " + x.qty + " " + x.unit + " · " + x.id])
+          )
+        ) +
+          input("退库数量", "qty", "number") +
+          (r ? meter("", r.id, "退库", r.unit) : "") +
+          input("退库原因", "reason", "area") +
+          proof()
+      ),
+      "提交退库待复核"
+    );
+  }
+  function devices() {
+    return (
+      card(
+        "设备在线状态",
+        panel.devices
+          .map(
+            (x) =>
+              `<article><h3>${e(x.title)}<em>${x.online ? "在线" : "离线"}</em></h3>${hint(
+                x.kind + " · " + (x.seen || "暂无上报")
+              )}</article>`
+          )
+          .join("") || empty("暂无已接入设备")
+      ) +
+      card(
+        "电子秤记录",
+        panel.weights
+          .map(
+            (x) =>
+              `<article><h3>${e(x.purpose)} · ${e(x.kg)} kg<em>${x.used ? "已关联" : "待关联"}</em></h3>${hint(
+                [x.ref, x.title, x.at, x.gross != null ? "毛重 " + x.gross + " · 皮重 " + x.tare : ""].join(" · ")
+              )}</article>`
+          )
+          .join("") || empty("暂无当日称重")
+      )
+    );
+  }
+  const facts = (fields) =>
+    `<dl>${Object.entries(fields || {})
+      .filter(([, v]) => v != null && v !== "")
+      .map(([f, v]) => `<dt>${e(f)}</dt><dd>${e(fmt(v))}</dd>`)
+      .join("")}</dl>`;
+  function record(r, i) {
+    const detail = (r.lines || [])
+      .map(
+        (l) =>
+          `<article><h3>${e(l.title || panel.foods?.[l.code]?.name || l.code)}<b>${e(l.qty)} ${e(
+            l.unit
+          )}</b></h3>${hint(
+            [
+              l.code,
+              l.store,
+              l.due,
+              l.price != null ? "单价 " + l.price : "",
+              l.book != null ? "账面 " + l.book : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          )}</article>`
+      )
+      .join("");
+    const repeat =
+      r.lines?.length && ["orders", "issue", "request"].includes(kind) && desk.actions.request && kind !== "issue";
+    return `<article class="record"><h3>${e(r.title)}<em>${e(r.state)}</em></h3>${hint(
+      [r.operation, r.id].filter(Boolean).join(" · ")
+    )}${facts(r.fields || r.payload)}
+ ${
+   detail
+     ? `<details><summary>查看明细 · ${r.lines.length} 项</summary>${detail}${
+         repeat ? btn("复制为采购申请", "copy", "", i) : ""
+       }</details>`
+     : ""
+ }
+ <div class="actions">${r.inspect ? btn("核对验收", "inspect", "", r.id) : ""}${
+      r.photo ? btn("查看照片", "photo", "", r.id) : ""
+    }${kind === "sample" ? btn("打印标签", "print") : ""}
+ ${
+   kind === "history" && r.title === "入库" && r.purchase && desk.actions.return
+     ? btn("办理退库", "return", "", r.id)
+     : ""
+ }
+ ${(r.actions || []).map((act, j) => btn(e(act), "act", "", i + "-" + j)).join("")}</div></article>`;
+  }
+  function records(s = "") {
+    const rows = panel.rows;
+    const html = rows.map((r, i) => (matches(r, s) ? record(r, i) : "")).join("");
+    return html || empty(s ? "没有匹配记录" : "暂无记录");
+  }
+  function actionForm() {
+    const row = panel.rows.find((x) => x.id === draft.key);
+    if (!row) return empty("记录已更新，请刷新");
+    const dispatch = kind === "dispatch",
+      newFood = kind === "food" && row.operation === "新增食材" && draft.op === "审核通过";
+    return form(
+      card(
+        e(draft.op === "dispose" ? "到期处置" : draft.op),
+        record({ ...row, actions: [] }, 0) +
+          (dispatch
+            ? input("实际出库量", "qty", "number") + meter("", draft.key, "出库", row.fields.单位) + proof()
+            : (newFood
+                ? input("每百克营养数据来源", "source") +
+                  Object.entries(panel.nutrients)
+                    .map(([k, [t, u]]) =>
+                      input(
+                        t + "（" + u + "）",
+                        "values." + k,
+                        "number",
+                        ["energy", "protein", "fat", "carbohydrate"].includes(k)
+                      )
+                    )
+                    .join("")
+                : "") +
+              input(
+                "办理意见或说明",
+                "note",
+                "area",
+                !["复核提交", "生成调整草稿", "生成损耗出库"].includes(draft.op)
+              ) +
+              (draft.op === "提交整改" ? proof(true) : ""))
+      ),
+      "确认办理",
+      false
+    );
+  }
+  function content() {
+    if (draft.op && kind !== "accept") return actionForm();
+    if (kind === "devices") return devices();
+    let top = carts.includes(kind)
+      ? cart()
+      : kind === "accept"
+      ? incoming()
+      : kind === "return"
+      ? returnForm()
+      : panel.sources
+      ? sourceForm()
+      : logForm();
+    if (panel.labels || (kind === "accept" && key)) return top;
+    const rows = card(
+      (kind === "inventory"
+        ? "实时结存"
+        : kind === "accept"
+        ? "待办批次"
+        : kind === "food"
+        ? "待处理申请"
+        : "业务记录") +
+        " · " +
+        panel.rows.length,
+      (panel.rows.length ? '<input type="search" id="filter" placeholder="搜索名称、单号、经办人">' : "") +
+        '<div id="records">' +
+        records() +
+        "</div>"
+    );
+    return top
+      ? `<div class="modes">${btn("现场填写", "mode", !showRows ? "active" : "", "")}${btn(
+          "查看记录 " + panel.rows.length,
+          "mode",
+          showRows ? "active" : "",
+          "1"
+        )}</div>` + (showRows ? rows : top)
+      : rows;
+  }
+  let showRows = false;
+  function render() {
+    const title = kind ? desk.actions[kind] : tab === "home" ? "移动作业中心" : tabs[tab];
+    root.innerHTML = `<header><div class="line">${
+      kind ? btn(icon("back") + "返回", "back", "link") : `<span class="brand">${icon("visit")}</span>`
+    }<h1>${e(title)}</h1>${btn(icon("refresh") + "刷新", "refresh", "link")}</div>
+ <div class="scope"><select aria-label="学校" id="co">${opts(
+   Object.keys(opt.schools),
+   place.company,
+   ""
+ )}</select><select aria-label="食堂" id="site">${opts(
+      opt.schools[place.company],
+      place.canteen,
+      ""
+    )}</select><input type="date" aria-label="业务日期" id="day" value="${e(place.day)}" max="${e(
+      opt.today
+    )}"></div></header>
+ <div class="sync">${syncText()}</div><div id="mw-error" role="alert" hidden></div>
+ ${kind ? content() : dashboard()}
+ ${
+   kind
+     ? ""
+     : `<nav>${Object.entries(tabs)
+         .map(([k, v]) => btn(icon(k) + v, "tab", k + " " + (tab === k ? "active" : ""), k))
+         .join("")}</nav>`
+ }`;
+  }
+  function syncText() {
+    return (
+      (online ? "已同步 " + (panel || desk).now.slice(11, 19) : "当前离线") +
+      "　·　" +
+      (queue ? items.length + " 条本机暂存" : "仅在线办理")
+    );
+  }
+
+  function chooseKind(k) {
+    tab = groups.slice(0, 2).some(([, list]) => list.includes(k))
+      ? "stock"
+      : groups[2][1].includes(k)
+      ? "photo"
+      : "safety";
+  }
+  async function load(k = "", id = "", next = place, resume = null, recordsOnly = false, quiet = false) {
+    const current = ++seq,
+      old = place;
+    if (!quiet) root.setAttribute("aria-busy", "true");
+    try {
+      const [home, page] = await Promise.all([
+        rpc("home", next),
+        k ? rpc("panel", { ...next, kind: k, key: id }) : null,
+      ]);
+      if (current !== seq || (quiet && (busy || dirty))) return;
+      if (k && !home.actions[k]) fail("当前岗位未开通这项作业");
+      if (
+        resume &&
+        (resume.user !== opt.user ||
+          resume.company !== next.company ||
+          resume.canteen !== next.canteen ||
+          (resume.version &&
+            resume.version !== page?.receipt?.modified &&
+            resume.version !== page?.previous?.version))
+      )
+        fail("草稿关联信息已变化，请核对原单");
+      place = next;
+      desk = home;
+      panel = page;
+      kind = k;
+      key = id;
+      showRows = recordsOnly;
+      dirty = false;
+      online = true;
+      if (panel && k === "inventory")
+        panel.rows = panel.balances.map((l) => ({
+          title: panel.foods[l.code]?.name || l.code,
+          id: l.code,
+          state: l.qty + " " + l.unit,
+          fields: { 仓库: l.store, 预留: l.reserved, 库存更新: l.at },
+        }));
+      draft = resume || (k ? initDraft() : {});
+      if (scan && kind === "accept" && !key) {
+        draft.token = scan;
+        scan = "";
+      }
+      if (queue) items = await queue.list();
+      if (current !== seq) return;
+      render();
+      if (!quiet) window.scrollTo(0, 0);
+    } catch (err) {
+      if (current !== seq) return;
+      place = old;
+      if (err.network) online = false;
+      if (!quiet) {
+        if (!desk) root.innerHTML = empty(err.message) + btn("重新加载", "reload");
+        else render();
+        throw err;
+      }
+    } finally {
+      if (current === seq) root.removeAttribute("aria-busy");
+    }
+  }
+  const leave = () => !dirty || confirm("当前填写内容尚未保存，确认离开？");
+  const isEntry = (d) => (!d.op || d.op === "save") && !["food", "dispatch", "fix"].includes(d.kind);
+  async function remember(data, status, reason = "") {
+    if (!queue) fail("请联网操作，当前浏览器不支持本地存储");
+    await queue.save(data, status, reason);
+    items = await queue.list();
+  }
+  async function flush() {
+    if (!queue || syncing || busy || !navigator.onLine) return;
+    syncing = true;
+    let n = 0;
+    try {
+      for (const item of await queue.list()) {
+        if (item.status !== "待同步" || !isEntry(item.data) || busy) continue;
+        try {
+          await submit(item.data);
+          await queue.remove(item.data.uid);
+          n++;
+        } catch (err) {
+          if (err.network) break;
+          await remember(item.data, "需核对", err.message);
+        }
+      }
+      items = await queue.list();
+      if (n) tell("已同步 " + n + " 条作业");
+    } finally {
+      syncing = false;
+    }
+  }
+  async function send(data) {
+    if (syncing) fail("正在同步本机记录，请稍后重试");
+    const auto = isEntry(data);
+    if (
+      !confirm(
+        [
+          desk.actions[data.kind] || data.kind,
+          data.op && !["save", "scan", "post"].includes(data.op)
+            ? data.op === "dispose"
+              ? "到期处置"
+              : data.op
+            : "",
+          data.company,
+          opt.schools[data.company]?.[data.canteen],
+          data.day,
+          data.lines?.length ? data.lines.length + " 项" : "",
+          data.op === "post"
+            ? "确认复核并入库？"
+            : data.op === "scan"
+            ? "打开验收单？"
+            : navigator.onLine
+            ? "确认提交本次作业？"
+            : auto
+            ? "确认保存待同步记录，联网后自动提交？"
+            : "当前离线，结果需联网后手动核对。",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      )
+    )
+      return;
+    let result;
+    try {
+      result = await submit(data);
+    } catch (err) {
+      if (!err.network || !queue) throw err;
+      online = false;
+      await remember(data, auto ? "待同步" : "需核对", auto ? "网络中断" : "请先核查原单处理结果");
+      dirty = false;
+      tab = "mine";
+      kind = "";
+      draft = {};
+      panel = null;
+      render();
+      tell(auto ? "已保存，联网后将自动重试" : "结果尚未确认，核对后再手动重试");
+      return;
+    }
+    dirty = false;
+    if (queue) await queue.remove(data.uid);
+    const dest = data.kind;
+    if (carts.includes(dest))
+      try {
+        localStorage.setItem(
+          favoriteKey(),
+          JSON.stringify([...new Set([...(data.lines || []).map((l) => l.code), ...favorites()])].slice(0, 16))
+        );
+      } catch {}
+    const msg = result.state + " · " + (result.receipt || result.id);
+    const next = { company: data.company, canteen: data.canteen, day: data.day };
+    const ref = dest === "accept" && ["scan", "save"].includes(data.op) ? result.id : "";
+    draft = {};
+    root.innerHTML = empty(msg) + btn("返回首页", "reload");
+    try {
+      await load(dest, ref, next, null, !ref && dest !== "accept");
+      tell(msg);
+    } catch {
+      root.innerHTML = empty(msg + "，请刷新查看最新状态") + btn("刷新", "reload");
+    }
+  }
+  async function compress(file) {
+    if (!file || file.size > 24 * 1024 * 1024 || !file.type.startsWith("image/")) fail("请选择 24 MB 以内的照片");
+    const img = new Image(),
+      url = URL.createObjectURL(file);
+    try {
+      img.src = url;
+      await img.decode();
+      const c = document.createElement("canvas"),
+        r = Math.min(1, 1500 / Math.max(img.width, img.height));
+      c.width = Math.max(1, Math.round(img.width * r));
+      c.height = Math.max(1, Math.round(img.height * r));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.84).split(",")[1];
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  function popup(html) {
+    const d = document.createElement("dialog");
+    d.className = "mw-popup";
+    d.innerHTML = html + '<button type="button">关闭</button>';
+    document.body.append(d);
+    d.querySelector("button").onclick = () => d.close();
+    d.onclose = () => d.remove();
+    d.showModal();
+    return d;
+  }
+  async function scanQR() {
+    const detector = new BarcodeDetector({ formats: ["qr_code"] }),
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    try {
+      const dialog = popup("<video muted playsinline autoplay></video>"),
+        video = dialog.querySelector("video");
+      video.srcObject = stream;
+      while (dialog.open) {
+        await new Promise((resolve) => setTimeout(resolve, 240));
+        if (!dialog.open || video.readyState < 2) continue;
+        const [code] = await detector.detect(video);
+        if (code) {
+          draft.token = code.rawValue;
+          dialog.close();
+          render();
+          tell("已识别，请核对随货码");
+          break;
+        }
+      }
+    } finally {
+      stream.getTracks().forEach((x) => x.stop());
+    }
+  }
+  function add(code, n = 1) {
+    const food = panel.foods[code];
+    if (!food) fail("食材不可用，请重新选择");
+    const old = draft.lines.find((l) => l.code === code);
+    if (old) old.qty = +((Number(old.qty) || 0) + n).toFixed(6);
+    else draft.lines.push({ code, qty: n, unit: food.unit });
+    dirty = true;
+  }
+  function redraw() {
+    const top = scrollY,
+      search = q("#mw-search")?.value,
+      details = all(".inspection[open]").map((x) => x.dataset.line);
+    render();
+    if (search && q("#mw-search")) {
+      q("#mw-search").value = search;
+      q("#choices").innerHTML = foods(search);
+    }
+    all(".inspection").forEach((d) => (d.open = details.includes(d.dataset.line)));
+    window.scrollTo(0, top);
+  }
+  function readWeight(path, id) {
+    const item = path.includes(".") ? binding(draft, path.slice(0, -8)) : draft;
+    const index = Number(path.split(".")[1]),
+      l =
+        kind === "accept"
+          ? panel.receipt.lines[index]
+          : kind === "return"
+          ? panel.receipt.find((x) => x.id === draft.line)
+          : kind === "dispatch"
+          ? { unit: panel.rows.find((x) => x.id === draft.key).fields.单位 }
+          : item;
+    const grams =
+      panel.foods?.[l.code]?.grams ||
+      { kg: 1000, g: 1, 克: 1, 千克: 1000, 公斤: 1000, 斤: 500 }[String(l.unit).toLowerCase()];
+    const weight = panel.weights.find((x) => x.key === id);
+    item.override = "";
+    if (weight && grams) item[kind === "accept" ? "actual" : "qty"] = +((weight.kg * 1000) / grams).toFixed(6);
+    else if (id) {
+      item.reading = "";
+      tell("该单位无法折算，请手工核实");
+    }
+  }
+  async function click(b) {
+    const { do: act, id } = b.dataset;
+    if (act === "reload") return location.reload();
+    if (act === "logout" && leave()) {
+      const r = await fetch("/api/method/logout", {
+        method: "POST",
+        headers: { "X-Frappe-CSRF-Token": window.frappe?.csrf_token || window.csrf_token || "" },
+      });
+      if (r.ok) {
+        dirty = false;
+        location.replace("/login");
+      } else fail("退出未完成，请重试");
+      return;
+    }
+    if (act === "tab" && leave()) {
+      tab = id;
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (act === "open" && leave()) {
+      await load(
+        id,
+        "",
+        place,
+        null,
+        b.classList.contains("task") && !["daily", "weekly", "monthly", "accept"].includes(id)
+      );
+      return;
+    }
+    if (act === "refresh" && leave()) {
+      if (!kind) await flush();
+      await load(kind, key, place, null, showRows);
+      return;
+    }
+    if (act === "back" && leave()) {
+      if (key || (draft.op && kind !== "accept")) await load(kind, "", place, null, true);
+      else await load();
+      return;
+    }
+    if (act === "mode") {
+      showRows = !!id;
+      render();
+      return;
+    }
+    if (act === "saveLocal") {
+      if (syncing) fail("正在同步，请稍后重试");
+      await remember(draft, "草稿");
+      dirty = false;
+      tab = "mine";
+      panel = null;
+      kind = "";
+      draft = {};
+      render();
+      window.scrollTo(0, 0);
+      tell("已保存本机草稿");
+      return;
+    }
+    if (act === "removeLocal" && confirm("移除本机记录？服务器已处理的单据将保留。")) {
+      await queue.remove(items[id].data.uid);
+      items = await queue.list();
+      render();
+      return;
+    }
+    if (act === "retry") {
+      return send(items[id].data);
+    }
+    if (act === "resume") {
+      const data = items[id].data;
+      chooseKind(data.kind);
+      return load(data.kind, data.key || "", scope(data.company, data.canteen, data.day), data);
+    }
+    if (act === "add") {
+      add(id);
+      redraw();
+      tell("已添加 " + panel.foods[id].name);
+      return;
+    }
+    if (["more", "less", "drop"].includes(act)) {
+      const line = draft.lines[id];
+      if (act === "drop") draft.lines.splice(+id, 1);
+      else line.qty = Math.max(0, +(Number(line.qty || 0) + (act === "more" ? 1 : -1)).toFixed(6));
+      dirty = true;
+      redraw();
+      return;
+    }
+    if (act === "erase") {
+      delete draft.photo;
+      dirty = true;
+      redraw();
+      return;
+    }
+    if (act === "photo") {
+      const photo = await rpc("image", { ...place, kind, key: id }, true);
+      popup(`<img alt="现场照片" src="data:image/jpeg;base64,${e(photo)}">`);
+      return;
+    }
+    if (act === "print") {
+      b.closest("article").classList.add("printed");
+      try {
+        window.print();
+      } finally {
+        b.closest("article").classList.remove("printed");
+      }
+      return;
+    }
+    if (act === "geo") {
+      if (!navigator.geolocation) fail("浏览器不支持定位");
+      const pos = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 16000 })
+      );
+      draft.position = pos.coords.latitude + "," + pos.coords.longitude;
+      draft.accuracy = pos.coords.accuracy;
+      dirty = true;
+      redraw();
+      return;
+    }
+    if (act === "scan") return scanQR();
+    if (act === "weigh") {
+      const data = await rpc("panel", { ...place, kind: "devices" });
+      Object.assign(panel, { weights: data.weights, devices: data.devices, now: data.now });
+      redraw();
+      tell("已更新可用称重读数");
+      return;
+    }
+    if (act === "post") {
+      if (dirty) fail("请先保存验收现场");
+      return send({
+        ...place,
+        user: opt.user,
+        uid: crypto.randomUUID(),
+        kind,
+        key,
+        version: panel.receipt.modified,
+        op: "post",
+      });
+    }
+    if (act === "lookup") {
+      if (!draft.key) fail("请输入采购入库单号");
+      return load(kind, draft.key.trim());
+    }
+    if (act === "inspect" && leave()) return load(kind, id);
+    if (act === "return" && leave()) return load("return", id, scope(place.company, place.canteen, opt.today));
+    if (act === "copy" && leave()) {
+      const lines = panel.rows[id].lines;
+      await load("request", "", scope(place.company, place.canteen, opt.today));
+      let skip = 0;
+      for (const x of lines)
+        if (panel.foods[x.code]?.unit === x.unit && x.qty > 0) add(x.code, Number(x.qty));
+        else skip++;
+      render();
+      tell("已复制，请核对数量" + (skip ? "，跳过 " + skip + " 项不可用或单位不同的食材" : ""));
+      return;
+    }
+    if (act === "act" && leave()) {
+      const [i, j] = id.split("-"),
+        r = panel.rows[i],
+        op = r.actions[j];
+      draft = {
+        ...place,
+        kind,
+        user: opt.user,
+        uid: crypto.randomUUID(),
+        op: op === "到期处置" ? "dispose" : op,
+        key: r.id,
+        version: r.version,
+        job: r.job,
+      };
+      if (kind === "dispatch") draft.qty = r.fields.申请量;
+      render();
+      window.scrollTo(0, 0);
+    }
+  }
+
+  async function locked(fn) {
+    if (busy) return;
+    busy = true;
+    root.setAttribute("aria-busy", "true");
+    try {
+      await fn();
+    } catch (err) {
+      problem(err);
+    } finally {
+      busy = false;
+      root.removeAttribute("aria-busy");
+    }
+  }
+  root.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-do]");
+    if (b) locked(() => click(b));
+  });
+  root.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if (kind === "accept" && !key) draft.op = "scan";
+    locked(async () => {
+      if (carts.includes(kind) && !draft.op && !draft.lines.length) fail("请先添加食材");
+      if (!draft.op && ["in", "out", "sample", "mealphoto", "visit", "training"].includes(kind) && !draft.photo)
+        fail("请上传现场照片");
+      if (kind === "accept" && !key) draft.op = "scan";
+      await send(structuredClone(draft));
+    });
+  });
+  root.addEventListener("input", (ev) => {
+    const t = ev.target,
+      p = t.dataset.field;
+    if (t.id === "mw-search") q("#choices").innerHTML = foods(t.value);
+    if (t.id === "filter") q("#records").innerHTML = records(t.value);
+    if (t.id === "filter-lines")
+      all(".inspection").forEach((x, i) => (x.hidden = !matches(panel.receipt.lines[i], t.value)));
+    if (p) {
+      set(p, t.type === "checkbox" ? Number(t.checked) : t.value);
+      dirty = true;
+      if (p.endsWith(".result") && kind === "accept")
+        t.closest("details").querySelector("em").textContent = t.value;
+    }
+  });
+  root.addEventListener("change", (ev) => {
+    const t = ev.target,
+      p = t.dataset.field;
+    if (["co", "site", "day"].includes(t.id)) {
+      if (!leave() || !q("#day").value) {
+        render();
+        return;
+      }
+      const next = scope(q("#co").value, q("#site").value, q("#day").value);
+      locked(() => load(t.id === "day" ? kind : "", "", next, null, showRows));
+      return;
+    }
+    if (t.type === "file" && t.files[0])
+      return locked(async () => {
+        draft.photo = await compress(t.files[0]);
+        dirty = true;
+        redraw();
+      });
+    if (t.id === "source") {
+      const s = panel.sources[t.value];
+      draft.slot = s?.slot;
+      draft.source = s?.day || s?.external;
+      draft.dish = "";
+      dirty = true;
+      redraw();
+      return;
+    }
+    if (!p) return;
+    set(p, t.type === "checkbox" ? Number(t.checked) : t.value);
+    if (p === "fields.食材" && kind === "loss") draft.fields.单位 = panel.foods[t.value]?.unit || "";
+    if (p === "line") {
+      delete draft.reading;
+      delete draft.qty;
+      delete draft.override;
+    }
+    if (p.endsWith("reading")) readWeight(p, t.value);
+    if (p.endsWith("reading") || ["booking", "store", "line", "fields.食材"].includes(p)) redraw();
+  });
+  async function refresh() {
+    if (!desk || document.hidden || syncing || busy || root.getAttribute("aria-busy") === "true") return;
+    try {
+      await flush();
+      if (
+        !dirty &&
+        !kind &&
+        (!root.contains(document.activeElement) || document.activeElement.tagName === "BUTTON")
+      )
+        await load("", "", place, null, false, true);
+      else if (
+        !dirty &&
+        kind &&
+        ["history", "inventory", "orders", "devices"].includes(kind) &&
+        !root.contains(document.activeElement) &&
+        !q("#filter")?.value &&
+        !q("details[open]")
+      )
+        await load(kind, key, place, null, showRows, true);
+      else if (kind && panel.weights && !showRows && document.activeElement?.tagName !== "SELECT") {
+        const orig = panel,
+          updated = await rpc("panel", { ...place, kind: "devices" });
+        if (orig !== panel || busy) return;
+        const changed =
+          JSON.stringify(updated.weights) !== JSON.stringify(panel.weights) ||
+          JSON.stringify(updated.devices) !== JSON.stringify(panel.devices);
+        Object.assign(panel, { weights: updated.weights, devices: updated.devices, now: updated.now });
+        online = true;
+        if (changed) {
+          if (!root.contains(document.activeElement)) redraw();
+          else tell("读数更新，点击刷新称重");
+        }
+      }
+    } catch (err) {
+      if (err.network) online = false;
+    }
+    if (q(".sync")) q(".sync").textContent = syncText();
+  }
+  window.addEventListener("beforeunload", (ev) => {
+    if (dirty) {
+      ev.preventDefault();
+      ev.returnValue = "";
+    }
+  });
+  window.addEventListener("online", refresh);
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("offline", () => {
+    online = false;
+    if (q(".sync")) q(".sync").textContent = syncText();
+  });
+  setInterval(refresh, 20000);
+  async function start() {
+    opt = await rpc("options");
+    if (opt.user !== root.dataset.account) fail("账号已切换，请刷新");
+    place = scope(url.searchParams.get("company"), url.searchParams.get("canteen"));
+    try {
+      queue = await window.tjyMobileQueue.open(opt.user);
+      await flush();
+    } catch {
+      queue = null;
+    }
+    await load();
+    if (scan && desk.actions.accept) await load("accept");
+  }
+  start().catch((err) => {
+    root.innerHTML = empty(err.message) + btn("重新加载", "reload");
+  });
+})();

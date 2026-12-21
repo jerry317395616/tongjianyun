@@ -1,0 +1,7 @@
+<view class="work">
+ <view class="hero"><text>童健云  /  食堂</text><view class="title">移动作业中心</view><view>登录学校账号，按岗位办理作业</view></view>
+ <button class="main" data-tab="home" bindtap="open">进入今日作业</button>
+ <view class="grid"><button wx:for="{{areas}}" wx:key="tab" data-tab="{{item.tab}}" bindtap="open">{{item.name}}</button></view>
+ <button bindtap="scan">扫描配送批次码</button>
+ <view class="tip">扫码前请先登录。请在验收入库页核对食堂和随货码。</view>
+</view>

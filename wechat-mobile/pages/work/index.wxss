@@ -1,0 +1,8 @@
+page{background:#f2f6f4;color:#17392c}
+.work{padding:32rpx}
+.hero{background:linear-gradient(115deg,#084f42,#279865);border-radius:36rpx;padding:44rpx 36rpx;margin:12rpx 0 36rpx;color:white;font-size:28rpx}
+.title{font-size:48rpx;font-weight:700;margin:12rpx 0}
+.work button{width:100%!important;background:#fff;border-radius:24rpx;padding:26rpx 12rpx;color:#136a4a;font-size:31rpx;margin:0}
+.work button.main{background:#126946;color:white}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22rpx;margin:22rpx 0}
+.tip{font-size:25rpx;line-height:1.6;color:#658074;margin:24rpx 10rpx}

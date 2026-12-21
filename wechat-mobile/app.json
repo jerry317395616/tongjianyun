@@ -1,0 +1,12 @@
+{
+ "pages": [
+  "pages/work/index",
+  "pages/portal/index"
+ ],
+ "window": {
+  "navigationBarTitleText": "移动作业中心",
+  "navigationBarBackgroundColor": "#ffffff",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#f2f6f4"
+ }
+}

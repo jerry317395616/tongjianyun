@@ -1,0 +1,15 @@
+{% extends "templates/base.html" %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block banner %}{% endblock %}
+{% block style %}{{ super() }}
+<link rel="stylesheet" href="/assets/tongjianyun/css/mobile_work.css?v=1">
+{% endblock %}
+{% block content %}
+<main class="mw" id="mobile-work" data-account="{{ mobile_user|e }}">
+ <p role="status">正在读取作业权限…</p>
+ <noscript>请启用 JavaScript 使用移动作业。</noscript>
+</main>
+<script src="/assets/tongjianyun/js/mobile_queue.js?v=1" defer></script>
+<script src="/assets/tongjianyun/js/mobile_work.js?v=1" defer></script>
+{% endblock %}

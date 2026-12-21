@@ -156,15 +156,35 @@ def measure(kind, config, event):
     )
     if kind == "智能电子秤":
         row["purpose"] = text(event.get("purpose", "采购"))
-        c.require(row["purpose"] in ("采购", "供餐", "剩余"), "请核对称重用途")
-        if row["purpose"] != "采购":
+        c.require(
+            row["purpose"] in ("采购", "供餐", "剩余", "入库", "出库", "退库", "盘点"),
+            "请核对称重用途",
+        )
+        if row["purpose"] in ("入库", "出库", "退库", "盘点") or any(
+            k in event for k in ("gross_kg", "tare_kg", "stable")
+        ):
+            c.require(
+                event.get("stable") is True and text(event.get("reference", ""), 140),
+                "需要稳定读数和关联行号",
+            )
+            row["stable"] = True
+            row["gross_kg"] = number(event.get("gross_kg", row["kg"]), 0, 100000000)
+            row["tare_kg"] = number(event.get("tare_kg", 0), 0, 100000000)
+            c.require(
+                abs(row["gross_kg"] - row["tare_kg"] - row["kg"]) < 0.000001,
+                "净重与毛重、皮重不一致",
+            )
+        if row["purpose"] in ("供餐", "剩余"):
             c.require(
                 text(event.get("slot", "")) and text(event.get("reference", "")),
                 "餐余称重需填写餐次和称重批号",
             )
     if kind == "智能电子秤" or "grams" in row:
         c.require(
-            (row.get("kg", row.get("grams", 0)) > 0 or row.get("purpose") == "剩余")
+            (
+                row.get("kg", row.get("grams", 0)) > 0
+                or row.get("purpose") in ("剩余", "盘点")
+            )
             and event.get("title"),
             "请提供食品名称及有效重量",
         )

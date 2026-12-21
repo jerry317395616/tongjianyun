@@ -1,0 +1,2 @@
+<web-view wx:if="{{src}}" src="{{src}}" binderror="failed"></web-view>
+<view wx:else>页面未载入，请检查网络和微信业务域名设置。</view>

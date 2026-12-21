@@ -43,6 +43,11 @@ def areas(ctx):
     ]
 
 
+def _mobile(ctx):
+    from tongjianyun.tongjianyun_mobile.access import enabled
+    return bool(ctx.id and enabled(ctx))
+
+
 def _publishing(ctx):
     from tongjianyun.tongjianyun_family.access import staff_allowed
     return bool(ctx.id and staff_allowed(ctx))
@@ -152,6 +157,7 @@ def dashboard(company, canteen="", day=""):
         )
     return dict(
         areas=areas(ctx),
+        mobile=_mobile(ctx),
         publishing=_publishing(ctx),
         date=str(date),
         now=str(ctx.now)[:19],

@@ -249,6 +249,8 @@ def _evaluate(actor, row, item, data, anchor):
         doc.submit()
     finally:
         _EVALUATION.reset(token)
+    from tongjianyun.tongjianyun_mobile.field import finish_visit
+    finish_visit(row, doc)
     return dict(stage="已评价", companion_record=doc.name)
 
 

@@ -1,0 +1,100 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Mobile Operation",
+ "module": "Tongjianyun Mobile",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "request_key",
+   "label": "请求标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "search_index": 0
+  },
+  {
+   "fieldname": "digest",
+   "label": "内容校验",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 0
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "作业",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 0
+  },
+  {
+   "fieldname": "work_date",
+   "label": "业务日期",
+   "fieldtype": "Date",
+   "unique": 0,
+   "search_index": 1
+  },
+  {
+   "fieldname": "actor",
+   "label": "经办人",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 1
+  },
+  {
+   "fieldname": "record_type",
+   "label": "单据类型",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 0
+  },
+  {
+   "fieldname": "reference",
+   "label": "关联单据",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 1
+  },
+  {
+   "fieldname": "payload",
+   "label": "作业信息",
+   "fieldtype": "Long Text",
+   "unique": 0,
+   "search_index": 0
+  }
+ ],
+ "field_order": [
+  "request_key",
+  "digest",
+  "company",
+  "canteen",
+  "kind",
+  "work_date",
+  "actor",
+  "record_type",
+  "reference",
+  "payload"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0
+}

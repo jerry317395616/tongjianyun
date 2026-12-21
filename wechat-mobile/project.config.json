@@ -1,0 +1,11 @@
+{
+ "appid": "touristappid",
+ "projectname": "tongjianyun-mobile",
+ "compileType": "miniprogram",
+ "miniprogramRoot": "./",
+ "setting": {
+  "urlCheck": true,
+  "es6": true,
+  "minified": true
+ }
+}

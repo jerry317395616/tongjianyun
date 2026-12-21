@@ -1,0 +1,35 @@
+{
+ "doctype": "Page",
+ "name": "mobile-work",
+ "page_name": "mobile-work",
+ "title": "移动作业中心",
+ "module": "Tongjianyun Mobile",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "园务负责人"
+  },
+  {
+   "role": "保健与食品安全员"
+  },
+  {
+   "role": "食品安全员"
+  },
+  {
+   "role": "采购经办员"
+  },
+  {
+   "role": "现场验收员"
+  },
+  {
+   "role": "库存主管"
+  },
+  {
+   "role": "厨房经办员"
+  }
+ ]
+}
