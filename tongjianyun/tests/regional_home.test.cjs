@@ -12,13 +12,14 @@ test("监管首页是模块入口，原看板独立保留，分组覆盖全部�
     assert.equal(nav.items[0].link_to,page.name);
     assert.equal(page.module,nav.module);
     const all=groups(nav.items);
-    assert.equal(all.length,20);
+    assert.equal(all.length,21);
+    assert.deepEqual([...all.find(g=>g.title==="库存报表").rows].map(r=>r.label),["库存报表总览","入库明细表","入库汇总表","出库明细表","出库汇总表","退库明细表","退库汇总表","进销存汇总表","出入库综合分析"]);
     assert.deepEqual([...all.find(g=>g.title==="监管局报表").rows].map(r=>r.label),["监管局报表总览","留样记录表","洗消间消毒记录表","从业人员晨午检记录表","安全培训记录表","食品添加剂使用记录表","餐厨废弃物处理记录表","废油脂处理记录表","日管控记录表","周排查记录表","月调度记录表","报表完整性分析","监管报表归档"]);
     assert.deepEqual([...all.find(g=>g.title==="营养餐报表").rows].map(r=>r.label),["报表监管总览","周营养餐入出库表","月结算公示表","报表报送与审核","历史报表查询"]);
     assert.deepEqual([...all.find(g=>g.title==="明厨亮灶").rows].map(r=>r.label),["实时视频监控","摄像头管理","设备运行状态","视频巡查记录","AI违规报警","违规整改跟踪","AI报警统计分析"]);
     assert.deepEqual([...all.find(g=>g.title==="资金监管").rows].map(r=>r.label),["资金收支总览","资金收入监管","资金支出监管","库存资金监管","膳食经费收支平衡","线上结算监管"]);
     assert.deepEqual([...all.find(g=>g.title==="食材监管").rows].map(r=>r.label),["食材分类管理","区域食材库","学校食材管理","食材营养素管理","新品审批","食材定价管理"]);
-    assert.deepEqual([...all.find(g=>g.title==="库存监管").rows].map(r=>r.label),["入库单监管","入库票证监管","实时库存监管"]);
+    assert.deepEqual([...all.find(g=>g.title==="库存监管").rows].map(r=>r.label),["入库单监管","入库票证监管","退库单监管","出库单监管","实时库存监管"]);
     assert.deepEqual([...all.find(g=>g.title==="采购监管").rows].map(r=>regionLabel(r.label)),
         ["采购看板","历史采购订单","采购价格监测","食材采购比价"]);
     assert.deepEqual([...all.find(g=>g.title==="供应商监管").rows].map(r=>regionLabel(r.label)),

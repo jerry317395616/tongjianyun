@@ -674,6 +674,104 @@
   },
   {
    "type": "Link",
+   "label": "库存报表总览",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "入库明细表",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "inbound"
+  },
+  {
+   "type": "Link",
+   "label": "入库汇总表",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "inbound_summary"
+  },
+  {
+   "type": "Link",
+   "label": "出库明细表",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "outbound"
+  },
+  {
+   "type": "Link",
+   "label": "出库汇总表",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "outbound_summary"
+  },
+  {
+   "type": "Link",
+   "label": "退库明细表",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "returned"
+  },
+  {
+   "type": "Link",
+   "label": "退库汇总表",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "returned_summary"
+  },
+  {
+   "type": "Link",
+   "label": "进销存汇总表",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "balance"
+  },
+  {
+   "type": "Link",
+   "label": "出入库综合分析",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "analysis"
+  },
+  {
+   "type": "Link",
+   "label": "出库单监管",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "issues"
+  },
+  {
+   "type": "Link",
+   "label": "退库单监管",
+   "link_type": "Page",
+   "link_to": "regional-inventory",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "returns"
+  },
+  {
+   "type": "Link",
    "label": "监管局报表总览",
    "link_type": "Page",
    "link_to": "regional-bureau",

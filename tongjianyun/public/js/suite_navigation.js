@@ -77,6 +77,7 @@
             ["台账监管","台账监管总览 学校综合台账 食品安全台账 采购与库存台账 营养与供餐台账 人员健康台账 财务收支台账 台账完整性检查 台账异常与整改",false,"book-open"],
             ["明厨亮灶","实时视频监控 摄像头管理 设备运行状态 视频巡查记录 AI违规报警 违规整改跟踪 AI报警统计分析",false,"video"],
             ["资金监管","资金收支总览 资金收入监管 资金支出监管 库存资金监管 膳食经费收支平衡 线上结算监管",false,"chart-bar"],
+            ["库存报表","库存报表总览 入库明细表 入库汇总表 出库明细表 出库汇总表 退库明细表 退库汇总表 进销存汇总表 出入库综合分析",false,"chart-bar"],
             ["库存监管","入库单监管 入库票证监管 退库单监管 出库单监管 实时库存监管 库存盘点监管 食材损耗监管",false,"package"],
             ["供应商监管","辖区供应商档案 合作学校管理 供应商准入管理 供应商资质 供应商供货价 供应商黑名单 供应商采购分析",false,"truck"],
             ["系统管理","学校操作日志",false,"settings"],
@@ -119,7 +120,7 @@
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
                 if(["meal-companion-booking","school-meal-reference","school-supply-rates","school-admissions","school-ledgers","school-warnings","school-nutrition-reports","school-foods"].includes(item.link_to) && shell!==MEAL)continue;
-                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost","regional-pricing","regional-foods","regional-orders","regional-funds","regional-expenses","regional-stock-funds","regional-meal-balance","regional-settlements","regional-video","regional-alarms","regional-ledgers","regional-warnings","regional-bureau","regional-nutrition-reports","regional-receipts","regional-tickets","regional-vendors"].includes(item.link_to)&&shell!==REGION)continue;
+                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost","regional-pricing","regional-foods","regional-orders","regional-funds","regional-expenses","regional-stock-funds","regional-meal-balance","regional-settlements","regional-video","regional-alarms","regional-ledgers","regional-warnings","regional-inventory","regional-bureau","regional-nutrition-reports","regional-receipts","regional-tickets","regional-vendors"].includes(item.link_to)&&shell!==REGION)continue;
                 if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
                     &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;
@@ -139,8 +140,8 @@
         }
         // The independent plugin owns its login and grants. This link carries no identity or filters.
         if(returnsEnabled&&[...links.values()].some(link=>link.shell===REGION)){
-            links.set("退库单监管",{label:"退库单监管",shell:REGION,href:returnsPath,plugin:true});
-            if(issuesEnabled)links.set("出库单监管",{label:"出库单监管",shell:REGION,href:returnsPath+"issues/",plugin:true});
+            if(!links.has("退库单监管"))links.set("退库单监管",{label:"退库单监管",shell:REGION,href:returnsPath,plugin:true});
+            if(issuesEnabled&&!links.has("出库单监管"))links.set("出库单监管",{label:"出库单监管",shell:REGION,href:returnsPath+"issues/",plugin:true});
             if(stockEnabled&&!links.has("实时库存监管"))links.set("实时库存监管",{label:"实时库存监管",shell:REGION,href:returnsPath+"stock/",plugin:true});
             if(countsEnabled)links.set("库存盘点监管",{label:"库存盘点监管",shell:REGION,href:returnsPath+"counts/",plugin:true});
             if(lossesEnabled)links.set("食材损耗监管",{label:"食材损耗监管",shell:REGION,href:returnsPath+"losses/",plugin:true});

@@ -87,7 +87,7 @@ def ledger(company, stores, start, end):
     )
     changes = frappe.db.sql(
         """
-        SELECT warehouse, item_code, posting_date, posting_time, voucher_type, voucher_no, actual_qty,
+        SELECT name, warehouse, item_code, posting_date, posting_time, voucher_type, voucher_no, voucher_detail_no, actual_qty,
                qty_after_transaction, stock_value_difference, stock_value, valuation_rate
         FROM `tabStock Ledger Entry`
         WHERE company=%(company)s AND warehouse IN %(stores)s AND is_cancelled=0

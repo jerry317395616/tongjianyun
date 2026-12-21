@@ -1,0 +1,21 @@
+.tjy-ir.tjy-rp{gap:10px}
+.tjy-ir.tjy-rp .rp-tabs{gap:16px;flex-wrap:nowrap}
+.tjy-ir .ir-table .ir-num{text-align:right;font-variant-numeric:tabular-nums}
+.tjy-ir .ir-alert{color:#a74d0e;max-width:270px;white-space:normal}
+.tjy-ir .ir-table td{padding:8px 12px}
+.tjy-ir .ir-table button.link{border:0;color:var(--acc);padding:2px 4px;min-height:26px;background:transparent}
+.tjy-ir .ir-table button.link:hover{text-decoration:underline}
+.tjy-ir .ir-table :is(th,td):first-child{position:sticky;left:0;background:#f5faf7}
+.tjy-ir .ir-table th:first-child{z-index:2}
+.tjy-ir .ir-table td:has(>button:only-child):last-child{position:sticky;right:0;background:#fff}
+.tjy-ir .ir-table th:last-child{right:0}
+.tjy-ir .ir-history{display:flex;align-items:center;justify-content:space-between;padding:14px;border-bottom:1px solid var(--rule)}
+.tjy-ir details{cursor:pointer}
+.tjy-ir .rp-note details[open]{max-height:100px;overflow-y:auto}
+.tjy-ir.tjy-rp .rp-kpis button:last-child b{color:var(--acc);font-size:18px;overflow-wrap:anywhere}
+.tjy-ir .rp-filters input[type=search]{min-width:145px;max-width:205px}
+.tjy-ir .rp-filters select{max-width:175px}
+.tjy-ir.tjy-rp .rp-kpis button{min-width:0}
+.tjy-ir .rp-box{max-height:60dvh}
+.tjy-ir .rp-row input[type=date]{min-width:130px}
+@media(max-height:730px),(max-width:1150px){.tjy-ir.tjy-rp{height:auto}.tjy-ir .rp-scroll{flex:auto;max-height:60dvh;min-height:180px}}

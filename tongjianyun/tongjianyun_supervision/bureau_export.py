@@ -48,11 +48,14 @@ def table(data):
 
 
 def xlsx(data):
+    return workbook(*table(data))
+
+
+def workbook(title, caption, summary, headers, body):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
-    title, caption, summary, headers, body = table(data)
     book = Workbook()
     sheet = book.active
     sheet.title = title
@@ -95,7 +98,7 @@ def xlsx(data):
         sheet.row_dimensions[i].height = (
             34
             if len(values) == 1
-            else min(405, 18 * (1 + max(len(v) for v in values) // 8))
+            else min(405, 18 * (1 + max(len(str(v)) for v in values) // 8))
         )
     output = io.BytesIO()
     book.save(output)
@@ -103,7 +106,10 @@ def xlsx(data):
 
 
 def printable(data):
-    title, caption, summary, headers, body = table(data)
+    return print_table(*table(data), note="按填报任务去重统计，缺报行仅作提示，详见原单。")
+
+
+def print_table(title, caption, summary, headers, body, note):
     # Split long narrative cells without omitting any lines. Repeat the headings on every sheet.
     pages = [[]]
     used = 0
@@ -127,12 +133,16 @@ def printable(data):
             for row in lines
         )
         content.append(f"""<section><h1>{title}</h1><p><strong>第 {n} / {len(pages)} 页</strong>{escape(caption)}</p>
-        <p>{summary}　<small>按填报任务去重统计，缺报行仅作提示，详见原单。</small></p>
+        <p>{escape(summary)}　<small>{escape(note)}</small></p>
         <table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table><footer>{SIGN}</footer></section>""")
     return f'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>{title}</title><style>{STYLE}</style><body>{"".join(content)}</body></html>'
 
 
 def pdf(data):
+    return pdf_from_html(printable(data))
+
+
+def pdf_from_html(markup):
     with tempfile.TemporaryDirectory() as td:
         target = Path(td) / "report.pdf"
         try:
@@ -150,7 +160,7 @@ def pdf(data):
                     "-",
                     str(target),
                 ],
-                input=printable(data).encode(),
+                input=markup.encode(),
                 env=dict(os.environ, QT_QPA_PLATFORM="offscreen", XDG_RUNTIME_DIR=td),
                 cwd=td,
                 capture_output=True,

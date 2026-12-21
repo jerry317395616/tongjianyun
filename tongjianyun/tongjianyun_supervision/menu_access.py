@@ -143,6 +143,8 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "regional-inventory":
+            return menus.can_manage(frappe.session.user, "inv_reports")
         if self.name == "regional-bureau":
             return menus.can_manage(frappe.session.user, "bureau")
         if self.name == "regional-nutrition-reports":
@@ -235,6 +237,8 @@ def boot(bootinfo):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
         hidden.add("Page:regional-tickets")
+    if not menus.can_manage(frappe.session.user, "inv_reports"):
+        hidden.add("Page:regional-inventory")
     if not menus.can_manage(frappe.session.user, "bureau"):
         hidden.add("Page:regional-bureau")
     week = menus.can_manage(frappe.session.user, "nr_week")
