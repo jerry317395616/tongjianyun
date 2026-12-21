@@ -27,7 +27,7 @@
     const pager=(d,key)=>`<div class="rp-foot"><span>共 ${d.total} 行</span>${btn(key,"上一页",d.page-1,"",d.page===1)}${d.page} / ${Math.ceil(d.total/d.size)||1}${btn(key,"下一页",d.page+1,"",d.page*d.size>=d.total)}</div>`;
     const outputs=(single,uid="")=>btn("xlsx","Excel",uid)+btn("pdf","PDF",uid)+(single?btn("print","打印",uid):"");
     const guide=`<h4>填报任务与明细行</h4><p>留样按供餐餐次核对，多道菜逐行展示。同餐有留样仅表示该餐已登记，仍须核对菜品是否齐全。四类现场台账从功能启用后按自营供餐日统计，未发生需有说明。</p>
-        <h4>核对周期</h4><p>按有供餐依据的日期核对日管控。仅检查查询范围完整覆盖且已经结束的自然周和自然月。晨午检只对今天已到岗的排班计算待检，历史晨午检和安全培训按实列示。</p>
+        <h4>核对周期</h4><p>按有供餐依据的日期核对日管控。仅检查查询范围完整覆盖且已经结束的自然周和自然月。晨午检只对今天已开始的排班计算待检，历史晨午检和安全培训按实列示。</p>
         <h4>提醒与归档</h4><p>异常含缺报、迟填、凭证待补等提示。相同学校、食堂、菜品及添加剂至少有三次记录时，单次克数超过本期中位数两倍会提示核对批量。提示不作为违规判定。比例按筛选后的任务计算，无应填依据显示横线。</p>
         <h4>报表输出</h4><p>选择一种报表后可按权限导出，多校按有明细的学校分别打包。选择单校、清空状态和搜索可归档。归档保存当时的明细、缺报和整改状态，凭证仅在线查阅。</p>`;
     frappe.pages[route].on_page_load=w=>{
@@ -94,7 +94,7 @@
                 ${q.company?sel("site","食堂",[["","全部食堂"],...Object.entries(d.sites)],q.site):""}
                 ${hist?"":sel("status","填报状态",d.states.map(t=>[t,t||"全部状态"]),q.status)+`<input type="search" name="search" aria-label="搜索明细" placeholder="搜索菜品、人员、原单号…" value="${esc(q.search)}">${btn("range","搜索")}`}
                 ${btn("reset","重置","","link")}</div>
-                <div class="rp-note">${hist?"按报表期间交集查询。归档为当时记录，最新填报和整改请查看实时查询。":isMatrix?"点击学校对应的格子查看明细。数字为已填 / 应填，红色表示缺报，黄色表示待核对，横线表示无应填依据。":"按任务核对完整率，明细包含缺报提示。"+(key==="checks"?"只按今天已到岗排班核对待检。":"")+(key==="samples"?"留样以餐次统计，逐菜核对。":"")+(d.can_export&&!q.company?"多校导出按学校打包。":"")}
+                <div class="rp-note">${hist?"按报表期间交集查询。归档为当时记录，最新填报和整改请查看实时查询。":isMatrix?"点击学校对应的格子查看明细。数字为已填 / 应填，红色表示缺报，黄色表示待核对，横线表示无应填依据。":"按任务核对完整率，明细包含缺报提示。"+(key==="checks"?"只按今天已开始的排班核对待检。":"")+(key==="samples"?"留样以餐次统计，逐菜核对。":"")+(d.can_export&&!q.company?"多校导出按学校打包。":"")}
                 ${(d.notes||[]).map(t=>`<div>${esc(t)}</div>`).join("")}</div>
                 <div class="rp-scroll">${hist?archives():(isMatrix?matrix():"")+(q.view==="completeness"?"":records(d,key))}</div>
                 ${q.view==="completeness"?"":pager(d,"page")}</div>`;
@@ -116,7 +116,7 @@
         function openRow({row:r,media}){
             show(d.kinds[r.kind],`<h3>${esc(r.school)}　${state(r)}</h3>
                 <p>${esc(r.canteen)} · ${esc(r.date)}</p>
-                <div class="rp-note">${risk(r)}${r.task?`<br>整改记录　${esc(r.task)}　${esc(r.progress)}`:""}</div>
+                <div class="rp-note">${r.flags.length?risk(r):r.filled?"暂无异常提示":"等待填报"}${r.task?`<br>整改记录　${esc(r.task)}　${esc(r.progress)}`:""}</div>
                 <h4>填报明细</h4><dl class="br-fields">${d.headers[r.kind].map((t,i)=>`<dt>${esc(t)}</dt><dd>${esc(r.values[i])||"—"}</dd>`).join("")}</dl>
                 <h4>来源与修订</h4><p>${esc(r.source)||"未见对应填报记录"}　${esc(r.owner)}　${esc(r.modified.slice(0,16))}</p>
                 ${r.history.map(h=>`<small>${esc(h)}</small>`).join("")}

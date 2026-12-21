@@ -183,3 +183,55 @@ def test_real_ledger_read_media_and_archive_lifecycle():
                 api.history(hist, a["id"])
     finally:
         frappe.db.rollback(save_point="bureau_test")
+
+
+def test_every_form_has_matching_columns_and_pending_shifts_are_not_late():
+    from datetime import datetime
+    import json
+
+    now = datetime(2026, 12, 21, 10)
+    row = frappe._dict(
+        name="original",
+        period="晨检",
+        employee="worker",
+        company="A",
+        meal_type="午餐",
+        external_dish="青菜",
+        weight=150,
+        photo="yes",
+        topic="食安",
+        result="合格",
+    )
+    lookup = (
+        {("A", "worker"): frappe._dict(employee_name="甲", designation="后厨")},
+        {},
+        {},
+        {"original": [frappe._dict(idx=1, control="洗消", result="正常")]},
+    )
+    for k in src.TITLES:
+        if k in src.FORMS:
+            row.kind = src.FORMS[k]
+            values = ["00:00", "类别", "1", "菜", "1", "甲"]
+            row.details = json.dumps(dict(entries=[values]))
+        values, flags = next(src._lines(k, row, lookup, now))
+        assert len(values) == len(src.HEADERS[k])
+        assert not flags
+    s = dict(id="A", title="学校", sites={"C": "食堂"})
+    pending = src._missing(
+        s, "C", "checks", now.date(), "test", ["甲", "", "午检", "", "", ""], "排班待检"
+    )
+    result = src.stats([pending])
+    assert result["pending"] == 1 and result["missing"] == result["alerts"] == 0
+
+
+def test_directory_does_not_implicitly_upgrade_old_ledger_grants():
+    grant = frappe._dict(
+        assigned_role="监管检查员",
+        jurisdiction="",
+        actions="read,ledgers,workers,ledger_media,ledger_export",
+    )
+    assert "bureau" not in directory._rights("监管检查员", grant, {})
+    grant.actions += ",bureau,bureau_media,bureau_export,bureau_archive"
+    granted = set(directory._rights("监管检查员", grant, {}))
+    assert {"bureau", "bureau_media"} <= granted
+    assert not granted.intersection({"bureau_export", "bureau_archive"})

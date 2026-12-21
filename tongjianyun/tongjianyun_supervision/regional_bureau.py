@@ -322,6 +322,7 @@ def media(filters, uid, version, kind, page=1):
 
 @frappe.whitelist(methods=["POST"])
 def archive(filters, fingerprint):
+    directory._locked()
     q, _, selected, rows, _ = _load(filters)
     c.permission(
         q.company and q.kind and "bureau_archive" in selected[q.company]["rights"]

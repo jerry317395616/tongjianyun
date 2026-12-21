@@ -335,7 +335,7 @@ def _missing(s, site, k, day, key, values, flag):
         required=True,
         filled=False,
         status=flag,
-        flags=[flag],
+        flags=[flag] if flag == "缺报" else [],
         source="",
         task="",
         progress="",
@@ -435,7 +435,13 @@ def collect(q, selected, sites):
             if k == "samples":
                 blank[0] = r["slot"]
             miss = _missing(s, site, k, r["date"], r["id"], blank, r["status"])
-            miss.update(flags=r["flags"], progress=r["progress"], task=r["task"])
+            f = findings.get(r["task"])
+            miss.update(
+                flags=r["flags"],
+                progress=r["progress"],
+                task=r["task"],
+                proof=bool(f and f.company == co and f.canteen == site and f.evidence),
+            )
             rows.append(miss)
             continue
         for name in refs.get(r["id"], []):
@@ -536,7 +542,7 @@ def collect(q, selected, sites):
                 q.now,
                 school.digest(co, site, worker, period, q.now),
                 [e.employee_name, e.designation or "", period, "", "", ""],
-                "到岗待检",
+                "排班待检",
             )
         )
     _compare_additives(rows)

@@ -22,3 +22,11 @@
 .tjy-br[aria-busy]{opacity:.65;pointer-events:none}
 .br-print{position:fixed;bottom:0;left:0;width:0;height:0;border:none}
 @media(max-width:980px){.tjy-rp.tjy-br{height:auto}.tjy-br .rp-scroll{max-height:65dvh}.tjy-br .rp-kpis{grid-template-columns:repeat(3,1fr)}.tjy-br .rp-tabs{flex-wrap:wrap;gap:6px;padding-block:6px}}
+.tjy-br .br-matrix button.br-cell{border-color:transparent;min-height:32px}
+.tjy-br .br-matrix button.br-cell.green{background:#e7f7ed;color:#0b6a40}
+.tjy-br .br-matrix button.br-cell.amber{background:#fff4db;color:#905009}
+.tjy-br .br-matrix button.br-cell.red{background:#fff0ef;color:#b02b2b}
+.tjy-br .br-matrix button.br-cell:hover{border-color:currentColor}
+.tjy-br .rp-filters button.link,.tjy-br .rp-header button.link,.tjy-br .br-lines button.link{background:transparent;color:var(--acc);border-color:transparent}
+.tjy-br .rp-filters button.link:hover,.tjy-br .rp-header button.link:hover,.tjy-br .br-lines button.link:hover{background:#e7f7ed}
+.tjy-br button:disabled{cursor:default;opacity:.5}
