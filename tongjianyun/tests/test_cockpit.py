@@ -256,3 +256,45 @@ def test_model_validation(kitchen):
     assert registry.attachment(site, key) == model
     devices.disable_models(site, key)
     assert api.dashboard(site, "devices")["model"] is None
+
+
+def test_legacy_supplier_scope(kitchen):
+    from tongjianyun.tongjianyun_supervision import vendor_scope
+    from tongjianyun.tongjianyun_cockpit import business
+
+    co, site = kitchen
+    for company in (co, "other-school"):
+        key = "vendor-" + frappe.generate_hash(length=10)
+        frappe.get_doc(
+            dict(
+                doctype="Supplier",
+                name=key,
+                supplier_name="供应商测试",
+                is_internal_supplier=0,
+            )
+        ).db_insert()
+        frappe.get_doc(
+            dict(
+                doctype="Party Account",
+                name=frappe.generate_hash(length=10),
+                company=company,
+                parent=key,
+                parenttype="Supplier",
+                parentfield="accounts",
+            )
+        ).db_insert()
+        if company == co:
+            mine = key
+    ctx = ac.context(site)
+    assert set(business.suppliers(ctx)) == {mine}
+    assert business.suppliers(ctx)[mine]["contract"] is None
+    frappe.get_doc(
+        dict(
+            doctype=vendor_scope.COOP,
+            name=frappe.generate_hash(length=10),
+            supplier=mine,
+            company=co,
+            sites='["another-kitchen"]',
+        )
+    ).db_insert()
+    assert not business.suppliers(ctx)

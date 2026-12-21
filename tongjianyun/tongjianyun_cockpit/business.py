@@ -91,39 +91,37 @@ def money(ctx, q):
 def suppliers(ctx):
     if "vendors" not in ctx.rights:
         return {}
+    # Older schools linked suppliers through accounts, credentials and restrictions.
+    # Resolve those links with the same rules as the regional vendor register.
+    reg = frappe._dict(schools={ctx.co: dict(title=ctx.co)}, admin=False)
     result = {}
-    for a in board._rows(
-        vendor_scope.COOP,
-        {"company": ctx.co},
-        "supplier sites contract_no starts_on ends_on stage supply_scope",
-    ):
-        ids = json.loads(a.sites or "[]")
-        if ids and ctx.id not in ids:
+    for key, partner in vendor_scope.partners(reg).items():
+        agreement = partner.agreements.get(ctx.co)
+        sites = json.loads(agreement.sites or "[]") if agreement else []
+        if sites and ctx.id not in sites:
             continue
-        result[a.supplier] = dict(
-            id=a.supplier,
-            title=a.supplier,
-            contract=a.contract_no,
-            start=a.starts_on,
-            end=a.ends_on,
-            stage=a.stage,
-            scope=a.supply_scope,
+        if not agreement and ctx.local and c.allowed_values(c.CANTEEN):
+            # A kitchen-only grant must not expand a company-wide archive.
+            if not frappe.db.exists(
+                c.CREDENTIAL,
+                dict(ctx.filters, supplier=key, subject_kind="供应商", docstatus=1),
+            ):
+                continue
+        result[key] = dict(
+            id=key,
+            title=partner.doc.supplier_name or key,
+            legal=partner.profile.get("legal_person"),
+            contact=partner.profile.get("contact_name"),
+            phone=partner.profile.get("phone"),
+            contract=agreement.contract_no if agreement else None,
+            start=agreement.starts_on if agreement else None,
+            end=agreement.ends_on if agreement else None,
+            scope=agreement.supply_scope if agreement else None,
+            stage=agreement.stage if agreement else "未登记合作协议",
             documents=[],
         )
     if not result:
         return result
-    for r in board._rows(
-        "Supplier", {"name": board._inside(result)}, "name supplier_name"
-    ):
-        result[r.name]["title"] = r.supplier_name
-    for p in board._rows(
-        vendor_scope.PROFILE,
-        {"supplier": board._inside(result)},
-        "supplier legal_person contact_name phone",
-    ):
-        result[p.supplier].update(
-            legal=p.legal_person, contact=p.contact_name, phone=p.phone
-        )
     if "vendor_cert" in ctx.rights:
         for d in board._rows(
             c.CREDENTIAL,

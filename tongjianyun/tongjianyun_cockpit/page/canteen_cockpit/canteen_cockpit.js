@@ -822,13 +822,13 @@
             ["称重记录", d.weights.length, "条"],
           ]) +
           `<div class="ck-trace">${panel(
-            "合作供应商",
+            "供应商档案",
             `<div class="ck-list">${button("supplier", "全部供应商", "", !vendor ? "on" : "")}${d.vendors
               .map((v) => button("supplier", v.title, v.id, v.id === vendor ? "on" : ""))
               .join("")}</div>`
           )}<div class="ck-maincol">${
             current
-              ? `<div class="ck-info"><b>${esc(current.title)}</b>　法人 ${esc(current.legal || "—")}　联系 ${esc(
+              ? `<div class="ck-info"><b>${esc(current.title)}</b> ${badge(current.stage || "未登记合作协议")}　法人 ${esc(current.legal || "—")}　联系 ${esc(
                   current.contact
                 )} ${esc(current.phone)}　合同 ${esc(current.contract || "—")}　${esc(current.start)} 至 ${esc(
                   current.end
