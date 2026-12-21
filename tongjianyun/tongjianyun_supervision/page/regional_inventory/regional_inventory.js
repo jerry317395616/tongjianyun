@@ -16,7 +16,7 @@
     };
 
     const hasFlows=view=>!["","balance","analysis"].includes(view);
-    const target=(v,q)=>hasFlows(v)&&v.split("_")[0]===q.view?.split("_")[0]?{...q,view:v}:{...q,view:v,supplier:"",number:"",label:""};
+    const target=(v,q)=>hasFlows(v)&&v.split("_")[0]===q.view?.split("_")[0]?{...q,view:v}:{...q,view:v,group:q.group==="compare"?"food":q.group,supplier:"",number:"",label:""};
     if(typeof frappe==="undefined"){module.exports={dates,hasFlows,target};return}
     const esc=x=>frappe.utils.escape_html(String(x??"")).replaceAll('"',"&quot;").replaceAll("'","&#39;");
     const call=async(name,args,type="GET")=>(await frappe.call({method:name.includes(".")?name:"tongjianyun.tongjianyun_supervision.regional_inventory."+name,args,type})).message;
@@ -28,7 +28,7 @@
     <h4>进销存核对</h4><p>期末 = 期初 + 入库 − 出库 − 采购退货 + 领料退回 + 调拨净额 + 调整 + 核对差额。校内领用和退料按双边调拨计算，原料仓与厨房仓两边可查。调拨退料在退库表列示，在进销存中只计入调拨净额。</p>
     <h4>单据和流水</h4><p>明细和单据按仓库方向显示增减，负值为出库，正值为入库。数量按库存单位、金额按学校本位币统计。采购退货与领料退库分开，不把金额作为实退资金。单据按学校、单据类型和单号去重。单据数包括定向调拨，进销存出库金额仅计算对外出库、损耗和实际耗用。</p>
     <h4>筛选和核对提醒</h4><p>上方指标反映日期、学校、仓库和食材筛选范围。单号、供应商、业务仅筛选当前明细或汇总。多供应商批次不强行拆分估值。同仓同食材至少三单退库或有结存且 30 天未动会提示核对。</p>
-    <h4>权限和归档</h4><p>所选学校均有金额权限才展示金额。筛选单校后可手工保存当前表格版本，历史查询按报表期间交集查找。归档不修改原单。</p>`;
+    <h4>跨校耗用对比</h4><p>综合分析中选择全部授权学校和跨校耗用对比。只计算实际耗用，排除领用、损耗和调拨。未按就餐人数折算，学校规模不同会影响总量。</p><h4>权限和归档</h4><p>所选学校均有金额权限才展示金额。筛选单校后可手工保存当前表格版本，历史查询按报表期间交集查找。归档不修改原单。</p>`;
     const fmt=v=>typeof v==="number"?v.toLocaleString("zh-CN",{maximumFractionDigits:6}):esc(v)||"—";
     const outputs=id=>btn("xlsx","Excel",id)+btn("pdf","PDF",id)+btn("print","打印",id);
     const fields=pairs=>`<dl class="br-fields">${pairs.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${fmt(v)}</dd>`).join("")}</dl>`;
@@ -82,10 +82,11 @@
                 ${textField("search","食材名称或编码",q.search)}
                 ${hasFlows(q.view)?sel("supplier","供应商",[["","全部供应商"],...d.suppliers],q.supplier)+sel("label","业务",[["","全部业务"],...d.labels.map(t=>[t,t])],q.label)+textField("number","单据编号",q.number):""}
                 ${summary?sel("group","汇总方式",Object.entries(d.groups).map(([k,t])=>[k,"按"+t+"汇总"]),q.group):""}
-                ${q.view==="analysis"||summary&&q.group==="period"?sel("grain","时间粒度",[["day","按日"],["week","按周"],["month","按月"],["year","按年"]],q.grain):""}
+                ${q.view==="analysis"?sel("group","对比方式",[["food","按学校和期间"],["compare","跨校耗用对比"]],q.group):""}
+                ${(q.view==="analysis"&&q.group!=="compare")||summary&&q.group==="period"?sel("grain","时间粒度",[["day","按日"],["week","按周"],["month","按月"],["year","按年"]],q.grain):""}
                 ${["","balance"].includes(q.view)&&d.priced?sel("measure","核算方式",[["amount","金额视图"],["qty","数量视图"]],q.measure):""}
                 ${btn("range","筛选")}${btn("reset","重置","","link")}</div>
-                <div class="rp-note">${hasFlows(q.view)?"数量和金额按仓库增减显示。单号、供应商、业务仅筛选下表。":"内部领用和退料按调拨净额计算，损耗计入出库。点击学校或食材可追溯流水。"}
+                <div class="rp-note">${q.group==="compare"?"仅比较至少两校有记录的同种食材、同一单位的实际耗用量。未按就餐人次折算。":hasFlows(q.view)?"数量和金额按仓库增减显示。单号、供应商、业务仅筛选下表。":"内部领用和退料按调拨净额计算，损耗计入出库。点击学校或食材可追溯流水。"}
                 ${!d.priced?" 当前范围仅展示数量。":""}
                 ${d.notes.length?`<details><summary>数据范围提示（${d.notes.length}）</summary>${d.notes.map(t=>`<div>${esc(t)}</div>`).join("")}</details>`:""}</div>
                 <div class="rp-scroll">${grid(d,"detail")}</div>${pager(d,"page")}</div>`;

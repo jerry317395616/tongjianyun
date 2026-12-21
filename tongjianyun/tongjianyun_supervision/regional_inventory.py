@@ -66,7 +66,7 @@ def _query(filters):
     c.require(
         q.view in VIEWS
         and q.measure in ("", "qty", "amount")
-        and q.group in book.GROUPS
+        and (q.group in book.GROUPS or (q.view == "analysis" and q.group == "compare"))
         and q.grain in ("day", "week", "month", "year"),
         "请选择报表及统计方式。",
     )
@@ -108,6 +108,10 @@ def _load(filters):
             notes.append(s["title"] + " · 暂无可列示的库存记录")
         rows.extend(batch)
     c.permission(not q.warehouse or (q.company and q.warehouse in warehouses))
+    if q.group == "compare":
+        notes.append(
+            "仅对比同一食材编码、库存单位且有实际耗用记录的学校。无记录不补零，未按就餐人次折算。"
+        )
     scope = list(book.selected(rows, q))
     grid = book.render(q, target, scope, priced)
     return frappe._dict(
@@ -237,7 +241,7 @@ def dashboard(filters=None, page=1):
         else "",
         ai=bool(
             x.rows
-            and q.company
+            and (q.company or q.view == "analysis")
             and q.view in ("", "analysis", "balance")
             and flow._configured()
         ),
@@ -431,7 +435,9 @@ def ai_report(data):
     x = _load(data)
     q = x.q
     c.permission(
-        q.company and q.view in ("", "balance", "analysis") and flow._configured()
+        (q.company or q.view == "analysis")
+        and q.view in ("", "balance", "analysis")
+        and flow._configured()
     )
     c.require(x.rows, "暂无可分析的库存记录。")
     a = book.indicators(x.rows, False)
@@ -448,7 +454,20 @@ def ai_report(data):
             bool(e["flags"]) for _, e in book.hits(x.rows, q, "outbound")
         ),
     }
-    return frappe._dict(company=q.company, name=q.site or x.rows[0]["site"]), dict(
+    if q.view == "analysis" and not q.company:
+        amounts = [v for _, _, v in book.comparable(x.rows)]
+        facts.update(
+            {
+                "已选学校数": len(x.target),
+                "可比食材组数": len(amounts),
+                "同食材最高总耗用达到最低两倍的组数": sum(
+                    max(v.values()) >= 2 * min(v.values()) for v in amounts
+                ),
+            }
+        )
+    ref = min(x.rows, key=lambda r: (r["company"], r["site"]))
+    return frappe._dict(company=ref["company"], name=ref["site"]), dict(
+        basis=school.digest(sorted(x.target), _digest(_visible(x.grid))),
         topic=TOPIC,
         title="库存报表分析",
         date=_filters(q),
@@ -471,7 +490,7 @@ def analyze(filters, fingerprint, consent):
         fingerprint == flow._fingerprint(site, report), "数据已变化，请重新预览。"
     )
     prompt = (
-        "根据匿名库存统计，按优先级给出出库异常、退库频次、长期结存的人工核对建议。提醒可能重叠，不得认定违规，不推算金额。"
+        "跨校对比仅指同食材同单位总耗用量，未按就餐人次折算，先核对供餐规模，无可比数据不要推断差异。根据匿名库存统计，按优先级给出出库异常、退库频次、长期结存的人工核对建议。提醒可能重叠，不得认定违规，不推算金额。"
         + json.dumps(report["facts"], ensure_ascii=False)
     )
     return flow._launch(site, TOPIC, report["date"], report, fingerprint, prompt)

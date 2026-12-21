@@ -230,3 +230,31 @@ def test_real_archive_and_output_on_disposable_site():
                 api.archive(q, "")
     finally:
         frappe.db.rollback(save_point="inv_report")
+
+
+def test_compare_only_actual_consumption_in_the_same_stock_unit():
+    first = sample(school("A"))
+    second = sample(school("B", False))
+    no_consumption = sample(school("C"))
+    for r in no_consumption:
+        r["history"] = []
+    for r in second:
+        for e in r["history"]:
+            if e["label"] == "耗用":
+                e["qty"] *= 2
+    g = book.comparison(first + second + no_consumption)
+    assert [v["values"][4] for v in g["rows"]] == [6, 3]
+    assert all(v["values"][5] == 2 and v["values"][6] == 4.5 for v in g["rows"])
+    for r in second:
+        r["unit"] = "克"
+    assert not book.comparison(first + second)["rows"]
+    one, two, three = setup_scope({"A": school("A"), "B": school("B", False)})
+    with one, two, three, patch.object(api.flow, "_configured", return_value=True):
+        q = dict(view="analysis", group="compare")
+        d = api.dashboard(q)
+        assert d["total"] == 2 and d["ai"] and not d["priced"]
+        info = api.preview(q)
+        assert info["facts"]["可比食材组数"] == 1
+        assert all(isinstance(v, int) for v in info["facts"].values())
+        with pytest.raises(frappe.PermissionError):
+            api.preview(dict(q, company="outside"))

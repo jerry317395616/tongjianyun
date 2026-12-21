@@ -207,7 +207,10 @@ def project(s, stores, items, initial, entries, docs, batches, start, end):
             flags.append("负库存")
         if label in ("盘亏", "损耗"):
             flags.append(label)
-        if lots and abs(sum((money(lot.quantity) for lot in lots), ZERO) - abs(qty)) > EPS:
+        if (
+            lots
+            and abs(sum((money(lot.quantity) for lot in lots), ZERO) - abs(qty)) > EPS
+        ):
             flags.append("批次数量待核对")
         if s["amount"]:
             if abs(r["closing"] + delta - balance) >= accounting.CENT:
@@ -239,8 +242,12 @@ def project(s, stores, items, initial, entries, docs, batches, start, end):
                 )
                 if doc
                 else "",
-                lots="、".join(sorted({lot.lot_number for lot in lots if lot.lot_number})),
-                receiving="、".join(sorted({lot.receiving for lot in lots if lot.receiving})),
+                lots="、".join(
+                    sorted({lot.lot_number for lot in lots if lot.lot_number})
+                ),
+                receiving="、".join(
+                    sorted({lot.receiving for lot in lots if lot.receiving})
+                ),
                 flags=flags,
             )
         )
@@ -682,7 +689,7 @@ def render(q, targets, rows, priced):
     if q.view in ("", "balance"):
         return balances(rows, targets, priced, q.view == "balance", q.measure)
     if q.view == "analysis":
-        return analysis(rows, q, priced)
+        return comparison(rows) if q.group == "compare" else analysis(rows, q, priced)
     direction = DOCUMENTS.get(q.view, q.view.split("_")[0])
     pairs = list(hits(rows, q, direction))
     return (
@@ -690,3 +697,59 @@ def render(q, targets, rows, priced):
         if q.view in DIRECTIONS
         else summary(pairs, q, priced, q.view in DOCUMENTS)
     )
+
+
+def comparable(rows):
+    """Only recorded consumption. A transfer to the kitchen is not consumption."""
+    groups = defaultdict(lambda: defaultdict(list))
+    for r in rows:
+        if not r["unit"] or r["unit"] == "待核对":
+            continue
+        for e in r["history"]:
+            if e["label"] == "耗用" and e["qty"] < 0:
+                groups[r["code"], r["unit"]][r["company"]].append((r, e))
+    for key, by_school in sorted(groups.items()):
+        amounts = {
+            co: sum(-e["qty"] for _, e in items) for co, items in by_school.items()
+        }
+        if len(amounts) >= 2:
+            yield key, by_school, amounts
+
+
+def comparison(rows):
+    from statistics import median
+
+    g = grid(
+        [
+            "食材",
+            "食材编码",
+            "单位",
+            "学校",
+            "耗用量",
+            "可比学校数",
+            "各校中位数",
+            "与中位数差额",
+            "耗用单数",
+        ]
+    )
+    for key, schools, amounts in comparable(rows):
+        mid = median(amounts.values())
+        for co, n in sorted(amounts.items(), key=lambda kv: (-kv[1], kv[0])):
+            items = schools[co]
+            r = items[0][0]
+            push(
+                g,
+                (*key, co),
+                [
+                    r["food"],
+                    *key,
+                    r["school"],
+                    n,
+                    len(schools),
+                    mid,
+                    n - mid,
+                    count_docs(items),
+                ],
+                items,
+            )
+    return g
