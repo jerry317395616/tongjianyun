@@ -143,6 +143,8 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "regional-bureau":
+            return menus.can_manage(frappe.session.user, "bureau")
         if self.name == "regional-nutrition-reports":
             return any(menus.can_manage(frappe.session.user, key) for key in ("nr_week", "nr_month"))
         if self.name == "school-nutrition-reports":
@@ -233,6 +235,8 @@ def boot(bootinfo):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
         hidden.add("Page:regional-tickets")
+    if not menus.can_manage(frappe.session.user, "bureau"):
+        hidden.add("Page:regional-bureau")
     week = menus.can_manage(frappe.session.user, "nr_week")
     month = menus.can_manage(frappe.session.user, "nr_month")
     if not week and not month:
@@ -300,6 +304,9 @@ def boot(bootinfo):
             return False
         if row.get("link_to")=="regional-foods" and row.get("route")=="requests" and not food_requests:
             return False
+        if row.get("link_to") == "regional-bureau":
+            return "Page:regional-bureau" not in hidden and (row.get("route") not in ("checks", "training")
+                    or menus.can_manage(frappe.session.user, "workers"))
         if row.get("link_to") == "regional-nutrition-reports":
             return {"weekly": week, "monthly": month}.get(row.get("route"), week or month)
         if row.get("link_to") == "regional-students":

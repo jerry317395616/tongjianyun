@@ -674,6 +674,122 @@
   },
   {
    "type": "Link",
+   "label": "监管局报表总览",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "留样记录表",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "samples"
+  },
+  {
+   "type": "Link",
+   "label": "洗消间消毒记录表",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "clean"
+  },
+  {
+   "type": "Link",
+   "label": "从业人员晨午检记录表",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "checks"
+  },
+  {
+   "type": "Link",
+   "label": "安全培训记录表",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "training"
+  },
+  {
+   "type": "Link",
+   "label": "食品添加剂使用记录表",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "additives"
+  },
+  {
+   "type": "Link",
+   "label": "餐厨废弃物处理记录表",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "waste"
+  },
+  {
+   "type": "Link",
+   "label": "废油脂处理记录表",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "oil"
+  },
+  {
+   "type": "Link",
+   "label": "日管控记录表",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "daily"
+  },
+  {
+   "type": "Link",
+   "label": "周排查记录表",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "weekly"
+  },
+  {
+   "type": "Link",
+   "label": "月调度记录表",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "monthly"
+  },
+  {
+   "type": "Link",
+   "label": "报表完整性分析",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "completeness"
+  },
+  {
+   "type": "Link",
+   "label": "监管报表归档",
+   "link_type": "Page",
+   "link_to": "regional-bureau",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "archives"
+  },
+  {
+   "type": "Link",
    "label": "报表监管总览",
    "link_type": "Page",
    "link_to": "regional-nutrition-reports",

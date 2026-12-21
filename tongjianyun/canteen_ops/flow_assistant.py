@@ -250,6 +250,9 @@ def result(run):
     elif topic == "regional_warnings":
         from tongjianyun.tongjianyun_supervision import regional_warnings
         site, regional_report = regional_warnings.ai_report(date)
+    elif topic == "regional_bureau":
+        from tongjianyun.tongjianyun_supervision import regional_bureau
+        site, regional_report = regional_bureau.ai_report(date)
     elif topic == "regional_ledgers":
         from tongjianyun.tongjianyun_supervision import regional_ledgers
         site, regional_report = regional_ledgers.ai_report(date)
@@ -277,7 +280,7 @@ def result(run):
         doc.reload()
         check_binding()
     if doc.status == "Completed" and doc.output and doc.output.strip():
-        if topic in ("regional_meal_balance", "regional_settlements", "regional_alarms", "regional_ledgers", "regional_warnings", "regional_nutrition_reports"):
+        if topic in ("regional_meal_balance", "regional_settlements", "regional_alarms", "regional_ledgers", "regional_bureau", "regional_warnings", "regional_nutrition_reports"):
             fresh = regional_report
         elif isinstance(date, dict) and "quotation" in date:
             from tongjianyun.canteen_ops import quotation_review

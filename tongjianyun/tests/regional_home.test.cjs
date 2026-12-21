@@ -12,7 +12,8 @@ test("监管首页是模块入口，原看板独立保留，分组覆盖全部�
     assert.equal(nav.items[0].link_to,page.name);
     assert.equal(page.module,nav.module);
     const all=groups(nav.items);
-    assert.equal(all.length,19);
+    assert.equal(all.length,20);
+    assert.deepEqual([...all.find(g=>g.title==="监管局报表").rows].map(r=>r.label),["监管局报表总览","留样记录表","洗消间消毒记录表","从业人员晨午检记录表","安全培训记录表","食品添加剂使用记录表","餐厨废弃物处理记录表","废油脂处理记录表","日管控记录表","周排查记录表","月调度记录表","报表完整性分析","监管报表归档"]);
     assert.deepEqual([...all.find(g=>g.title==="营养餐报表").rows].map(r=>r.label),["报表监管总览","周营养餐入出库表","月结算公示表","报表报送与审核","历史报表查询"]);
     assert.deepEqual([...all.find(g=>g.title==="明厨亮灶").rows].map(r=>r.label),["实时视频监控","摄像头管理","设备运行状态","视频巡查记录","AI违规报警","违规整改跟踪","AI报警统计分析"]);
     assert.deepEqual([...all.find(g=>g.title==="资金监管").rows].map(r=>r.label),["资金收支总览","资金收入监管","资金支出监管","库存资金监管","膳食经费收支平衡","线上结算监管"]);

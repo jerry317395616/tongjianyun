@@ -40,7 +40,7 @@ def pair(label, value):
     return [label, str(value if value is not None and value != "" else "—")]
 
 
-def collect(q, schools, sites, now):
+def collect(q, schools, sites, now, *, report_refs=None):
     """Only comparable, due service obligations enter the denominator."""
     data = {}
     notes = set()
@@ -137,6 +137,9 @@ def collect(q, schools, sites, now):
             and (not right or EXPORT.get(right) in rights),
             accountable=not right and bool(site),
         )
+        if report_refs is not None:
+            # More than one actual sample can discharge the same service-slot duty.
+            report_refs.setdefault(unique, []).append(r.name)
         if duty and unique in data:
             last = data[unique]
             last["fields"].extend([pair("关联记录", r.name), *fields])
@@ -410,6 +413,8 @@ def collect(q, schools, sites, now):
             right="workers",
             flags=[r.result != "合格" and "待跟进", not r.evidence and "缺凭证"],
         )
+    if report_refs is not None:
+        return list(data.values()), sorted(notes)
     for r in rows(
         c.CREDENTIAL,
         "to_date",

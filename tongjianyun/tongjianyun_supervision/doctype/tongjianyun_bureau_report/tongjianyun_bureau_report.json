@@ -1,0 +1,82 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Bureau Report",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "record_key",
+   "label": "唯一键",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "报表类别",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "period_start",
+   "label": "开始日期",
+   "fieldtype": "Date",
+   "search_index": 1
+  },
+  {
+   "fieldname": "period_end",
+   "label": "截止日期",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "revision",
+   "label": "版本",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "snapshot",
+   "label": "报表快照",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "site",
+   "label": "食堂范围",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "fingerprint",
+   "label": "内容摘要",
+   "fieldtype": "Data",
+   "reqd": 1
+  }
+ ],
+ "field_order": [
+  "company",
+  "record_key",
+  "kind",
+  "period_start",
+  "period_end",
+  "revision",
+  "snapshot",
+  "site",
+  "fingerprint"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}
