@@ -152,6 +152,11 @@ class SchoolPage:
         if self.name == "school-nutrition-reports":
             from tongjianyun.tongjianyun_supervision.regional_nutrition_reports import local
             return bool(local())
+        if self.name == "regional-complaints":
+            return menus.can_manage(frappe.session.user, "complaints")
+        if self.name == "school-complaints":
+            from tongjianyun.tongjianyun_supervision.regional_complaints import local_sites
+            return bool(local_sites())
         if self.name == "regional-warnings":
             return menus.can_manage(frappe.session.user, "warnings")
         if self.name == "school-warnings":
@@ -245,6 +250,8 @@ def boot(bootinfo):
     month = menus.can_manage(frappe.session.user, "nr_month")
     if not week and not month:
         hidden.add("Page:regional-nutrition-reports")
+    if not menus.can_manage(frappe.session.user, "complaints"):
+        hidden.add("Page:regional-complaints")
     if not menus.can_manage(frappe.session.user, "warnings"):
         hidden.add("Page:regional-warnings")
     if not menus.can_manage(frappe.session.user, "ledgers"):
@@ -331,6 +338,13 @@ def boot(bootinfo):
         if local() and not any(i.get("link_to")=="school-nutrition-reports" for i in side.get("items", [])):
             link = frappe._dict(type="Link", link_type="Page", link_to="school-nutrition-reports",
                                 label="本校营养餐报表", icon="clipboard-list", is_default_module=1)
+            side = frappe._dict({**side, "items": [*side.get("items", []), link]})
+            bootinfo["module_sidebars"]["膳食与食堂"] = side
+    if side and "Page:school-complaints" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:
+        from tongjianyun.tongjianyun_supervision.regional_complaints import local_sites
+        if local_sites() and not any(i.get("link_to")=="school-complaints" for i in side.get("items", [])):
+            link = frappe._dict(type="Link", link_type="Page", link_to="school-complaints",
+                                label="本校投诉办理", icon="clipboard-list", is_default_module=1)
             side = frappe._dict({**side, "items": [*side.get("items", []), link]})
             bootinfo["module_sidebars"]["膳食与食堂"] = side
     if side and "Page:school-warnings" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:

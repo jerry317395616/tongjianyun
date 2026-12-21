@@ -22,6 +22,21 @@
 			if(frm.fields_dict.publication) frm.set_query("publication",()=>({filters:{canteen:frm.doc.canteen,docstatus:1}}));
 		}});
 	}
+	frappe.ui.form.on(opinion, {refresh(frm) {
+		if (frm.is_new()) return;
+		const open = id => frappe.set_route("school-complaints", id);
+		if (frm.doc.complaint_id) {
+			frm.disable_save();
+			frm.set_intro("此意见已登记为投诉，请在本校投诉办理中跟进。");
+			frm.add_custom_button("查看投诉", () => open(frm.doc.complaint_id));
+		} else if (!frm.doc.docstatus && frm.perm[0].write) {
+			frm.add_custom_button("转为投诉", () => frappe.confirm("确认将本条意见登记为投诉？原始内容将保留。", async () => {
+				const r = await frappe.call({method:"tongjianyun.tongjianyun_supervision.regional_complaints.convert",
+					args:{opinion:frm.doc.name},type:"POST",freeze:true});
+				if (r.message) open(r.message);
+			}));
+		}
+	}});
 	function checklist(frm) {
 		if(!frm.is_new() || !frm.doc.period) return;
 		const lists = {"日管控":["人员健康与卫生","进货验收与储存温度","生熟分开与加工温控","清洗消毒与分餐","留样、陪餐与添加剂"],

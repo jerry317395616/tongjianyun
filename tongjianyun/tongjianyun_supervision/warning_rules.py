@@ -36,6 +36,7 @@ KINDS = {
     "settlement": ("线上结算异常", "settle_detail"),
     "alarm": ("AI 违规报警", "alarms"),
     "device": ("监控设备离线", "video"),
+    "complaint": ("投诉办理逾期", "complaints"),
     "rectify": ("整改及复核逾期", "ledgers"),
 }
 LEGACY = {"health", "vendor", "license", "expiry"}

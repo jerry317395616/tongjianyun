@@ -161,7 +161,7 @@ def _row(s, r, f, now):
     late = state not in CLOSED and (
         (f and f.due_date and getdate(f.due_date) < now)
         or (r.kind in rules.EXPIRY and getdate(r.due_on) < now)
-        or r.kind == "rectify"
+        or r.kind in ("rectify", "complaint")
     )
     return dict(
         id=r.record_key,

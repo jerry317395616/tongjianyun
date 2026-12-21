@@ -135,6 +135,8 @@ def overview():
     def authorized(action):
         return {co for co, p in profiles.items() if action in p["rights"]}
 
+    from tongjianyun.tongjianyun_supervision.regional_complaints import home_counts
+    complaints = home_counts(authorized("complaints"), sites, day)
     workers = _workforce(authorized("workers"), now)
     admin = role in directory.ADMIN
     companions = _visits(authorized("companion"), sites, day, admin)
@@ -151,5 +153,5 @@ def overview():
         today=str(day),
         start=str(first),
         fields=len(directory.REQUIRED),
-        schools=[_project(s, profiles, workers, companions, findings) for s in schools.values()],
+        schools=[dict(_project(s, profiles, workers, companions, findings), complaints=complaints.get(s["name"])) for s in schools.values()],
     )

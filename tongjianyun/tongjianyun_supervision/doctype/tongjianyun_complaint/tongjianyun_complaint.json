@@ -1,0 +1,163 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Complaint",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "source_key",
+   "label": "来源标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "opinion_id",
+   "label": "家长意见",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "channel",
+   "label": "投诉渠道",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "category",
+   "label": "类别",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "received_on",
+   "label": "收到日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "due_date",
+   "label": "办理期限",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "stage",
+   "label": "办理状态",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "content",
+   "label": "反映内容",
+   "fieldtype": "Small Text",
+   "reqd": 1
+  },
+  {
+   "fieldname": "contact_name",
+   "label": "联系人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "phone",
+   "label": "联系电话",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "assignee",
+   "label": "责任人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "result",
+   "label": "处理结果",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "reply",
+   "label": "对外答复",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "finding_id",
+   "label": "整改记录",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "escalated",
+   "label": "已督办",
+   "fieldtype": "Check"
+  },
+  {
+   "fieldname": "closed_on",
+   "label": "办结日期",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "evidence",
+   "label": "登记图片",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "proof",
+   "label": "办理凭证",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "history",
+   "label": "办理过程",
+   "fieldtype": "Long Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "source_key",
+  "opinion_id",
+  "channel",
+  "category",
+  "received_on",
+  "due_date",
+  "stage",
+  "content",
+  "contact_name",
+  "phone",
+  "assignee",
+  "result",
+  "reply",
+  "finding_id",
+  "escalated",
+  "closed_on",
+  "evidence",
+  "proof",
+  "history"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

@@ -141,7 +141,8 @@ def refresh_publication(doc, method=None):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=8, seconds=600)
-def send_opinion(key, category, opinion, menu_detail=None, edition=None):
+def send_opinion(key, category, opinion, menu_detail=None, edition=None, feedback_kind="一般反馈"):
+    require(feedback_kind in ("一般反馈", "建议", "投诉"), "请选择反馈性质。")
     from tongjianyun.canteen_ops.meal_operations import family_submission
     pub = _published(key)
     if edition or key != pub.public_key:
@@ -153,11 +154,14 @@ def send_opinion(key, category, opinion, menu_detail=None, edition=None):
         require(menu_detail in valid, "请选择当前公示中的餐次或菜品。")
     token = secrets.token_urlsafe(32)
     doc = frappe.get_doc({"doctype": OPINION, "company": pub.company, "canteen": pub.canteen,
-        "publication": pub.name, "service_date": today(), "category": category, "opinion": opinion.strip(), "menu_detail": menu_detail or None,
+        "publication": pub.name, "service_date": today(), "category": category, "feedback_kind": feedback_kind, "opinion": opinion.strip(), "menu_detail": menu_detail or None,
         "receipt_hash": hashlib.sha256(token.encode()).hexdigest()})
     context = family_submission.set(True)
     try:
         doc.insert(ignore_permissions=True)
+        if feedback_kind == "投诉":
+            from tongjianyun.tongjianyun_supervision import regional_complaints
+            regional_complaints.from_family(doc)
     finally:
         family_submission.reset(context)
     return token
@@ -169,8 +173,14 @@ def read_reply(key, receipt):
     pub = _published(key)
     require(isinstance(receipt, str) and 32 <= len(receipt) <= 80, "请输入有效回执码。")
     row = frappe.db.get_value(OPINION, {"receipt_hash": hashlib.sha256(receipt.encode()).hexdigest(),
-        "publication": pub.name, "docstatus": ["<", 2]}, ["docstatus", "reply"], as_dict=True)
+        "publication": pub.name, "docstatus": ["<", 2]}, ["docstatus", "reply", "name", "complaint_id"], as_dict=True)
     require(row, "这份食谱下没有找到该回执。请打开提交意见时的食谱，核对完整回执码后再查询。")
+    if row.complaint_id:
+        from tongjianyun.tongjianyun_supervision.regional_complaints import DT
+        case = frappe.db.get_value(DT, dict(name=row.complaint_id, opinion_id=row.name, company=pub.company,
+            canteen=pub.canteen), ["stage", "reply"], as_dict=True)
+        if case:
+            return "投诉" + case.stage + ("。园方答复：" + case.reply if case.reply else "。")
     return row.reply if row.docstatus == 1 else "已收到，正在办理。"
 
 

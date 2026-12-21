@@ -13,6 +13,7 @@ from tongjianyun.canteen_ops.common import (
 )
 
 
+complaint_reply = ContextVar("tjy_complaint_reply", default=None)
 family_submission = ContextVar("tjy_family_submission", default=False)
 
 SAFETY = "Tongjianyun Meal Safety Check"
@@ -286,6 +287,10 @@ class FamilyOpinion(Operation):
         require(pub.company == self.company and pub.canteen == self.canteen and pub.docstatus == 1, "意见须关联本园已发布菜单。")
         old = self.get_doc_before_save()
         self.finding = old.finding if old else None
+        self.feedback_kind = old.feedback_kind if old else (self.feedback_kind if family_submission.get() else "一般反馈")
+        self.complaint_id = old.complaint_id if old else None
+        if self.complaint_id:
+            permission(complaint_reply.get() == self.name, "请到「本校投诉办理」处理关联投诉。")
         self.receipt_hash = old.receipt_hash if old else (self.receipt_hash if family_submission.get() else None)
         if old:
             require(all(self.get(k) == old.get(k) for k in ("company","canteen","publication","category","opinion","service_date","menu_detail")),
@@ -296,6 +301,12 @@ class FamilyOpinion(Operation):
     def on_update(self):
         if self.category == "食品安全" and not self.finding and self.assigned_to and self.due_date:
             create_finding(self, self.opinion)
+
+    def before_cancel(self):
+        require(not self.complaint_id, "投诉关联的答复须留档。")
+
+    def on_trash(self):
+        require(not self.complaint_id, "投诉关联的意见须留档。")
 
     def before_submit(self):
         if self.category == "食品安全" and not self.finding:

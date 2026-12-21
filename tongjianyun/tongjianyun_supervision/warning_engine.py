@@ -30,9 +30,10 @@ ROUTES = {
     "settlement": "regional-settlements",
     "alarm": "regional-alarms",
     "device": "regional-video",
+    "complaint": "regional-complaints",
     "rectify": "regional-ledgers",
 }
-SHARED = {"safety", "ledger", "alarm", "rectify"}
+SHARED = {"complaint", "safety", "ledger", "alarm", "rectify"}
 
 
 def records(s, first):

@@ -898,9 +898,9 @@ def personal_drafts(q, site):
             )
     if OPINION in scoped and frappe.has_permission(OPINION, "submit"):
         for opinion in visible(OPINION, {"company": site.company, "canteen": site.name, "docstatus": 0},
-                               ["name", "service_date", "category"]):
+                               ["name", "service_date", "category", "complaint_id"]):
             if frappe.has_permission(OPINION, "write", doc=opinion.name) and frappe.has_permission(OPINION, "submit", doc=opinion.name):
-                q.add((OPINION, opinion.name), "答复家长膳食意见", form(OPINION, opinion.name, "办理答复"),
+                q.add((OPINION, opinion.name), "办理家长投诉" if opinion.complaint_id else "答复家长膳食意见", form(OPINION, opinion.name, "办理答复"),
                       date=opinion.service_date, detail=f"{opinion.service_date} · {opinion.category} · {opinion.name}", priority=16)
     for dt in (FEEDBACK, SAFETY, DIET_HANDOVER, HANDOVER, common.COMPANION, common.SAMPLE):
         if dt not in scoped:

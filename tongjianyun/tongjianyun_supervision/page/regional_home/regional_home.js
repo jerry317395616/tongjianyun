@@ -29,6 +29,8 @@
             const put=(group,level,n,label,unit,to,filter="")=>{
                 if(n>0)list.push({group,level,n,label,unit,to,filter,school:s});
             };
+            put("risk",2,s.complaints?.late,"投诉逾期未结","件","投诉督办","逾期未结");
+            put("task",1,s.complaints?.pending,"投诉待办结","件","投诉督办","期限内未结");
             put("risk",2,s.workers?.expired,"健康证已过期","人","健康证监管","已过期");
             put("risk",2,s.workers?.checks,"今日晨午检异常","条","晨午检记录","abnormal");
             put("risk",2,s.late,"整改已逾期","项","数据运行");

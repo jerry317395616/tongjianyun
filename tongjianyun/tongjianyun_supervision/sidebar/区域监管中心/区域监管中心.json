@@ -932,6 +932,32 @@
   },
   {
    "type": "Link",
+   "label": "投诉记录",
+   "link_type": "Page",
+   "link_to": "regional-complaints",
+   "icon": "clipboard-list",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "投诉督办",
+   "link_type": "Page",
+   "link_to": "regional-complaints",
+   "icon": "clock",
+   "is_default_module": 1,
+   "route": "supervise"
+  },
+  {
+   "type": "Link",
+   "label": "投诉统计分析",
+   "link_type": "Page",
+   "link_to": "regional-complaints",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "analysis"
+  },
+  {
+   "type": "Link",
    "label": "预警监管总览",
    "link_type": "Page",
    "link_to": "regional-warnings",

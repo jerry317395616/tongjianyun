@@ -1,3 +1,4 @@
+// The Frappe page include keeps its leading line comment on this line.
 function tjyNutritionUI(route) {
     "use strict";
     const local=route==="school-nutrition-reports";

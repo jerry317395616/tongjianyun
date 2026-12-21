@@ -1,3 +1,4 @@
+// The Frappe page include keeps its leading line comment on this line.
 function tjyWarningUI(route){
     "use strict";
     const local=route==="school-warnings",mode=local?"school":"";

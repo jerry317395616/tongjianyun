@@ -107,6 +107,22 @@
   {
    "fieldname": "column_due_date",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "feedback_kind",
+   "fieldtype": "Data",
+   "label": "反馈性质",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "complaint_id",
+   "fieldtype": "Data",
+   "label": "投诉编号",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1
   }
  ],
  "field_order": [
@@ -119,6 +135,8 @@
   "category",
   "menu_detail",
   "section_opinion",
+  "feedback_kind",
+  "complaint_id",
   "opinion",
   "reply",
   "section_assigned_to",

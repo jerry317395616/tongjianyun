@@ -338,6 +338,12 @@ def collect(s, now, docs, policies):
             finding_id=finding or "",
         )
 
+    def complaints():
+        from tongjianyun.tongjianyun_supervision.regional_complaints import DT
+        for r in board._rows(DT, dict(company=co, stage=("!=", "已办结"), due_date=("<", now)),
+                             "name canteen due_date"):
+            emit("complaint", r.canteen, r.name, r.due_date, "投诉逾期未办结", True)
+
     def simple():
         if "alarm" in s["kinds"]:
             for r in board._rows(
@@ -421,6 +427,7 @@ def collect(s, now, docs, policies):
                 )
 
     for kinds, run in [
+        ({"complaint"}, complaints),
         (rules.EXPIRY, lambda: periods(s, now, docs, policies, emit)),
         ({"safety", "ledger"}, lambda: _ledger(s, q, now, emit)),
         ({"order", "price"}, lambda: _orders(s, q, now, emit)),

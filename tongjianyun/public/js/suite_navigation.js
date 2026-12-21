@@ -39,7 +39,7 @@
         ]],
         [SAFE,"shield-check",[
             ["现场检查","食品留样 食品安全检查 专项台账填报 本校预警设置"],
-            ["异常与整改","监管数据质量 监管整改 家长膳食意见"],
+            ["异常与整改","监管数据质量 监管整改 家长膳食意见 本校投诉办理"],
             ["资质与证照","食堂资质与场所档案 食堂证照与健康证 食堂证照到期提醒 从业人员培训记录"],
         ]],
         [STAFF,"users",[
@@ -73,6 +73,7 @@
             ["食材监管","食材分类管理 区域食材库 学校食材管理 食材营养素管理 新品审批 食材定价管理",false,"tag"],
             ["监管局报表","监管局报表总览 留样记录表 洗消间消毒记录表 从业人员晨午检记录表 安全培训记录表 食品添加剂使用记录表 餐厨废弃物处理记录表 废油脂处理记录表 日管控记录表 周排查记录表 月调度记录表 报表完整性分析 监管报表归档",false,"clipboard-list"],
             ["营养餐报表","报表监管总览 周营养餐入出库表 月结算公示表 报表报送与审核 历史报表查询",false,"clipboard-list"],
+            ["投诉监管","投诉记录 投诉督办 投诉统计分析",false,"clipboard-list"],
             ["预警监管","预警监管总览 学校预警记录 预警周期配置 预警接收配置 预警发送记录 预警处理与整改 预警统计分析",false,"bell"],
             ["台账监管","台账监管总览 学校综合台账 食品安全台账 采购与库存台账 营养与供餐台账 人员健康台账 财务收支台账 台账完整性检查 台账异常与整改",false,"book-open"],
             ["明厨亮灶","实时视频监控 摄像头管理 设备运行状态 视频巡查记录 AI违规报警 违规整改跟踪 AI报警统计分析",false,"video"],
@@ -119,8 +120,8 @@
         for(const shell of [MEAL,EDU,REGION,...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
-                if(["meal-companion-booking","school-meal-reference","school-supply-rates","school-admissions","school-ledgers","school-warnings","school-nutrition-reports","school-foods"].includes(item.link_to) && shell!==MEAL)continue;
-                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost","regional-pricing","regional-foods","regional-orders","regional-funds","regional-expenses","regional-stock-funds","regional-meal-balance","regional-settlements","regional-video","regional-alarms","regional-ledgers","regional-warnings","regional-inventory","regional-bureau","regional-nutrition-reports","regional-receipts","regional-tickets","regional-vendors"].includes(item.link_to)&&shell!==REGION)continue;
+                if(["meal-companion-booking","school-meal-reference","school-supply-rates","school-admissions","school-ledgers","school-complaints","school-warnings","school-nutrition-reports","school-foods"].includes(item.link_to) && shell!==MEAL)continue;
+                if(["regional-home","regional-supervision","school-directory","school-role-menus","regional-staff","regional-workforce","regional-students","regional-companions","regional-dishes","regional-meal-cost","regional-pricing","regional-foods","regional-orders","regional-funds","regional-expenses","regional-stock-funds","regional-meal-balance","regional-settlements","regional-video","regional-alarms","regional-ledgers","regional-complaints","regional-warnings","regional-inventory","regional-bureau","regional-nutrition-reports","regional-receipts","regional-tickets","regional-vendors"].includes(item.link_to)&&shell!==REGION)continue;
                 if(item.link_to==="school-directory"&&["access","logs"].includes(item.route)
                     &&frappe.session?.user!=="Administrator"&&!frappe.user_roles?.includes("童健云管理员"))continue;
                 let label=item.label;

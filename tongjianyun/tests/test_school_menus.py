@@ -40,6 +40,8 @@ class MenuPolicyTests(TestCase):
         self.assertEqual(len(items), 4)
 
     def test_read_cannot_escape_by_moving_a_document(self):
+        # Resolve metadata before the document lookup is mocked on a clean site.
+        frappe.get_meta("Purchase Order")
         doc = frappe._dict(doctype="Purchase Order", company="甲", name="PO", is_new=lambda: False)
         with (
             patch.object(gate, "restrictions", return_value=({ORDER: {"甲"}}, {"甲", "乙"})),
