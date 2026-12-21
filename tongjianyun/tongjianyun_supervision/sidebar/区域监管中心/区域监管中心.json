@@ -674,6 +674,50 @@
   },
   {
    "type": "Link",
+   "label": "报表监管总览",
+   "link_type": "Page",
+   "link_to": "regional-nutrition-reports",
+   "icon": "chart-bar",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "周营养餐入出库表",
+   "link_type": "Page",
+   "link_to": "regional-nutrition-reports",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "weekly"
+  },
+  {
+   "type": "Link",
+   "label": "月结算公示表",
+   "link_type": "Page",
+   "link_to": "regional-nutrition-reports",
+   "icon": "calendar",
+   "is_default_module": 1,
+   "route": "monthly"
+  },
+  {
+   "type": "Link",
+   "label": "报表报送与审核",
+   "link_type": "Page",
+   "link_to": "regional-nutrition-reports",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "review"
+  },
+  {
+   "type": "Link",
+   "label": "历史报表查询",
+   "link_type": "Page",
+   "link_to": "regional-nutrition-reports",
+   "icon": "history",
+   "is_default_module": 1,
+   "route": "history"
+  },
+  {
+   "type": "Link",
    "label": "预警监管总览",
    "link_type": "Page",
    "link_to": "regional-warnings",

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>营养餐月结算公示表</title>
+<style>
+body{margin:auto;padding:24px;max-width:810px;font:16px/1.75 system-ui;color:#193c31}h1{font-size:25px}
+h2{font-size:19px}table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #d6e4df;padding:5px 8px}td:last-child{text-align:right;font-variant-numeric:tabular-nums}p{color:#4b675d;font-size:14px}
+</style></head>
+<body><main>{% if report %}
+<h1>{{ report.school | e }} · 营养餐月结算公示表</h1>
+<p>{{ report.start | e }} 至 {{ report.end | e }}　金额单位 {{ report.currency | e }}　公示日期 {{ report.published | e }}　第 {{ report.revision }} 版</p>
+<table>{% for k,v in report.figures %}<tr><td>{{ k | e }}</td><td>{{ v | e }}</td></tr>{% endfor %}</table>
+<h2>分类收支</h2>
+<table>{% for k,t,v in report.groups %}<tr><td>{{ k | e }}</td><td>{{ t | e }}</td><td>{{ v | e }}</td></tr>{% endfor %}</table>
+<p>{{ report.note | e }}</p>
+{% else %}<h1>暂未公示或链接已失效</h1>{% endif %}</main></body></html>

@@ -143,6 +143,11 @@ class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
             return False
+        if self.name == "regional-nutrition-reports":
+            return any(menus.can_manage(frappe.session.user, key) for key in ("nr_week", "nr_month"))
+        if self.name == "school-nutrition-reports":
+            from tongjianyun.tongjianyun_supervision.regional_nutrition_reports import local
+            return bool(local())
         if self.name == "regional-warnings":
             return menus.can_manage(frappe.session.user, "warnings")
         if self.name == "school-warnings":
@@ -228,6 +233,10 @@ def boot(bootinfo):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
         hidden.add("Page:regional-tickets")
+    week = menus.can_manage(frappe.session.user, "nr_week")
+    month = menus.can_manage(frappe.session.user, "nr_month")
+    if not week and not month:
+        hidden.add("Page:regional-nutrition-reports")
     if not menus.can_manage(frappe.session.user, "warnings"):
         hidden.add("Page:regional-warnings")
     if not menus.can_manage(frappe.session.user, "ledgers"):
@@ -291,6 +300,8 @@ def boot(bootinfo):
             return False
         if row.get("link_to")=="regional-foods" and row.get("route")=="requests" and not food_requests:
             return False
+        if row.get("link_to") == "regional-nutrition-reports":
+            return {"weekly": week, "monthly": month}.get(row.get("route"), week or month)
         if row.get("link_to") == "regional-students":
             return STUDENT_ROUTES.get(row.get("route") or "") in student_pages
         if row.get("link_to") == "school-directory" and row.get("route") in ("access", "logs") and not admin:
@@ -304,6 +315,13 @@ def boot(bootinfo):
             for key, sidebar in (bootinfo.get("module_sidebars") or {}).items()
         }
     side = (bootinfo.get("module_sidebars") or {}).get("膳食与食堂")
+    if side and "Page:school-nutrition-reports" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:
+        from tongjianyun.tongjianyun_supervision.regional_nutrition_reports import local
+        if local() and not any(i.get("link_to")=="school-nutrition-reports" for i in side.get("items", [])):
+            link = frappe._dict(type="Link", link_type="Page", link_to="school-nutrition-reports",
+                                label="本校营养餐报表", icon="clipboard-list", is_default_module=1)
+            side = frappe._dict({**side, "items": [*side.get("items", []), link]})
+            bootinfo["module_sidebars"]["膳食与食堂"] = side
     if side and "Page:school-warnings" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:
         from tongjianyun.tongjianyun_supervision.warning_rules import local
         if local() and not any(i.get("link_to")=="school-warnings" for i in side.get("items", [])):

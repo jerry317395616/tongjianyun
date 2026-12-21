@@ -1,0 +1,155 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Nutrition Report",
+ "module": "Tongjianyun Supervision",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "record_key",
+   "label": "唯一键",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "报表类别",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "period_start",
+   "label": "开始日期",
+   "fieldtype": "Date",
+   "search_index": 1
+  },
+  {
+   "fieldname": "period_end",
+   "label": "截止日期",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "unit_currency",
+   "label": "本位币",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "revision",
+   "label": "版本",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "state",
+   "label": "状态",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "filed_by",
+   "label": "制表账号",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "preparer",
+   "label": "制表人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "checked_by",
+   "label": "审核账号",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "reviewer",
+   "label": "审核人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "submitted_at",
+   "label": "提交时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "reviewed_at",
+   "label": "审核时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "published_at",
+   "label": "公示时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "public_key",
+   "label": "公示标识",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "comment",
+   "label": "办理说明",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "evidence",
+   "label": "核算依据",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "totals",
+   "label": "报表汇总",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "alerts",
+   "label": "异常提示",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "snapshot",
+   "label": "报表快照",
+   "fieldtype": "Long Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "record_key",
+  "kind",
+  "period_start",
+  "period_end",
+  "unit_currency",
+  "revision",
+  "state",
+  "filed_by",
+  "preparer",
+  "checked_by",
+  "reviewer",
+  "submitted_at",
+  "reviewed_at",
+  "published_at",
+  "public_key",
+  "comment",
+  "evidence",
+  "totals",
+  "alerts",
+  "snapshot"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

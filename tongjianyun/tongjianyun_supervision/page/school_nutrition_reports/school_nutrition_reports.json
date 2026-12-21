@@ -1,0 +1,23 @@
+{
+ "doctype": "Page",
+ "name": "school-nutrition-reports",
+ "page_name": "school-nutrition-reports",
+ "title": "本校营养餐报表",
+ "module": "Tongjianyun Supervision",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "园务负责人"
+  },
+  {
+   "role": "财务经办员"
+  },
+  {
+   "role": "库存主管"
+  }
+ ]
+}
