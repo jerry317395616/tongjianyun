@@ -138,6 +138,11 @@
     grams: "柜内留样 g",
     temperature: "温度 ℃",
     kg: "称重 kg",
+    event: "设备事件",
+    source: "关联来源",
+    ratio: "剩余率 %",
+    supplied: "供餐 kg",
+    actual: "确认人次",
   };
   const addDay = (d, i) => new Date(Date.parse(d + "T00:00:00Z") + i * 86400000).toISOString().slice(0, 10);
   const api = async (name, args = {}) =>
@@ -224,7 +229,8 @@
       vendor = "",
       serial = 0,
       revision = "",
-      startDay;
+      startDay,
+      simulation;
     const rights = (k) => site?.rights.includes(k);
     const allowed = (k) =>
       ({
@@ -282,11 +288,18 @@
     const details = (r) =>
       `<dl>${Object.entries({ ...display, ...nutrients })
         .filter(([k]) => (r[k] != null && r[k] !== "") || r.metrics?.[k])
-        .map(([k, label]) => `<dt>${label}</dt><dd>${esc(k in nutrients ? metric(r, k) : r[k])}</dd>`)
+        .map(
+          ([k, label]) =>
+            `<dt>${k === "amount" && r.kind === "反食品浪费登记" ? "实际供餐 kg" : label}</dt><dd>${esc(
+              k in nutrients ? metric(r, k) : r[k]
+            )}</dd>`
+        )
+        .join("")}${Object.entries(r.attributes || {})
+        .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`)
         .join("")}</dl>`;
     function toolbar() {
-      const period = ["records", "trace", "environment", "alerts", "notices"].includes(tab);
-      const date = tab !== "teams" && tab !== "devices";
+      const period = ["records", "trace", "environment", "alerts", "notices", "devices"].includes(tab);
+      const date = tab !== "teams";
       const add = rights("register") && ["teams", "notices", "records"].includes(tab);
       return `<div class="ck-tools"><select name="site" aria-label="学校与食堂">${config.sites
         .map((s) => option(s.id, s.company + " · " + s.title, s.id === site.id))
@@ -295,7 +308,7 @@
             ${date ? `<input name="end" type="date" aria-label="统计日期" value="${filters.end}">` : ""}
             ${period ? button("today", "今天") + button("three", "近三天") : ""}
             ${
-              ["home", "meals", "records"].includes(tab)
+              ["home", "meals", "records", "notices", "environment", "devices"].includes(tab)
                 ? `<select name="slot" aria-label="餐次">${
                     option("", "全部餐次") + opts(["早餐", "早点", "午餐", "午点", "晚餐", "晚点"], filters.slot)
                   }</select>`
@@ -309,12 +322,12 @@
                 : ""
             }
             ${
-              ["records", "trace"].includes(tab)
+              ["records", "trace", "teams", "notices", "environment", "devices"].includes(tab)
                 ? `<input name="person" placeholder="人员" value="${esc(filters.person)}">`
                 : ""
             }
             ${
-              ["records", "trace", "meals", "environment", "alerts"].includes(tab)
+              ["records", "trace", "meals", "environment", "alerts", "teams", "notices", "devices"].includes(tab)
                 ? `<input name="search" placeholder="名称或关键词" value="${esc(filters.search)}">${button(
                     "refresh",
                     "查询"
@@ -324,12 +337,16 @@
             ${
               tab === "meals"
                 ? `<select name="standard">${
-                    option("", "仅计算营养成分") + opts(Object.keys(config.standards), standard)
+                    option("", "自动匹配分龄参考") +
+                    option("none", "仅计算营养成分", standard === "none") +
+                    opts(Object.keys(config.standards), standard)
                   }</select>`
                 : ""
             }
-            <i></i>${add ? button("new", tab === "notices" ? "＋ 上传公示" : "＋ 新增登记", "", "primary") : ""}
-            ${tab === "records" && rights("ledger_export") ? button("export", "导出台账") : ""}
+            <i></i>${rights("manage") && ["home", "devices"].includes(tab) ? button("simulate", "设备模拟") : ""}${
+        add ? button("new", tab === "notices" ? "＋ 上传公示" : "＋ 新增登记", "", "primary") : ""
+      }
+            ${rights("ledger_export") ? button("export", tab === "records" ? "导出台账" : "导出") : ""}
             ${
               tab === "devices" && rights("manage")
                 ? button("model", "上传 GLB") +
@@ -337,7 +354,12 @@
                   button("device", "＋ 添加设备", "", "primary")
                 : ""
             }
-            ${tab === "notices" ? button("public", "家长公示页") : ""}
+            ${
+              tab === "notices"
+                ? (rights("register") ? button("suggestions", "从业务记录带入") : "") +
+                  button("public", "家长公示页")
+                : ""
+            }
             ${
               tab === "alerts" && rights("video_live")
                 ? button("play", "多路调阅") + button("stop", "停止播放")
@@ -371,11 +393,40 @@
       tab = frappe.get_route()[1] || "home";
       if (!tabs[tab] || !allowed(tab)) tab = "home";
       vendor = "";
+      standard = "";
       filters = { start: filters.end || config.today, end: filters.end || config.today };
       frame();
       load();
     }
+    async function simulate() {
+      if (!rights("manage") || simulation) return;
+      const request = ++ticket;
+      clearTimeout(timer);
+      clearTimeout(debounce);
+      debounce = null;
+      clear();
+      simulation = () => {};
+      root.innerHTML = empty("正在加载本地模拟环境…");
+      try {
+        if (!window.TjyCockpitSimulator)
+          await frappe.require("/assets/tongjianyun/js/cockpit-simulator.js?v=20261221.js");
+        if (!window.Tjy3D) await frappe.require("/assets/tongjianyun/js/cockpit-three.min.js");
+        if (!window.TjyKitchen) await frappe.require("/assets/tongjianyun/js/cockpit-scene.js?v=20261221.js");
+        if (request !== ticket || !visible) return;
+        const host = document.createElement("div");
+        host.className = "ck-simulator";
+        root.replaceChildren(host);
+        simulation = window.TjyCockpitSimulator.mount(host, config.zones, open);
+      } catch {
+        if (request === ticket) {
+          await open();
+          notify("模拟资源未加载，请刷新后重试");
+        }
+      }
+    }
     async function open() {
+      simulation?.();
+      simulation = null;
       visible = true;
       const id = ++ticket;
       clearTimeout(timer);
@@ -397,7 +448,7 @@
       }
     }
     async function load(quiet = false) {
-      if (!visible || !site) return;
+      if (!visible || !site || simulation) return;
       clearTimeout(timer);
       if (quiet && ($(".ck-layer") || root.querySelector(".ck-tools :focus"))) {
         timer = setTimeout(() => load(true), 10000);
@@ -435,6 +486,13 @@
         if (!reuse) {
           clear();
           revision = sig;
+        }
+        if (tab === "meals") {
+          const picker = $("[name=standard]");
+          if (data.reference?.preschool && standard !== "none") standard = "";
+          for (const opt of picker.options)
+            opt.disabled = !!(opt.value && opt.value !== "none" && data.reference?.preschool);
+          picker.value = standard;
         }
         rows = data.rows || [];
         main.innerHTML = tab === "home" ? home() : secondary();
@@ -680,11 +738,19 @@
         n = enabled.filter((p) => p.online).length + data.cameras.filter((c) => c.state === "online").length;
       const cards = stats([
         [
-          "实际就餐",
-          num(m?.actual),
-          filters.slot ? "人" : "人次",
+          m?.served != null ? "园外供餐" : "实际就餐",
+          num(m?.served ?? m?.actual),
+          m?.served != null ? "份" : filters.slot ? "人" : "人次",
           allowed("meals") ? "meals" : null,
-          m?.issues?.length ? "部分食谱待核对" : "已确认日结",
+          m?.issues?.length
+            ? "部分食谱待核对"
+            : m?.confirmed?.some((r) => r.state === "逐餐确认")
+            ? "含逐餐确认 · 待日结"
+            : m?.served != null
+            ? "已接收并供餐"
+            : m?.actual != null
+            ? "已确认日结"
+            : "待确认餐次",
         ],
         [
           "膳食收入",
@@ -789,10 +855,13 @@
             ["食物剩余", num(d.waste), "kg"],
             ["浪费率", num(d.ratio), "%"],
           ]) +
-          `<div class="ck-two">${panel("公示资料", table(rows, ["kind", "title", "day", "state"]))}${panel(
-            "陪餐记录",
-            rowsFor(d.companions, ["time", "slot", "person", "title"])
-          )}</div>`
+          `<div class="ck-info">供餐 ${num(d.supplied, 3)} kg　称重待核对 ${d.pending || 0} 批　${button(
+            "waste",
+            "查看统计依据"
+          )}　<small>已登记餐次优先使用人工记录，未配对称重不计入比例</small></div><div class="ck-two">${panel(
+            "公示资料",
+            table(rows, ["kind", "title", "day", "state"])
+          )}${panel("陪餐记录", rowsFor(d.companions, ["time", "slot", "person", "title"]))}</div>`
         );
       }
       if (tab === "records") {
@@ -828,14 +897,18 @@
               .join("")}</div>`
           )}<div class="ck-maincol">${
             current
-              ? `<div class="ck-info"><b>${esc(current.title)}</b> ${badge(current.stage || "未登记合作协议")}　法人 ${esc(current.legal || "—")}　联系 ${esc(
-                  current.contact
-                )} ${esc(current.phone)}　合同 ${esc(current.contract || "—")}　${esc(current.start)} 至 ${esc(
+              ? `<div class="ck-info"><b>${esc(current.title)}</b> ${badge(
+                  current.stage || "未登记合作协议"
+                )}　法人 ${esc(current.legal || "—")}　联系 ${esc(current.contact)} ${esc(
+                  current.phone
+                )}　合同 ${esc(current.contract || "—")}　${esc(current.start)} 至 ${esc(
                   current.end
                 )}<div>${current.documents
                   .map((a, i) => button("cert", a.title + " · " + (a.end || "查看"), i))
                   .join("")}${
-                  rights("manage") ? button("vendorDoc", "＋ 车辆、送货人健康证或合同") : ""
+                  rights("manage") && rights("vendor_cert")
+                    ? button("vendorDoc", "＋ 车辆、送货人健康证或合同")
+                    : ""
                 }</div></div>`
               : ""
           }
@@ -851,15 +924,28 @@
       if (tab === "meals") {
         const day = rows.filter((r) => r.day === filters.end),
           sums = nutrientTotals(day);
-        const ref = config.standards[standard],
+        const auto = d.reference,
+          ref = standard ? config.standards[standard] : auto?.values?.energy ? auto.values : null,
+          preschool = !standard && auto?.label.startsWith("托幼"),
+          cohort =
+            auto && !standard
+              ? `<div class="ck-info">${esc(auto.label)} · 全校在册扣除有效整日请假 ${auto.excluded} 人，参考 ${
+                  auto.total
+                } 人　${Object.entries(auto.groups)
+                  .map(([k, n]) => esc(k) + " " + n + "人")
+                  .join("　")} ${auto.missing ? " · " + auto.missing + " 人年龄、性别或适用范围待核对" : ""}${
+                  !auto.total ? " · 暂无有效名册" : ""
+                }</div>`
+              : "",
           cost = day.length && day.every((r) => r.amount != null) ? day.reduce((s, r) => s + r.amount, 0) : null;
         const ratio = (key) =>
           sums.energy && sums[key] != null ? (100 * sums[key] * (key === "fat" ? 9 : 4)) / sums.energy : null;
         const reference = ref
-          ? `<div class="ck-info"><b>WS/T 554—2017 · ${esc(standard)}</b>　全天参考（学龄学生）　${Object.keys(
-              nutrients
-            )
+          ? `<div class="ck-info"><b>${
+              standard ? "WS/T 554—2017 · 手动参考 " + esc(standard) : "当日分龄加权参考"
+            }</b>　　${Object.keys(nutrients)
               .map((k) => {
+                if (preschool && !ref[k]) return "";
                 const value = ref[k] ? sums[k] : ratio(k);
                 const target = ref[k] ? num(ref[k]) : k === "fat" ? "20–30% 供能" : "50–65% 供能";
                 const pct = ref[k] && value != null ? "（" + num((value * 100) / ref[k], 1) + "%）" : "";
@@ -867,9 +953,7 @@
                   !ref[k] ? "%" : ""
                 } / ${target}${pct}</span>`;
               })
-              .join(
-                "　"
-              )} <small>全天能量参考 90%–110%，蛋白质 80%–120%。单餐展示贡献量，幼儿园沿用周食谱分龄校验。</small></div>`
+              .join("　")} <small>当前筛选仅展示供给量与参考量的比例，不作达标判定。</small></div>`
           : "";
         return (
           stats([
@@ -879,7 +963,14 @@
             ["所选日成本", num(cost), d.currency],
             ["所选日人均能量", num(sums.energy, 1), "kcal"],
           ]) +
+          cohort +
           reference +
+          `<div class="ck-info">${button("counts", "逐餐就餐明细")}　${
+            (d.confirmed || [])
+              .filter((r) => r.day === filters.end)
+              .map((r) => esc(r.slot) + " " + num(r.people) + " · " + esc(r.state))
+              .join("　") || "所选日暂无已确认餐次"
+          }</div>` +
           panel(
             "本周带量食谱 · 每份营养值",
             table(rows, [
@@ -913,7 +1004,9 @@
       if (tab === "environment")
         return env() + panel("环境采集记录", table(rows, ["time", "unit", "kind", "note", "threshold", "state"]));
       rows = d.devices;
-      return `<div class="ck-two">${mapPanel()}${panel(
+      return `<div class="ck-info">${button("events", "运行与异常记录")}　期间待处理 ${
+        (d.events || []).filter((r) => ["待处理", "处理中"].includes(r.state)).length
+      } 项　<small>恢复在线后仍需核实并办结异常</small></div><div class="ck-two">${mapPanel()}${panel(
         "智能设备",
         table(rows, ["title", "kind", "zone", "state", "at", "value"]),
         "",
@@ -950,7 +1043,7 @@
                     ? field("person", "姓名", "text", r.person, true)
                     : field(
                         "title",
-                        model ? "模型名称" : isDevice || cam ? "设备名称" : "标题 / 食品名称",
+                        model ? "模型名称" : isDevice || cam ? "设备名称" : extra ? "档案名称" : "标题 / 食品名称",
                         "text",
                         model ? "食堂实景" : r.title,
                         true
@@ -1005,6 +1098,12 @@
                     : ""
                 }
                 ${extra ? field("end", "有效期至", "date") : ""}
+                ${record || extra ? '<section class="ck-specific"></section>' : ""}
+                ${
+                  r.source
+                    ? `<p class="ck-info">已关联 ${esc(r.source)} · 请复核公示文字，原始凭证不会自动公开</p>`
+                    : ""
+                }
                 ${
                   isDevice || cam || model
                     ? ""
@@ -1029,9 +1128,34 @@
                 <button type="submit" class="primary">${notice ? "提交审核" : "保存"}</button></form>`;
       drawer(r.id ? "编辑记录" : kind || "新增登记", form);
       const f = $(".ck-form");
-      f.onchange = () =>
-        all("[data-when]").forEach((el) => (el.hidden = el.dataset.when !== f.elements.kind.value));
+      const kindInput = f.elements.kind;
+      if (r.id || r.source) for (const op of kindInput.options) op.disabled = op.value !== r.kind;
+      const special = $(".ck-specific");
+      f.onchange = (ev) => {
+        if (ev && ev.target !== kindInput) return;
+        all("[data-when]").forEach((el) => {
+          el.hidden = el.dataset.when !== kindInput.value;
+          for (const input of el.querySelectorAll("input,select")) input.disabled = el.hidden;
+        });
+        if (special)
+          special.innerHTML = (config.schemas?.[kindInput.value] || [])
+            .map(({ label, type, required }, i) => {
+              const name = "business_" + i,
+                v = r.attributes?.[label] || "";
+              const t = ["time", "text", "date"].includes(type) ? type : "number";
+              return type.includes("/")
+                ? `<label>${esc(label)}${required ? " *" : ""}<select name="${name}" ${
+                    required ? "required" : ""
+                  }>${option("", "请选择") + opts(type.split("/"), v)}</select></label>`
+                : field(name, esc(label), t, v, required);
+            })
+            .join("");
+      };
       f.onchange();
+      if (r.source) {
+        f.elements.day.readOnly = true;
+        f.elements.file.multiple = false;
+      }
       f.onsubmit = async (e) => {
         e.preventDefault();
         const btn = f.querySelector("[type=submit]");
@@ -1040,7 +1164,18 @@
           files = f.elements.file?.files;
         delete fields.file;
         if (group) fields.title = fields.person;
-        if (notice) fields.cleared = 1;
+        if (notice) {
+          fields.cleared = 1;
+          if (r.source) Object.assign(fields, { source: r.source, stamp: r.stamp, slot: r.slot });
+        }
+        if (special) {
+          fields.attributes = {};
+          for (const [i, s] of (config.schemas?.[fields.kind] || []).entries()) {
+            const key = "business_" + i;
+            if (fields[key]) fields.attributes[s.label] = fields[key];
+            delete fields[key];
+          }
+        }
         if (extra) fields.vendor = vendor;
         const args = { site: site.id, key: r.id || "", version: r.version || "", data: JSON.stringify(fields) };
         try {
@@ -1086,7 +1221,10 @@
       const isEntry = !!r.history,
         isDevice = r.kind && config.devices.includes(r.kind) && r.version && !isEntry;
       const canReview = tab === "notices" && rights("review") && r.state === "待审核";
-      const canEdit = isEntry && rights("register") && r.state !== "已公示";
+      const canEdit =
+        (isEntry || (r.kind === "供应商补充资料" && rights("manage"))) &&
+        rights("register") &&
+        !["已公示", "已停用"].includes(r.state);
       const photo = r.image ? '<div class="ck-proof">正在读取附件…</div>' : "";
       drawer(
         r.title || r.kind,
@@ -1140,6 +1278,8 @@
       const { act, k } = b.dataset;
       try {
         switch (act) {
+          case "simulate":
+            return simulate();
           case "close":
             return close();
           case "tab":
@@ -1199,6 +1339,75 @@
             }
             $("[name=kind]").value = k;
             return load();
+          case "counts":
+            return drawer(
+              "本周就餐依据",
+              rowsFor(
+                (data.confirmed || []).map((r) => ({ ...r, actual: r.people })),
+                ["day", "slot", "actual", "state", "time", "id"]
+              ),
+              true
+            );
+          case "suggestions":
+            return drawer(
+              "从业务记录带入 · 仅生成待审内容",
+              table(data.suggestions, ["day", "kind", "title", "note", "source"], "prefill"),
+              true
+            );
+          case "prefill":
+            return edit(data.suggestions[k].kind, data.suggestions[k]);
+          case "waste":
+            return drawer(
+              "餐余称重与登记 · 千克",
+              rowsFor(
+                (data.weighings || []).map((r) => ({ ...r, supplied: r.amount })),
+                ["day", "slot", "id", "supplied", "waste", "ratio", "state", "person"]
+              ),
+              true
+            );
+          case "events":
+            return drawer(
+              "设备运行与异常处理",
+              table(data.events, ["time", "title", "event", "note", "state", "person"], "incident"),
+              true
+            );
+          case "incident": {
+            const r = data.events[k],
+              action = { 待处理: "接单", 处理中: "办结" }[r.state];
+            drawer(
+              "运行记录",
+              details(r) +
+                r.actions
+                  .map((a) => `<p>${esc(a.at)} · ${esc(a.by)} · ${esc(a.action)}</p><p>${esc(a.note)}</p>`)
+                  .join("") +
+                (rights("register") && action
+                  ? `<form class="ck-form"><label>处理说明<textarea required name="note" maxlength="500"></textarea></label><button type="submit" class="primary">${action}</button></form>`
+                  : "")
+            );
+            const form = $(".ck-form");
+            if (form)
+              form.onsubmit = async (e) => {
+                e.preventDefault();
+                const btn = form.querySelector("button");
+                btn.disabled = true;
+                try {
+                  await api("incidents.handle", {
+                    site: site.id,
+                    key: r.id,
+                    version: r.version,
+                    action,
+                    note: form.elements.note.value,
+                  });
+                  close();
+                  await load();
+                  notify("已" + action);
+                } catch {
+                  btn.disabled = false;
+                  notify("未能保存，请核对权限、说明或记录版本");
+                }
+              };
+            return;
+          }
           case "weights":
             return drawer(
               "电子秤入库称重",
@@ -1216,10 +1425,14 @@
             return window.open("/canteen_display?site=" + encodeURIComponent(site.id), "_blank", "noopener");
           case "export": {
             formValues();
-            const csv = await api("api.export", { site: site.id, filters: JSON.stringify(filters) });
+            const csv = await api("api.export", {
+              site: site.id,
+              view: tab,
+              filters: JSON.stringify({ ...filters, supplier: vendor }),
+            });
             const link = document.createElement("a");
             link.href = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
-            link.download = "智慧台账-" + filters.end + ".csv";
+            link.download = tabs[tab] + "-" + filters.end + ".csv";
             link.click();
             setTimeout(() => URL.revokeObjectURL(link.href), 2000);
           }
@@ -1250,7 +1463,7 @@
       if (e.key === "Enter" && e.target.closest(".ck-tools")) load();
     };
     function signal() {
-      if (!visible || debounce) return;
+      if (!visible || debounce || simulation) return;
       debounce = setTimeout(() => {
         debounce = null;
         load(true);
@@ -1258,6 +1471,8 @@
     }
     const hide = () => {
       visible = false;
+      simulation?.();
+      simulation = null;
       ticket++;
       clearTimeout(timer);
       clearTimeout(debounce);

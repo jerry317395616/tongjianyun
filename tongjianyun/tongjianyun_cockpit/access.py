@@ -145,6 +145,14 @@ def scope():
             continue
         rights = set(allowed[r.company])
         for key, actions in {
+            "DocType:Tongjianyun Canteen Credential": [
+                "workers",
+                "vendor_cert",
+                "vendor_proof",
+            ],
+            "DocType:Tongjianyun Meal Companion": ["companion"],
+            "DocType:Student": ["students"],
+            "DocType:Student Leave Application": ["leaves"],
             "DocType:Purchase Order": ["orders"],
             "DocType:Purchase Receipt": ["receipts", "receipt_amount"],
             "DocType:Supplier": ["vendors", "vendor_cert", "vendor_proof"],
@@ -164,6 +172,10 @@ def scope():
             title=r.canteen_name or r.name,
             rights=rights,
             local=local,
+            aggregate_students=not any(
+                r.company in denied.get("DocType:" + key, ())
+                for key in ("Student", "Student Leave Application")
+            ),
         )
     return result
 

@@ -614,6 +614,8 @@ def scale_readings(name, receipt):
         fields=["observed", "payload"], order_by="observed desc, creation desc", limit_page_length=0,
     ):
         data = loads(row.payload)
+        if data.get("purpose", "采购") != "采购":
+            continue
         key = data.get("reference")
         if key in ids and key not in weights and data.get("kg"):
             weights[key] = dict(kg=data["kg"], at=str(row.observed))

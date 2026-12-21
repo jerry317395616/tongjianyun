@@ -22,7 +22,7 @@ page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
 app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261221.cockpit.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.quote.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261215.admin.js"]
-app_include_css = ["/assets/tongjianyun/css/canteen_cockpit.css?v=20261221.1.css",
+app_include_css = ["/assets/tongjianyun/css/canteen_cockpit.css?v=20261221.2.css",
                    "/assets/tongjianyun/css/regional_complaints.css?v=20261221.complaints.css",
     "/assets/tongjianyun/css/nutrition_reports.css?v=20261221.nutrition.css",
     "/assets/tongjianyun/css/regional_warnings.css?v=20261221.warnings.css",
@@ -295,6 +295,11 @@ doc_events = {
     for name in dict.fromkeys([*_core.doc_events, *doc_events])
 }
 scheduler_events = _combine_hooks(_core.scheduler_events, scheduler_events)
+scheduler_events["cron"] = {
+    **scheduler_events.get("cron", {}),
+    "* * * * *": [*scheduler_events.get("cron", {}).get("* * * * *", []),
+                  "tongjianyun.tongjianyun_cockpit.incidents.check_connections"],
+}
 override_whitelisted_methods = dict(_core.override_whitelisted_methods)
 boot_session = _core.boot_session
 after_request = [*_core.after_request, "tongjianyun.web_injection.supplier_login_home",
@@ -412,7 +417,8 @@ for _source in _MENU_DOCTYPES:
 for _source in ("Meal Planning Week", "Meal Kitchen Day", "Tongjianyun Food Sample",
                 "Tongjianyun Meal Safety Check", "Tongjianyun Meal Companion", "Tongjianyun Safety Ledger",
                 "Purchase Receipt", "Purchase Order", "Payment Entry", "Journal Entry",
-                "Tongjianyun Complaint", "Tongjianyun Video Point", "Tongjianyun School Access"):
+                "Student", "Student Batch Name", "Student Leave Application", "Tongjianyun Canteen Credential",
+                "Supplier", "Tongjianyun Complaint", "Tongjianyun Video Point", "Tongjianyun School Access"):
     doc_events[_source] = _combine_hooks(doc_events.get(_source, {}), {
         _event: "tongjianyun.tongjianyun_cockpit.api.changed"
         for _event in ("on_update", "on_update_after_submit", "on_cancel", "after_delete")

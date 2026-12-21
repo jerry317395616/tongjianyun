@@ -111,6 +111,7 @@ def configure(site, data, key="", version="", rotate=0):
         camera = get_scoped(ctx, video.POINT, d.get("camera"))
         c.require(not camera.disabled, "视频点位已停用")
         cfg["camera"] = camera.name
+    was_enabled = bool(doc.enabled) if key else None
     doc.update(
         dict(
             title=text(d.get("title"), 80, True),
@@ -118,7 +119,20 @@ def configure(site, data, key="", version="", rotate=0):
             payload=encode(cfg),
         )
     )
+    if key and not was_enabled and doc.enabled:
+        doc.last_seen = None
+        doc.last_reading = None
     doc.save(ignore_permissions=True)
+    if not key or was_enabled != bool(doc.enabled):
+        from . import incidents
+
+        incidents.record(
+            doc,
+            ctx.now,
+            "启用" if doc.enabled else "停用",
+            cfg["zone"],
+            person=frappe.session.user,
+        )
     audit(ctx, "设备配置", doc.name, doc.kind)
     return dict(id=doc.name, token=token)
 
@@ -140,9 +154,18 @@ def measure(kind, config, event):
         or ("min" in config and v < config["min"])
         or ("wet" in config and row.get("rh", 0) >= config["wet"])
     )
+    if kind == "智能电子秤":
+        row["purpose"] = text(event.get("purpose", "采购"))
+        c.require(row["purpose"] in ("采购", "供餐", "剩余"), "请核对称重用途")
+        if row["purpose"] != "采购":
+            c.require(
+                text(event.get("slot", "")) and text(event.get("reference", "")),
+                "餐余称重需填写餐次和称重批号",
+            )
     if kind == "智能电子秤" or "grams" in row:
         c.require(
-            row.get("kg", row.get("grams", 0)) > 0 and event.get("title"),
+            (row.get("kg", row.get("grams", 0)) > 0 or row.get("purpose") == "剩余")
+            and event.get("title"),
             "请提供食品名称及有效重量",
         )
         row["reference"] = text(event.get("reference", ""))
@@ -236,7 +259,11 @@ def ingest(device, event):
         )
     )
     r.insert(ignore_permissions=True)
-    if not doc.last_seen or when >= get_datetime(doc.last_seen):
+    from . import incidents
+
+    latest = not doc.last_seen or when >= get_datetime(doc.last_seen)
+    incidents.observed(doc, r, when, latest, row)
+    if latest:
         frappe.db.set_value(
             DEVICE,
             device,
@@ -292,7 +319,10 @@ def current(ctx):
                 online=online,
                 state=state,
                 at=str(d.last_seen or ""),
-                value=last.get("value"),
+                value=last.get("value")
+                if last.get("purpose") not in ("供餐", "剩余")
+                or "ledgers" in ctx.rights
+                else None,
                 **cfg,
             )
         )
@@ -319,8 +349,12 @@ def history(ctx, first, last, kinds=None):
         if d.kind == "智能留样柜" and "ledgers" not in ctx.rights:
             continue
         p = json.loads(d.payload)
+        purpose = p.get("purpose", "采购" if d.kind == "智能电子秤" else "")
+        if purpose in ("供餐", "剩余") and "ledgers" not in ctx.rights:
+            continue
         rows.append(
             dict(
+                purpose=purpose,
                 id=d.name,
                 device=d.device,
                 kind=d.kind,
@@ -330,7 +364,7 @@ def history(ctx, first, last, kinds=None):
                 slot=d.slot,
                 person=d.person,
                 state=d.state,
-                note=p["value"],
+                note=(purpose + " " if purpose else "") + p["value"],
                 unit=p["device_title"],
                 reference=p.get("reference"),
                 grams=p.get("grams"),

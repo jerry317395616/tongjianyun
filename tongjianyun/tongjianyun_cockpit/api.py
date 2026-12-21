@@ -1,7 +1,5 @@
 """One query surface for display, drill-down and permission-checked exports."""
 
-import csv
-import io
 from datetime import timedelta
 import frappe
 from frappe.utils import getdate, today
@@ -11,7 +9,7 @@ from tongjianyun.tongjianyun_supervision import (
     ledger_sources,
     regional_board as board,
 )
-from . import business, devices, registry
+from . import business, devices, registry, forms, publication, incidents
 from .access import (
     GROUPS,
     JOBS,
@@ -54,6 +52,7 @@ def options():
         devices=DEVICES,
         zones=ZONES,
         standards=business.references(),
+        schemas=forms.FIELDS,
     )
 
 
@@ -175,7 +174,15 @@ def records(ctx, q, export=False):
     rows.extend(_samples(ctx, full))
     if not export or ctx.local or "manage" in ctx.rights:
         rows.extend(_companions(ctx, full))
-    rows.extend(devices.history(ctx, full.start, full.end))
+    rows.extend(
+        r
+        for r in devices.history(ctx, full.start, full.end)
+        if not export
+        or r["purpose"] != "采购"
+        or ctx.local
+        or "receipt_export" in ctx.rights
+        or "order_export" in ctx.rights
+    )
     rows.extend(
         registry.entries(
             ctx, LEDGERS, day=("between", [full.start, full.end]), state="在用"
@@ -265,27 +272,21 @@ def _data(ctx, q, view):
             for r in rows:
                 r.pop("history")
                 r.pop("phone")
-        return dict(rows=rows)
+        return dict(rows=[r for r in rows if match(q, r)])
     if view == "notices":
         rows = (
             registry.entries(ctx, NOTICES)
             if "register" in ctx.rights
             else registry.public_rows(ctx.id)
         )
-        waste = (
-            registry.entries(
-                ctx, ["反食品浪费登记"], state="在用", day=("between", [q.start, q.end])
-            )
-            if "ledgers" in ctx.rights
-            else []
-        )
-        supplied = sum(float(r["amount"]) for r in waste)
-        left = sum(float(r["waste"]) for r in waste)
+        waste = publication.waste_rows(ctx, q)
         return dict(
-            rows=rows,
-            waste=round(left, 2) if waste else None,
-            ratio=round(left * 100 / supplied, 2) if supplied else None,
-            companions=_companions(ctx, q),
+            rows=[r for r in rows if match(q, r)],
+            suggestions=[
+                r for r in publication.suggestions(ctx, q, waste) if match(q, r)
+            ],
+            **publication.summary([r for r in waste if match(q, r)]),
+            companions=[r for r in _companions(ctx, q) if match(q, r)],
         )
     if view == "records":
         return records(ctx, q)
@@ -297,7 +298,7 @@ def _data(ctx, q, view):
             weights=[
                 r
                 for r in devices.history(ctx, q.start, q.end, ["智能电子秤"])
-                if r["kg"]
+                if r["kg"] and r["purpose"] == "采购" and match(q, r)
             ],
         )
     if view == "meals":
@@ -305,7 +306,9 @@ def _data(ctx, q, view):
         return business.menus(ctx, q)
     if view == "alerts":
         c.permission(ctx.rights & {"video", "alarms"})
-        return dict(**devices.monitoring(ctx, q), devices=devices.current(ctx))
+        info = devices.monitoring(ctx, q)
+        info["alarms"] = [r for r in info["alarms"] if match(q, r)]
+        return dict(**info, devices=devices.current(ctx))
     if view == "environment":
         return dict(
             devices=devices.current(ctx),
@@ -323,6 +326,14 @@ def _data(ctx, q, view):
         **devices.monitoring(ctx, q),
     )
     if view == "devices":
+        result["events"] = incidents.events(ctx, q, result["devices"])
+        result["devices"] = [
+            r
+            for r in result["devices"]
+            if (not q.search and not q.person and not q.slot)
+            or match(q, r)
+            or any(e["device"] == r["id"] for e in result["events"])
+        ]
         return result
     result.update(business.money(ctx, q))
     result["trace"] = business.trace(ctx, q, True)
@@ -359,32 +370,71 @@ def dashboard(site, view="home", filters=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def export(site, filters=None):
+def export(site, filters=None, view="records"):
     ctx = context(site, "ledger_export")
-    rows = records(ctx, query(ctx, filters), True)["rows"]
-    b = io.StringIO()
-    w = csv.writer(b, quoting=csv.QUOTE_ALL)
-    w.writerow(
-        "学校 食堂 来源编号 日期 时间 类别 标题 单位 餐次 人员 重量 销毁时间 销毁人 状态 详情".split()
-    )
-
-    def safe(v):
-        v = str(v if v is not None else "")
-        return "'" + v if v.lstrip().startswith(("=", "+", "-", "@")) else v
-
-    for r in rows:
-        w.writerow(
-            [
-                safe(v)
-                for v in [
-                    ctx.co,
-                    ctx.title,
-                    *[
-                        r.get(k)
-                        for k in "id day time kind title unit slot person weight destroyed destroyer state note".split()
-                    ],
-                ]
+    q = query(ctx, filters)
+    view = text(view)
+    if view == "records":
+        rows = records(ctx, q, True)["rows"]
+    else:
+        data = _data(ctx, q, view)
+        rows = data.get("rows", [])
+        if view == "trace" or view == "home":
+            items = data if view == "trace" else data["trace"]
+            rows = [
+                r
+                for r in items.get("rows", [])
+                if ctx.local
+                or ("order_export" if r["kind"] == "采购" else "receipt_export")
+                in ctx.rights
             ]
-        )
-    directory._event("驾驶舱导出台账", ctx.id, str(len(rows)) + " 条", ctx.co)
-    return b.getvalue()
+            if view == "trace" and (
+                ctx.local
+                or "receipt_export" in ctx.rights
+                or "order_export" in ctx.rights
+            ):
+                rows.extend(data["weights"])
+            if view == "home":
+                if data.get("menus"):
+                    rows.extend(data["menus"]["confirmed"])
+                    rows.extend(data["menus"]["rows"])
+                rows.extend(data["samples"])
+                rows.extend(
+                    dict(title=r["kind"], state=f"{r['done']}/{r['due']}", day=q.end)
+                    for r in data["checks"]
+                )
+                for key, label, right in [
+                    ("income", "膳食收入", "fund_export"),
+                    ("expense", "膳食支出", "expense_export"),
+                ]:
+                    if data.get(key) is not None and (ctx.local or right in ctx.rights):
+                        rows.append(
+                            dict(
+                                day=q.end,
+                                title=label,
+                                amount=data[key],
+                                unit=ctx.currency,
+                            )
+                        )
+                rows.extend(data["devices"])
+                rows.extend(data["alarms"])
+        elif view == "devices":
+            rows = data["events"] + data["devices"]
+        elif view == "alerts":
+            rows = data["alarms"]
+        elif view == "notices":
+            rows = rows + data["weighings"]
+            if ctx.local or "manage" in ctx.rights:
+                rows.extend(data["companions"])
+        elif view == "meals":
+            rows = rows + data["confirmed"]
+        elif view == "teams":
+            rows = [
+                {k: v for k, v in r.items() if k not in ("phone", "note")} for r in rows
+            ]
+    from .exports import render
+
+    directory._event(
+        "驾驶舱导出", ctx.id, f"{view} · {q.start} 至 {q.end} · {len(rows)} 条", ctx.co
+    )
+    return render(ctx, rows)

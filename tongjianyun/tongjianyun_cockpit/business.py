@@ -145,7 +145,11 @@ def suppliers(ctx):
             )
         for info in entries(ctx, ["供应商补充资料"], state="在用"):
             if info["vendor"] in result:
-                info.pop("history")
+                if "manage" not in ctx.rights:
+                    info.pop("history")
+                    for field in ["健康证编号", "联系电话", "送货人"]:
+                        if field in info["attributes"]:
+                            info["attributes"][field] = "已登记"
                 info["image"] = info["image"] and "vendor_proof" in ctx.rights
                 result[info["vendor"]]["documents"].append(info)
     return result
@@ -402,16 +406,39 @@ def _week(ctx, w, first, last):
         dict(
             company=ctx.co,
             meal_week=w.name,
-            docstatus=1,
+            docstatus=("in", [0, 1]),
             meal_date=("between", [first, last]),
         ),
-        "name company meal_week meal_date execution_snapshot source_warehouse kitchen_warehouse",
+        "name company meal_week meal_date execution_snapshot source_warehouse kitchen_warehouse docstatus modified",
     ):
         if (
             d.source_warehouse != ctx.site.raw_warehouse
             or d.kitchen_warehouse != ctx.site.kitchen_warehouse
             or (plan.kitchen_reconciled and not frozen)
         ):
+            continue
+        if not d.docstatus:
+            actual.extend(
+                dict(
+                    id=d.name,
+                    day=str(d.meal_date),
+                    slot=r.meal_type,
+                    people=r.actual_headcount,
+                    time=str(d.modified),
+                    state="逐餐确认",
+                )
+                for r in board._rows(
+                    "Meal Kitchen Meal",
+                    dict(
+                        parenttype=c.DAY,
+                        parent=d.name,
+                        parentfield="meals",
+                        actual_confirmed=1,
+                    ),
+                    "meal_type actual_headcount",
+                )
+                if r.actual_headcount is not None
+            )
             continue
         proof = meal_ledger._day_proof(d, frozen)
         if proof:
@@ -420,6 +447,9 @@ def _week(ctx, w, first, last):
                     day=str(d.meal_date),
                     slot=r["meal_type"],
                     people=r["actual_headcount"],
+                    id=d.name,
+                    time=str(d.modified),
+                    state="已日结",
                 )
                 for r in proof["actual_meals"]
             )
@@ -453,7 +483,14 @@ def menus(ctx, q, overview=False):
             missing.append(w.name)
     if ctx.site.service_mode == "园外供餐":
         actual = [
-            dict(day=str(r.service_date), slot=r.meal_type, people=r.portions)
+            dict(
+                day=str(r.service_date),
+                slot=r.meal_type,
+                people=r.portions,
+                id=r.name,
+                time=str(r.served_at),
+                state="园外已供餐份数",
+            )
             for r in board._rows(
                 board.OUTSIDE,
                 dict(
@@ -462,15 +499,25 @@ def menus(ctx, q, overview=False):
                     result="接收",
                     service_date=("between", [first, last]),
                 ),
-                "service_date meal_type portions served_at",
+                "name service_date meal_type portions served_at",
             )
             if r.served_at
         ]
     selected = [r for r in data if match(q, r)]
-    counts = [r["people"] for r in actual if not q.slot or r["slot"] == q.slot]
+    from .population import reference
+
+    confirmed = sorted(
+        [r for r in actual if not q.slot or r["slot"] == q.slot],
+        key=lambda r: r["day"],
+        reverse=True,
+    )
+    counts = [r["people"] for r in confirmed]
     return dict(
         rows=selected,
-        actual=sum(counts) if counts else None,
+        actual=sum(counts) if counts and ctx.site.service_mode != "园外供餐" else None,
+        served=sum(counts) if counts and ctx.site.service_mode == "园外供餐" else None,
+        confirmed=confirmed,
+        reference=None if overview else reference(ctx, q.end),
         issues=missing,
         meals=len({(r["day"], r["slot"]) for r in data}),
         dishes=len({r["title"] for r in data}),

@@ -734,3 +734,87 @@
 .tjy-ck .ck-stack .ck-scroll :is(td):last-child {
   white-space: normal;
 }
+
+.tjy-ck .ck-specific {
+  display: grid;
+  gap: 0.65em;
+}
+.tjy-ck .ck-specific:empty {
+  display: none;
+}
+.tjy-ck .ck-simulator {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--space);
+}
+.tjy-ck .ck-simulator strong {
+  color: #ffd179;
+  padding: 0.45em 1em;
+  border-radius: 20px;
+  background: #ffc46412;
+  border: 1px solid #70573a;
+}
+.tjy-ck .sim-list {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  padding: 0 var(--space) var(--space);
+}
+.tjy-ck .sim-list button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  padding: 0.5em 0.85em;
+  min-height: 4.1em;
+}
+.tjy-ck .sim-list small {
+  display: block;
+  color: var(--dim);
+}
+.tjy-ck .sim-detail {
+  min-height: 5em;
+}
+.tjy-ck .sim-hint {
+  color: #ffd179;
+}
+.tjy-ck .sim-log article {
+  margin: 0 1em;
+  padding: 0.7em 0.2em;
+  border-bottom: 1px solid var(--line);
+  color: var(--sea);
+}
+.tjy-ck .sim-log article div {
+  color: var(--fg);
+  margin: 0.3em 0;
+}
+.tjy-ck .sim-log small {
+  color: var(--dim);
+}
+.tjy-ck .sim-capture svg {
+  width: 100%;
+  max-height: 155px;
+}
+.tjy-ck .ck-simulator .ck-map:after {
+  content: "模拟环境";
+  position: absolute;
+  bottom: 10px;
+  left: 14px;
+  pointer-events: none;
+  color: #ffd179;
+  letter-spacing: 0.24em;
+}
+.tjy-ck .ck-form [hidden] {
+  display: none !important;
+}
+.tjy-ck main:has(> .ck-info) {
+  overflow: auto;
+}
+.tjy-ck main:has(> .ck-info) > :is(.ck-panel, .ck-two) {
+  min-height: 230px;
+}

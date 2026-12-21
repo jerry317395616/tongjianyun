@@ -28,6 +28,8 @@ from .access import (
     audit,
 )
 
+from . import forms
+
 FIELDS = "name kind title person slot day modified owner state payload history"
 ASSETS = ["场景模型", "供应商补充资料"]
 
@@ -140,11 +142,17 @@ def view(d, public=False):
     )
     if not public:
         row.update(
+            attributes=data.get("attributes", {}),
+            source=data.get("source", ""),
+            stamp=data.get("stamp", ""),
             person=d.person,
             slot=d.slot,
             state=d.state,
             version=str(d.modified),
-            history=json.loads(d.history),
+            history=[
+                {k: h.get(k) for k in ("at", "by", "action")}
+                for h in json.loads(d.history)
+            ],
         )
     return row
 
@@ -177,7 +185,13 @@ def public_rows(site):
             dict(company=co, canteen=site, kind=board._inside(NOTICES), state="已公示"),
             FIELDS,
         )
+        if visible(d)
     ]
+
+
+def visible(d):
+    until = json.loads(d.payload).get("end")
+    return not until or getdate(until) >= getdate()
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
@@ -200,6 +214,7 @@ def public_image(site, key):
     c.permission(
         doc.state == "已公示"
         and doc.kind in NOTICES
+        and visible(doc)
         and doc.company == co
         and doc.canteen == site
     )
@@ -212,7 +227,12 @@ def attachment(site, key):
     ctx = context(site)
     doc = get_scoped(ctx, ENTRY, key)
     if doc.kind == "供应商补充资料":
-        c.permission({"vendors", "vendor_proof"} <= ctx.rights)
+        from .business import suppliers
+
+        c.permission(
+            {"vendors", "vendor_cert", "vendor_proof"} <= ctx.rights
+            and json.loads(doc.payload).get("vendor") in suppliers(ctx)
+        )
     elif doc.kind in NOTICES:
         c.permission(doc.state == "已公示" or "register" in ctx.rights)
     else:
@@ -246,6 +266,7 @@ def _values(d, kind):
             "weight",
         )
     }
+    values["attributes"] = forms.validate(kind, d)
     if kind in GROUPS:
         c.require(
             values["job"] in JOBS and values["mode"] in MODES and d.get("person"),
@@ -308,9 +329,44 @@ def save(site, data, action="保存", key="", version="", image=""):
         if kind == "供应商补充资料":
             from .business import suppliers
 
-            c.permission(values["vendor"] in suppliers(ctx))
+            c.permission(
+                {"vendor_cert", "vendors"} <= ctx.rights
+                and values["vendor"] in suppliers(ctx)
+                and (not key or old["vendor"] == values["vendor"])
+            )
+        if kind == "反食品浪费登记":
+            duplicate = [
+                r
+                for r in entries(ctx, [kind], day=getdate(d.get("day")), state="在用")
+                if r["id"] != key
+                and (
+                    not r["slot"]
+                    or not d.get("slot")
+                    or r["slot"] == text(d.get("slot", ""))
+                )
+            ]
+            c.require(
+                not duplicate, "已有同餐次或全日登记，请编辑原有记录，避免重复统计"
+            )
         if kind in NOTICES:
             c.require(d.get("cleared") == 1, "请确认资料已脱敏并适合公开展示")
+            from . import publication
+
+            values["end"] = ""
+            if d.get("source"):
+                values.update(publication.verify(ctx, kind, d, d.get("day")))
+                c.require(
+                    not any(
+                        r["id"] != key and r.get("source") == values["source"]
+                        for r in entries(
+                            ctx,
+                            [kind],
+                            day=getdate(d.get("day")),
+                            state=("in", ["待审核", "已公示"]),
+                        )
+                    ),
+                    "该来源已有待审核或在公示的资料，请在原记录中操作",
+                )
             doc.state = "待审核"
         if kind == "场景模型":
             c.require(image, "请上传模型")
@@ -339,6 +395,10 @@ def save(site, data, action="保存", key="", version="", image=""):
             frappe.session.user not in (old.get("author"), doc.owner),
             "请由其他负责人独立复核",
         )
+        if action == "公示" and old.get("source"):
+            from . import publication
+
+            publication.verify(ctx, kind, old, doc.day)
         doc.state = "已公示" if action == "公示" else "已退回"
     elif action == "撤下":
         c.require(kind in NOTICES and doc.state == "已公示", "状态有变化")
