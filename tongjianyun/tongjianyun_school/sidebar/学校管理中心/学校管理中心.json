@@ -1,0 +1,127 @@
+{
+ "app": "tongjianyun",
+ "doctype": "Sidebar",
+ "header_icon": "school",
+ "items": [
+  {
+   "type": "Link",
+   "label": "学校工作台",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "house",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "学校基础管理",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "school",
+   "is_default_module": 1,
+   "route": "profile"
+  },
+  {
+   "type": "Link",
+   "label": "人员与权限",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "users",
+   "is_default_module": 1,
+   "route": "people"
+  },
+  {
+   "type": "Link",
+   "label": "营养膳食",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "book-open",
+   "is_default_module": 1,
+   "route": "nutrition"
+  },
+  {
+   "type": "Link",
+   "label": "采购管理",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "shopping-cart",
+   "is_default_module": 1,
+   "route": "purchase"
+  },
+  {
+   "type": "Link",
+   "label": "供应商管理",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "truck",
+   "is_default_module": 1,
+   "route": "suppliers"
+  },
+  {
+   "type": "Link",
+   "label": "库存管理",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "warehouse",
+   "is_default_module": 1,
+   "route": "stock"
+  },
+  {
+   "type": "Link",
+   "label": "供餐与陪餐",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "utensils",
+   "is_default_module": 1,
+   "route": "service"
+  },
+  {
+   "type": "Link",
+   "label": "食品安全",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "safety"
+  },
+  {
+   "type": "Link",
+   "label": "智慧监控",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "video",
+   "is_default_module": 1,
+   "route": "monitor"
+  },
+  {
+   "type": "Link",
+   "label": "膳食经费",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "wallet",
+   "is_default_module": 1,
+   "route": "finance"
+  },
+  {
+   "type": "Link",
+   "label": "预警中心",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "bell",
+   "is_default_module": 1,
+   "route": "warnings"
+  },
+  {
+   "type": "Link",
+   "label": "统计报表",
+   "link_type": "Page",
+   "link_to": "school-center",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "reports"
+  }
+ ],
+ "module": "Tongjianyun School",
+ "name": "学校管理中心",
+ "standard": 1,
+ "title": "学校管理中心"
+}

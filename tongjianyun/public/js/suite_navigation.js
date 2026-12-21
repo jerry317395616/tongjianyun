@@ -6,7 +6,7 @@
         STOCK="采购与库存", SAFE="食品安全", STAFF="人事管理", FIN="财务与资产", BI="经营分析";
     const sections=[
         [WORK,"house",[
-            ["今日工作","我的工作台 教育主页"],
+            ["今日工作","我的工作台 学校管理中心 教育主页"],
         ]],
         [SCHOOL,"school",[
             ["学籍与班级","学生档案 班级管理 监护人 学生日志 学生报告生成工具 学生及监护人联系方式"],
@@ -118,7 +118,7 @@
     let returnsAvailable=false,returnsChecked=false,stockAvailable=false,countsAvailable=false,lossesAvailable=false,issuesAvailable=false;
     function catalog(shells,route,returnsEnabled=false,stockEnabled=false,countsEnabled=false,lossesEnabled=false,issuesEnabled=false){
         const links=new Map();
-        for(const shell of [MEAL,EDU,REGION,COCKPIT,...Object.keys(native)]){
+        for(const shell of [MEAL,EDU,REGION,COCKPIT,"学校管理中心",...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
                 if(["meal-companion-booking","school-meal-reference","school-supply-rates","school-admissions","school-ledgers","school-complaints","school-warnings","school-nutrition-reports","school-foods"].includes(item.link_to) && shell!==MEAL)continue;
@@ -134,6 +134,10 @@
                     if(!label)continue;
                 }
                 if(item.link_type==="Workspace" && item.link_to===shell)label=shell===MEAL?WORK:"教育主页";
+                if(shell==="学校管理中心"){
+                    if(item.link_to!=="school-center"||item.route)continue;
+                    label="学校管理中心";
+                }
                 if(!label||links.has(label))continue;
                 const href=route(item,false,shell);
                 if(typeof href!=="string"||!href.startsWith("/desk/"))continue;
@@ -172,7 +176,7 @@
         if(!sources.length)sources.push(management.split(" "));
         const queue=shell===EDU?schoolKeys.split(" "):[];
         for(let i=0;i<Math.max(...sources.map(s=>s.length));i++)for(const s of sources)if(s[i])queue.push(s[i]);
-        const result=new Set([WORK,...(shell===EDU?["教育主页"]:[]),...pinned,...queue]);
+        const result=new Set([WORK,"学校管理中心",...(shell===EDU?["教育主页"]:[]),...pinned,...queue]);
         return [...result].map(label=>byName.get(label)).filter(Boolean).slice(0,15);
     }
     let binding, surface, stateKey, activeModal, listener, lastItems;
@@ -496,6 +500,7 @@
     }
     frappe.tjySuite={
         regionalJump,takeRegional,
+        schoolLinks:()=>grouped().flatMap(a=>a.blocks.flatMap(b=>b.rows)).filter(r=>r.shell!==REGION&&!r.plugin),
         explain,
         regionalLinks:()=>grouped().find(area=>area.name===REGION)?.blocks.flatMap(b=>b.rows)||[],
         open:modal,bind:context=>{binding=context;mount(true);},

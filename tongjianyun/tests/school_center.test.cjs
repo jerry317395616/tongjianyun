@@ -1,0 +1,81 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const path = require("node:path");
+const school = path.resolve(__dirname, "../tongjianyun_school");
+const source = fs.readFileSync(path.join(school, "page/school_center/school_center.js"), "utf8");
+const sidebar = JSON.parse(fs.readFileSync(path.join(school, "sidebar/学校管理中心/学校管理中心.json"), "utf8"));
+
+test("独立模块的入口与分组保持一致", () => {
+  assert.equal(new Set(sidebar.items.map((x) => x.route || "home")).size, 13);
+  assert.ok(sidebar.items.every((x) => x.link_to === "school-center" && x.link_type === "Page"));
+  const env = { frappe: {}, module: { exports: {} } };
+  vm.runInNewContext(fs.readFileSync(path.join(school, "../public/js/suite_navigation.js"), "utf8"), env);
+  const { catalog, common } = env.module.exports;
+  const sections = catalog({ 学校管理中心: sidebar }, () => "/desk/school-center");
+  assert.deepEqual(
+    Array.from(common(sections, [], "学校管理中心"), (x) => x.label),
+    ["学校管理中心"]
+  );
+});
+
+async function mount(section, model, extra = {}) {
+  const root = {
+    events: {},
+    innerHTML: "",
+    querySelector: () => null,
+    addEventListener(k, fn) {
+      this.events[k] = fn;
+    },
+  };
+  const page = {},
+    wrapper = {},
+    calls = [];
+  const frappe = {
+    pages: { "school-center": page },
+    ui: { make_app_page: () => ({ main: { empty: () => ({ append() {} }) } }) },
+    router: { on() {} },
+    get_route: () => ["school-center", section],
+    tjySuite: {
+      schoolLinks: () => [
+        { label: "采购订单", href: "/desk/purchase-order" },
+        { label: "采购申请", href: "https://invalid.example" },
+      ],
+    },
+    call: async (req) => {
+      calls.push(req);
+      return {
+        message: req.method.endsWith(".options")
+          ? { schools: [{ name: "甲校", sites: [{ name: "K", label: "一食堂" }] }], today: "2026-12-18" }
+          : model,
+      };
+    },
+    ...extra,
+  };
+  vm.runInNewContext(source, { frappe, document: { createElement: () => root }, window: {} });
+  page.on_page_load(wrapper);
+  await page.on_page_show(wrapper);
+  return { root, calls };
+}
+test("默认学校和食堂由授权结果确定，外部地址、未授权工作区和未授权链接不显示", async () => {
+  const { root, calls } = await mount("people", {
+    areas: [{ key: "home", title: "学校工作台", links: ["采购申请", "采购订单"] }],
+    registers: {},
+    reports: {},
+    safety: [],
+    nodes: [],
+    todos: [{ title: "<img onerror=bad>", detail: "处理事项" }],
+    waiting: [],
+    completed: [],
+    days: [],
+    now: "2026-12-18 11:58:00",
+  });
+  assert.equal(calls[1].args.company, "甲校");
+  assert.equal(calls[1].args.canteen, "K");
+  assert.equal(calls[1].type, "GET");
+  assert.match(root.innerHTML, /学校工作台/);
+  assert.match(root.innerHTML, /&lt;img/);
+  assert.match(root.innerHTML, /\/desk\/purchase-order/);
+  assert.doesNotMatch(root.innerHTML, /<img|invalid.example|用户管理|采购申请/);
+});

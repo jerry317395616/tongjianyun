@@ -1,0 +1,84 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun School Record",
+ "module": "Tongjianyun School",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "分类",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "title",
+   "label": "标题",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "day",
+   "label": "登记日期",
+   "fieldtype": "Date",
+   "search_index": 1
+  },
+  {
+   "fieldname": "slot",
+   "label": "餐次",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "person",
+   "label": "人员",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "state",
+   "label": "状态",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "payload",
+   "label": "详情",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "history",
+   "label": "操作历史",
+   "fieldtype": "Long Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "kind",
+  "title",
+  "day",
+  "slot",
+  "person",
+  "state",
+  "payload",
+  "history"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0
+}

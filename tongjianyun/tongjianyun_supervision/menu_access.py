@@ -152,6 +152,9 @@ class SchoolPage:
         if self.name == "school-nutrition-reports":
             from tongjianyun.tongjianyun_supervision.regional_nutrition_reports import local
             return bool(local())
+        if self.name == "school-center":
+            from tongjianyun.tongjianyun_school.access import schools
+            return bool(schools())
         if self.name == "canteen-cockpit":
             return _cockpit_allowed()
         if self.name == "regional-complaints":
@@ -320,7 +323,13 @@ def boot(bootinfo):
     admissions = menus.can_manage(user, "admissions")
     food_requests = menus.can_manage(user,"food_nutrition")
 
+    from tongjianyun.tongjianyun_school import access as school_access
+    school_areas=set()
+    if not (frappe.flags.in_install or frappe.flags.in_migrate) and (bootinfo.get("module_sidebars") or {}).get("学校管理中心") and school_access.schools():
+        school_areas=set(school_access.areas(*school_access.identity()))
     def visible(row):
+        if row.get("link_to")=="school-center":
+            return (row.get("route") or "home") in school_areas and "Page:school-center" not in hidden
         if row.get("link_to") == "regional-video":
             panel = row.get("route") or ""
             rights = {"": ("video_live",), "devices": ("video_manage",),
@@ -345,7 +354,7 @@ def boot(bootinfo):
             return False
         return _link_key(row) not in hidden
 
-    if hidden or not admin:
+    if hidden or not admin or (bootinfo.get("module_sidebars") or {}).get("学校管理中心"):
         # Do not mutate Frappe's cached or shared sidebar entries.
         bootinfo["module_sidebars"] = {
             key: frappe._dict({**sidebar, "items": [r for r in sidebar.get("items", []) if visible(r)]})

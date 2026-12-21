@@ -1,0 +1,447 @@
+.tjy-sc {
+  --sc-line: #dfe9e5;
+  --sc-ink: #152d2a;
+  --sc-muted: #647975;
+  --sc-green: #14694e;
+  --sc-pale: #e9f6ee;
+  color: var(--sc-ink);
+  font: 14px/1.55 "Inter", "Microsoft YaHei", sans-serif;
+  box-sizing: border-box;
+  background: #f5f8f7;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px 20px;
+  min-height: 520px;
+  height: calc(100dvh - 68px);
+  overflow: auto;
+  isolation: isolate;
+}
+.tjy-sc * {
+  box-sizing: border-box;
+}
+.tjy-sc h3,
+.tjy-sc h2 {
+  margin: 0;
+  letter-spacing: 0;
+  color: var(--sc-ink);
+  font-weight: 650;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.tjy-sc h2 {
+  font-size: 22px;
+  display: inline-block;
+  margin-right: 14px;
+}
+.tjy-sc small,
+.tjy-sc p {
+  color: var(--sc-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.tjy-sc p {
+  margin: 0 16px 10px;
+}
+.tjy-sc button,
+.tjy-sc input,
+.tjy-sc select,
+.tjy-sc a {
+  font: inherit;
+  color: var(--sc-ink);
+  font-size: 13px;
+  background: #fff;
+  min-height: 34px;
+  max-width: 100%;
+  border: 1px solid var(--sc-line);
+  border-radius: 7px;
+  text-decoration: none;
+  cursor: pointer;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+.tjy-sc select {
+  max-width: min(320px, 100%);
+  text-overflow: ellipsis;
+}
+.tjy-sc input {
+  cursor: text;
+}
+.tjy-sc .primary {
+  background: var(--sc-green);
+  color: white;
+  border-color: var(--sc-green);
+}
+.tjy-sc .link,
+.tjy-sc header a,
+.tjy-sc article a {
+  border: 1px solid transparent;
+  color: var(--sc-green);
+  background: transparent;
+}
+.tjy-sc .on,
+.tjy-sc a:hover,
+.tjy-sc button:hover {
+  background: var(--sc-pale);
+  border-color: #b1d8c4;
+  color: var(--sc-green);
+}
+.tjy-sc :focus-visible {
+  outline: 2px solid #278860;
+  outline-offset: 1px;
+}
+.tjy-sc .on {
+  font-weight: 600;
+}
+.tjy-sc button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.tjy-sc nav,
+.tjy-sc .sc-top,
+.tjy-sc .sc-links,
+.tjy-sc header,
+.tjy-sc .sc-tools,
+.tjy-sc .sc-inline,
+.tjy-sc .sc-days,
+.tjy-sc footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tjy-sc .sc-top,
+.tjy-sc header {
+  justify-content: space-between;
+}
+.tjy-sc nav {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  flex-shrink: 0;
+  gap: 4px;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--sc-line);
+}
+.tjy-sc nav button {
+  position: relative;
+  background: none;
+  border: none;
+  color: var(--sc-muted);
+  border-radius: 6px 6px 0 0;
+  height: 38px;
+  padding: 6px 10px;
+}
+.tjy-sc nav button.on {
+  color: var(--sc-green);
+  background: none;
+  box-shadow: inset 0 -3px var(--sc-green);
+}
+.tjy-sc .sc-box {
+  border-radius: 12px;
+  border: 1px solid var(--sc-line);
+  background: white;
+  min-width: 0;
+}
+.tjy-sc header {
+  padding: 11px 16px;
+}
+.tjy-sc .sc-metrics,
+.tjy-sc .sc-columns,
+.tjy-sc .sc-safety,
+.tjy-sc .sc-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.tjy-sc .sc-metrics button {
+  border-radius: 12px;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.tjy-sc .sc-metrics button b {
+  color: var(--sc-green);
+  font-size: 26px;
+  margin-left: auto;
+}
+.tjy-sc .sc-metrics button:nth-child(2) b,
+.tjy-sc .warn {
+  color: #b74517;
+}
+.tjy-sc .sc-metrics button:nth-child(3) b {
+  color: #996932;
+}
+.tjy-sc .sc-metrics button span:last-child,
+.tjy-sc a span {
+  color: #739188;
+  font-size: 18px;
+}
+.tjy-sc .sc-flow {
+  display: flex;
+  padding: 2px 14px 14px;
+  overflow: auto;
+}
+.tjy-sc .sc-flow div {
+  position: relative;
+  text-align: center;
+  flex: 1;
+  min-width: 110px;
+}
+.tjy-sc .sc-flow div:not(:last-child):before {
+  content: "";
+  position: absolute;
+  height: 2px;
+  background: var(--sc-line);
+  width: 100%;
+  top: 13px;
+  left: 50%;
+}
+.tjy-sc .sc-flow i {
+  display: block;
+  position: relative;
+  margin: 0 auto 5px;
+  width: 26px;
+  height: 26px;
+  font: 600 13px/26px sans-serif;
+  border-radius: 50%;
+  background: #edf3f0;
+  color: #5f766e;
+  box-shadow: 0 0 0 4px white;
+}
+.tjy-sc .sc-flow [data-state="done"] i,
+.tjy-sc .sc-flow [data-state="done"]:before {
+  background: var(--sc-green) !important;
+  color: #fff;
+}
+.tjy-sc .sc-flow [data-state="mine"] i,
+.tjy-sc .sc-flow [data-state="action"] i {
+  background: #faeace;
+  color: #a15706;
+}
+.tjy-sc .sc-flow small,
+.tjy-sc article small,
+.tjy-sc .sc-safety small,
+.tjy-sc .sc-fields small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.tjy-sc .sc-columns {
+  grid-template-columns: minmax(0, 2fr) minmax(315px, 1fr);
+  min-height: 275px;
+  flex: 1;
+}
+.tjy-sc .sc-main,
+.tjy-sc aside,
+.tjy-sc .sc-main > .sc-box {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+}
+.tjy-sc aside {
+  gap: 12px;
+  overflow: auto;
+}
+.tjy-sc .sc-list,
+.tjy-sc .sc-table,
+.tjy-sc [data-result],
+.tjy-sc .sc-scroll {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+.tjy-sc .sc-list article {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-top: 1px solid #edf2ef;
+}
+.tjy-sc article div {
+  flex: 1;
+  min-width: 0;
+}
+.tjy-sc article span {
+  white-space: nowrap;
+}
+.tjy-sc .sc-safety,
+.tjy-sc .sc-fields {
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+.tjy-sc .sc-safety div,
+.tjy-sc .sc-fields div {
+  background: #f5f9f7;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.tjy-sc .sc-safety .warn {
+  background: #fff4e7;
+}
+.tjy-sc .sc-safety b {
+  float: right;
+}
+.tjy-sc .sc-links {
+  padding: 4px 14px 14px;
+}
+.tjy-sc .sc-links a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 3px;
+}
+.tjy-sc .sc-links strong {
+  font-size: 13px;
+  width: 84px;
+}
+.tjy-sc aside a {
+  flex: 1 1 40%;
+}
+.tjy-sc .sc-catalog {
+  padding: 12px 0 6px;
+}
+.tjy-sc .sc-catalog .sc-links {
+  padding-bottom: 7px;
+}
+.tjy-sc .sc-days button {
+  flex: 1;
+}
+.tjy-sc [data-result] {
+  display: flex;
+  flex-direction: column;
+}
+.tjy-sc .sc-table {
+  border-radius: 0 0 12px 12px;
+}
+.tjy-sc table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--sc-ink);
+}
+.tjy-sc th,
+.tjy-sc td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #ecf2ef;
+  text-align: left;
+  white-space: nowrap;
+}
+.tjy-sc th {
+  position: sticky;
+  top: 0;
+  color: #425e54;
+  font-weight: 600;
+  background: #eef5f1;
+  z-index: 1;
+}
+.tjy-sc td:has(button) {
+  position: sticky;
+  right: 0;
+  background: white;
+  padding-block: 5px;
+}
+.tjy-sc tr:hover td {
+  background: #f4fbf6;
+}
+.tjy-sc .sc-empty {
+  margin: auto;
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--sc-muted);
+  font-size: 14px;
+}
+.tjy-sc dialog.sc-dialog {
+  position: fixed;
+  margin: 0 0 0 auto;
+  inset: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100vw;
+  width: 490px;
+  padding: 0;
+  gap: 0;
+  border: none;
+  background: white;
+  box-shadow: -6px 0 30px #132f2720;
+}
+.tjy-sc dialog::backdrop {
+  background: #142e2840;
+}
+.tjy-sc dialog header,
+.tjy-sc dialog footer {
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--sc-line);
+}
+.tjy-sc dialog footer {
+  border-top: 1px solid var(--sc-line);
+  justify-content: flex-end;
+}
+.tjy-sc .sc-scroll {
+  padding: 18px;
+}
+.tjy-sc .sc-scroll p {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.tjy-sc .sc-fields {
+  padding: 0 0 18px;
+}
+.tjy-sc .sc-scroll label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+.tjy-sc .sc-scroll input,
+.tjy-sc .sc-scroll select {
+  width: 100%;
+  max-width: 100%;
+  min-height: 39px;
+}
+.tjy-sc .sc-scroll img {
+  max-width: 100%;
+}
+@media (max-width: 990px) {
+  .tjy-sc {
+    height: auto;
+    min-height: 72vh;
+    padding: 12px;
+  }
+  .tjy-sc .sc-columns {
+    grid-template-columns: 1fr;
+  }
+  .tjy-sc .sc-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tjy-sc .sc-metrics button {
+    padding: 8px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .tjy-sc .sc-table,
+  .tjy-sc .sc-list {
+    max-height: 62vh;
+  }
+  .tjy-sc .sc-top > div,
+  .tjy-sc .sc-tools > * {
+    max-width: 100%;
+  }
+  .tjy-sc .sc-inline {
+    gap: 1px;
+  }
+  .tjy-sc .sc-inline button {
+    padding: 4px;
+  }
+  .tjy-sc .sc-days {
+    display: none;
+  }
+}
