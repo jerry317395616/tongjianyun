@@ -3,6 +3,7 @@
 import json
 import secrets
 from decimal import Decimal
+from statistics import median
 
 import frappe
 from frappe.utils import getdate, now_datetime, today
@@ -177,6 +178,9 @@ def _row(s, q, r):
         revision=r.revision if r else 0,
         start=str(r.period_start if r else q.start),
         end=str(r.period_end if r else q.end),
+        preparer=r.preparer if r else "",
+        reviewer=r.reviewer if r else "",
+        review_note=r.comment if r else "",
         filed=str(r.submitted_at)[:16] if r else "",
         values=json.loads(r.totals) if r else {},
         currency=r.unit_currency if r else s["currency"],
@@ -190,7 +194,29 @@ def roster(q):
     by_co = {}
     for r in _records(q):
         by_co.setdefault(r.company, r)
-    return [_row(s, q, by_co.get(k)) for k, s in q.selected.items()]
+    rows = [_row(s, q, by_co.get(k)) for k, s in q.selected.items()]
+    if q.kind == "month":
+        compare_costs(rows)
+    return rows
+
+
+def compare_costs(rows):
+    """Compare a like-for-like, authorized cohort only. No effect on stored filings."""
+    for metric, label in (("per_meal", "每餐耗用"), ("per_person", "生均支出")):
+        groups = {}
+        for row in rows:
+            value = row["values"].get(metric)
+            if row["state"] in READY and value is not None and Decimal(value) > 0:
+                groups.setdefault(row["currency"], []).append((row, Decimal(value)))
+        for group in groups.values():
+            if len(group) < 3:
+                continue
+            mid = median(v for _, v in group)
+            for r, v in group:
+                if abs(v - mid) > mid * Decimal("0.30"):
+                    r["alerts"].append(
+                        f"{label}偏离所选学校中位数超 30%（中位数 {book.val(mid)}）"
+                    )
 
 
 def summary(rows, kind):
@@ -601,7 +627,7 @@ def download(filters, company="", revision=0, fingerprint=""):
     summary.extend([name, _number(d["values"].get(k))] for k, name in labels.items())
     tables = [("报表汇总", summary)]
     if weekly:
-        header = ["食堂", "仓库", "食材编码", "食材名称", "单位"]
+        header = ["食堂", "仓库", "食材编码", "食材名称", "规格", "单位"]
         tables.append(
             (
                 "食材进销存",
@@ -622,6 +648,7 @@ def download(filters, company="", revision=0, fingerprint=""):
                         r["store"],
                         r["code"],
                         r["food"],
+                        r.get("spec"),
                         r["unit"],
                         *[_number(x) for k in labels for x in r["values"][k]],
                         "、".join(r["flags"]),

@@ -236,3 +236,51 @@ def test_disposable_nutrition_review_and_withdrawal():
     finally:
         frappe.set_user(initial)
         frappe.db.rollback(save_point="nutrition_report_test")
+
+
+def test_monthly_cohort_only_compares_authorized_same_currency_approved_schools():
+    rows = [
+        dict(currency=currency, values={"per_meal": cost}, state=state, alerts=[])
+        for currency, cost, state in [
+            ("CNY", "5", "已审核"),
+            ("CNY", "5.2", "已公示"),
+            ("CNY", "9", "已审核"),
+            ("USD", "25", "已审核"),
+            ("CNY", "11", "待审核"),
+        ]
+    ]
+    api.compare_costs(rows)
+    assert [len(row["alerts"]) for row in rows] == [0, 0, 1, 0, 0]
+
+
+def test_stock_specs_and_partial_month_do_not_invent_missing_values():
+    co = {"id": "A"}
+    q = frappe._dict(start=date(2026, 12, 1), until=date(2026, 12, 5), kind="week")
+    source = dict(
+        canteen="第一食堂",
+        warehouse="原料仓",
+        food="白菜",
+        code="B",
+        unit="kg",
+        opening_qty=Decimal(1),
+        opening=Decimal(2),
+        qty=Decimal(1),
+        closing=Decimal(2),
+        history=[],
+        flags=[],
+    )
+    with (
+        patch.object(
+            book.stock_fund_sources, "load", return_value=([source], [], True)
+        ),
+        patch.object(
+            book.food_library,
+            "_settings",
+            return_value={("A", "B"): frappe._dict(details='{"spec":"散装"}')},
+        ),
+    ):
+        items, _, _, _, seen = book.stock(co, q)
+        assert seen and items[0]["spec"] == "散装"
+        q.kind = "month"
+        items, totals, _, _, seen = book.stock(co, q)
+        assert seen and totals["closing"] == 2 and not items

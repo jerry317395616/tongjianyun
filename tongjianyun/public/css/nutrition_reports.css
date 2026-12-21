@@ -9,7 +9,7 @@
 .tjy-nr .nr-actions{justify-content:flex-end;border-top:1px solid var(--rule);padding:12px 20px}
 .tjy-nr.tjy-rp .rp-body p{margin:9px 0;color:var(--muted);font-size:13px}
 .tjy-nr .nr-wide,.tjy-nr .nr-trace{overflow:auto;max-height:43vh}
-.tjy-nr .nr-wide td:first-child,.tjy-nr .nr-wide th:first-child{position:sticky;left:0;background:white;max-width:220px;white-space:normal;overflow-wrap:anywhere;border-right:1px solid var(--rule)}
+.tjy-nr .nr-wide td:first-child,.tjy-nr .nr-wide th:first-child{position:sticky;left:0;background:white;min-width:158px;max-width:220px;white-space:normal;overflow-wrap:anywhere;border-right:1px solid var(--rule)}
 .tjy-nr .nr-wide th:first-child{background:#f3f8f5;z-index:2}
 .tjy-nr .nr-wide button.link{white-space:normal;padding:0;text-align:left}
 .tjy-nr .nr-wide td:nth-child(n+3){text-align:right}
@@ -25,5 +25,6 @@
 .tjy-nr.tjy-rp .rp-kpis button span{font-size:12px}
 .tjy-nr .nr-actions{padding:9px}
 .tjy-nr.tjy-rp .rp-body{padding:12px}
-.tjy-nr .nr-wide td:first-child{max-width:130px}
+.tjy-nr .nr-wide td:first-child,.tjy-nr .nr-wide th:first-child{min-width:120px;max-width:130px}
 }
+.tjy-nr .nr-review{max-width:330px;white-space:normal;overflow-wrap:anywhere}

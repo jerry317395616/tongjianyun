@@ -1,6 +1,7 @@
 """On-demand projections. Source ledgers are never mutated by a report."""
 
 from collections import defaultdict
+import json
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -12,6 +13,7 @@ from tongjianyun.canteen_ops import common as c
 from tongjianyun.tongjianyun_supervision import (
     balance_basis,
     balance_book,
+    food_library,
     fund_book,
     regional_board as board,
     regional_funds,
@@ -134,14 +136,26 @@ def stock(s, q):
         notes = notes or ["无库存依据"]
     totals = dict.fromkeys(WEEK_FIELDS, ZERO)
     items = []
+    settings = food_library._settings(s["id"]) if rows and q.kind == "week" else {}
     for r in rows:
         p = flows(r)
         for k, (_, amount) in p.items():
             totals[k] += amount
         issues = set(r["flags"]) - {"效期待核对", "长期未动", "临期", "过期"}
         flags.update(issues)
+        if q.kind == "month":
+            continue
+        own = settings.get((s["id"], r["code"]))
+        base = settings.get(("", r["code"]))
+        spec = ""
+        for setting in (own, base):
+            if setting:
+                spec = json.loads(setting.details or "{}").get("spec") or ""
+                if spec:
+                    break
         items.append(
             dict(
+                spec=spec,
                 site=r["canteen"],
                 store=r["warehouse"],
                 food=r["food"],
@@ -163,10 +177,10 @@ def stock(s, q):
                 ],
             )
         )
-    if not rows:
+    if not rows and not notes:
         notes.append("无可核对食材明细")
     notes.extend(sorted(HARD & flags))
-    return items, totals, notes, sorted(flags - HARD)
+    return items, totals, notes, sorted(flags - HARD), bool(rows)
 
 
 def service(s, q):
@@ -258,7 +272,7 @@ def service(s, q):
             count((r.canteen, str(r.service_date), r.meal_type), r.portions)
     if expected - actual.keys():
         notes.add(f"{len(expected - actual.keys())} 个应供餐次缺少有效实供记录")
-    if not sum(actual.values()):
+    elif not sum(actual.values()):
         notes.add("未见核验通过的实际供餐人数")
     return (
         len({day for (_, day, _), n in actual.items() if n > 0}) or None,
@@ -267,7 +281,7 @@ def service(s, q):
     )
 
 
-def monthly(s, q, now, totals, items, notes, flags):
+def monthly(s, q, now, totals, has_stock, notes, flags):
     # Use the same reviewed headcount, opening balance and P&L basis as the finance board.
     rule = balance_basis.rules([s["id"]])[s["id"]]
     period = frappe._dict(start=q.start, end=q.until, site="")
@@ -286,7 +300,7 @@ def monthly(s, q, now, totals, items, notes, flags):
         notes.append("存在职工餐费、混合或未分类收入，须分账后再报送")
     if any(r["title"] in ("待分类", "多类合并") for r in structure):
         notes.append("存在未明确分类的收支，请先核对会计科目")
-    if not finance["reported"]:
+    if not finance["reported"] and not finance["issues_text"]:
         notes.append("本月总账依据不完整")
     values = {
         k: finance[k]
@@ -298,12 +312,12 @@ def monthly(s, q, now, totals, items, notes, flags):
         fee=groups.get(fund_book.MEAL),
         other=groups.get(fund_book.OTHER),
     )
-    values["purchase"] = totals["purchase"] - totals["returned"] if items else None
-    used = values["used"] = totals["used"] - totals["back"] if items else None
+    values["purchase"] = totals["purchase"] - totals["returned"] if has_stock else None
+    used = values["used"] = totals["used"] - totals["back"] if has_stock else None
     values["per_meal"] = used / servings if used is not None and servings else None
     people = finance["people"]
-    if not people or not servings or people > servings:
-        notes.append("缺少本月已复核就餐人数或人数超过人次")
+    if people and servings and people > servings:
+        notes.append("已复核的就餐学生人数超过实际供餐人次")
     values["per_grant"] = (
         values["grant"] / people if values["grant"] is not None and people else None
     )
@@ -333,14 +347,14 @@ def monthly(s, q, now, totals, items, notes, flags):
 
 
 def build(s, q, now):
-    items, totals, notes, flags = stock(s, q)
+    items, totals, notes, flags, has_stock = stock(s, q)
     if not q.closed:
         notes.append("统计周期未结束，当前为截至今日的预览")
     if q.kind == "week":
         values = {k: val(v) if items else None for k, v in totals.items()}
         groups = []
     else:
-        values, groups = monthly(s, q, now, totals, items, notes, flags)
+        values, groups = monthly(s, q, now, totals, has_stock, notes, flags)
         items = []
     return dict(
         kind=q.kind,

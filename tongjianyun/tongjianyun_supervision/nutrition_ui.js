@@ -40,7 +40,7 @@ function tjyNutritionUI(route) {
           <p>上行为数量，下行为金额。调拨与调整按净额计算。选择食材可查看已授权流水。</p>
           ${print?"":'<div class="rp-row nr-find"><input type="search" name="food" placeholder="按名称、编号或仓库查找"><select name="canteen"><option value="">全部食堂</option>'+[...new Set(d.items.map(r=>r.site))].map(n=>"<option>"+esc(n)+"</option>").join("")+'</select></div>'}
           <div class="nr-wide">${table(["食材 / 单位","食堂 / 仓库",...Object.values(labels),"提示"],d.items.map((r,i)=>[
-              (!print&&r.history.length?btn("trace",r.food,i,"link"):esc(r.food))+"<small>"+esc(r.code+" · "+r.unit)+"</small>",
+              (!print&&r.history.length?btn("trace",r.food,i,"link"):esc(r.food))+"<small>"+esc([r.code,r.spec,r.unit].filter(Boolean).join(" · "))+"</small>",
               esc(r.site)+"<small>"+esc(r.store)+"</small>",...cols.map(k=>qty(r.values[k][0])+"<small>"+val(r.values[k][1])+"</small>"),esc(r.flags.join("、")||"—")]))}</div><section class="nr-trace"></section>`;
     }
     function stamp(item){
@@ -79,6 +79,16 @@ function tjyNutritionUI(route) {
         function list(){
             const d=data,week=d.filters.kind==="week",history=d.filters.view==="history";
             const rows=d.rows.map((r,i)=>[r,i]).filter(([r])=>matches(r,key));
+            if(d.filters.view==="review"){
+                const work=r=>["待审核","已退回","已撤下","未报送","已审核","已公示"].indexOf(r.state);
+                rows.sort(([a],[b])=>work(a)-work(b));
+                $(".rp-scroll").innerHTML=rows.length?table(["学校","报送状态","提交时间","制表人","审核人","办理说明","操作"],rows.map(([r,i])=>[
+                    esc(r.title),tag(r.state)+(r.late?tag("逾期"):""),esc(r.filed||"—"),esc(r.preparer||"—"),esc(r.reviewer||"—"),
+                    '<div class="nr-review">'+esc(r.review_note||r.alerts[0]||"—")+"</div>",btn("open",r.state==="待审核"&&local?"核对报表":"查看 ›",i,"link")
+                ])):'<div class="rp-empty">暂无匹配报表</div>';
+                $(".rp-foot span").textContent="共 "+rows.length+" 所学校";
+                return;
+            }
             const nums=week?["purchase","used","loss","closing"]:["income","expense","balance","closing"];
             $(".rp-scroll").innerHTML=rows.length?table(["学校","统计期间","报表状态",...nums.map(k=>d.labels[k]),"核对提示","操作"],rows.map(([r,i])=>[
                 "<b>"+esc(r.title)+"</b><small>"+esc((r.area||"未分区")+" · "+r.currency)+"</small>",
@@ -125,6 +135,7 @@ function tjyNutritionUI(route) {
                 (v.comment?'<div class="rp-feedback">上次办理说明　'+esc(v.comment)+'</div>':"")+
                 (v.evidence?'<p>专项核算依据　'+esc(v.evidence)+'</p>':"")+
                 (d.issues.length||d.flags.length?'<div class="rp-feedback"><b>'+(d.issues.length?"待核对，暂不可报送":"异常提示")+'</b>'+risks(d)+'</div>':"")+
+                (r.alerts.filter(t=>!d.flags.includes(t)&&t.includes("中位数")).map(t=>'<div class="rp-feedback">'+esc(t)+'</div>').join(""))+
                 body(v,data.labels)+stamp(v)+
                 (v.link?`<a href="${esc(v.link)}" target="_blank" rel="noopener noreferrer">查看月结算公示 ↗</a> ${btn("copy","复制公示链接","","link")}`:"")+
                 (edit?`<label class="nr-note">${filing?"全校营养餐专账依据编号（须确认覆盖所列食堂，混合账不可报送）":"退回或撤下时请填写原因"}<input name="note" maxlength="${filing?120:180}" placeholder="${filing?"填写专账依据编号":"填写更正要求"}"></label>`:"")+
@@ -136,7 +147,7 @@ function tjyNutritionUI(route) {
                 const term=read("food").trim().toLowerCase(),site=read("canteen");
                 root.querySelectorAll(".nr-wide tbody tr").forEach((tr,i)=>{
                     const r=item.data.items[i];
-                    tr.hidden=!!((site&&site!==r.site)||![r.food,r.code,r.store].join(" ").toLowerCase().includes(term));
+                    tr.hidden=!!((site&&site!==r.site)||![r.food,r.code,r.spec,r.store].join(" ").toLowerCase().includes(term));
                 });$(".nr-trace").replaceChildren();
             }
         };
@@ -165,7 +176,7 @@ function tjyNutritionUI(route) {
                 if(a==="close")return dialog.close();
                 if(a==="help")return show("报表口径",`<h4>周营养餐入出库表</h4><p>按周一至周日核对已过账的食材流水，成对调拨独立计算，采购退货和领料退库分开列示。选择食材可查看源单编号。</p>
                   <h4>月结算公示表</h4><p>按自然月核对已提交供餐记录、有效食堂成本中心总账和已复核人数及期初依据。可在膳食经费收支平衡中登记和复核依据。缺少专项分账时不得提交。当前周期只供预览。</p>
-                  <h4>报送与公示</h4><p>默认显示最近结束的周期。只统计授权范围的启用学校。已报送含待审核。逾期按报送期限后仍未报送统计。异常含已退回或有核对提示的版本。撤下后旧链接立即失效，历史版本仅内部查阅。</p>`);
+                  <h4>报送与公示</h4><p>默认显示最近结束的周期。只统计授权范围的启用学校。已报送含待审核。逾期按报送期限后仍未报送统计。异常含已退回或有核对提示的版本。月报在所选同币种已审核学校中有至少三笔有效正数时，对生均支出或每餐耗用偏离中位数超过 30% 的学校提示核对。该提示随筛选变化，不作违规结论。撤下后旧链接立即失效，历史版本仅内部查阅。</p>`);
                 if(a==="open")return await open(data.rows[v]);
                 if(a==="copy"){await navigator.clipboard.writeText(location.origin+item.link);frappe.show_alert({message:"链接已复制",indicator:"green"})}
                 if(a==="trace"){
