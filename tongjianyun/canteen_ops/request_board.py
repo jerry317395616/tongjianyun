@@ -168,7 +168,7 @@ def project(rows, detailed=False):
             elif week:
                 r.source_note = week.notes
             elif onsite:
-                r.source_note = "由另一位有权限的审核员在移动作业中复核，独立于周食谱采购下发流程。"
+                r.source_note = ("请由其他有权限的审核员在本页或移动作业中复核。" if not r.docstatus else "") + "现场申购独立于周食谱采购下发流程。"
             r.lines = [dict(title=l.item_name or l.item_code, unit=l.uom, qty=l.qty, rate=l.rate,
                             amount=flt(l.amount) or flt(l.rate) * flt(l.qty)) for l in items]
             r.documents = {dt: sorted(ids) for dt, ids in docs[r.name].items() if ids}
@@ -318,7 +318,16 @@ def detail(name, form_view=0):
         r.history.append(dict(label={"Submitted": "审核通过", "Cancelled": "取消申请"}.get(c.comment_type, label),
                               actor=frappe.utils.get_fullname(c.owner), at=c.creation, note=note if sep else ""))
     if doc.docstatus == 1 and not any(h["label"] == "审核通过" for h in r.history):
-        r.history.append(dict(label="审核通过", actor="", at=None, note="原申请已提交，未记录审核人和审核时间。"))
+        approval = None
+        if r.source == "现场申购":
+            from tongjianyun.tongjianyun_mobile import access as mobile
+            approval = frappe.db.get_value(mobile.DT, dict(company=r.company, canteen=r.canteen,
+                record_type=MR, reference=name, kind="request", actor=["!=", r.owner]),
+                ["actor", "creation"], as_dict=True, order_by="creation asc")
+        r.history.append(dict(label="审核通过",
+            actor=frappe.utils.get_fullname(approval.actor) if approval else "",
+            at=approval.creation if approval else None,
+            note="现场申购复核通过" if approval else "原申请已提交，未记录审核人和审核时间。"))
     links = (r.progress or {}).get("links", {})
     if links.get("dispatch"):
         r.documents[common.DISPATCH] = [links["dispatch"]]

@@ -1036,6 +1036,7 @@
           opt.schools[data.company]?.[data.canteen],
           data.day,
           data.lines?.length ? data.lines.length + " 项" : "",
+          data.kind === "request" && data.due ? "需用 " + data.due : "",
           panel?.labels && panel.previous?.reason ? "提交将替换当日已报送的未发生说明" : "",
           data.op === "post"
             ? "确认复核并入库？"
@@ -1254,7 +1255,14 @@
       return send(items[id].data);
     }
     if (act === "resume") {
-      const data = items[id].data;
+      const data = { ...items[id].data };
+      if (items[id].status === "草稿" && ["request", "issue"].includes(data.kind) && !data.op && data.day !== opt.today) {
+        const expired = data.kind === "request" && data.due < opt.today;
+        if (!confirm("这是 " + data.day + " 的申请草稿。是否按今天 " + opt.today +
+          " 继续填写？将保留原食材和数量。" + (expired ? "原需用日期已过，请重新选择。" : ""))) return;
+        data.day = opt.today;
+        if (expired) data.due = "";
+      }
       chooseKind(data.kind);
       return load(data.kind, data.key || "", scope(data.company, data.canteen, data.day), data);
     }
