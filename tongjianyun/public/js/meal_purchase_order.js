@@ -2,8 +2,8 @@
 	const esc = value => frappe.utils.escape_html(String(value ?? ""));
 	const icon = name => frappe.utils.icon(name, "sm");
 	const hasRole = (...roles) => roles.some(role => frappe.user.has_role(role));
-	const buyer = () => hasRole("园务负责人", "System Manager", "Purchase Manager", "采购经办员");
-	const reviewer = () => hasRole("园务负责人", "System Manager", "Purchase Manager");
+	const buyer = () => hasRole("童健云管理员", "园务负责人", "System Manager", "Purchase Manager", "采购经办员");
+	const reviewer = () => hasRole("童健云管理员", "园务负责人", "System Manager", "Purchase Manager");
 	const deliveryType = "Tongjianyun Canteen Delivery";
 	const reviewType = "Tongjianyun Canteen Price Review";
 	const quoteApi = "tongjianyun.meal_order_quotation.";
@@ -125,7 +125,12 @@
 			}
 			return ["报价已确认", "submit", "提交订单"];
 		}
-		if (doc.items?.length && doc.items.every(r => r.supplier_quotation)) return ["待确认报价", "review", "确认本单报价"];
+		if (doc.items?.length && doc.items.every(r => r.supplier_quotation)) {
+			const step = view.priceReview;
+			if (step?.can_create && step.reason && doc.owner === frappe.session.user)
+				return ["待记录选商依据", "priceReview", "填写选商依据"];
+			return ["待确认报价", "review", step?.combined ? "确认报价并复核价格" : "确认本单报价"];
+		}
 		if (buyer() && !invitation) return ["正在核对报价"];
 		if (invitation?.source_quotes?.length) return ["已有采购申请报价", "apply", "应用供应商报价"];
 		if (invitation?.outdated) return ["询价待更新", "progress", "核对询价单"];
@@ -183,7 +188,7 @@
 		const step = view.priceReview;
 		if (step.draft || step.record) return frappe.set_route("Form", reviewType, step.draft || step.record);
 		return frappe.new_doc(reviewType, {company: view.doc.company, canteen: step.canteen,
-			purchase_order: view.doc.name, quotation_request: step.quotation_request});
+			purchase_order: view.doc.name, quotation_request: step.quotation_request, decision_reason:step.award_reason || ""});
 	}
 	function dialog(title, fields, label, primary) {
 		const d = new frappe.ui.Dialog({ title, fields, primary_action_label: label, primary_action: primary });
@@ -283,7 +288,19 @@
 	}
 	function review(frm) {
 		if (frm.doc.owner === frappe.session.user) return frappe.msgprint("请由另一位采购审核人确认本单报价。");
-		frappe.confirm("已核对本单食材、采购单位、单价和配送日期？", () => update(frm, "confirm_purchase_order_quote", {}));
+		const step = frm.__mealOrderView?.priceReview;
+		if (!step) return frappe.msgprint("正在核对采购规则，请稍候。");
+		if (step.blocked) return frappe.msgprint(esc(step.blocked));
+		const args = {modified:frm.doc.modified};
+		let message = "已核对本单食材、采购单位、单价和配送日期？";
+		if (step.combined) {
+			args.review = step.draft;
+			args.review_version = step.combined.version;
+			message = `<p>询价单 ${esc(step.combined.inquiry)} · 价格复核单 ${esc(step.draft)}</p>
+				<p>选商依据　${esc(step.combined.reason)}</p>
+				<p>${message} 确认后将同时提交价格复核，采购订单仍为草稿。</p>`;
+		}
+		frappe.confirm(message, () => update(frm, "confirm_purchase_order_quote", args));
 	}
 	function render(frm) {
 		const doc = frm.doc, previous = frm.__mealOrderView;

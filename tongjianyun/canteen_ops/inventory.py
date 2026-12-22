@@ -31,11 +31,12 @@ def key_for(supplier, lot):
 
 
 def _append(company, site, lot, origin, detail, quantity, from_wh=None, to_wh=None):
+    require(bool(lot.receiving) != bool(lot.get("supplement")), "批次须有唯一的验收单或补录入库单来源。")
     entry = frappe.get_doc({"doctype": LOT_MOVEMENT, "company": company, "canteen": site, "item_code": lot.item_code,
                             "supplier": lot.supplier, "lot_key": lot.lot_key, "lot_number": lot.lot_number,
                             "lot_source": lot.lot_source, "receipt_trace_no": lot.receipt_trace_no,
                             "manufactured_on": lot.manufactured_on, "expires_on": lot.expires_on,
-                            "receiving": lot.receiving, "posting_date": origin.posting_date,
+                            "receiving": lot.receiving, "supplement": lot.get("supplement"), "posting_date": origin.posting_date,
                             "from_warehouse": from_wh, "to_warehouse": to_wh, "quantity": float(quantity),
                             "source_type": origin.doctype, "source": origin.name, "native_line": detail})
     # Derived evidence is written by the stock transaction, never by granting
@@ -191,7 +192,7 @@ def _stock_allocations(doc, *, lock, posting_date=None, service_date=None):
                                   allowed=allowed, permit_expired=permit_expired, valid_through=valid_through)
         warning = ""
         if missing > EPSILON:
-            warning = "可追溯合格批次数量不足，请核对领用来源和批次结存。"
+            warning = "可追溯合格批次数量不足，请核对领用来源和批次结存。补录入库请由其他复核人在移动作业的入库记录中补全批次。"
             expired = sorted({
                 f"{lots[key].lot_number}（有效期至 {getdate(lots[key].expires_on)}）"
                 for key in allowed or () if key in lots and balances[(row.s_warehouse, *key)] > EPSILON
@@ -289,7 +290,7 @@ def inventory_rows(site, filters, today):
                    lot_number=lot.lot_number, lot_source=lot.lot_source or "上游原批号", receipt_trace_no=lot.receipt_trace_no,
                    lot_key=lot.lot_key, expires_on=expiry, posted_qty=float(qty),
                    usable_qty=float(qty) if expiry >= today and mappings[warehouse] != "隔离仓" else 0,
-                   stage=state, source_type=RECEIVING, source=receiving)
+                   stage=state, source_type=RECEIVING if receiving else STOCK, source=receiving or lot.supplement)
     if not frappe.has_permission("Stock Ledger Entry", "read"):
         return
     rules = {"warehouse": ("in", warehouse_names)}

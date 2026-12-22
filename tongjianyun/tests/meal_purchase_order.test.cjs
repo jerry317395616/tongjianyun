@@ -113,3 +113,15 @@ test("仅当前订单的非 JSON 500 提示核对状态，不重提、不覆盖�
     fail();
     assert.equal(messages.length, 1);
 });
+
+test("经办人可先填选商依据，无异常的草稿由独立审核人一次核对", () => {
+    const maker = orderView("采购经办员","viewer");
+    maker.view.priceReview = {reason:"选商", can_create:true};
+    maker.api.renderHeader(maker.frm,maker.view);
+    assert.match(maker.html[".mpo-next"], /填写选商依据/);
+    const second = orderView("童健云管理员","maker");
+    second.view.priceReview = {reason:"选商", draft:"R1", combined:{version:"1",reason:"价格合理"}};
+    second.api.renderHeader(second.frm,second.view);
+    assert.match(second.html[".mpo-next"],/确认报价并复核价格/);
+    assert.doesNotMatch(second.html[".mpo-next"],/提交订单/);
+});

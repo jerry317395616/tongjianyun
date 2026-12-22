@@ -247,7 +247,12 @@ def _trial(company, age, config, week, overrides, supplement=None, optimization=
     if not catalog_access:
         catalog_message = "当前账号缺少菜品或配方的读取权限，请联系园所管理员。"
     elif not pool:
-        catalog_message = f"本园 {age} 可推荐的已发布配方为 0。请在「标准菜品库」核对适用年龄和配方发布状态。"
+        pending = frappe.get_list("BOM", filters={"company": company, MARKER: 1, "docstatus": 0,
+            SOURCE: ["is", "not set"]}, fields=[AGE, STATE], limit_page_length=0)
+        matching = [row for row in pending if engine.canonical_age(row.get(AGE)) == engine.canonical_age(age)]
+        waiting = sum(row.get(STATE) == "待审核" for row in matching)
+        catalog_message = (f"本园 {age} 可推荐的已发布配方为 0。可见未发布 {len(matching)} 份，其中待审核 {waiting} 份。"
+                           "请在「标准菜品库 → 按年龄组办理」由配方维护人送审、审核人发布。已有发布记录请核对年龄、食材及份量。")
     return dict(days=days, cells=cells, alternatives=alternatives, special_days=cautions, historical_days=sorted(historical),
                 candidates=len(pool), catalog_access=bool(catalog_access), catalog_message=catalog_message,
                 modified=str(week.modified) if week else "", known_site=known_site,

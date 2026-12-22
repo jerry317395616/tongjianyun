@@ -696,7 +696,7 @@ def apply_supplier_quotation(po_name, quotation_name):
 
 
 @frappe.whitelist(methods=["POST"])
-def confirm_purchase_order_quote(po_name):
+def confirm_purchase_order_quote(po_name, modified=None, review=None, review_version=None):
 	po, week, sources = _draft_order(po_name, review=True)
 	if frappe.session.user == po.owner:
 		frappe.throw(
@@ -707,6 +707,8 @@ def confirm_purchase_order_quote(po_name):
 	frappe.db.sql("SELECT name FROM `tabPurchase Order` WHERE name=%s FOR UPDATE", (po.name,))
 	po.flags.for_update = True
 	po.reload()
+	if (modified or review) and str(po.modified) != str(modified):
+		frappe.throw("采购订单已变化，请刷新后重新核对。")
 	creator = _original_creator(po, "Purchase Order", database=True)
 	if po.docstatus != 0 or frappe.session.user == creator:
 		frappe.throw(
@@ -726,6 +728,18 @@ def confirm_purchase_order_quote(po_name):
 		po.custom_meal_week = week.name
 		po.custom_meal_quote_snapshot = frappe.as_json(snapshot)
 		po.save()
+	if review:
+		from tongjianyun.canteen_ops import common as c, purchasing
+		record = c.linked(c.PRICE, review, "submit", lock=True)
+		c.permission(record.owner != frappe.session.user)
+		c.require(record.purchase_order == po.name and record.company == po.company
+		          and record.canteen == purchasing.order_site(po) and not record.docstatus
+		          and record.decision_reason and not record.contract and record.quotation_request
+		          and str(record.modified) == str(review_version), "价格复核单已变化，请刷新后重新核对。")
+		before = frappe.parse_json(record.basis)
+		c.require(not any(row.get("reasons") for row in before["rows"]), "存在例外项目，请单独办理价格复核。")
+		record.submit()
+		c.require(before == frappe.parse_json(record.basis), "价格、报价或规则已变化，请重新核对。")
 	return {
 		"purchase_order": po.name,
 		"confirmed": True,

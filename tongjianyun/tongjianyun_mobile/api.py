@@ -236,6 +236,13 @@ def journal_rows(ctx, k):
                 and ctx.actor != row.actor
             ):
                 out["actions"] = ["复核提交"]
+            if k == "in" and doc.docstatus == 1 and doc.purpose == "Material Receipt":
+                if frappe.db.exists(c.LOT_MOVEMENT, dict(source_type=dt, source=key)):
+                    out["fields"]["批次"] = "已核验"
+                else:
+                    out["fields"]["批次"] = "待补全，暂不可领用"
+                    if ctx.actor != row.actor and "DocType:" + dt not in ctx.denied and doc.has_permission("submit"):
+                        out["actions"] = ["补全批次"]
         if k in a.MOVES:
             out["photo"] = bool(payload.get("proof"))
         data.append(out)
@@ -487,6 +494,9 @@ def view(ctx, k, key=""):
                                 if account else "本校尚无库存流水。可先登记实盘，请财务确认期初临时开账科目后再调整。")
     if k in ("request", *a.MOVES):
         result["rows"] = journal_rows(ctx, k)
+        if k == "in" and any(row.get("actions") for row in result["rows"]):
+            from .supplement import vendors
+            result["vendors"] = vendors(ctx)
         if k == "return" and key:
             doc = stock.original(ctx, key)
             result["receipt"] = [
@@ -618,6 +628,8 @@ def image(company, canteen, kind, key, day=""):
 
 def save(ctx, k, d):
     c.require(ctx.day <= ctx.today, "不可提前登记作业")
+    if k == "in" and d.get("op") == "补全批次":
+        return stock.approve(ctx, k, d)
     if k in ("request", *a.MOVES) and d.get("op") in ("复核提交", "生成调整草稿"):
         return stock.approve(ctx, k, d)
     if k == "loss" and d.get("op") == "生成损耗出库":

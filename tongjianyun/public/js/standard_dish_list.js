@@ -256,6 +256,29 @@
 			} finally { if (id === request) selectAll.prop("disabled", !data?.total); }
 		});
 		const send = button(shortcuts, "批量提交审核", () => recipeAction(), "tjy-dish-primary", "send");
+		const ageAction = button(shortcuts, "按年龄组办理", async () => {
+			if (busy || loading || !data.company) return;
+			busy = true;
+			try {
+				const company = data.company, canReview = data.can_review;
+				const { dishes } = await rpc("catalog", {company});
+				if (data.company !== company) return;
+				const ages = new Set(dishes.flatMap(d => d.versions.filter(v => v.age && (v.ready ||
+					(canReview && v.state === "待审核"))).map(v => v.age)));
+				if (!ages.size) return frappe.msgprint("本园没有可办理的分龄配方，请核对送审权限、年龄组及配方状态。");
+				const fields = [{fieldname:"age",fieldtype:"Select",label:"适用年龄",options:[...ages].sort(),reqd:1},
+					{fieldname:"mode",fieldtype:"Select",label:"办理方式",options:canReview ? ["送审","审核发布"] : ["送审"],reqd:1}];
+				frappe.prompt(fields, ({age,mode}) => {
+					if (company !== data.company) return frappe.msgprint("园所已变更，请重试。");
+					const review = mode === "审核发布";
+					const rows = dishes.map(d => ({...d, versions:d.versions.filter(v => v.age === age &&
+						(review ? v.state === "待审核" : v.ready))})).filter(d => d.versions.length);
+					if (!rows.length) return frappe.msgprint("该年龄组当前没有可" + mode + "的配方。");
+					if (review) openReview(rows.flatMap(d => d.versions));
+					else preview(rows,company,() => { reset(); refresh(); });
+				}, company + " · 全部页面的配方（不受当前筛选限制）", "预览所选配方");
+			} finally { busy = false; }
+		}, "", "users");
 		const note = el(filterCard, "p", "tjy-dish-scope-note").hide();
 		const card = el(root, "section", "tjy-dish-card");
 		const bar = el(card, "div", "tjy-dish-selection").hide();
@@ -455,6 +478,7 @@
 		function paintSelection() {
 			bar.toggle(Boolean(data.rows.length));
 			selectionLabel.text("已选择 " + count() + " 项" + (token ? " · 全部筛选结果" : ""));
+			ageAction.toggle(Boolean(data.recipes_visible && data.company));
 			const show = data.recipes_visible && (query.state !== "pending" || data.can_review);
 			for (const node of [send,sendSelected]) node.toggle(show).prop("disabled", !count()).find(".tjy-dish-button-text")
 				.text(mayReview() ? "批量审核发布" : "批量提交审核");

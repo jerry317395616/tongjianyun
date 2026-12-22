@@ -39,8 +39,11 @@ def catalog(ctx, codes=None):
 def balances(ctx):
     if not ctx.stores:
         return []
+    from .supplement import usable
+    traced = usable(ctx)
     return [
         dict(
+            traceable=float(traced.get((r.warehouse, r.item_code), 0)),
             code=r.item_code,
             unit=r.stock_uom,
             store=r.warehouse,
@@ -235,6 +238,13 @@ def movement(ctx, k, d):
             row.update(s_warehouse=store)
         doc.append("items", row)
     doc.set_missing_values()
+    if not incoming:
+        from tongjianyun.canteen_ops.inventory import consumption_lot_warnings
+        for detail in doc.items:
+            detail.transfer_qty = detail.qty * detail.conversion_factor
+        warnings = consumption_lot_warnings(doc)
+        if warnings:
+            frappe.throw(next(iter(warnings.values())))
     from tongjianyun.business_admin_scope import mobile_target
 
     c.permission(document_stores(doc) == {store})
@@ -429,6 +439,8 @@ def guard(doc, method=None):
             json.loads(row.payload)["result"]["seal"] == seal(doc),
             "原始移动单据已变化，请核对后重新登记",
         )
+        if doc.doctype == a.ST and doc.purpose == "Material Receipt":
+            c.require(doc.flags.get("tjy_verified_receipt"), "请在移动作业中逐项核验批次、日期和票证后提交。")
         if doc.doctype == a.ST and doc.purpose == "Material Issue":
             check_free_issue(doc)
 
@@ -458,7 +470,11 @@ def approve(ctx, k, d):
     doc.check_permission("read")
     doc.check_permission("submit")
     c.permission(doc.company == ctx.co and document_stores(doc) <= set(ctx.stores))
-    c.require(not doc.docstatus and str(doc.modified) == d.get("version"), "单据已更新")
+    c.require(str(doc.modified) == d.get("version"), "单据已更新")
+    if k == "in":
+        from .supplement import verify
+        return verify(ctx, task, doc, d)
+    c.require(not doc.docstatus, "单据已更新")
     doc.submit()
     return created(doc, "已提交")
 

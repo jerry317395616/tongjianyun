@@ -72,7 +72,8 @@ def order_review_status(purchase_order):
     if not canteen or not frappe.has_permission(CANTEEN, "read", doc=canteen):
         return {}
     confirmed = (frappe.parse_json(order.custom_meal_quote_snapshot or "{}") or {}).get("confirmed") is True
-    step = purchasing.pending_price_review(order, canteen) if confirmed else {}
+    applied = bool(order.items and all(row.supplier_quotation for row in order.items))
+    step = purchasing.pending_price_review(order, canteen) if confirmed or applied else {}
     blocked, _, warning = purchasing.regional.reasons(purchasing.regional.assessment(order))
     result = {"canteen": canteen, "blocked": blocked, "regional_warning": warning, **step}
     if not step:
@@ -82,6 +83,15 @@ def order_review_status(purchase_order):
             result["has_review"] = True
             if frappe.has_permission(purchasing.PRICE, "read", doc=existing):
                 result["record"] = existing
+    if applied and step.get("draft") and step.get("can_submit") and not confirmed:
+        from tongjianyun import meal_purchasing
+        draft = linked(purchasing.PRICE, step["draft"])
+        if (draft.owner != frappe.session.user and order.owner != frappe.session.user
+                and meal_purchasing._can_review(order.company) and order.has_permission("write")
+                and draft.quotation_request and not draft.contract and draft.decision_reason
+                and not any(r.get("reasons") for r in frappe.parse_json(draft.basis)["rows"])):
+            result["combined"] = dict(version=str(draft.modified), reason=draft.decision_reason,
+                                      inquiry=draft.quotation_request)
     if step.get("can_create"):
         quotes = {row.supplier_quotation for row in order.items if row.supplier_quotation}
         sources = set(frappe.get_all("Supplier Quotation Item", filters={"parenttype": "Supplier Quotation",
@@ -90,6 +100,13 @@ def order_review_status(purchase_order):
             source = sources.pop()
             if frappe.has_permission("Request for Quotation", "read", doc=source):
                 result["quotation_request"] = source
+                if len(quotes) == 1 and applied and frappe.has_permission("Supplier Quotation", "read", doc=next(iter(quotes))):
+                    from tongjianyun.canteen_ops import quotation_review as qr
+                    offer = next(iter(quotes))
+                    if frappe.db.get_value("Request for Quotation", source, qr.ib.AWARD) == offer:
+                        note = frappe.db.get_value(qr.LOG, {"quotation":offer, "inquiry":source, "operation":"选定供应商"},
+                                                   "note", order_by="creation desc")
+                        result["award_reason"] = note or ""
     return result
 
 

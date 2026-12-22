@@ -72,6 +72,16 @@ def _statement_policy(doc):
     return policy
 
 
+def independent_reviewer(doc, policy):
+    from tongjianyun.canteen_ops.reviewers import issue
+
+    if doc.is_new() or doc.docstatus == 1:
+        message = issue(policy, doc.owner or frappe.session.user)
+        require(not message, message)
+    if doc.docstatus == 1:
+        permission(doc.owner != frappe.session.user, "财务单据不得由制单人自行复核。")
+
+
 class Statement(Handler):
     def validate(self):
         doc = self.doc
@@ -83,6 +93,7 @@ class Statement(Handler):
         linked("Supplier", doc.supplier)
         require(doc.items, "请通过对账明细预览加入已验收食材。")
         policy = _statement_policy(doc)
+        independent_reviewer(doc, policy)
         require(policy.settlement_cycle != "按周" or (getdate(doc.to_date) - getdate(doc.from_date)).days <= 6,
                 "本食堂按周对账，单次范围不得超过七天。")
         require(policy.settlement_cycle != "按月" or
@@ -369,6 +380,7 @@ class Voucher(Handler):
         positive(doc.amount, "凭证金额必须大于零。")
         policy = active_policy(doc.canteen, getdate(doc.posting_date))
         doc.policy = policy.name
+        independent_reviewer(doc, policy)
         if doc.financial_project:
             company_doc(doc, "Project", doc.financial_project)
         require(doc.debit_account and doc.credit_account and doc.debit_account != doc.credit_account and policy.cost_center,

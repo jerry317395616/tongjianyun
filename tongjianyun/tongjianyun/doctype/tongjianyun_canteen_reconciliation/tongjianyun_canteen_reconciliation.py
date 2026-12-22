@@ -20,7 +20,12 @@ class TongjianyunCanteenReconciliation(CanteenDocument):
         if self.policy:
             policy = frappe.db.get_value("Tongjianyun Canteen Policy", self.policy,
                                         ["finance_reviewer", "cost_center"], as_dict=True)
-            self.set_onload("finance_reviewer", policy.finance_reviewer)
+            if not restricted_supplier():
+                from tongjianyun.canteen_ops.reviewers import issue
+                self.set_onload("finance_reviewer", policy.finance_reviewer)
+                if not self.docstatus:
+                    policy.update({"company": self.company, "canteen": self.canteen})
+                    self.set_onload("review_issue", issue(policy, self.owner))
             if self.docstatus == 1 and not restricted_supplier() and frappe.has_permission(finance.INVOICE, "create") and self.has_permission("write"):
                 pending, invoices = finance.invoice_sources(self.items)
                 self.set_onload("invoice_work", dict(receipts=pending, invoices=invoices,

@@ -102,7 +102,7 @@ frappe.pages["meal-quote-review"].on_page_load = wrapper => {
             <div class="qr-tabs"><nav>${tabs().map((t,i)=>btn("tab",["全部明细","异常 "+count,"历史价格","横向比价","审核记录"][i],"",`data-i="${i}"`)).join("")}</nav>
             <input type="search" aria-label="搜索食材" placeholder="查找食材、编码"></div>
             <div class="qr-basis"></div><div class="qr-table"></div>
-            ${review?`<label class="qr-note"><span>审核意见</span><textarea maxlength="800" rows="2" placeholder="退回或异常通过时必填，可先勾选需修改的明细">${esc(notes.get(d.name)??d.note)}</textarea></label>`:""}
+            ${review || (d.can_award&&!frappe.boot.read_only)?`<label class="qr-note"><span>${review?"审核意见":"选商依据"}</span><textarea maxlength="800" rows="2" placeholder="${review?"退回或异常通过时必填，可先勾选需修改的明细":"填写选商依据，供采购员核实后带入订单价格复核"}">${esc(notes.get(d.name)??(review?d.note:d.history.find(r=>r.action==="审核通过")?.note??""))}</textarea></label>`:""}
             <footer><span class="qr-selected" role="status"></span>
               ${btn("details","报价信息")}
               ${review?btn("note","暂存意见")+btn("return","退回修改","qr-danger",d.accepts?"":"disabled")+btn("approve","审核通过","primary",d.problems.length?"disabled":""):""}
@@ -155,9 +155,9 @@ frappe.pages["meal-quote-review"].on_page_load = wrapper => {
     const ask=(text)=>new Promise(resolve=>frappe.confirm(text,()=>resolve(true),()=>resolve(false)));
     async function decide(action){
         const d=data, field=find(".qr-note textarea"), note=field?.value.trim()||"";
-        if(!note&&(action==="note"||action==="return"||(action==="approve"&&d.alerts))){
+        if(!note&&(action==="award"||action==="note"||action==="return"||(action==="approve"&&d.alerts))){
             field?.focus();
-            field?.setCustomValidity(action==="approve"?"请填写异常价格通过依据":"请填写审核意见");
+            field?.setCustomValidity(action==="award"?"请填写选商依据":action==="approve"?"请填写异常价格通过依据":"请填写审核意见");
             field?.reportValidity();return;
         }
         const warnings={return:`退回给 ${esc(d.supplier)} 修改${selected.size?"，标记 "+selected.size+" 行":""}？供应商可在门户查看意见，不发送消息。`,
@@ -268,7 +268,8 @@ frappe.pages["meal-quote-review"].on_page_load = wrapper => {
         if(el.matches("textarea")){
             el.setCustomValidity("");
             notes.set(data.name,el.value);
-            find('[data-qr="note"]').textContent="暂存意见";
+            const saveNote=find('[data-qr="note"]');
+            if(saveNote)saveNote.textContent="暂存意见";
         }
         if(el.type==="checkbox"){
             if(el.checked)selected.add(el.value);else selected.delete(el.value);

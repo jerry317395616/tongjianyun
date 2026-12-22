@@ -3,6 +3,10 @@ import frappe
 
 def after_install():
 	set_chinese_locale_defaults()
+	# Stock weights in kg must retain grams when no site preference exists.
+	if not frappe.db.get_single_value("System Settings", "float_precision"):
+		frappe.db.set_single_value("System Settings", "float_precision", "3")
+		frappe.clear_cache(doctype="System Settings")
 	ensure_flow_tools()
 	ensure_education_workspace()
 	ensure_healthcare_workspace()

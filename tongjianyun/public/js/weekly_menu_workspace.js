@@ -768,6 +768,9 @@
 						? "当前规则未选用这个供餐日或餐次。"
 						: pairingText(cell) || "可从菜品库选菜，或调整本餐搭配。");
 					el(results, "p", "", "本餐暂无推荐菜品。" + reason);
+					if (message.catalog_message && frappe.model.can_read("BOM") && frappe.model.can_read("Item")) {
+						button(results, "核对分龄配方", () => window.open("/desk/膳食与食堂/item/view/list?layout=标准菜品档案","_blank","noopener"), "book-open");
+					}
 					catalogAction();
 				} else {
 					if (extra.length > 4 || cell.dishes.some(dish => dish.choices?.length)) button(bar, "换一批", () => recommend(true), "refresh-cw");

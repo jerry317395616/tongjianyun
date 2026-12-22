@@ -16,18 +16,19 @@
 		const valid = rows.length - flagged;
 		const confirmed = !!(doc.supplier_confirmed_at || (doc.supplier_statement_no && doc.supplier_response));
 		const reviewer = doc.__onload?.finance_reviewer;
-		const canSubmit = !isSupplier && !!frm.perm?.[0]?.submit && (!reviewer || reviewer === frappe.session.user);
+		const conflict = doc.__onload?.review_issue;
+		const canSubmit = !conflict && doc.owner !== frappe.session.user && !isSupplier && !!frm.perm?.[0]?.submit && (!reviewer || reviewer === frappe.session.user);
 		const state = doc.docstatus === 2 ? "已取消" : doc.docstatus === 1 ? "财务已复核"
 			: confirmed ? "待财务复核" : flagged ? "有争议待核对" : "待供应商确认";
 		const invoiceWork = doc.__onload?.invoice_work;
 		const next = doc.docstatus === 2 ? "此单已取消。" : doc.docstatus === 1
 			? (invoiceWork?.setup || (invoiceWork?.receipts.length ? "请按收货单登记供应商发票。" :
 				(invoiceWork ? "本单已关联采购发票。" : "本单的无争议明细已由园方财务复核。")))
-			: confirmed ? "供应商已确认，等待" + (reviewer || "园方财务审核人") + "复核无争议明细。"
+			: conflict || (confirmed ? "供应商已确认，等待" + (reviewer || "园方财务审核人") + "复核无争议明细。"
 			: isSupplier ? (valid ? "核对数量、单价和金额。有差异的食材可逐行反馈，仅确认无争议部分。"
 				: "全部明细已标记争议，请等待园方财务核对。")
 			: flagged ? "请核对争议说明；修改结算明细后，由供应商重新确认。"
-				: "供应商可从自己的待办在线确认；已收书面回执时，可在下方登记回执号并上传附件。";
+				: "供应商可从自己的待办在线确认；已收书面回执时，可在下方登记回执号并上传附件。");
 		const receipts = new Set(rows.map(r=>r.purchase_receipt));
 		root.html(`<div class="st-overview"><div><span class="st-state">${esc(state)}</span>
 			<h2>${esc(doc.supplier)}</h2><p>${esc(doc.from_date)} 至 ${esc(doc.to_date)} · ${receipts.size} 张收货单</p></div>
@@ -48,6 +49,9 @@
 					${row.reason ? `<small>${esc(row.reason)}</small>` : ""}${issue}${resolve}</td></tr>`;
 			}).join("")}</tbody></table></div></div>`);
 		const actions = root.find(".st-actions");
+		if (conflict && doc.policy && frappe.model.can_read("Tongjianyun Canteen Policy")) {
+			button("核对财务审核人", () => frappe.set_route("Form", "Tongjianyun Canteen Policy", doc.policy));
+		}
 		function button(label, run) {
 			$("<button type='button' class='btn btn-primary btn-sm'>").text(label).on("click", run).appendTo(actions);
 		}

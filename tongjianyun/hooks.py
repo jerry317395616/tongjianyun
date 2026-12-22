@@ -120,7 +120,8 @@ doctype_js = {
     "Tongjianyun Meal Term Project": ["public/js/canteen_forms.js", "public/js/meal_term_calendar.js",
                                       "public/js/meal_term_project.js"],
 }
-doctype_list_js = {"Meal Kitchen Day": "public/js/kitchen_day_board.js",
+doctype_list_js = {"Student": "public/js/meal_rollcall.js", "Student Attendance": "public/js/meal_rollcall.js",
+                   "Meal Kitchen Day": "public/js/kitchen_day_board.js",
                    "Tongjianyun Canteen Delivery": "public/js/delivery_board.js",
                    "Purchase Order": "public/js/meal_purchase_order_list.js",
                    "Request for Quotation": "public/js/meal_inquiry_board.js",

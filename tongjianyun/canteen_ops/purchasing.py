@@ -28,6 +28,10 @@ class Policy(Handler):
     def validate(self):
         doc = self.doc
         dates(doc.from_date, doc.to_date)
+        if doc.get("finance_reviewer"):
+            from tongjianyun.canteen_ops.reviewers import issue
+            message = issue(doc)
+            require(not message, message)
         self.validate_weekly_duties()
         pairs = [(row.item_group or "", row.evidence_type) for row in doc.evidence_rules]
         require(len(set(pairs)) == len(pairs), "食材分类与票证类型的组合不可重复。")

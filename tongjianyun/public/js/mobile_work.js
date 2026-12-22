@@ -400,7 +400,7 @@
             b = balance(k);
           return btn(
             `<strong>${fav.includes(k) ? "★ " : ""}${e(item.name)}<small>${e(k)}</small></strong><small>${
-              b ? "库存 " + e(b.qty) + " " : ""
+              b ? "账面 " + e(b.qty) + " · 可追溯 " + e(b.traceable ?? "—") + " " : ""
             }${e(item.unit)}</small><b>＋</b>`,
             "add",
             "task",
@@ -764,6 +764,20 @@
   function actionForm() {
     const row = panel.rows.find((x) => x.id === draft.key);
     if (!row) return empty("记录已更新，请刷新");
+    if (kind === "in") {
+      const legacy = draft.op === "补全批次";
+      return form(card(legacy ? "补全批次 · 不重复入库" : "核验批次并入库",
+        record({...row, actions:[]},0) +
+        hint("请核对原单、实物和票证。同一食材多批次请拆单。") +
+        pick("供应商", "supplier", panel.vendors || {}) +
+        row.lines.map((r,i) => {
+          const path = "lots." + i + ".";
+          return card(e(r.title || r.code) + " · " + e(r.qty) + " " + e(r.unit),
+            input("实物批号",path+"number") + input("生产日期",path+"made","date") +
+            input("到期日期",path+"expires","date") + input("数量、票证、批号和质量已核验合格",path+"checked","check"));
+        }).join("") + input("核验依据与说明","note","area") + hint("上传票证及批次标签照片") + proof(true)),
+        legacy ? "确认补全批次" : "复核并入库", false);
+    }
     const dispatch = kind === "dispatch",
       newFood = kind === "food" && row.operation === "新增食材" && draft.op === "审核通过";
     return form(

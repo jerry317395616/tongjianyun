@@ -154,12 +154,14 @@ def kitchen_forecast(company, day, meals):
         return
     absent = excluded({k: v[FIELD] for k, v in students.items()}, day)
     expected = len(students) - len(absent)
+    evidence = by_student(attendance({k: v[FIELD] for k, v in students.items()}, day, day)) if students else {}
+    present = sum(day_status(records) == "出勤" for records in evidence.values())
     for meal in meals:
         if meal["suspended"] and meal.get("stop_reason") != population.LEAVE_STOP_REASON:
             continue
         meal["forecast"] = dict(
             enrolled=len(students),
             leave=len(absent),
-            expected=expected,
+            expected=expected, present=present,
             difference=expected - cint(meal["planned"]),
         )

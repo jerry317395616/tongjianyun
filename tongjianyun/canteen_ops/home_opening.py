@@ -139,7 +139,13 @@ def _policy(site, scope, today):
     if not site:
         return _step(title, "待建食堂", "指定采购受理人和规则有效期。", waiting_for="等食堂建档")
     current = {**scope, "from_date": ["<=", today], "to_date": [">=", today]}
-    active = _first(common.POLICY, {**current, "docstatus": 1}, ("name", "cost_center"))
+    active = _first(common.POLICY, {**current, "docstatus": 1}, ("name", "cost_center", "finance_reviewer", "company", "canteen"))
+    if active and active.get("finance_reviewer"):
+        from tongjianyun.canteen_ops import reviewers
+        error = reviewers.issue(active)
+        if error or reviewers.conflicts(active, active.finance_reviewer):
+            return _step(title, "审核人待核对", error or "财务审核人与未提交单据的制单人相同。",
+                         _open(common.POLICY, active, "更正财务审核人"), waiting_for="童健云管理员")
     if active and not active.get("cost_center"):
         return _step(title, "待补成本中心", "采购规则已生效，开票前请由财务负责人核对食堂成本归属。",
                      _open(common.POLICY, active, "补齐成本中心"), waiting_for="财务负责人")
@@ -305,4 +311,53 @@ def inspection(company, canteen=None):
             steps.append(_step("供应商门户", "待核对" if missing else "已关联",
                 f"可见 {len(suppliers)} 家，{len(missing)} 家未关联启用的门户账号。邮件或线下报价请另行确认。",
                 dict(kind="list", doctype="Supplier", label="核对档案", filters={"name": ["in", missing or suppliers]}), not missing))
+        steps.extend(_dry_run(site, suppliers, day))
     return dict(steps=steps, date=day)
+
+
+def _dry_run(site, suppliers, day):
+    """Use current business rules without creating an order or writing menus."""
+    from tongjianyun import menu_recommendations as menu
+    from tongjianyun.canteen_ops import reviewers, purchasing
+    from tongjianyun.tongjianyun_supervision import admission_rules
+
+    company = site.company
+    if (frappe.has_permission("BOM", "read") and frappe.has_permission("Item", "read")
+            and company in menu.company_choices()):
+        found = False
+        for age in menu.engine.AGES:
+            doc = menu._document(company, age)
+            if not doc.active_config:
+                continue
+            found = True
+            trial = menu.preview(company, age)
+            first = next((r["day"] for r in trial["cells"] if r["status"] in ("可填入", "待补充")), None)
+            cells = [r for r in trial["cells"] if r["day"] == first and r["status"] in ("可填入", "待补充")]
+            gaps = [r["slot"] for r in cells if r["status"] == "待补充"]
+            detail = trial["catalog_message"] or (f"按规则试排 {first}，候选 {trial['candidates']} 道，"
+                f"{len(cells) - len(gaps)}/{len(cells)} 餐可填入。" + ("待补：" + "、".join(gaps) if gaps else "")
+                if cells else "未启用供餐日或餐次。")
+            yield _step("试排一天 · " + age, "模拟", detail, done=bool(cells and not gaps))
+        if not found:
+            yield _step("试排一天", "待配置", "请在周食谱中启用适用年龄组的配餐规则。")
+    if not frappe.has_permission(common.POLICY, "read"):
+        return
+    policy = common.active_policy(site.name, day, required=False)
+    if not policy or not policy.has_permission("read"):
+        yield _step("试走一笔 · 采购至结算", "待配置", "今天未找到可见的采购与财务规则。")
+        return
+    blocked = admission_rules.unavailable(company, suppliers, site.name, day) if suppliers else {}
+    valid = [s for s in suppliers if s not in blocked and
+             (not policy.require_supplier_credential or purchasing.credentials(site.name, s, day))]
+    gaps = []
+    if not policy.purchase_assignee:
+        gaps.append("未指定采购受理人")
+    if len(valid) < max(1, int(policy.min_quotations or 0)):
+        gaps.append("当前可见的合资格供应商不足")
+    if not policy.cost_center:
+        gaps.append("缺少成本中心")
+    if reviewers.issue(policy) or (policy.finance_reviewer and reviewers.conflicts(policy, policy.finance_reviewer)):
+        gaps.append("财务审核人权限或制单回避冲突")
+    yield _step("试走一笔 · 采购至结算", "模拟", "仅核对配置，不发单、不记账。"
+                + ("；".join(gaps) if gaps else f"可见合资格供应商 {len(valid)} 家，受理人和成本中心已配置。"),
+                _open(common.POLICY, policy, "查看规则"), not gaps)

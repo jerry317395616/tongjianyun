@@ -989,7 +989,7 @@ def settlement_tasks(q, site):
                 if dt == common.STATEMENT
                 else doc.evidence
             )
-            approve = ready and (not reviewer or reviewer == q.user) and frappe.has_permission(ptype="submit", doc=doc)
+            approve = ready and doc.owner != q.user and (not reviewer or reviewer == q.user) and frappe.has_permission(ptype="submit", doc=doc)
             disputes = dt == common.STATEMENT and any(r.disputed for r in doc.items)
             awaiting_supplier = dt == common.STATEMENT and not ready and not disputes
             wait = own and (ready and not approve or awaiting_supplier)

@@ -266,9 +266,9 @@
 	f.ui.form.on(policy, {
 		setup(frm) {
 			frm.set_query("cost_center", () => ({filters: {company: frm.doc.company, is_group: 0, disabled: 0}}));
-			for (const field of ["purchase_assignee", "finance_reviewer"]) {
-				frm.set_query(field, () => ({filters: {enabled: 1, user_type: "System User"}}));
-			}
+			frm.set_query("purchase_assignee", () => ({filters: {enabled: 1, user_type: "System User"}}));
+			frm.set_query("finance_reviewer", () => ({query:"tongjianyun.canteen_ops.reviewers.candidates",
+				filters:{canteen:frm.doc.canteen || ""}}));
 			frm.set_query("employee", "weekly_duties", () => ({filters: {company: frm.doc.company}}));
 		},
 		async onload(frm) {
@@ -281,7 +281,7 @@
 		},
 		async company(frm) {
 			if (frm.__policyCompany && frm.__policyCompany !== frm.doc.company) {
-				await frm.set_value({canteen: null, cost_center: null});
+				await frm.set_value({canteen: null, cost_center: null, finance_reviewer: null});
 			}
 			frm.__policyCompany = frm.doc.company;
 			await suggestCanteen(frm);
@@ -292,6 +292,16 @@
 			if (!checkEvidence(frm)) f.validated = false;
 		},
 		refresh(frm) {
+			if (frm.doc.docstatus === 1 && frm.doc.finance_reviewer && frm.perm?.[0]?.submit) {
+				frm.add_custom_button("更正财务审核人", () => f.prompt([
+					{fieldname:"reviewer", label:"新审核人（仅限原审核人无权或与制单人冲突）", fieldtype:"Link", options:"User",
+						reqd:1, get_query:() => ({query:"tongjianyun.canteen_ops.reviewers.candidates",filters:{canteen:frm.doc.canteen}})},
+					{fieldname:"reason", label:"更正原因（影响本规则下所有待审单，已审单保留）", fieldtype:"Small Text", reqd:1}
+				], async values => {
+					await f.call({method:"tongjianyun.canteen_ops.reviewers.correct", args:{...values,name:frm.doc.name,modified:frm.doc.modified},freeze:true});
+					await frm.reload_doc();
+				}, "更正财务审核人", "确认并记录更正"));
+			}
 			if (frm.doc.docstatus === 1 && !frm.doc.cost_center) {
 				frm.set_intro("规则尚缺成本中心，生成发票草稿前请由财务负责人核对归属。", "orange");
 				if (frm.perm?.[0]?.submit && frm.perm?.[0]?.write) {
