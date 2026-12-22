@@ -1,0 +1,23 @@
+{
+ "doctype": "Page",
+ "name": "supplier-desk",
+ "page_name": "supplier-desk",
+ "title": "供应商协同办理",
+ "module": "Tongjianyun Supplier",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "园务负责人"
+  },
+  {
+   "role": "采购经办员"
+  },
+  {
+   "role": "财务经办员"
+  }
+ ]
+}

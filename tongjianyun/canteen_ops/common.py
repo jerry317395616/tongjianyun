@@ -134,7 +134,13 @@ def scoped_query(doctype):
                 return "1=0"
             clauses = [_in(f"{table}.company", companies)]
             if doctype != CANTEEN:
-                clauses.append(_in(f"{table}.supplier", allowed_values("Supplier", user)))
+                from tongjianyun.tongjianyun_supplier.access import rights
+                feature = "money" if doctype == STATEMENT else "orders"
+                vendors = {v for v in allowed_values("Supplier", user) if feature in rights(v, user)}
+                clauses.append(_in(f"{table}.supplier", vendors))
+                sites = allowed_values(CANTEEN, user)
+                if sites:
+                    clauses.append(_in(f"{table}.canteen", sites))
             return " and ".join(clauses)
         if companies or assigned.intersection(SCHOOL_ROLES):
             clauses = [_in(f"{table}.company", companies)]
@@ -158,6 +164,13 @@ def scoped_permission(doc, user=None, permission_type=None, **kwargs):
             return False
         if doc.doctype != CANTEEN and doc.supplier not in allowed_values("Supplier", user):
             return False
+        if doc.doctype != CANTEEN:
+            from tongjianyun.tongjianyun_supplier.access import rights
+            sites = allowed_values(CANTEEN, user)
+            if sites and doc.canteen not in sites:
+                return False
+            if ("money" if doc.doctype == STATEMENT else "orders") not in rights(doc.supplier, user):
+                return False
     elif (companies or assigned.intersection(SCHOOL_ROLES)) and doc.company not in companies:
         return False
     if assigned.intersection(SCHOOL_ROLES) and (doc.doctype == CANTEEN or frappe.get_meta(doc.doctype).has_field("canteen")):

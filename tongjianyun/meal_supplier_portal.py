@@ -75,6 +75,13 @@ def _is_meal_rfq(rfq):
     return bool(sources and all(sources) and sources.issubset(_meal_requests(sources)))
 
 
+def _allowed_companies(supplier):
+    from tongjianyun.canteen_ops import common as c
+    if c.restricted_supplier():
+        return c.allowed_values("Company") if supplier in c.allowed_values("Supplier") else set()
+    return None
+
+
 def _invitations(supplier):
     names = frappe.get_all("Request for Quotation Supplier", filters={"supplier": supplier, "docstatus": 1},
                            pluck="parent", distinct=True)
@@ -94,7 +101,10 @@ def _invitations(supplier):
     meal_requests = _meal_requests({row.material_request for row in rows if row.material_request})
     meal_orders = _meal_orders({row.get(ORDER_FIELD) for row in rfqs if row.get(ORDER_FIELD)})
     result = []
+    companies = _allowed_companies(supplier)
     for rfq in rfqs:
+        if companies is not None and rfq.company not in companies:
+            continue
         items = by_rfq.get(rfq.name, [])
         sources = {row.material_request for row in items}
         if items and (rfq.get(ORDER_FIELD) in meal_orders or sources.issubset(meal_requests)):
@@ -174,9 +184,13 @@ def _batch(supplier, name, *, write=False):
         c.lock_company(doc.company)
         doc = c.linked(c.DELIVERY, name, "write", lock=True)
     c.permission(doc.supplier == supplier and doc.company in c.allowed_values("Company") and doc.docstatus < 2)
-    order = purchasing.delivery_order(doc)
-    c.permission(order.custom_meal_week and order.supplier == supplier and order.company == doc.company)
-    c.require(order.status not in purchasing.FINAL_ORDER_STATES, "采购订单已结束或暂停，请刷新。")
+    if write:
+        order = purchasing.delivery_order(doc)
+        c.require(order.status not in purchasing.FINAL_ORDER_STATES, "采购订单已结束或暂停，请刷新。")
+    else:
+        order = frappe.get_doc(purchasing.ORDER, doc.purchase_order)
+        c.permission(order.docstatus in (1, 2) and purchasing.order_site(order, strict=False) == doc.canteen)
+    c.permission(order.supplier == supplier and order.company == doc.company)
     return doc, order
 
 
@@ -193,7 +207,7 @@ def _inspections(names):
 
 @frappe.whitelist(methods=["GET"])
 def delivery_detail(supplier: str, name: str):
-    from tongjianyun.canteen_ops import supplier_progress
+    from tongjianyun.canteen_ops import supplier_progress, purchasing
 
     doc, order = _batch(supplier, name)
     titles = {row.name: row.item_name or row.item_code for row in order.items}
@@ -206,7 +220,8 @@ def delivery_detail(supplier: str, name: str):
                 step=dict(instruction="园方" + inspection + "，本批次由园方跟进。") if inspection
                 else supplier_progress.handoff(doc.progress),
                 reason=doc.progress_note if doc.progress == "拒接" else None, items=rows,
-                writable=doc.has_permission("write") and not inspection,
+                writable=doc.has_permission("write") and not inspection and order.docstatus == 1
+                and order.status not in purchasing.FINAL_ORDER_STATES,
                 can_ship=doc.has_permission("submit") if doc.docstatus == 0 else False)
 
 
@@ -282,7 +297,12 @@ def _currency_and_precision(rfq, supplier):
 
 
 def _rfq(name, supplier, *, lock=False):
+    from tongjianyun.tongjianyun_supplier.access import enforce
+    enforce(supplier, "quote")
     rfq = frappe.get_doc(RFQ, name, for_update=True) if lock else get_quotable_rfq(name, supplier)
+    companies = _allowed_companies(supplier)
+    if companies is not None and rfq.company not in companies:
+        frappe.throw("请核对合作学校授权。", frappe.PermissionError)
     if rfq.docstatus != 1 or supplier not in {row.supplier for row in rfq.suppliers}:
         frappe.throw("该询价未向本供应商开放。", frappe.PermissionError)
     if not _is_meal_rfq(rfq):
@@ -464,7 +484,12 @@ def website_home(user):
     from tongjianyun.business_roles import PARENT
     if user not in ("Administrator", "Guest") and PARENT in frappe.get_roles(user):
         return "/family_center"
-    return ROOT if any(_invitations(row.name) for row in _suppliers(user)) else None
+    from tongjianyun.canteen_ops import common as c
+    vendors = _suppliers(user)
+    if vendors and c.restricted_supplier(user) and c.allowed_values("Company", user):
+        if any(row.name in c.allowed_values("Supplier", user) for row in vendors):
+            return ROOT
+    return ROOT if any(_invitations(row.name) for row in vendors) else None
 
 
 class SupplierPortalRedirect:

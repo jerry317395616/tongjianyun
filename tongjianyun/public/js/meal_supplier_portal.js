@@ -39,6 +39,7 @@ function nav(key, title, href, active) {
 }
 
 function navigation() {
+  if(model.rights)return window.tjySupplier.nav({model,nav,portalUrl});
   return [
     nav("home", "工作台", model.urls.work, board?.tab === "work"),
     nav("quote", "询价与报价", model.urls.sent, quoteTab || board?.tab === "sent"),
@@ -53,9 +54,9 @@ function navigation() {
 function frame(content) {
   return `<div class="shell">
     <aside class="sidebar">
-      <a class="brand" href="${safe(model.urls.work)}">
+      <a class="brand" href="${safe(model.rights?portalUrl():model.urls.work)}">
         <img src="/assets/tongjianyun/images/tongjianyun-logo-20261029.svg" alt="">
-        <div><strong>童健云</strong><small>供应商门户</small></div>
+        <div><strong>童健云</strong><small>供应商协同中心</small></div>
       </a>
       <nav class="nav-block" aria-label="主导航">${navigation()}</nav>
       <div class="nav-account">${nav("user", "我的账号", "/me", false)}</div>
@@ -167,10 +168,11 @@ function bindDelivery() {
   dlg.oncancel=e=>{e.preventDefault();close();};
   function draw(d) {
     current=d;
-    const editable=d.writable && ["已接单","备货","分拣"].includes(d.progress);
+    const allowed=right=>!model.rights||model.rights.includes(right);
+    const editable=d.writable && allowed("pack") && ["已接单","备货","分拣"].includes(d.progress);
     const pending=d.items.filter(i=>!complete(i)).length;
-    const action=d.writable && deliveryActions[d.progress];
-    const reject=d.writable && ["待接单","已接单"].includes(d.progress);
+    const action=d.writable && allowed(d.progress==="待接单"?"accept":["已接单","备货"].includes(d.progress)?"pack":"ship") && deliveryActions[d.progress];
+    const reject=d.writable && allowed("accept") && ["待接单","已接单"].includes(d.progress);
     const canAct=action && (d.progress!=="分拣" || (d.can_ship&&!pending));
     const step=d.step || {};
     dlg.innerHTML=`<header><div><h2>${safe(d.name)} · ${safe(d.progress)}</h2>
@@ -784,11 +786,12 @@ function bindLogout(quoteEditor) {
   };
 }
 
-root.innerHTML = frame(model.supply||model.admission?'<section class="tjy-rates"></section>':quoteTab ? quoteView() : boardView());
+root.innerHTML = frame(model.hub?'<section id="supplier-center"></section>':model.supply||model.admission?'<section class="tjy-rates"></section>':quoteTab ? quoteView() : boardView());
 if(model.admission)window.tjyAdmissions.mount(root.querySelector(".tjy-rates"),"portal",model.supplier);
 if(model.supply)window.tjyRates.mount(root.querySelector(".tjy-rates"),"portal",model.supplier);
 bindLogout(quoteTab ? runQuote() : null);
-if(board?.tab==="delivery")bindDelivery();
+if(board?.tab==="delivery"||model.hub)bindDelivery();
+if(model.hub)window.tjySupplier.mount({root:root.querySelector("#supplier-center"),model,safe,icon,portalUrl});
 
 window.addEventListener("pageshow", event => {
   if (event.persisted) window.location.reload();

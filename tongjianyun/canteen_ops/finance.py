@@ -200,6 +200,8 @@ def check_viewed_statement(doc, modified):
 def dispute_statement_row(name, row_name, reason, modified):
     doc = linked(STATEMENT, name, "write", lock=True)
     permission(restricted_supplier(), "请用本供应商的账号反馈对账差异。")
+    from tongjianyun.tongjianyun_supplier.access import enforce
+    enforce(doc.supplier, "money")
     require(not doc.docstatus, "该对账单已结束审核，请联系园方财务处理后续差异。")
     row = next((r for r in doc.items if r.name == row_name), None)
     require(row, "请选择本张对账单的食材明细。")
@@ -240,6 +242,8 @@ def resolve_statement_row(name, row_name, explanation, modified):
 def confirm_statement(name, modified=None):
     doc = linked(STATEMENT, name, "write", lock=True)
     permission(restricted_supplier(), "须由本供应商账号确认。")
+    from tongjianyun.tongjianyun_supplier.access import enforce
+    enforce(doc.supplier, "money")
     require(not doc.docstatus, "须在财务提交前确认。")
     if not doc.supplier_confirmed_at:
         check_viewed_statement(doc, modified)

@@ -35,6 +35,9 @@ def local_schools(vendor=None):
         ):
             return {}
         portal_service._supplier_scope(vendor)
+        from tongjianyun.tongjianyun_supplier.access import rights
+        if "profile" not in rights(vendor):
+            return {}
         companies = c.allowed_values("Company").intersection(
             vendors.affiliations([vendor]).get(vendor, set())
         )

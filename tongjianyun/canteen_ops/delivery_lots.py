@@ -51,6 +51,10 @@ def lot_fields(lot, doc, item_code):
 
 def _draft(name, modified):
     scope = linked(DELIVERY, name, "write")
+    from .common import restricted_supplier
+    if restricted_supplier():
+        from tongjianyun.tongjianyun_supplier.access import enforce
+        enforce(scope.supplier, "pack")
     lock_company(scope.company)
     doc = linked(DELIVERY, name, "write", lock=True)
     require(doc.docstatus == 0 and doc.progress in ("待接单", "已接单", "备货", "分拣"),

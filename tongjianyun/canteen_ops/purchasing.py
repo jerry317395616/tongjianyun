@@ -499,7 +499,9 @@ def delivery_order(doc, lock=False):
 
 class Delivery(Handler):
     def before_insert(self):
-        permission(not restricted_supplier(), "配送批次须由采购经办人从已提交订单建立。")
+        if restricted_supplier():
+            from tongjianyun.tongjianyun_supplier.orders import _PLAN
+            permission(_PLAN.get() is self.doc, "请从供应商协同中心接单。")
         self.doc.qr_token = token_urlsafe(24)
 
     def validate(self):
@@ -574,6 +576,10 @@ class Delivery(Handler):
                 require(any(row.item_code == evidence.item_code and
                             (not evidence.lot_number or row.lot_number == evidence.lot_number) for row in doc.items),
                         "票证食材和批号须对应配送明细。")
+
+        if last:
+            from tongjianyun.tongjianyun_supplier.records import check_packages
+            check_packages(doc)
 
     def before_submit(self):
         doc = self.doc
@@ -654,6 +660,14 @@ def advance_delivery(name, target, note=None):
     scope = linked(DELIVERY, name, "write")
     lock_company(scope.company)
     doc = linked(DELIVERY, name, "write", lock=True)
+    from tongjianyun.tongjianyun_supplier import access as supplier_access
+    if restricted_supplier():
+        supplier_access.enforce(doc.supplier, "accept" if target in ("已接单", "拒接")
+                                else "pack" if target in ("备货", "分拣") else "ship")
+    if target != "拒接" and frappe.db.table_exists(supplier_access.DT):
+        require(not frappe.db.exists(supplier_access.DT, dict(
+            supplier=doc.supplier, reference=doc.purchase_order, kind="change",
+            stage=["in", ["待审核", "待换单"]])), "本单调价申请尚未办结，请先联系学校处理。")
     if doc.progress == target:
         return doc.name
     require(doc.docstatus != 2 and target in PROGRESS.get(doc.progress, set()), "请按实际履约顺序登记状态。")

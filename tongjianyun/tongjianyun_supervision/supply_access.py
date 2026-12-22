@@ -64,6 +64,9 @@ def portal(vendor):
     if not vendor or not c.restricted_supplier() or vendor not in c.allowed_values("Supplier"):
         return {}
     service._supplier_scope(vendor)
+    from tongjianyun.tongjianyun_supplier.access import rights
+    if "quote" not in rights(vendor):
+        return {}
     companies = c.allowed_values("Company")
     return _enabled(
         companies.intersection(vendor_scope.affiliations([vendor]).get(vendor, set())), "portal_mode"

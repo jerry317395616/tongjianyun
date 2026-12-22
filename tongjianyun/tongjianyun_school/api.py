@@ -43,6 +43,11 @@ def areas(ctx):
     ]
 
 
+def _supplier(ctx):
+    from tongjianyun.tongjianyun_supplier.access import reviewers
+    return ctx.id in reviewers().get(ctx.co, {})
+
+
 def _mobile(ctx):
     from tongjianyun.tongjianyun_mobile.access import enabled
     return bool(ctx.id and enabled(ctx))
@@ -157,6 +162,7 @@ def dashboard(company, canteen="", day=""):
         )
     return dict(
         areas=areas(ctx),
+        supplier=_supplier(ctx),
         mobile=_mobile(ctx),
         publishing=_publishing(ctx),
         date=str(date),

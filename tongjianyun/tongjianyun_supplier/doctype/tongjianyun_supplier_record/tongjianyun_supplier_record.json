@@ -1,0 +1,128 @@
+{
+ "doctype": "DocType",
+ "name": "Tongjianyun Supplier Record",
+ "module": "Tongjianyun Supplier",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "identity",
+   "label": "唯一标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "search_index": 0,
+   "reqd": 1
+  },
+  {
+   "fieldname": "supplier",
+   "label": "供应商",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 1,
+   "reqd": 0
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 1,
+   "reqd": 0
+  },
+  {
+   "fieldname": "kind",
+   "label": "业务类别",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "title",
+   "label": "摘要",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 0,
+   "reqd": 0
+  },
+  {
+   "fieldname": "stage",
+   "label": "状态",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 1,
+   "reqd": 0
+  },
+  {
+   "fieldname": "reference",
+   "label": "业务单据",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 1,
+   "reqd": 0
+  },
+  {
+   "fieldname": "actor",
+   "label": "提交人",
+   "fieldtype": "Data",
+   "unique": 0,
+   "search_index": 0,
+   "reqd": 1
+  },
+  {
+   "fieldname": "business_day",
+   "label": "业务日期",
+   "fieldtype": "Date",
+   "unique": 0,
+   "search_index": 0,
+   "reqd": 1
+  },
+  {
+   "fieldname": "payload",
+   "label": "业务明细",
+   "fieldtype": "Long Text",
+   "unique": 0,
+   "search_index": 0,
+   "reqd": 1
+  },
+  {
+   "fieldname": "history",
+   "label": "办理历史",
+   "fieldtype": "Long Text",
+   "unique": 0,
+   "search_index": 0,
+   "reqd": 0
+  }
+ ],
+ "field_order": [
+  "identity",
+  "supplier",
+  "company",
+  "canteen",
+  "kind",
+  "title",
+  "stage",
+  "reference",
+  "actor",
+  "business_day",
+  "payload",
+  "history"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0
+}
