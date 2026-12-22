@@ -41,9 +41,32 @@ def balances(ctx):
         return []
     from .supplement import usable
     traced = usable(ctx)
+    rows = frappe.get_all(
+        "Bin", filters={"warehouse": ["in", list(ctx.stores)]},
+        fields=("item_code stock_uom warehouse actual_qty reserved_qty modified reserved_qty_for_production "
+                "reserved_qty_for_sub_contract reserved_qty_for_production_plan").split(),
+        order_by="item_code",
+    )
+    free = {}
+    if rows:
+        from tongjianyun.meal_stock_claims import build_claim_context, physical_pools
+        scope = frappe._dict(company=ctx.co, name=None, week_start=getdate())
+        # Week claims apply to the raw store. Kitchen movements are reconciled
+        # against the daily issue, never interpreted as a second raw issue.
+        raw = frappe.db.get_value(c.CANTEEN, ctx.id, "raw_warehouse")
+        bins = {(r.item_code, raw): r for r in rows if r.warehouse == raw}
+        if bins:
+            try:
+                claims = build_claim_context(scope, [code for code, _ in bins], [raw])
+                _, free, _ = physical_pools(claims, bins)
+            except frappe.ValidationError:
+                # A reservation mismatch must not hide the original book quantities.
+                frappe.clear_last_message()
     return [
         dict(
             traceable=float(traced.get((r.warehouse, r.item_code), 0)),
+            issuable=float(min(free[r.item_code, r.warehouse], traced.get((r.warehouse, r.item_code), 0)))
+                     if (r.item_code, r.warehouse) in free else None,
             code=r.item_code,
             unit=r.stock_uom,
             store=r.warehouse,
@@ -51,12 +74,7 @@ def balances(ctx):
             reserved=r.reserved_qty,
             at=str(r.modified)[:19],
         )
-        for r in frappe.get_all(
-            "Bin",
-            filters={"warehouse": ["in", list(ctx.stores)]},
-            fields="item_code stock_uom warehouse actual_qty reserved_qty modified".split(),
-            order_by="item_code",
-        )
+        for r in rows
     ]
 
 

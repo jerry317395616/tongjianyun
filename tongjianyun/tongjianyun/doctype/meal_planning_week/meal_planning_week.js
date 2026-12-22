@@ -170,8 +170,32 @@
 			row("营养达标率", rate + (result.estimated ? " · 含估算" : ""), result.deviations.length ? "warn" : "ok");
 			if (result.deviations.length) {
 				const details = add("details", root, "", "tgy-check-details");
-				add("summary", details, "查看 " + result.deviations.length + " 项营养提醒");
-				for (const item of result.deviations) add("div", details, [item.date, item.label, item.status].join(" · "));
+				details.prop("open", true);
+				add("summary", details, "逐日核对 " + result.deviations.length + " 项营养提醒");
+				const fmt = n => Number(n).toLocaleString("zh-CN", {maximumFractionDigits: 2});
+				const byDay = new Map();
+				for (const item of result.deviations) {
+					if (!byDay.has(item.date)) byDay.set(item.date, []);
+					byDay.get(item.date).push(item);
+				}
+				for (const [day, issues] of byDay) {
+					const group = add("details", details, "").prop("open", day === result.deviations[0].date);
+					add("summary", group, (day || "待核对") + " · " + issues.length + " 项");
+					for (const item of issues) {
+						const target = item.max != null && item.value > item.max ? item.max : item.min;
+						const delta = item.delta ?? (target != null && item.value != null ? item.value - target : null);
+						add("div", group, [item.scope, item.label, item.status,
+							item.value == null ? "" : "计划 " + fmt(item.value) + (item.estimated ? "（含估算）" : ""),
+							target == null ? "" : "参考 " + fmt(target),
+							delta == null ? "" : "差额 " + (delta > 0 ? "+" : "") + fmt(delta) + " " + item.unit
+						].filter(Boolean).join(" · "));
+					}
+					if (day) add("button", group, "定位当日餐次", "btn btn-xs btn-default").attr("type", "button").on("click", () => {
+						dialog.$wrapper.one("hidden.bs.modal", () => frm.layout.wrapper.trigger("tgy-review-locate", [day]));
+						dialog.hide();
+					});
+				}
+				add("p", root, "餐次排齐后仍需核对营养差额。估算值可在食材营养档案查看来源。", "text-muted");
 			}
 			if (result.cautions) detail("查看忌口提醒", () => frm.layout.wrapper.trigger("tgy-review-locate", ["忌口"]));
 			add("h5", root, "采购准备");

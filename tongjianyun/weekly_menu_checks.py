@@ -163,7 +163,7 @@ def _compliance(totals, standard, expected):
                     status = "达标"
                 label, unit = NUTRIENTS[target["key"]]
                 comparisons.append(dict(date=day, label=label, unit=unit, value=None if incomplete else value,
-                                        status=status, **target))
+                                        status=status, estimated=bool(metric.get("estimated")), **target))
 
     def rates(rows):
         checked = [row for row in rows if row["status"] != "资料待补"]

@@ -286,7 +286,8 @@
 		frm.layout.wrapper.off("tgy-review-locate.workbench").on("tgy-review-locate.workbench", (_, issue) => {
 			if (!valid()) return;
 			frm.layout.select_tab("custom_tjy_week_calendar_tab");
-			const item = entries.find(entry => issue.includes(entry.day) && issue.includes(entry.slot));
+			const item = entries.find(entry => issue.includes(entry.day) && issue.includes(entry.slot))
+				|| entries.find(entry => entry.day === issue && entry.state === "scheduled");
 			if (item) jump(item.day, item.slot);
 			if (item && item.state === "pending" && editing) actions.open(entries.indexOf(item), true);
 			else {

@@ -382,6 +382,10 @@
       return [];
     }
   }
+  function stockLabel(b) {
+    if (!b) return "";
+    return "账面 " + e(b.qty) + " · 可追溯 " + e(b.traceable ?? "—") + " · 可领 " + e(b.issuable ?? "待核对");
+  }
   function balance(code) {
     return panel.balances?.find((x) => x.store === draft.store && x.code === code);
   }
@@ -400,7 +404,7 @@
             b = balance(k);
           return btn(
             `<strong>${fav.includes(k) ? "★ " : ""}${e(item.name)}<small>${e(k)}</small></strong><small>${
-              b ? "账面 " + e(b.qty) + " · 可追溯 " + e(b.traceable ?? "—") + " " : ""
+              stockLabel(b) + " "
             }${e(item.unit)}</small><b>＋</b>`,
             "add",
             "task",
@@ -423,7 +427,10 @@
             "数量（" + l.unit + "）",
             k + ".qty",
             "number"
-          )}${btn("＋", "more", "", i)}<small>${b ? "账面 " + e(b.qty) : ""}</small></div>
+          )}${btn("＋", "more", "", i)}</div>
+ <small>${stockLabel(b)}</small>
+ ${kind === "out" && b && b.qty > b.traceable && desk.actions.in ?
+    hint("部分账面库存没有有效批次，请先核对原入库日的补录记录和有效期。") + btn("核对补录入库","trace-stock","link") : ""}
  ${kind === "in" ? input("入库单位成本", k + ".rate", "number") : ""}${
             act ? meter(k, l.code, act, l.unit) : ""
           }</article>`;
@@ -925,7 +932,7 @@
           title: panel.foods[l.code]?.name || l.code,
           id: l.code,
           state: l.qty + " " + l.unit,
-          fields: { 仓库: l.store, 预留: l.reserved, 库存更新: l.at },
+          fields: { 仓库: l.store, 可追溯: l.traceable, 可领: l.issuable ?? "待核对", 预留: l.reserved, 库存更新: l.at },
         }));
       draft = resume || (k ? initDraft() : {});
       if (scan && kind === "accept" && !key) {
@@ -1157,6 +1164,10 @@
       tab = id;
       render();
       window.scrollTo(0, 0);
+      return;
+    }
+    if (act === "trace-stock") {
+      if (leave()) await load("in", "", place, null, true);
       return;
     }
     if (act === "open" && leave()) {

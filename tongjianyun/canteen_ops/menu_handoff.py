@@ -126,7 +126,8 @@ def review_checks(name, modified):
         return {"blocker": str(error)}
     return dict(meals=len(report["meals"]), foods=report["ingredient_count"], purchase=_purchase_progress(doc),
                 automatic=automatic and not state["weight"], rate=report["compliance"]["week"]["rate"],
-                deviations=[dict(date=row["date"], label=row["label"], status=row["status"])
+                deviations=[{field: row.get(field) for field in
+                             ("date", "scope", "label", "status", "value", "unit", "min", "max", "delta", "estimated")}
                             for row in report["compliance"]["comparisons"] if row["status"] != "达标"],
                 estimated=any(row.get("estimated") for row in report["metrics"]),
                 cautions=sum(bool(row["caution"]) for row in report["allergies"]),
