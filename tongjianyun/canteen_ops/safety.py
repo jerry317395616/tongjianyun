@@ -112,7 +112,9 @@ class WeeklyTask(Handler):
             from tongjianyun.canteen_ops.term_assignments import assignee
 
             expected = previous.assigned_to if previous and previous.task_kind == doc.task_kind else assignee(term, doc.task_kind)
-            require(doc.assigned_to == expected, "请在学期膳食项目中调整食谱任务的责任人。")
+            from tongjianyun.canteen_ops.menu_handoff import _review_change
+            require(doc.assigned_to == expected or _review_change.get() is doc,
+                    "请在学期膳食项目调整分工。审核人与创建人冲突时，可从本周食谱改派审核人。")
         if not doc.flags.get("generating_term_tasks"):
             doc.generated_by_term = previous.generated_by_term if previous else 0
         monday = getdate(doc.week_start)
@@ -351,7 +353,7 @@ def dishes_for_meal(meal_day, meal_type):
     site = canteen_for_week(week)
     _day, plan = meal_context(frappe._dict(company=day.company, meal_day=day.name, canteen=site.name, meal_type=meal_type))
     return [{"bom": row.bom_no, "item": row.item_code,
-             "label": row.item_name or row.item_code} for row in plan.po_items]
+             "label": row.get("custom_dish_name") or row.get("item_name") or row.item_code} for row in plan.po_items]
 
 
 @frappe.whitelist(methods=["POST"])

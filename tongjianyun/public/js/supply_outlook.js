@@ -166,6 +166,13 @@
 			if (!await ask(title, message + "请核对数量与单位。仅保存草稿，不提交审批或通知供应商。") || !live()) return;
 			const args = {canteen,date:data.start,fingerprint:d.fingerprint};
 			if (!buy) args.order = d.order;
+			if (!buy && d.date < frappe.datetime.get_today()) {
+				return frappe.prompt({fieldname:"agreed_day",fieldtype:"Date",label:"与供应商确认的到货日",reqd:1},async({agreed_day})=>{
+					if (!live()) return;
+					const result=await call("create_delivery",{...args,agreed_day});
+					if (live() && result?.name) open(result.doctype, result.name);
+				},"原需用日已过","创建配送草稿");
+			}
 			const result = await call(buy?"create_draft":"create_delivery",args);
 			if (live() && result?.name) return open(result.doctype, result.name);
 		}

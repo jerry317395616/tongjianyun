@@ -632,8 +632,21 @@ def next_delivery(remaining, order_date):
     return expected, items
 
 
+def delivery_date(expected, agreed_day=None):
+    expected = getdate(expected)
+    if expected >= getdate():
+        return expected
+    require(agreed_day, "原计划已过期，请与对方确认新的到货日后再办理。")
+    try:
+        agreed = date.fromisoformat(str(agreed_day))
+    except ValueError:
+        frappe.throw("请填写有效的协商到货日。")
+    require(agreed >= getdate(), "协商到货日不能早于今天。")
+    return agreed
+
+
 @frappe.whitelist(methods=["POST"])
-def create_delivery(purchase_order):
+def create_delivery(purchase_order, agreed_day=None):
     order = submitted(linked(ORDER, purchase_order))
     lock_company(order.company)
     order = submitted(linked(ORDER, purchase_order, lock=True))
@@ -646,6 +659,7 @@ def create_delivery(purchase_order):
     remaining = list(remaining_delivery_items(order))
     require(remaining, "本订单已全部安排配送。")
     expected, remaining = next_delivery(remaining, order.schedule_date)
+    expected = delivery_date(expected, agreed_day)
     doc = frappe.get_doc({"doctype": DELIVERY, "company": order.company, "canteen": site, "supplier": order.supplier,
                           "purchase_order": order.name, "expected_on": expected,
                           "package_reference": order.name, "items": []})
@@ -656,7 +670,7 @@ def create_delivery(purchase_order):
 
 
 @frappe.whitelist(methods=["POST"])
-def advance_delivery(name, target, note=None):
+def advance_delivery(name, target, note=None, agreed_day=None):
     scope = linked(DELIVERY, name, "write")
     lock_company(scope.company)
     doc = linked(DELIVERY, name, "write", lock=True)
@@ -672,6 +686,10 @@ def advance_delivery(name, target, note=None):
         return doc.name
     require(doc.docstatus != 2 and target in PROGRESS.get(doc.progress, set()), "请按实际履约顺序登记状态。")
     require(target != "拒接" or note, "请填写拒接理由。")
+    if target == "已接单" and doc.expected_on and getdate(doc.expected_on) < getdate():
+        original = doc.expected_on
+        doc.expected_on = delivery_date(original, agreed_day)
+        note = f"原计划 {original}，协商到货 {doc.expected_on}。" + (note or "")
     doc.flags.changing_progress = True
     doc.progress_at = now_datetime()
     doc.progress_note = str(note or "").strip()
@@ -941,3 +959,27 @@ def delivery_acceptance(name):
               "uom": lots[row.delivery_item].uom, "accepted": row.accepted_qty, "rejected": row.rejected_qty}
              for row in receipt.items]
     return {"stage": "已验收", "items": items, "receiving": key if frappe.has_permission(ptype="read", doc=receipt) else None}
+
+
+@frappe.whitelist(methods=["POST"])
+def complete_cost_center(name, modified, cost_center):
+    """Allow an authorized one-time completion, never a reassignment of prior accounts."""
+    from frappe.utils import escape_html
+    from tongjianyun.business_admin import can_manage
+
+    doc = submitted(linked(POLICY, name, "write", lock=True))
+    doc.check_permission("submit")
+    permission(can_manage(doc.company) or doc.finance_reviewer == frappe.session.user
+               or frappe.session.user == "Administrator")
+    lock_company(doc.company)
+    require(str(doc.modified) == str(modified), "规则已更新，请刷新后重新确认。")
+    require(not doc.cost_center, "已设置成本中心，变更请按财务流程修订规则。")
+    require(isinstance(cost_center, str) and cost_center.strip(), "请选择食堂成本中心。")
+    center = company_doc(doc, "Cost Center", cost_center)
+    require(not center.is_group and not center.disabled, "请选择本校有效的明细成本中心。")
+    require(not frappe.db.exists(POLICY, {
+        "company": doc.company, "cost_center": center.name, "canteen": ("!=", doc.canteen), "docstatus": 1,
+    }), "同一成本中心只能归属于一个食堂。")
+    frappe.db.set_value(POLICY, doc.name, "cost_center", center.name)
+    doc.add_comment("Comment", "补齐食堂成本中心 · " + escape_html(center.name))
+    return doc.name

@@ -202,6 +202,7 @@ function openingStatus() {
 }
 function queueRow(task, first) {
   const late=isOverdue(task);
+  const history=task.group==="history" ? '<span class="mh-wait-tag">历史未完成</span> ' : "";
   const detail=task.deadline && task.date ? (task.detail || "").replace(`计划完成 ${task.date} · `,"") : task.detail || "";
   const source=task.action && frappe.tjyMealDesk?.flowSource(task.action);
   const context=task.context?.rows || [];
@@ -210,7 +211,7 @@ function queueRow(task, first) {
   const title=task.waiting && task.action ? actionButton({...task.action,label:task.title},"mh-task-link") : esc(task.title);
   return `<li class="mh-task${primary?" mh-next":""}">
     <span class="mh-task-symbol${task.waiting?" mh-is-waiting":late?" mh-overdue":task.alert?" mh-alert":""}">${icon(task.waiting?"clock":late?"clock":task.alert?"alert":"checklist")}</span>
-    <div class="mh-task-text" title="${esc([task.title,task.detail].filter(Boolean).join(' · '))}"><h3>${title}</h3>${late || task.detail || task.deadline && task.date?`<p>${late?`<b>已逾期 · ${dateLabel(task.date)}</b> `:task.deadline && task.date?`${dateLabel(task.date)} 到期 · `:""}${esc(detail)}</p>`:""}</div>
+    <div class="mh-task-text" title="${esc([task.title,task.detail].filter(Boolean).join(' · '))}"><h3>${history}${title}</h3>${late || task.detail || task.deadline && task.date?`<p>${late?`<b>已逾期 · ${dateLabel(task.date)}</b> `:task.deadline && task.date?`${dateLabel(task.date)} 到期 · `:""}${esc(detail)}</p>`:""}</div>
     ${task.waiting?`<span class="mh-wait-tag">${esc(task.waiting_for || "等后续处理")}</span>`:
       task.action?actionButton(task.action,primary?"mh-row-btn mh-primary":"mh-row-btn","",primary?icon("arrow"):""):""}
     ${more?`<details class="mh-task-more"><summary title="查看办理依据" aria-label="查看办理依据">${icon("down")}</summary>

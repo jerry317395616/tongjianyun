@@ -127,7 +127,9 @@ def _evidence(nodes, rows, facts, external, now):
     parent = next(iter(rows[flow.SERVICE]), None)
     published = any(d.docstatus == 1 for d in rows[ops.PUBLIC])
     publish = nodes["publish"]
-    if published and (external or not menu or menu.docstatus == 1):
+    if not published and facts.get("publication_hidden"):
+        _mark(publish, "unknown", "无权核对")
+    elif published and (external or not menu or menu.docstatus == 1):
         updated = any((d.get("public_revision") or 0) > 1 for d in rows[ops.PUBLIC] if d.docstatus == 1)
         _mark(publish, "done", "已更新" if updated else "已公示")
     elif facts.get("公示撤回") and not rows[ops.PUBLIC]:
@@ -367,4 +369,5 @@ def for_site(site, monday, rows, facts, steps, mine, waiting):
     now = now_datetime()
     if not external:
         facts = dict(facts, now=now, inquiries=supplier_progress.enrich(rows, site))
+    facts = dict(facts, publication_hidden=not frappe.has_permission(ops.PUBLIC, "read"))
     return project(rows, facts, steps, mine, waiting, monday, str(now.date()), external)

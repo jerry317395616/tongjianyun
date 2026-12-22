@@ -49,6 +49,8 @@
 		form.addEventListener("submit",e=>{e.preventDefault();apply(v);});
 		v.$.on("input","[name=search]",()=>{clearTimeout(v.timer);v.timer=setTimeout(()=>apply(v),260);})
 			.on("change",".db-filters select,.db-filters input:not([type=search])",()=>apply(v))
+			.on("input","[data-line-search]",()=>showLines(v))
+			.on("change","[data-line-date],[data-line-group]",()=>showLines(v))
 			.on("change","[data-limit]",e=>{v.query.limit=Number(e.target.value);v.query.offset=0;load(v);})
 			.on("change","[data-row-check]",e=>{const id=e.target.value;e.target.checked?v.selected.set(id,v.data.rows.find(r=>r.name===id)):v.selected.delete(id);render(v);})
 			.on("change","[data-check-all]",e=>{for(const row of v.data.rows)e.target.checked?v.selected.set(row.name,row):v.selected.delete(row.name);render(v);})
@@ -138,6 +140,46 @@
 	function docButton(dt,name,label=name) {
 		return button("document",esc(label),"db-link",`data-type="${esc(dt)}" ${idAttr(name)}`);
 	}
+	function showLines(v) {
+		const area=v.root.querySelector("[data-line-area]"), d=v.detail;
+		const group=area.querySelector("[data-line-group]").value;
+		const date=area.querySelector("[data-line-date]").value;
+		const query=area.querySelector("[data-line-search]").value.trim().toLowerCase();
+		const items=d.lines.filter(l=>(!date||l.due===date)&&[l.title,l.code].join(" ").toLowerCase().includes(query));
+		const groups=new Map();
+		for (const l of items) {
+			const k=group==="food"?JSON.stringify([l.code,l.unit]):l.due;
+			if (!groups.has(k))groups.set(k,[]);
+			groups.get(k).push(l);
+		}
+		const summary=group==="food"?"种食材":"个日期";
+		area.querySelector("[data-line-count]").textContent=`${groups.size} ${summary} · ${items.length} 行`;
+		const html=[...groups.values()].map(rows=>{
+			const first=rows[0];
+			const sum=rows.reduce((n,r)=>n+r.qty,0);
+			const label=group==="food"?esc(first.title)+" · "+qty(sum,first.unit):esc(first.due||"日期未填");
+			return `<details class="po-line-group" ${groups.size===1?"open":""}><summary>${label}（${rows.length} 行）</summary>
+				<table class="db-lines"><thead><tr><th>${group==="food"?"需用日期":"食材名称"}</th><th>采购</th><th>到货</th><th>验收</th></tr></thead>
+				<tbody>${rows.map(l=>`<tr><td>${esc(group==="food"?l.due:l.title)}</td><td>${qty(l.qty,l.unit)}</td><td>${qty(l.arrived,l.unit)}</td><td>${badge(l.result)}</td></tr>`).join("")}</tbody></table></details>`;
+		}).join("");
+		area.querySelector("[data-line-results]").innerHTML=html||"<p>没有匹配的明细，请调整关键词或日期。</p>";
+	}
+	function lineTools(d) {
+		const dates=[...new Set(d.lines.map(l=>l.due).filter(Boolean))].sort();
+		return `<div data-line-area hidden><div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">
+			<input type="search" data-line-search class="form-control" placeholder="搜索食材名称或编码" aria-label="搜索食材名称或编码">
+			<select data-line-date aria-label="需用日期"><option value="">全部日期</option>${dates.map(x=>`<option>${esc(x)}</option>`).join("")}</select>
+			<select data-line-group aria-label="汇总方式"><option value="food">按食材汇总</option><option value="day">按需用日期</option></select>
+			<small data-line-count aria-live="polite"></small></div>
+			<div data-line-results style="max-height:42vh;overflow:auto"></div></div>`;
+	}
+	function checkAmounts(d) {
+		const a=d.amount_check;
+		if(!a || (!Number(a.delta)&&!a.zeros))return "";
+		const num=x=>Number(x).toLocaleString("zh-CN",{maximumFractionDigits:10});
+		return `<div class="db-calm">行金额合计 ${num(a.posted)} ${esc(d.currency)} · 数量 × 单价合计 ${num(a.raw)} · 差额 ${num(a.delta)}。
+			${a.zeros?a.zeros+" 行乘积非零，行金额为零。":""}请核对逐行取整，结算以实际单据为准。</div>`;
+	}
 	function draw(v) {
 		const d=v.detail, steps=["已确认","采购中","待到货","待入库","待开票"];
 		const phase=({"采购中":1,"待到货":2,"待入库":3,"待开票":4,"已完成":5})[d.stage]??-1;
@@ -148,9 +190,9 @@
 		const links=batches+docs("采购入库","Purchase Receipt",d.stock_records)+docs("供应商对账","Tongjianyun Canteen Reconciliation",d.statements)+docs("采购发票","Purchase Invoice",d.invoices);
 		v.$.find(".po-drawer").html(head()+`<div class="db-drawer-body"><h2>${esc(d.name)} ${badge(d.stage)}</h2>
 		<ol class="db-steps">${steps.map((s,i)=>`<li class="${i<=phase?"done":""}" ${i===phase?'aria-current="step"':""}><i>${i<phase?"✓":i===phase?"●":""}</i>${s}</li>`).join("")}</ol>
-		${section("基本信息",`<dl>${facts.map(([k,x])=>`<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join("")}<div><dt>订单金额</dt><dd>${money(d)}</dd></div></dl>`)}
+		${section("基本信息",`<dl>${facts.map(([k,x])=>`<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join("")}<div><dt>订单金额</dt><dd>${money(d)}</dd></div></dl>${checkAmounts(d)}`)}
 		${section("到货进度",`<strong>${d.done} / ${d.total} 项（${pct(d)}%）</strong><progress max="100" value="${pct(d)}"></progress><div class="po-chips">${badge("已到齐 "+d.done+" 项")}${badge("待到齐 "+(d.total-d.done)+" 项")}${badge(d.exceptions+" 项验收异常")}</div>${d.issues.length?`<p class="po-warning">${esc(d.issues.join(" · "))}</p>`:""}`)}
-		${section(`食材明细 <small>（共 ${d.total} 项）</small>`,`<table class="db-lines"><thead><tr><th>食材名称</th><th>采购数量</th><th>已到货</th><th>验收结果</th></tr></thead><tbody>${d.lines.slice(0,3).map(row).join("")}</tbody><tbody data-extra-lines hidden>${d.lines.slice(3).map(row).join("")}</tbody></table>${d.total>3?button("lines","查看全部 "+d.total+" 项 ›","db-link","aria-expanded=false"):""}`)}
+		${section(`食材明细 <small>（共 ${d.total} 项）</small>`,`<table class="db-lines"><thead><tr><th>食材名称</th><th>采购数量</th><th>已到货</th><th>验收结果</th></tr></thead><tbody>${d.lines.slice(0,3).map(row).join("")}</tbody></table>${lineTools(d)}${d.total>3?button("lines","查看全部 "+d.total+" 项 ›","db-link","aria-expanded=false"):""}`)}
 		${section("配送、入库与发票",links||'<span class="db-calm">尚无关联单据</span>')}</div>
 		<footer class="db-drawer-actions">${writable()&&d.can_write&&["采购中","待到货"].includes(d.stage)?button("remind","催促到货"):""}
 		${writable()&&d.batches.some(b=>b.can_arrive)?button("arrive","登记到货","primary"):""}${writable()&&d.awaiting.length?button("receive","办理验收入库","primary"):""}
@@ -257,11 +299,14 @@
 		if(cmd==="queue-next")return nextReceipt(v);
 		if(cmd.endsWith("-many"))return handle(v,[...v.selected.values()],cmd.split("-")[0]);
 		if(!d)return;
-		if(cmd==="lines"){const body=v.root.querySelector("[data-extra-lines]");body.hidden=!body.hidden;b.textContent=body.hidden?"查看全部 "+d.total+" 项 ›":"收起明细";b.setAttribute("aria-expanded",!body.hidden);return;}
+		if(cmd==="lines"){const body=v.root.querySelector("[data-line-area]");body.hidden=!body.hidden;body.previousElementSibling.hidden=!body.hidden;if(!body.hidden){showLines(v);body.querySelector("input").focus();}b.textContent=body.hidden?"查看全部 "+d.total+" 项 ›":"收起明细";b.setAttribute("aria-expanded",!body.hidden);return;}
 		if(["remind","arrive","receive"].includes(cmd))return handle(v,[d],cmd);
 		if(cmd==="order")return embed(v,type,d.name);
 		if(cmd==="document")return embed(v,b.dataset.type,b.dataset.id);
 		if(cmd==="billing")return embed(v,"Tongjianyun Canteen Reconciliation",d.statements[0].name);
+		if(cmd==="ship" && d.overdue)return frappe.prompt({fieldname:"agreed_day",fieldtype:"Date",label:"与供应商确认的到货日",reqd:1},async({agreed_day})=>{
+			const id=await frappe.xcall("tongjianyun.canteen_ops.purchasing.create_delivery",{purchase_order:d.name,agreed_day});await load(v);embed(v,delivery,id);
+		},"原需用日已过 · 按最早需用日分批","创建配送批次");
 		if(cmd==="ship")return frappe.confirm("创建配送批次？已有草稿将直接打开。若有多个待送日期，本次只安排最早一天的食材，发货后可继续安排其余日期。",async()=>{
 			const id=await frappe.xcall("tongjianyun.canteen_ops.purchasing.create_delivery",{purchase_order:d.name});await load(v);embed(v,delivery,id);
 		});

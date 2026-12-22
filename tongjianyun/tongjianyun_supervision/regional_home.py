@@ -16,7 +16,7 @@ from tongjianyun.tongjianyun_supervision import (
 
 
 def login_home(response, request):
-    """Only change the normal Desk landing for a dedicated supervision account."""
+    """Respect explicit redirects and preserve the system administrator landing."""
     if (
         request.method != "POST"
         or request.path not in ("/api/method/login", "/api/v1/method/login")
@@ -27,9 +27,18 @@ def login_home(response, request):
     if not isinstance(data, dict) or data.get("message") != "Logged In" or data.get("redirect_to"):
         return
     user = frappe.session.user
-    if user not in ("Administrator", "Guest") and business_roles.supervision_role(frappe.get_roles(user)):
+    if user in ("Administrator", "Guest"):
+        return
+    assigned = set(frappe.get_roles(user))
+    if business_roles.supervision_role(assigned):
         data["home_page"] = "/desk/regional-home"
-        response.set_data(frappe.as_json(data))
+    elif (assigned.intersection(business_roles.SCHOOL_ROLES)
+          and not assigned.intersection((*business_roles.SUPERVISION_ROLES, "System Manager"))
+          and (data.get("home_page") or "").strip("/") in {"", "desk", "apps", "suite"}):
+        data["home_page"] = "/desk/膳食与食堂"
+    else:
+        return
+    response.set_data(frappe.as_json(data))
 
 
 def _workforce(companies, now):

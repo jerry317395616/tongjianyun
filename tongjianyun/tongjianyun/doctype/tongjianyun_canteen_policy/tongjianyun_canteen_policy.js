@@ -292,6 +292,20 @@
 			if (!checkEvidence(frm)) f.validated = false;
 		},
 		refresh(frm) {
+			if (frm.doc.docstatus === 1 && !frm.doc.cost_center) {
+				frm.set_intro("规则尚缺成本中心，生成发票草稿前请由财务负责人核对归属。", "orange");
+				if (frm.perm?.[0]?.submit && frm.perm?.[0]?.write) {
+					frm.add_custom_button("补齐成本中心", () => f.prompt({
+						fieldname:"cost_center", fieldtype:"Link", options:"Cost Center", label:"本校成本中心", reqd:1,
+						description:"仅补齐空项，保存后不能直接更改。请核对财务归属。",
+						get_query: () => ({filters:{company:frm.doc.company,is_group:0,disabled:0}})
+					}, async ({cost_center}) => {
+						await f.call({method:"tongjianyun.canteen_ops.purchasing.complete_cost_center",
+							args:{name:frm.doc.name,modified:frm.doc.modified,cost_center},freeze:true});
+						await frm.reload_doc();
+					},"核对食堂成本归属","确认补齐"));
+				}
+			}
 			frm.$wrapper.addClass("tjy-policy-desk");
 			frm.page.main.addClass("tjy-policy-form");
 			renderHeader(frm);

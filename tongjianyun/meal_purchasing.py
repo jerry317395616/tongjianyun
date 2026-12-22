@@ -865,8 +865,11 @@ def validate_material_request(doc, method=None):
 			frappe.throw(_("An existing meal request cannot be detached from its native week."))
 	if not week or doc.docstatus == 2:
 		if not week and _narrow_operator_only():
+			from tongjianyun.tongjianyun_mobile.stock import is_mobile_request
+			if old and is_mobile_request(doc):
+				return
 			frappe.throw(
-				_("Meal business operators may only maintain verified meal material requests."),
+				_("仅可办理已核实的食谱申请或本食堂原始移动申购单。"),
 				frappe.PermissionError,
 			)
 		return

@@ -19,7 +19,7 @@ required_apps = ["erpnext"]
 web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261221.school.js",
+app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261222.school.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.quote.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261215.admin.js"]
 app_include_css = ["/assets/tongjianyun/css/school_center.css?v=20261221.school.css",
@@ -134,6 +134,8 @@ extend_doctype_class = {
     "Admission Register": ["tongjianyun.education_course_billing.TuitionExemptAdmission"],
     "Student Batch Name": ["tongjianyun.education_meal_classes.MealRosterClass"],
     "Student": ["tongjianyun.education_meal_students.MealRosterStudent"],
+    "Student Leave Application": ["tongjianyun.education_meal_students.MealRosterLeave"],
+    "Student Attendance": ["tongjianyun.education_meal_students.MealRosterAttendance"],
     "Meal Planning Week": ["tongjianyun.canteen_ops.service_calendar.CalendarWeek"],
     "Production Plan": ["tongjianyun.weekly_menu_editor.MealMenuDraftPlan"],
     "BOM": ["tongjianyun.meal_portions.MealExecutionBOM"],

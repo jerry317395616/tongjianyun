@@ -1,11 +1,15 @@
 """Independent planning and review within the term's weekly task assignments."""
 
 import frappe
+from contextvars import ContextVar
 from datetime import timedelta
 
 from frappe.utils import escape_html, getdate
 
 from tongjianyun.canteen_ops.common import TASK, TERM, WEEK, linked, permission, require
+
+
+_review_change = ContextVar('tjy_single_week_reviewer', default=None)
 
 
 def _assignments(week):
@@ -52,7 +56,9 @@ def context(doc):
     snapshot = frappe.parse_json(doc.procurement_snapshot) or {}
     review = snapshot.get("menu_review") or {}
     weight = frappe.parse_json(doc.requirement_weight_snapshot) or {}
+    conflict = bool(not doc.docstatus and not pending and reviewer in (doc.owner, planner))
     return dict(pending=pending, note=doc.review_return_note, planner=planner, reviewer=reviewer, buyer=buyer,
+                reviewer_conflict=conflict,
                 reviewed=bool((pending or doc.docstatus == 1) and review.get("by") == reviewer),
                 stock=bool(doc.stock_reviewed), automatic=weight.get("confirmed_by") == "系统自动识别",
                 weight=doc.requirement_weight_basis == "采购毛重" and bool(weight),
@@ -111,6 +117,8 @@ def review_checks(name, modified):
     state = context(doc)
     permission(state and (state["can_send"] or state["can_review"]), "请由本周编排人或审核人办理。")
     require(str(doc.modified) == str(modified), "食谱已更新，请刷新后再核对。")
+    if state.get("reviewer_conflict"):
+        return {"blocker": "审核人与食谱创建人或编排人重复，请联系园方管理员在本页改派本周审核人。"}
     try:
         report, automatic = _check_menu(doc)
     except (frappe.ValidationError, frappe.DoesNotExistError) as error:
@@ -207,3 +215,37 @@ def guard_submit(doc):
     if pair:
         require(doc.review_pending, "请由编排人先送审本周食谱。")
         permission(frappe.session.user == pair[1] and pair[0] != pair[1], "请由本周任务指定的独立审核人提交。")
+
+
+@frappe.whitelist(methods=["POST"])
+def assign_week_reviewer(name, modified, reviewer):
+    """Change one unstarted review task only. The term defaults and all other weeks are preserved."""
+    from tongjianyun.canteen_ops import term_assignments as owners
+    from tongjianyun.canteen_ops.common import lock_company
+    from tongjianyun.canteen_ops.service_flow import _menu_scope
+
+    doc = linked(WEEK, name, "write", lock=True)
+    lock_company(doc.company)
+    require(str(doc.modified) == str(modified) and not doc.docstatus and not doc.review_pending,
+            "仅可调整尚未送审且未被他人修改的草稿，请刷新后再试。")
+    pair = assignments(doc)
+    require(pair and (pair[1] == doc.owner or pair[1] == pair[0]), "当前分工没有冲突，请在周任务中办理常规调整。")
+    require(isinstance(reviewer, str) and reviewer not in (doc.owner, pair[0]), "审核人须独立于创建人和编排人。")
+    site, monday = _menu_scope(doc)
+    matches = frappe.get_all(TASK, filters=dict(company=doc.company, canteen=site, week_start=monday,
+        assigned_to=pair[1], task_kind=owners.REVIEW, docstatus=0), pluck="name")
+    require(len(matches) == 1, "请核对这周唯一的食谱审核任务。")
+    task = linked(TASK, matches[0], "write", lock=True)
+    term = linked(TERM, task.term_project, "write")
+    permission(owners.may_transfer(term) and term.company == doc.company and term.canteen == site
+               and term.docstatus == 1 and task.assigned_to == pair[1] and not task.docstatus)
+    owners.validate_assignee(term, owners.REVIEW, reviewer)
+    permission(doc.has_permission("submit", user=reviewer) and task.has_permission("read", user=reviewer))
+    task.assigned_to = reviewer
+    token = _review_change.set(task)
+    try:
+        task.save()
+    finally:
+        _review_change.reset(token)
+    task.add_comment("Comment", "仅本周改派审核人 · " + escape_html(pair[1]) + " → " + escape_html(reviewer))
+    return task.name

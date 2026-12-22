@@ -220,7 +220,18 @@
 		const hint = state.pending ? (state.reviewed ? "已完成食谱审核" : "待食谱审核") + " · " +
 			(state.stock && state.weight ? "已完成采购核对，可由审核人发布。" : "请核对采购需求。") :
 			state.note ? "请修改后重新送审。退回原因：" + state.note : "请由本周编排人完成食谱后送审。";
-		frm.set_intro(escape(hint), state.pending ? "blue" : "orange");
+		frm.set_intro(escape(state.reviewer_conflict ? "当前审核人与创建人或编排人重复，请由园方管理员改派本周审核人。" : hint), state.pending ? "blue" : "orange");
+		if (state.reviewer_conflict && (frappe.user.has_role("童健云管理员") || frappe.user.has_role("园务负责人") || frappe.session.user === "Administrator")) {
+			frm.add_custom_button("改派本周审核人", () => frappe.prompt({
+				fieldname:"reviewer",label:"独立审核人",fieldtype:"Link",options:"User",reqd:1,
+				description:"仅调整本周，不能选择本单创建人或编排人。",
+				get_query:()=>({query:"tongjianyun.canteen_ops.term_assignments.eligible_users",
+					filters:{company:frm.doc.company,kind:"食谱审核"}})
+			}, async ({reviewer}) => {
+				await frappe.call({method:handoffApi+"assign_week_reviewer",args:{name,modified,reviewer},freeze:true});
+				await frm.reload_doc();
+			},"改派本周审核人","确认改派"));
+		}
 		if (state.can_send || state.can_review) {
 			entry.label = state.can_send ? "提交审核" : state.stock && state.weight ?
 				(state.reviewed ? "确认发布" : "审核并发布") : state.reviewed ? "查看审核进度" : "审核食谱";

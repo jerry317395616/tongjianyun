@@ -241,7 +241,7 @@ class OutlookActionTests(TestCase):
             self.assertTrue(outlook.create_delivery("site", DAY, "PO", first["fingerprint"])["created"])
             db.get_value.return_value = "D1"
             self.assertFalse(outlook.create_delivery("site", DAY, "PO", first["fingerprint"])["created"])
-            create.assert_called_once_with("PO")
+            create.assert_called_once_with("PO", None)
 
 
 def test_committed_quantity_is_order_line_scoped_and_never_reused_or_treated_as_inventory():

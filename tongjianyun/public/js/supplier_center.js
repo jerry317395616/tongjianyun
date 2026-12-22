@@ -624,10 +624,15 @@
           table(
             ["订单编号", "餐厅", "需用日期"],
             rows.map((r) => [r.id, site(r.site), r.due])
-          ),
+          ) + rows.map((r, i) => r.overdue
+            ? `<label class="vc-line">${e(r.id)} 已逾期，请填写与学校确认的到货日
+                <input name="due${i}" type="date" required min="${e(data.today)}"></label>
+                <small>仅调整已过期批次，保留原需用日分组。</small>`
+            : "").join(""),
         "确认接单",
-        async () => {
-          await commit({ op: "accept", selection: rows.map(stamp) });
+        async (form) => {
+          const selection = rows.map((r, i) => ({ ...stamp(r), agreed_day: form["due" + i] }));
+          await commit({ op: "accept", selection });
           notify("接单成功，请在「备货与配送」中办理后续配送。");
         }
       );

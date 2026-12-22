@@ -368,8 +368,12 @@
 				case "openDelivery": frappe.set_route("Form", deliveryType, view.delivery.pending); break;
 				case "dispatch": frappe.set_route("Form", "Material Request", view.delivery.dispatch_request); break;
 				case "delivery":
-					frappe.call({ method:"tongjianyun.canteen_ops.purchasing.create_delivery", args:{purchase_order:doc.name},
-						btn:$(this), freeze:true }).then(({ message }) => frappe.set_route("Form", deliveryType, message));
+					{
+						const create = (args={})=>frappe.call({ method:"tongjianyun.canteen_ops.purchasing.create_delivery", args:{purchase_order:doc.name,...args},
+							btn:$(this), freeze:true }).then(({ message }) => frappe.set_route("Form", deliveryType, message));
+						if(view.delivery.overdue) frappe.prompt({fieldname:"agreed_day",fieldtype:"Date",label:"与供应商确认的到货日",reqd:1},create,"原需用日已过","创建批次");
+						else create();
+					}
 					break;
 				case "priceReview": openPriceReview(view); break;
 				case "review": review(frm); break;

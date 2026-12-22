@@ -37,9 +37,12 @@ class TestRegionalHome(TestCase):
             self.assertEqual(login(["Desk User", role]), "/desk/regional-home")
             self.assertIsNone(login([role], redirect_to="/desk/other"))
             self.assertIsNone(login([role], message="No App"))
+        for role in roles.SCHOOL_ROLES:
+            self.assertEqual(login([role, "Suite User"]), "/desk/膳食与食堂")
+            self.assertIsNone(login([role], home_page="/desk/my-page"))
+            self.assertIsNone(login([role], redirect_to="/desk/other"))
         for assigned in (
-            [roles.ADMIN],
-            [roles.DIRECTOR],
+            [roles.ADMIN, "System Manager"],
             [roles.PARENT],
             ["System Manager"],
             [roles.BUYER, roles.SUPERVISION_ROLES[0]],

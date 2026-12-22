@@ -186,6 +186,16 @@ class StockEvidenceTests(TestCase):
 
 
 class DeliveryStageTests(TestCase):
+    def test_late_delivery_requires_a_new_date_and_preserves_future_groups(self):
+        today = frappe.utils.getdate()
+        yesterday = today - timedelta(days=1)
+        tomorrow = today + timedelta(days=1)
+        for invalid in (None, str(yesterday), "no-date"):
+            with self.assertRaises(frappe.ValidationError):
+                purchasing.delivery_date(yesterday, invalid)
+        self.assertEqual(purchasing.delivery_date(yesterday, str(today)), today)
+        self.assertEqual(purchasing.delivery_date(tomorrow, str(today)), tomorrow)
+
     def test_same_printed_lot_can_span_order_lines_but_cannot_repeat_one_line(self):
         order = Document(name="PO-1", items=[frappe._dict(name=n, item_code="rice", uom="kg", qty=10, received_qty=0)
                                              for n in ("row-1", "row-2")])

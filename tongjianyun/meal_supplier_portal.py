@@ -216,6 +216,7 @@ def delivery_detail(supplier: str, name: str):
                  made=i.manufactured_on, expires=i.expires_on) for i in doc.items]
     inspection = _inspections([doc.name]).get(doc.name)
     return dict(name=doc.name, order=order.name, company=doc.company, expected=doc.expected_on,
+                overdue=bool(doc.expected_on and str(doc.expected_on) < frappe.utils.today()),
                 modified=str(doc.modified), progress=inspection or doc.progress,
                 step=dict(instruction="园方" + inspection + "，本批次由园方跟进。") if inspection
                 else supplier_progress.handoff(doc.progress),
@@ -226,7 +227,7 @@ def delivery_detail(supplier: str, name: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def update_delivery(supplier: str, name: str, modified: str, target: str, note: str = "", groups=None):
+def update_delivery(supplier: str, name: str, modified: str, target: str, note: str = "", groups=None, agreed_day: str = ""):
     from tongjianyun.canteen_ops import common as c, delivery_lots, purchasing
 
     doc, _ = _batch(supplier, name, write=True)
@@ -239,7 +240,7 @@ def update_delivery(supplier: str, name: str, modified: str, target: str, note: 
         c.require(target in purchasing.PROGRESS.get(doc.progress, set()), "请按当前进度办理。")
         note = note.strip()
         c.require(len(note) <= 300, "说明请控制在 300 字以内。")
-        purchasing.advance_delivery(name, target, note or None)
+        purchasing.advance_delivery(name, target, note or None, agreed_day)
     return name
 
 

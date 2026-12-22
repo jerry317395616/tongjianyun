@@ -179,6 +179,7 @@ function bindDelivery() {
       <p>${safe(d.company)} · 预计到货 ${safe(d.expected)} · ${safe(d.order)}</p></div>
       <button class="button" type="button" data-do="close">关闭</button></header>
       <div class="ship-hint">${safe(d.reason||step.instruction||"请核对配送记录。")}</div>
+      ${d.overdue && d.progress==="待接单"?'<label>原计划已过期，请填写与学校确认的到货日 <input type="date" data-agreed required></label>':""}
       <div class="ship-section"><strong>配送明细 · ${d.items.length} 行</strong>
       ${editable&&pending?`<label><input type="checkbox" data-all> 全选待补录 <b>${pending}</b> 行</label>`:""}</div>
       <div class="ship-scroll">${d.items.map((i,idx)=>`<label class="ship-item">
@@ -252,6 +253,10 @@ function bindDelivery() {
         data.target="拒接";
       }else{
         const [target,label]=deliveryActions[current.progress];
+        if(target==="已接单" && current.overdue){
+          data.agreed_day=dlg.querySelector("[data-agreed]").value;
+          if(!data.agreed_day)throw Error("请填写协商到货日。");
+        }
         if(selected().length)throw Error("请先保存批次资料，或取消勾选后继续。");
         if(!window.confirm(current.name+" · "+label+"？"+(target==="配送"?"发货后批号和日期将锁定。":"")))return;
         data.target=target;

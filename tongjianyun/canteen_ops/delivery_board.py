@@ -230,11 +230,11 @@ def resolve_issue(name, issue_key, note):
 
 
 @frappe.whitelist(methods=["POST"])
-def advance_selected(names, target):
+def advance_selected(names, target, agreed_day=None):
     names = _selection(names)
     require(target in ("已接单", "配送", "到货"), "请选择批量配送操作。")
     for name in sorted(names):
-        purchasing.advance_delivery(name, target)
+        purchasing.advance_delivery(name, target, agreed_day=agreed_day)
     return len(names)
 
 
@@ -246,9 +246,9 @@ def _selection(values):
 
 
 @frappe.whitelist(methods=["POST"])
-def from_orders(orders):
+def from_orders(orders, agreed_day=None):
     permission(not restricted_supplier() and frappe.has_permission(DELIVERY, "create"))
-    return [purchasing.create_delivery(order) for order in sorted(_selection(orders))]
+    return [purchasing.create_delivery(order, agreed_day) for order in sorted(_selection(orders))]
 
 
 @frappe.whitelist(methods=["POST"])

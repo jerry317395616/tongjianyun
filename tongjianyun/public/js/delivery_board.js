@@ -13,6 +13,7 @@
 	const api = (method,args={},type="POST") => frappe.xcall(ns+method,args,type);
 	const endpoint = (method,args) => api("delivery_board."+method,args);
 	const confirm = (message,fn) => frappe.confirm(message,fn);
+	const dateField = {fieldname:"agreed_day",fieldtype:"Date",label:"协商到货日（仅过期批次需填）",min_date:frappe.datetime.get_today()};
 	const batchHint = "已有配送草稿的订单沿用原批次。若有多个待送日期，每张订单本次只创建最早一天的批次，发货后可继续安排其余日期。";
 	const qty = (n,u) => n == null ? "—" : `${Number(n).toLocaleString("zh-CN",{maximumFractionDigits:9})} ${escape(__(u || ""))}`;
 	const section = (title,content,open=true) => `<details class="db-section" ${open?"open":""}><summary>${title}</summary><div>${content}</div></details>`;
@@ -176,8 +177,8 @@
 	function create(list) {
 		const v=boards.get(list);if(!v||!writable())return;
 		frappe.prompt([{fieldname:"order",label:"采购订单",fieldtype:"Link",options:"Purchase Order",reqd:1,description:batchHint,
-			get_query:()=>({filters:{docstatus:1,custom_meal_week:["is","set"],status:["not in",["Closed","Completed","Cancelled","On Hold"]]}})}],
-		async ({order})=>{const [id]=await endpoint("from_orders",{orders:[order]});await load(v);await open(v,id);},"从采购订单创建批次","创建或打开批次");
+			get_query:()=>({filters:{docstatus:1,custom_meal_week:["is","set"],status:["not in",["Closed","Completed","Cancelled","On Hold"]]}})},dateField],
+		async ({order,agreed_day})=>{const [id]=await endpoint("from_orders",{orders:[order],agreed_day});await load(v);await open(v,id);},"从采购订单创建批次","创建或打开批次");
 	}
 	async function importOrders(v) {
 		const input=document.createElement("input");input.type="file";input.accept=".csv,.txt,text/csv,text/plain";
@@ -187,7 +188,7 @@
 			const ids=[...new Set((await file.text()).replace(/^\uFEFF/,"").split(/\r?\n/).map(s=>s.trim().replace(/^"([^"]*)"$/,"$1")).filter(Boolean))];
 			if(["采购订单号","采购订单","purchase_order"].includes(ids[0]))ids.shift();
 			if(!ids.length||ids.length>100||ids.some(id=>id.includes(",")||id.includes("\t")))return frappe.msgprint("文件应为单列采购单号，每行一单，每次最多 100 单。");
-			confirm(`根据 ${ids.length} 张采购订单创建或打开配送批次？${batchHint}`,async()=>{const batches=await endpoint("from_orders",{orders:ids});await load(v);if(batches.length===1)await open(v,batches[0]);frappe.show_alert({message:`已关联 ${batches.length} 批配送记录`,indicator:"green"});});
+			frappe.prompt({...dateField,description:batchHint},async({agreed_day})=>{const batches=await endpoint("from_orders",{orders:ids,agreed_day});await load(v);if(batches.length===1)await open(v,batches[0]);frappe.show_alert({message:`已关联 ${batches.length} 批配送记录`,indicator:"green"});},`确认导入 ${ids.length} 张采购订单`,"创建或打开批次");
 		};input.click();
 	}
 	async function exportRows(v) {
@@ -221,10 +222,14 @@
 		if(cmd==="queue-next"&&v.receiptQueue.length)return open(v,v.receiptQueue.shift());
 		if(cmd==="accept"||cmd==="ship"){
 			const names=[...v.selected.keys()], target=cmd==="accept"?"已接单":"配送";
-			return confirm(`确认对选中的 ${names.length} 批执行「${cmd==="accept"?"接单":"开始配送"}」？`,async()=>{
-				await endpoint("advance_selected",{names,target});v.selected.clear();await changed(v,id);});
+			const apply = async ({agreed_day}={})=>{await endpoint("advance_selected",{names,target,agreed_day});v.selected.clear();await changed(v,id);};
+			if(cmd==="accept" && [...v.selected.values()].some(r=>r.expected_on < frappe.datetime.get_today()))
+				return frappe.prompt({...dateField,reqd:1},apply,"为已过期批次确认新日期","确认接单");
+			return confirm(`确认对选中的 ${names.length} 批执行「${cmd==="accept"?"接单":"开始配送"}」？`,()=>apply());
 		}
 		if(!d)return;
+		if(cmd==="advance" && d.progress==="待接单" && d.date < frappe.datetime.get_today())
+			return frappe.prompt({...dateField,reqd:1},({agreed_day})=>perform(v,id,"purchasing.advance_delivery",{name:id,target:"已接单",agreed_day}),"原计划已过期","确认接单");
 		if(cmd==="advance")return confirm(`将 ${escape(id)} 登记为「${next[d.progress][1]}」？`,()=>perform(v,id,"purchasing.advance_delivery",{name:id,target:next[d.progress][0]}));
 		if(cmd==="reject"||cmd==="resolve")return frappe.prompt({fieldname:"note",fieldtype:"Small Text",label:cmd==="reject"?"拒接原因":"实际处理结果",reqd:1},
 			({note})=>cmd==="reject"?perform(v,id,"purchasing.advance_delivery",{name:id,target:"拒接",note}):perform(v,id,"delivery_board.resolve_issue",{name:id,issue_key:d.issue_key,note}),cmd==="reject"?"登记拒接":"处理本批异常","确认保存");

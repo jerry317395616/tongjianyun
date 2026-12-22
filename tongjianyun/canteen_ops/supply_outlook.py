@@ -314,7 +314,7 @@ def _deliveries(site, weeks, start, end):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_delivery(canteen, date, order, fingerprint):
+def create_delivery(canteen, date, order, fingerprint, agreed_day=None):
     site, start, end = _scope(canteen, date)
     c.permission(frappe.has_permission(c.DELIVERY, "create") and frappe.has_permission(c.DELIVERY, "read"))
     c.require(isinstance(order, str) and 0 < len(order) <= 140 and isinstance(fingerprint, str)
@@ -328,7 +328,7 @@ def create_delivery(canteen, date, order, fingerprint):
     c.require(plan and plan[0]["fingerprint"] == fingerprint, CHANGED)
     first = plan[0]
     c.require(first["pending"] or first["can_create"], CHANGED)
-    name = first["pending"] or purchasing.create_delivery(order)
+    name = first["pending"] or purchasing.create_delivery(order, agreed_day)
     return dict(doctype=c.DELIVERY, name=name, created=not first["pending"])
 
 

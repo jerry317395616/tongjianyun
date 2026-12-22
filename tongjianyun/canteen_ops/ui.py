@@ -111,6 +111,8 @@ def order_delivery_status(purchase_order):
     if purchasing.order_site(order, strict=False):
         remaining = list(purchasing.remaining_delivery_items(order))
         result["can_create"] = bool(remaining)
+        if remaining and not result.get("pending"):
+            result["overdue"] = purchasing.first_delivery_date(remaining, order.schedule_date) < getdate()
         if not result.get("pending") and any(batch.docstatus == 1 for batch in result["batches"]):
             result["remaining"] = [
                 {"name": row.name, "quantity": float(qty)} for row, qty in remaining

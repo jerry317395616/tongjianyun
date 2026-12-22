@@ -1,6 +1,7 @@
 """Regression tests for the role-scoped workbench timeline."""
 from collections import defaultdict
 from datetime import date
+from unittest import TestCase
 from unittest.mock import patch
 
 import frappe
@@ -37,6 +38,9 @@ def test_publication_is_distinct_from_menu_approval():
     _, nodes = progress(menu, {"编排周食谱": True})
     assert nodes["plan"]["state"] == "done"
     assert nodes["publish"]["label"] == "待公示"
+    _, restricted = progress(menu, {"publication_hidden": True})
+    assert restricted["publish"]["label"] == "无权核对"
+    assert restricted["publish"]["state"] == "unknown"
     menu[ops.PUBLIC] = [row("published")]
     assert progress(menu)[1]["publish"]["state"] == "done"
 
@@ -258,7 +262,6 @@ def test_rejected_batch_returns_to_buyer_and_completed_orders_have_no_delivery_t
 
 
 def test_supplier_cannot_skip_stages_or_submit_stale_delivery():
-    import pytest
     from tongjianyun import meal_supplier_portal as portal
     from tongjianyun.canteen_ops import purchasing
     doc = row("D", 0, modified="new", progress="待接单")
@@ -266,28 +269,27 @@ def test_supplier_cannot_skip_stages_or_submit_stale_delivery():
           patch.object(portal, "_inspections", return_value={}) as started,
           patch.object(purchasing, "advance_delivery") as advance):
         for version, target in [("old", "已接单"), ("new", "配送"), ("new", "批号")]:
-            with pytest.raises(frappe.ValidationError):
+            with TestCase().assertRaises(frappe.ValidationError):
                 portal.update_delivery("A", "D", version, target)
         started.return_value = {"D": "验收中"}
-        with pytest.raises(frappe.ValidationError):
+        with TestCase().assertRaises(frappe.ValidationError):
             portal.update_delivery("A", "D", "new", "已接单")
         advance.assert_not_called()
         started.return_value = {}
         portal.update_delivery("A", "D", "new", "已接单")
-        advance.assert_called_once_with("D", "已接单", None)
+        advance.assert_called_once_with("D", "已接单", None, "")
 
 
 def test_portal_denies_unbound_supplier_or_missing_company_permission():
-    import pytest
     from tongjianyun import meal_supplier_portal as portal
     with (patch.object(portal, "_suppliers", return_value=[row("A")]),
           patch.object(c, "restricted_supplier", return_value=True),
           patch.object(c, "allowed_values", return_value={"A"}),
           patch.object(frappe, "get_list", return_value=[]),
           patch.object(c, "linked") as read):
-        with pytest.raises(frappe.PermissionError):
+        with TestCase().assertRaises(frappe.PermissionError):
             portal.delivery_detail("B", "D")
-        with pytest.raises(frappe.PermissionError):
+        with TestCase().assertRaises(frappe.PermissionError):
             portal.delivery_detail("A", "hidden")
         read.assert_not_called()
 

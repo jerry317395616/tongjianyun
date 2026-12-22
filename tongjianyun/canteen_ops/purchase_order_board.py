@@ -1,5 +1,6 @@
 """Meal order list and drawer. Quantities follow order lines, including split deliveries."""
 from collections import Counter, defaultdict
+from decimal import Decimal
 
 import frappe
 from frappe.model import get_permitted_fields
@@ -64,7 +65,7 @@ def project(order, items, batches, manifests, receipts, checks):
         elif received:
             result = "部分入库"
         lines.append(dict(code=item.item_code, title=item.item_name or item.item_code, qty=quantity, unit=item.uom,
-                          arrived=onsite, received=received, result=result))
+                          arrived=onsite, received=received, result=result, due=str(item.schedule_date or "")))
         if (order.docstatus == 1 and order.status not in ("Closed", "Completed", "On Hold")
                 and quantity > onsite + EPSILON and item.schedule_date and getdate(item.schedule_date) < getdate()):
             warnings.add("到货逾期")
@@ -190,12 +191,30 @@ def meal_order(name, action="read"):
     return doc
 
 
+def amount_check(items):
+    """Display-only audit. Never substitute recomputed totals for ERP document amounts."""
+    raw = posted = Decimal(0)
+    zeros = 0
+    for r in items:
+        value = Decimal(str(r.qty or 0)) * Decimal(str(r.rate or 0))
+        booked = Decimal(str(r.amount or 0))
+        raw += value
+        posted += booked
+        zeros += int(bool(value) and not booked)
+    return dict(raw=format(raw.normalize(), "f") if raw else "0", posted=str(posted),
+                delta=str(raw - posted), zeros=zeros)
+
+
 @frappe.whitelist()
 def detail(name):
     doc = meal_order(name)
     order = next(enrich([frappe._dict({field: doc.get(field) for field in FIELDS})], detailed=True))
+    if {"qty", "rate", "amount"}.issubset(get_permitted_fields("Purchase Order Item", parenttype=ORDER)):
+        order.amount_check = amount_check(doc.items)
     order.can_write = doc.has_permission("write") and doc.status not in purchasing.FINAL_ORDER_STATES
-    order.can_ship = order_delivery_status(name).get("can_create", False)
+    delivery = order_delivery_status(name)
+    order.can_ship = delivery.get("can_create", False)
+    order.overdue = delivery.get("overdue", False)
     order.can_receive = bool(frappe.has_permission(RECEIVING, "create"))
     for b in order.batches:
         b["can_arrive"] = b["progress"] == "配送" and frappe.has_permission(DELIVERY, "write", doc=b["name"])

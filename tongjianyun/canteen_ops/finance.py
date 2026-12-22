@@ -297,7 +297,12 @@ def make_invoice(name, receipt, bill_no, bill_date):
     policy = frappe.get_doc("Tongjianyun Canteen Policy", doc.policy)
     require(policy.cost_center, invoice_setup_message(doc.policy))
     require(str(bill_no or "").strip() and bill_date and getdate(bill_date) <= getdate(), "请录入供应商发票号码，发票日期不能晚于今天。")
-    invoice = make_purchase_invoice(source.name, args={"filtered_children": list(items)})
+    from tongjianyun.business_admin_scope import mapping_invoice
+    target = frappe.new_doc(INVOICE)
+    target.company, target.supplier = source.company, source.supplier
+    with mapping_invoice(target, source):
+        invoice = make_purchase_invoice(source.name, target_doc=target, args={"filtered_children": list(items)})
+    permission(invoice is target and invoice.company == doc.company and invoice.supplier == doc.supplier)
     buyer = {row.pr_detail: row for row in invoice.items}
     require(set(buyer) == set(items), "部分明细已开票或已退货，请先处理差异。")
     invoice.bill_no, invoice.bill_date, invoice.update_stock = str(bill_no).strip(), getdate(bill_date), 0

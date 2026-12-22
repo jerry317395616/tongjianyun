@@ -217,6 +217,7 @@
     const tasks = desk.tasks,
       hot = [
         ...new Set([
+          ...tasks.map((t) => t.kind),
           "request",
           "issue",
           "accept",
@@ -355,7 +356,7 @@
   const submitBar = (label, canSave = true) =>
     `<div class="submit">${
       queue && canSave ? btn("存草稿", "saveLocal") : ""
-    }<button type="submit" class="primary">${e(label)}</button></div>`;
+    }<button type="submit" class="primary" ${panel?.defer && !draft.op ? "disabled" : ""}>${panel?.defer && !draft.op ? "待供餐阶段开放" : e(label)}</button></div>`;
   const form = (body, label, save = true) => `<form>${body}${submitBar(label, save)}</form>`;
   function meter(path, ref, purpose, unit) {
     const k = path ? path + "." : "",
@@ -851,6 +852,7 @@
       opt.today
     )}"></div></header>
  <div class="sync">${syncText()}</div><div id="mw-error" role="alert" hidden></div>
+ ${kind && panel.notice ? card("办理提示",hint(panel.notice)) : ""}
  ${kind ? content() : dashboard()}
  ${
    kind
@@ -1318,6 +1320,7 @@
     ev.preventDefault();
     if (kind === "accept" && !key) draft.op = "scan";
     locked(async () => {
+      if (panel?.defer && !draft.op) fail(panel.notice);
       if (carts.includes(kind) && !draft.op && !draft.lines.length) fail("请先添加食材");
       if (!draft.op && ["in", "out", "sample", "mealphoto", "visit", "training"].includes(kind) && !draft.photo)
         fail("请上传现场照片");

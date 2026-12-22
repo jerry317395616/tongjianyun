@@ -285,6 +285,7 @@
             const item=e.target.closest("button,a");
             if(!item)return;
             const d=item.dataset;
+            if(item.tagName==="A" && window.innerWidth<=992)e.stopPropagation();
             if(item.tagName==="A"||"exit" in d)return box.close();
             if("run" in d){box.close();if(inHome())locate(d.run).run();return;}
             if("area" in d){
@@ -410,6 +411,10 @@
             surface?.remove();surface=document.createElement("div");surface.className="ts-side";
             target.before(surface);
         }
+        // Keep native Desk navigation on compact screens before the sidebar closes.
+        surface.onclick=event=>{
+            if(window.innerWidth<=992 && event.target.closest?.("a.ts-link"))event.stopPropagation();
+        };
         surface.classList.toggle("ts-region",shell===REGION);
         if(shell===REGION)return mountRegion(region.blocks);
         const section=areas.find(a=>a.blocks.some(b=>b.rows.some(selected)));

@@ -82,6 +82,24 @@ def mapping_receipt(target, order):
         _RECEIPT_TARGET.reset(token)
 
 
+_INVOICE_TARGET = ContextVar("tjy_invoice_target", default=None)
+
+
+@contextmanager
+def mapping_invoice(target, receipt):
+    if (target.doctype != "Purchase Invoice" or not target.is_new() or target.items
+            or receipt.doctype != "Purchase Receipt" or receipt.docstatus != 1 or receipt.is_return
+            or not receipt.name or not receipt.supplier or receipt.company != target.company
+            or receipt.supplier != target.supplier):
+        raise ValueError("Unexpected invoice mapping")
+    receipt.check_permission("read")
+    token = _INVOICE_TARGET.set((target, receipt.name, receipt.company, receipt.supplier))
+    try:
+        yield
+    finally:
+        _INVOICE_TARGET.reset(token)
+
+
 _SOURCE_TYPES = {
     "Project": "Tongjianyun Meal Term Project",
     "Journal Entry": "Tongjianyun Canteen Finance Request",
@@ -173,16 +191,63 @@ def _plan(link, company):
     )
 
 
+_MOBILE_TARGET = ContextVar("tjy_mobile_target", default=None)
+
+
+@contextmanager
+def mobile_target(doc, ctx):
+    """Only the exact transient target constructed by the scoped mobile service."""
+    if not doc.is_new() or doc.company != ctx.co or ctx.actor != frappe.session.user:
+        frappe.throw("请核对移动作业所属学校。", frappe.PermissionError)
+    token = _MOBILE_TARGET.set((doc, ctx.actor, ctx.co))
+    try:
+        yield
+    finally:
+        _MOBILE_TARGET.reset(token)
+
+
+def _mobile_proof(row, company, kinds):
+    """A stored mobile job is required. Warehouse membership alone never grants access."""
+    if not frappe.db.table_exists("Tongjianyun Mobile Operation"):
+        return "0=1"
+    dt = row.doctype
+    if dt == "Material Request":
+        child, stores = "Material Request Item", ("warehouse",)
+    else:
+        child, stores = "Stock Entry Detail", ("s_warehouse", "t_warehouse")
+
+    def valid(item, *warehouses):
+        location = "COALESCE(" + ",".join(f"NULLIF({w},'')" for w in warehouses) + ",'')"
+        rule = f"{location} IN (kitchen.raw_warehouse,kitchen.kitchen_warehouse)"
+        if dt == "Stock Entry":
+            src, dst = warehouses
+            rule += (
+                f" AND ((mobile.kind='in' AND COALESCE({src},'')='' AND {row.field('purpose')}='Material Receipt')"
+                f" OR (mobile.kind='out' AND COALESCE({dst},'')='' AND {row.field('purpose')}='Material Issue'))"
+            )
+        return f"({rule} AND {_meal_item(item)})"
+
+    lines = row.every_row("items", child, ("item_code", *stores), valid)
+    return (
+        "EXISTS (SELECT 1 FROM `tabTongjianyun Mobile Operation` mobile "
+        "JOIN `tabTongjianyun Canteen` kitchen ON kitchen.name=mobile.canteen AND kitchen.company=mobile.company "
+        f"WHERE mobile.company={company} AND mobile.record_type={_literal(dt)} "
+        f"AND mobile.reference={row.field('name')} AND mobile.kind IN ({kinds}) AND {lines})"
+    )
+
+
 def _request_rows(row, company):
     def valid(item, plan, detail):
         return f"({_plan(plan, company)} AND {_matching_item('Material Request Plan Item', 'planline', plan, item, detail)})"
 
-    return row.every_row(
+    planned = row.every_row(
         "items",
         "Material Request Item",
         ("item_code", "production_plan", "material_request_plan_item"),
         valid,
     )
+    manual = _mobile_proof(row, company, "'request'")
+    return f"({planned} OR {manual})"
 
 
 def _request(link, company):
@@ -447,6 +512,9 @@ def _local(rule, row, companies, *, writable=False):
     if rule in ("Academic Year", "Academic Term") and not frappe.get_meta(rule).has_field("company"):
         return "1=0"
     predicate = _business_proof(rule, row, company)
+    if rule == "Stock Entry":
+        mobile = _mobile_proof(row, company, "'in','out'")
+        predicate = f"({predicate}) OR ({mobile})"
     return f"({company} IN ({authorized}) AND ({predicate}))"
 
 
@@ -557,6 +625,10 @@ def _business_proof(dt, row, company):
             ),
         )
     if dt == "Purchase Invoice":
+        source = _INVOICE_TARGET.get()
+        if (source and row.doc is source[0] and row.doc.is_new() and not row.doc.items
+                and row.doc.company == source[2] and row.doc.supplier == source[3]):
+            return _receiving(_literal(source[1]), company, f("supplier"))
         return _invoice_rows(row, company, f("supplier"))
     if dt == "Payment Entry":
         refs = row.every_row(
@@ -645,6 +717,11 @@ def has_permission(doc, user=None, ptype=None, **kwargs):
     if not companies:
         return False
     doctype = doc.doctype
+    target = _MOBILE_TARGET.get()
+    if (target and target[0] is doc and doc.is_new() and ptype == "create"
+            and target[1] == (user or frappe.session.user) and target[2] == doc.company
+            and doc.company in companies and doctype in ("Stock Entry", "Purchase Receipt")):
+        return True
     if doctype == "Item" and fee_item_write_allowed(doc, ptype):
         return True
     writable = ptype in ("write", "create", "submit", "cancel", "amend", "delete")

@@ -48,7 +48,11 @@ def eligible(company, kind, user):
         return False
     assigned = roles(user)
     schools = allowed_values("Company", user)
-    if company not in schools and (schools or "System Manager" not in assigned):
+    if "童健云管理员" in assigned:
+        from tongjianyun.business_admin import allowed_companies
+        if company not in allowed_companies(user):
+            return False
+    elif company not in schools and (schools or "System Manager" not in assigned):
         return False
     from tongjianyun.account_policy import blocked
     _, required, doctype, action = RULES[kind]

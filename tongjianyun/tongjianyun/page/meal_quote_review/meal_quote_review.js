@@ -93,7 +93,7 @@ frappe.pages["meal-quote-review"].on_page_load = wrapper => {
             ${btn("ai",icon("sparkles")+" 智能分析","qr-ai")}</div>
             <div class="qr-meta">${esc(d.name)}　·　${link("inquiry",d.inquiry,d.inquiry)}　·　${esc(d.site)}　·　有效至 ${day(d.valid_till)||"未填"}</div>
             <div class="qr-stats">
-              <div><small>可比总额（${esc(d.currency)}，未税）</small><strong>${money(d.total)}</strong></div>
+              <div><small>按量比价（${esc(d.currency)}，未税）</small><strong>${money(d.total)}</strong><small>数量乘单价后合计，逐行取整后单据金额可能有差异</small></div>
               <div><small>食材明细</small><strong>${d.rows.length} <small>行</small></strong></div>
               <div><small>需核对</small><strong class="${count?"qr-red":""}">${count} <small>行</small></strong></div>
               <div><small>暂无历史价</small><strong>${missing} <small>行</small></strong></div>

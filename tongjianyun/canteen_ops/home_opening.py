@@ -139,7 +139,10 @@ def _policy(site, scope, today):
     if not site:
         return _step(title, "待建食堂", "指定采购受理人和规则有效期。", waiting_for="等食堂建档")
     current = {**scope, "from_date": ["<=", today], "to_date": [">=", today]}
-    active = _first(common.POLICY, {**current, "docstatus": 1})
+    active = _first(common.POLICY, {**current, "docstatus": 1}, ("name", "cost_center"))
+    if active and not active.get("cost_center"):
+        return _step(title, "待补成本中心", "采购规则已生效，开票前请由财务负责人核对食堂成本归属。",
+                     _open(common.POLICY, active, "补齐成本中心"), waiting_for="财务负责人")
     if active:
         return _step(title, "已生效", "当前日期已有生效规则。", _open(common.POLICY, active, "查看规则"), True)
     draft = _first(common.POLICY, {**scope, "docstatus": 0, "to_date": [">=", today]})
