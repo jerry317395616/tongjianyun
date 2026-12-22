@@ -332,6 +332,28 @@ def original(ctx, key, lock=False):
     return source
 
 
+def return_options(ctx, source):
+    """Show receipt-specific limits. ERPNext and stock posting still recheck each return."""
+    from tongjianyun.canteen_ops import inventory
+
+    movements = inventory.live_movements(
+        ctx.co, canteen=ctx.id, item_codes={r.item_code for r in source.items}, until=ctx.today,
+    )
+    balances, _ = inventory.lot_balances(movements)
+    lots = {m.native_line: m for m in movements if m.source_type == a.PR and m.source == source.name}
+    result = []
+    for r in source.items:
+        lot = lots.get(r.name)
+        factor = c.decimal(r.conversion_factor or 1)
+        remaining = c.decimal(r.qty) - abs(c.decimal(r.returned_qty)) / factor
+        if lot:
+            remaining = min(remaining, balances[(r.warehouse, lot.lot_key, lot.receiving)] / factor)
+        result.append(dict(id=r.name, idx=r.idx, code=r.item_code, title=r.item_name or r.item_code,
+                           unit=r.uom, qty=r.qty, store=r.warehouse, remaining=max(0, float(remaining)),
+                           lot=(lot.lot_number or lot.receipt_trace_no) if lot else r.batch_no))
+    return result
+
+
 def returns(ctx, k, d):
     from erpnext.controllers.sales_and_purchase_return import make_return_doc
 
@@ -531,6 +553,16 @@ def approve(ctx, k, d):
     return created(doc, "已提交")
 
 
+def display_status(status):
+    return {
+        "Draft": "草稿", "Submitted": "已提交", "Pending": "待采购", "Partially Ordered": "部分下单",
+        "Ordered": "已下单", "Partially Received": "部分收货", "Received": "已收货",
+        "To Receive and Bill": "待收货、待开票", "To Receive": "待收货", "To Bill": "待开票",
+        "Completed": "已完成", "On Hold": "已暂停", "Closed": "已关闭", "Cancelled": "已取消",
+        "Stopped": "已停止", "Issued": "已出库", "Partially Issued": "部分出库",
+    }.get(status, status)
+
+
 def orders(ctx):
     # A week can only resolve to one school canteen. Keep per-order ACLs.
     from tongjianyun.tongjianyun_cockpit import business
@@ -572,7 +604,7 @@ def orders(ctx):
             dict(
                 id=h.name,
                 title=h.supplier_name or h.name,
-                state=h.status,
+                state=display_status(h.status),
                 fields={
                     "下单日期": str(h.transaction_date or ""),
                     "预计到货": str(h.schedule_date or ""),

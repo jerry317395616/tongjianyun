@@ -327,7 +327,9 @@ def supplier_accounts(ctx):
                 if readable("Purchase Invoice", row.purchase_invoice):
                     invoice = linked("Purchase Invoice", row.purchase_invoice)
                 if not invoice or invoice.docstatus != 1:
-                    status = "待开票" if doc.docstatus else "待确认"
+                    status = "待开票" if doc.docstatus else (
+                        "供应商已确认，待园方复核" if getattr(doc, "supplier_confirmed_at", None) else "待供应商确认"
+                    )
                     if row.purchase_invoice and not invoice:
                         status = "发票进度由财务核对"
                     if invoice and invoice.docstatus == 0:

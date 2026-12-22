@@ -551,8 +551,11 @@
       );
     if (panel.labels) {
       const prev = panel.previous;
+      const receipt = prev?.id ? card("当日专项台账 · 已报送",
+        hint([prev.reported, prev.reason ? "未发生 · " + prev.reason : "已登记 " + prev.entries.length + " 条"].join(" · ")) +
+        (prev.reason ? hint("补录明细将替换当天的未发生说明，请核对日期和实际情况。") : "")) : "";
       return (
-        form(
+        receipt + form(
           card(
             "新增明细",
             panel.labels
@@ -706,9 +709,12 @@
           "退库食材",
           "line",
           Object.fromEntries(
-            panel.receipt.map((x) => [x.id, x.title + " · " + x.qty + " " + x.unit + " · " + x.id])
+            panel.receipt.map((x) => [x.id, [x.title, x.lot || "原单行 " + x.idx,
+              x.store, "原收 " + x.qty + " " + x.unit, "可退上限 " + (x.remaining ?? "待核对")].join(" · ")])
           )
         ) +
+          (r ? hint("原单行 " + r.idx + " · " + (r.lot || "未记录批号") +
+            " · " + r.store + " · 可退上限 " + (r.remaining ?? "待核对") + " " + r.unit + "，以复核时库存为准") : "") +
           input("退库数量", "qty", "number") +
           (r ? meter("", r.id, "退库", r.unit) : "") +
           input("退库原因", "reason", "area") +
@@ -865,6 +871,8 @@
         ? "待办批次"
         : kind === "food"
         ? "待处理申请"
+        : kind === "history" ? "本园当前食堂出入库记录"
+        : ["in", "out", "return"].includes(kind) ? "移动作业记录"
         : "业务记录") +
         " · " +
         panel.rows.length,
@@ -1028,6 +1036,7 @@
           opt.schools[data.company]?.[data.canteen],
           data.day,
           data.lines?.length ? data.lines.length + " 项" : "",
+          panel?.labels && panel.previous?.reason ? "提交将替换当日已报送的未发生说明" : "",
           data.op === "post"
             ? "确认复核并入库？"
             : data.op === "scan"

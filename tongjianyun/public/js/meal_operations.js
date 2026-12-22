@@ -63,7 +63,28 @@
 		});
 	}
 	frappe.ui.form.on(safety,{refresh(frm){checklist(frm);review(frm);},period(frm){checklist(frm);review(frm);}});
-	frappe.ui.form.on(feedback,{refresh(frm) {
+	async function feedbackCount(frm) {
+		if (!frm.is_new() || !frm.doc.student_group || !frm.doc.service_date ||
+			!frappe.user_roles.includes("班级教师") || !frappe.model.can_read("Student")) return;
+		const {student_group:batch, service_date:day} = frm.doc;
+		const original = frm.doc.attendance;
+		if (frm.__countEdited || (original && original !== frm.__attendanceDefault)) return;
+		const data = await frappe.xcall("tongjianyun.meal_rollcall.roster", {batch, day}, "GET");
+		if (!frm.is_new() || frm.doc.student_group !== batch || frm.doc.service_date !== day ||
+			frm.doc.attendance !== original || frm.__countEdited) return;
+		const complete = data.rows.length && data.rows.every(r => ["出勤","缺勤","请假"].includes(r.state));
+		const count = complete ? data.rows.filter(r => r.state === "出勤").length : null;
+		frm.__attendanceDefault = count;
+		if (complete || original) await frm.set_value("attendance", count);
+		frm.set_df_property("attendance", "description", complete ? "已按当日点名带入，可按实际就餐人数调整。" :
+			"当日点名尚未完成，请核对实际就餐人数。");
+	}
+	frappe.ui.form.on(feedback,{
+		attendance(frm) {
+			if (frm.doc.attendance !== frm.__attendanceDefault) frm.__countEdited = true;
+		},
+		student_group: feedbackCount, service_date: feedbackCount,
+		refresh(frm) {
 		if(frm.doc.docstatus) return;
 		frm.add_custom_button("从本餐选菜",async()=>{
 			const rows=await read("class_dishes",{...scope(frm.doc),meal_type:frm.doc.meal_type,
@@ -77,6 +98,7 @@
 				frappe.show_alert({indicator:"green",message:"已添加 " + frappe.utils.escape_html(v.dish) + "，请保存反馈"});
 			},"选择观察菜品");
 		});
+		return feedbackCount(frm);
 	}});
 	frappe.ui.form.on(handover,{refresh(frm) {
 		if(frm.doc.docstatus) return;

@@ -105,7 +105,12 @@ def staff_checks(site, day):
                             f"已匹配排班 {len(people)} 人，其中 {missing} 人未见有效凭证。请核对证照及排班范围。",
                             roles.HEALTH, cert_link))
     else:
-        result.append(check("health", "从业人员健康证", REVIEW, "尚无可核对的当日排班名单。", roles.HEALTH, cert_link))
+        shift_link = _list(staff.SHIFT, "安排班次", dict(company=site.company)) if rules and (
+            frappe.db.exists("DocType", staff.SHIFT) and frappe.has_permission(staff.SHIFT, "read")
+        ) else rule_link
+        result.append(check("health", "从业人员健康证", REVIEW,
+                            "暂无可核对的当日排班。请先确认岗位和班次，再按上岗名单核对健康证。",
+                            roles.DIRECTOR, shift_link))
     return result
 
 

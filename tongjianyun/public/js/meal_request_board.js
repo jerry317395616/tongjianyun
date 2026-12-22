@@ -163,7 +163,7 @@
 			${section(`食材明细 <small>（共 ${d.total} 项）</small>`,`<table class="db-lines"><thead><tr><th>食材名称</th><th>单位</th><th>申请数量</th><th>预估单价</th><th>预估金额</th></tr></thead><tbody>${d.lines.slice(0,3).map(line).join("")}</tbody><tbody data-extra hidden>${d.lines.slice(3).map(line).join("")}</tbody></table>${d.total>3?btn("lines","查看全部 "+d.total+" 项 ›","db-link","aria-expanded=false"):""}`)}
 			${section("关联单据",docs||'<small class="db-calm">尚无关联单据</small>')}
 			${section("审核记录",`<ol class="rq-history">${hist.map(h=>`<li><strong>${esc(h.label)}</strong><span>${esc(h.actor)}</span><time>${esc(String(h.at||"").slice(0,16))}</time>${h.note?`<p>${esc(h.note)}</p>`:""}</li>`).join("")}</ol>`)}
-			</div><footer class="db-drawer-actions">${frappe.boot.read_only?"":(d.reviewable?(d.dispatch_to?btn("single-approve","审核通过并下发","primary"):"")+btn("single-return","驳回申请"):"")
+			</div><footer class="db-drawer-actions">${frappe.boot.read_only?"":(d.can_review_mobile?btn("review-mobile","复核现场申购","primary"):d.reviewable?(d.dispatch_to?btn("single-approve","审核通过并下发","primary"):"")+btn("single-return","驳回申请"):"")
 			+(d.can_withdraw?btn("single-withdraw","撤回申请"):"")+(d.can_send?btn("single-send","重新送审","primary"):"")
 			+(p?.action==="make_order"?btn("single-convert","转采购订单","primary"):p?.action && !["order","request"].includes(p.action)?btn("next-step",esc(p.next_step),"primary"):"")}
 			${btn("form","打开申请单")}</footer>`);
@@ -256,6 +256,17 @@
 	async function act(v,b) {
 		const cmd=b.dataset.cmd,d=v.detail;
 		switch(cmd) {
+			case "review-mobile":
+				if (!d?.can_review_mobile || d.name !== v.id) return;
+				return frappe.confirm("确认复核现场申购 " + esc(d.name) + "（" + d.total +
+					" 项）？复核后提交申请，不会自动下单。", async () => {
+					b.disabled = true;
+					try {
+						await api("review_mobile", {name:d.name, modified:d.modified});
+						frappe.show_alert({message:"已复核 " + esc(d.name), indicator:"green"});
+						await refreshed(v);
+					} finally { b.disabled = false; }
+				});
 			case "new": return create(v);
 			case "retry": return load(v);
 			case "open": return open(v,b.dataset.id);

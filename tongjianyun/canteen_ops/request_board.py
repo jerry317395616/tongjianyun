@@ -287,6 +287,8 @@ def detail(name, form_view=0):
     require(r and doc.material_request_type == "Purchase", "请选择膳食采购申请。")
     r.pop("ingredients")
     r.progress = request_progress.detail(name) if r.week else None
+    if r.source == "现场申购" and not cint(form_view):
+        r.can_review_mobile = bool(_mobile_review_job(doc, r.canteen))
     if r.reviewable:
         try:
             require(r.week, "请由有来源周食谱读取权限的审核员办理。")
@@ -333,6 +335,37 @@ def detail(name, form_view=0):
     stocked = max((v.posting_date for v in stock_dates.values()), default=None) if r.stage == "已完成" else None
     r.times = [doc.creation, approval, first_date(PO), None, stocked]
     return r
+
+
+def _mobile_review_job(doc, canteen):
+    from tongjianyun.tongjianyun_mobile import access as mobile
+
+    if doc.docstatus or doc.owner == frappe.session.user or not frappe.has_permission(MR, "submit", doc=doc):
+        return None
+    if canteen not in mobile.schools().get(doc.company, {}):
+        return None
+    ctx = mobile.context(doc.company, canteen)
+    if "request" not in ctx.actions:
+        return None
+    return frappe.db.get_value(mobile.DT, dict(company=doc.company, canteen=canteen, actor=doc.owner,
+        record_type=MR, reference=doc.name, kind="request"), "name", order_by="creation asc, name asc")
+
+
+@frappe.whitelist(methods=["POST"])
+def review_mobile(name, modified):
+    """Use the same versioned approval and audit trail as the mobile workbench."""
+    from tongjianyun.tongjianyun_mobile import access as mobile, api
+
+    doc = linked(MR, name)
+    require(doc.material_request_type == "Purchase" and str(doc.modified) == modified, "申请已变化，请刷新后核对。")
+    row = next(project([frappe._dict({k: doc.get(k) for k in FIELDS})]), None)
+    permission(row and row.source == "现场申购")
+    job = _mobile_review_job(doc, row.canteen)
+    permission(job, "请由有移动申购复核权限的其他人员办理。")
+    result = api.submit(dict(company=doc.company, canteen=row.canteen, day=str(getdate()),
+        kind="request", op="复核提交", job=job, user=mobile.scoped_user(), version=modified,
+        uid=mobile.digest("desk-review", name, modified)))
+    return dict(name=result["id"], state=result["state"])
 
 
 @frappe.whitelist(methods=["POST"])

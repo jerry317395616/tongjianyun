@@ -271,7 +271,7 @@ def journal_rows(ctx, k):
                 dict(
                     id=key,
                     title=doc.title or "采购申请",
-                    state=doc.status,
+                    state=stock.display_status(doc.status),
                     fields={"需用日期": doc.schedule_date, "经办人": doc.owner},
                     lines=[
                         dict(
@@ -499,16 +499,7 @@ def view(ctx, k, key=""):
             result["vendors"] = vendors(ctx)
         if k == "return" and key:
             doc = stock.original(ctx, key)
-            result["receipt"] = [
-                dict(
-                    id=r.name,
-                    code=r.item_code,
-                    title=r.item_name or r.item_code,
-                    unit=r.uom,
-                    qty=r.qty,
-                )
-                for r in doc.items
-            ]
+            result["receipt"] = stock.return_options(ctx, doc)
     elif k == "accept":
         result["rows"] = stock.deliveries(ctx)
         if key:

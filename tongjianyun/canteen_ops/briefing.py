@@ -416,7 +416,8 @@ def account_totals(rows):
     facts = {"涉及对账单": len({r["reconciliation"] for r in rows}),
              "暂缓对账明细": sum(r["stage"] == "本单暂缓" for r in rows),
              "待开票明细": sum(r["stage"] == "待开票" for r in rows),
-             "待确认明细": sum(r["stage"] == "待确认" for r in rows)}
+             "待供应商确认明细": sum(r["stage"] == "待供应商确认" for r in rows),
+             "供应商已确认待园方复核明细": sum(r["stage"] == "供应商已确认，待园方复核" for r in rows)}
     invoices = {r["source"]: r for r in rows if r.get("source_type") == "Purchase Invoice" and r.get("due") is not None}
     facts["可见已提交发票"] = len(invoices)
     if invoices:

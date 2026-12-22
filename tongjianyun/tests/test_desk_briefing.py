@@ -74,9 +74,9 @@ class DeskFinanceTests(TestCase):
         repeated = {k: first[k] for k in ("source", "source_type", "reconciliation", "stage")}
         rows = [first, first.copy(), repeated, invoice("inv-2", 50, 0)]
         rows.extend(dict(reconciliation="statement-2", stage=stage, source_type="Purchase Receipt", due=999)
-                    for stage in ("本单暂缓", "待开票", "待开票", "待确认", "发票待审核"))
+                    for stage in ("本单暂缓", "待开票", "待开票", "待供应商确认", "供应商已确认，待园方复核", "发票待审核"))
         self.assertEqual(self.brief.account_totals(rows), {
-            "涉及对账单": 2, "暂缓对账明细": 1, "待开票明细": 2, "待确认明细": 1,
+            "涉及对账单": 2, "暂缓对账明细": 1, "待开票明细": 2, "待供应商确认明细": 1, "供应商已确认待园方复核明细": 1,
             "可见已提交发票": 2, "发票结算币种数": 1, "应付金额": 150, "应付未结": 20, "累计已结": 130,
         })
 

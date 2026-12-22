@@ -498,7 +498,7 @@
             e(r.start || r.ref),
             cash(r.total, r.currency),
             ...(tab === "invoices" ? [cash(r.outstanding, r.currency)] : []),
-            tag(r.stage),
+            tag(tab === "statements" && r.stage === "已确认" ? "已确认，待园方复核" : r.stage),
             tab === "statements" ? open(i) : button("source", "查看来源", i),
           ],
         ];
@@ -790,7 +790,7 @@
       const upload = Object.keys(r.receipts).length;
       show(
         "对账单 · " + r.id,
-        `<p>${e(r.start)} 至 ${e(r.day)} · ${e(site(r.site))} · ${cash(r.total, r.currency)} ${tag(r.stage)}</p>` +
+        `<p>${e(r.start)} 至 ${e(r.day)} · ${e(site(r.site))} · ${cash(r.total, r.currency)} ${tag(r.stage === "已确认" ? "已确认，待园方复核" : r.stage)}</p>` +
           grid(["入库单", "食材", "数量", "单价", "净额", "备注 / 发票", "操作"], rows) +
           (upload
             ? "<h3>上传发票</h3>" +

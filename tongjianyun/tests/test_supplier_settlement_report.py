@@ -32,7 +32,11 @@ class SupplierSettlementReportTests(TestCase):
             reports, "linked", side_effect=lambda _, n: docs[n]
         ), patch.object(reports, "readable", return_value=False):
             _, rows, _ = reports.supplier_accounts(ctx)
-        self.assertEqual([r["stage"] for r in rows], ["待确认", "本单暂缓", "待开票"])
+            docs["early-draft"].supplier_confirmed_at = ctx.end
+            _, after, _ = reports.supplier_accounts(ctx)
+            self.assertEqual(after[0]["stage"], "供应商已确认，待园方复核")
+            self.assertIsNone(after[0].get("confirmed"))
+        self.assertEqual([r["stage"] for r in rows], ["待供应商确认", "本单暂缓", "待开票"])
         self.assertEqual([r.get("confirmed") for r in rows], [None, None, 0.07])
         self.assertEqual([r.get("quantity") for r in rows], [None, None, 0.012])
         self.assertEqual(rows[1]["deferred"], 0.07)

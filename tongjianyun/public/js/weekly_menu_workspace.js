@@ -174,7 +174,7 @@
 			el(progress, "span", "", Math.round(100 * handled / counts.total) + "%");
 		}
 		el(planned.card, "small", "", "已排 " + counts.scheduled + " · 停供 " + counts.stopped + " · 待排 " + (counts.total - handled));
-		const coverage = stat("营养达标率", "leaf", "待校验");
+		const coverage = stat("整周营养达标率", "leaf", "待校验");
 		const rateBadge = el(coverage.number.wrap('<div class="tgy-wb-rate-line">').parent(),
 			"span", "tgy-wb-rate-badge").hide();
 		const standardLink = button(coverage.card, "查看处理说明", () => showStandard(state.nutrition), "chevron-right")
@@ -236,7 +236,7 @@
 				["提交审核", sent, sent ? "已送审" : info?.note ? "退回待修改" : "待送审", people?.planner],
 				["审核与采购核对", published || info.reviewed && ready, published ? "已完成" :
 					(info?.reviewed ? "食谱已审核" : "食谱待审核") + " · " + (ready ? "采购已核对" : "采购待核对")],
-				["发布完成", published, published ? "已发布" : "待审核人发布", people?.reviewer],
+				["园内生效", published, published ? "园内已生效，家长可见范围请在食谱公示中核对" : "待审核人发布", people?.reviewer],
 			];
 			const active = steps.findIndex(step => !step[1]);
 			for (const [i, [label, done, detail, who]] of steps.entries()) {
@@ -959,7 +959,10 @@
 			coverage.number.text(passed.rate != null ? passed.rate + "%" : status);
 			standardLink.toggle(Boolean(result.standard_notice)).find("span:last").text(
 				result.can_configure && !template ? (result.standard.rows.length ? "配置营养标准" : "使用内置模板") : "查看处理说明");
-			coverage.card.attr("title", "已核对 " + passed.checked + " / " + passed.expected + " 项配置指标");
+			const calculation = template ? "按各供餐日分龄人数加权，逐项比较周均供给和目标。每日达标项占比另算。" :
+				"按已配置的每日和分餐指标逐项核对。";
+			coverage.card.attr("title", calculation + "已核对 " + passed.checked + " / " + passed.expected +
+				" 项。估算值参与计算，资料不全时不显示整周达标率。");
 			rateBadge.text(passed.rate === 100 ? "达标" : "需关注")
 				.toggleClass("is-attention", passed.rate !== 100).toggle(passed.rate != null);
 			purchase.number.text(result.ingredient_count + " 种");
