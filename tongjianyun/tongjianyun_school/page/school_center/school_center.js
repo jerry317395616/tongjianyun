@@ -67,6 +67,7 @@
     document.body.appendChild(frame);
   };
   const hints = {
+    review: "整单评价只显示已全部验收入库的订单。部分到货请在验收时记录差异。",
     binding: "按本校和食堂登记品种，九折请填 90。复核后在本校供货价中维护执行价格。",
     loss: "记录损耗原因和数量。通过复核后由库管核对原单并办理库存扣减。",
     issue: "提交领用需求，经复核后由库管办理出库。",
@@ -210,7 +211,7 @@
       );
     }
     function home() {
-      const overdue = data.todos.filter((t) => t.date && t.date < opt.today).length;
+      const overdue = data.todos.filter((t) => !t.waiting && t.deadline && t.date && t.date < opt.today).length;
       const stats = [
         ["待我办理", data.todos.length, "todos"],
         ["已逾期", overdue, "late"],
@@ -811,7 +812,7 @@
       }
     }
     function late() {
-      return data.todos.filter((t) => t.date && t.date < opt.today);
+      return data.todos.filter((t) => !t.waiting && t.deadline && t.date && t.date < opt.today);
     }
     root.addEventListener("submit", (e) => e.preventDefault());
     root.addEventListener("click", async (e) => {

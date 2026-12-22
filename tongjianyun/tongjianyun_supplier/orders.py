@@ -218,6 +218,10 @@ def snapshot(ctx):
                 stage=state,
                 accepted=accepted,
                 canAccept=can,
+                overdue=bool(can and (
+                    any(b["day"] < str(ctx.today) for b in bs if b["stage"] == "待接单")
+                    if pending else h.schedule_date and str(h.schedule_date) < str(ctx.today)
+                )),
                 canChange=live
                 and not h.per_received
                 and "quote" in ctx.rights
@@ -359,6 +363,7 @@ def accept(ctx, selection):
             ),
             fields=["name", "progress"],
         )
+        rescheduled = {}
         if drafts:
             pending = [r.name for r in drafts if r.progress == "待接单"]
             c.require(pending, "已有执行中的配送批次，请刷新")
@@ -375,7 +380,7 @@ def accept(ctx, selection):
                         supplier=ctx.vendor,
                         purchase_order=order.name,
                         canteen=site,
-                        expected_on=expected,
+                        expected_on=p.delivery_date(expected, item.get("agreed_day")),
                         package_reference=order.name,
                     )
                 )
@@ -394,6 +399,8 @@ def accept(ctx, selection):
                     doc.insert(ignore_permissions=True)
                 finally:
                     _PLAN.reset(token)
+                if str(doc.expected_on) != str(expected):
+                    rescheduled[doc.name] = [str(expected), str(doc.expected_on)]
                 pending.append(doc.name)
                 assigned = {l.name for l, _ in lines}
                 remaining = [(l, q) for l, q in remaining if l.name not in assigned]
@@ -405,13 +412,15 @@ def accept(ctx, selection):
                 and b.canteen == site
                 and b.progress == "待接单"
             )
-            p.advance_delivery(name, "已接单")
+            if b.expected_on and str(b.expected_on) < str(ctx.today):
+                rescheduled[name] = [str(b.expected_on), str(item.get("agreed_day"))]
+            p.advance_delivery(name, "已接单", agreed_day=item.get("agreed_day"))
             out.append(name)
         a.new(
             ctx.vendor,
             "accepted",
             order.name,
-            dict(batches=pending),
+            dict(batches=pending, rescheduled=rescheduled),
             co=order.company,
             site=site,
             ref=order.name,

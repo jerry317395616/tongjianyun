@@ -235,8 +235,23 @@ def movement(ctx, k, d):
             row.update(s_warehouse=store)
         doc.append("items", row)
     doc.set_missing_values()
-    doc.insert()
+    from tongjianyun.business_admin_scope import mobile_target
+
+    c.permission(document_stores(doc) == {store})
+    with mobile_target(doc, ctx):
+        doc.insert()
     return dict(created(doc), _proof=j.attach(doc, d.get("photo")))
+
+
+def opening_balance(company):
+    """Use ERPNext's opening account only when the school has one unambiguous leaf."""
+    if frappe.db.exists("Stock Ledger Entry", {"company": company}):
+        return None
+    choices = frappe.get_all("Account", filters=dict(
+        company=company, account_type="Temporary", is_group=0, disabled=0,
+        report_type="Balance Sheet", root_type=["in", ["Asset", "Liability"]],
+    ), pluck="name", limit_page_length=2)
+    return choices[0] if len(choices) == 1 else ""
 
 
 def reconcile(ctx, doc):
@@ -249,7 +264,11 @@ def reconcile(ctx, doc):
     c.permission(store in ctx.stores)
     system = {r["code"]: r["qty"] for r in balances(ctx) if r["store"] == store}
     rec = frappe.new_doc(a.SC)
-    rec.update(dict(company=ctx.co, purpose="Stock Reconciliation"))
+    account = opening_balance(ctx.co)
+    c.require(account != "", "本校尚无库存流水，请财务先核对期初临时开账科目，再生成调整草稿。")
+    rec.update(dict(company=ctx.co, purpose="Opening Stock" if account else "Stock Reconciliation"))
+    if account:
+        rec.expense_account = account
     native_date(rec, ctx)
     for row in data["lines"]:
         code = row["code"]
@@ -282,7 +301,15 @@ def returns(ctx, k, d):
 
     source = original(ctx, d.get("key"), True)
     c.require(ctx.day == ctx.today, "退库请在当日办理")
-    doc = make_return_doc(a.PR, source.name)
+    from tongjianyun.business_admin_scope import mobile_target
+
+    target = frappe.new_doc(a.PR)
+    target.company = ctx.co
+    target.supplier = source.supplier
+    with mobile_target(target, ctx):
+        doc = make_return_doc(a.PR, source.name, target_doc=target)
+    c.permission(doc is target and doc.company == ctx.co and doc.is_return
+                 and doc.return_against == source.name and doc.supplier == source.supplier)
     wanted = text(d.get("line"), 140, True)
     line = next((r for r in doc.items if r.purchase_receipt_item == wanted), None)
     c.require(line and line.warehouse in ctx.stores, "请核对原始收货行")
@@ -294,7 +321,8 @@ def returns(ctx, k, d):
     doc.set("items", [line])
     doc.remarks = text(d.get("reason"), 240, True)
     doc.calculate_taxes_and_totals()
-    doc.insert()
+    with mobile_target(doc, ctx):
+        doc.insert()
     proof = j.attach(doc, d["photo"]) if d.get("photo") else None
     return dict(created(doc), _proof=proof)
 
@@ -340,6 +368,45 @@ def seal(doc):
     )
 
 
+def is_mobile_request(doc):
+    if (doc.doctype != a.MR or doc.is_new() or doc.material_request_type != "Purchase"
+            or not frappe.db.table_exists(a.DT)):
+        return False
+    row = frappe.db.get_value(
+        a.DT,
+        dict(company=doc.company, record_type=a.MR, reference=doc.name, kind="request"),
+        ["canteen", "payload"], as_dict=True,
+    )
+    if not row or not doc.items:
+        return False
+    stores = frappe.db.get_value(c.CANTEEN, {"company": doc.company, "name": row.canteen},
+                                 ["raw_warehouse", "kitchen_warehouse"]) or ()
+    return bool(document_stores(doc) <= (set(stores) - {None, ""})
+                and json.loads(row.payload)["result"].get("seal") == seal(doc))
+
+
+def check_free_issue(doc):
+    """Mobile corrections must never consume ingredients assigned to a meal week."""
+    from tongjianyun.meal_stock_claims import (
+        EPSILON, build_claim_context, physical_pools, _rows,
+    )
+
+    codes = sorted({r.item_code for r in doc.items})
+    stores = sorted({r.s_warehouse for r in doc.items})
+    scope = frappe._dict(company=doc.company, name=None, week_start=getdate())
+    claims = build_claim_context(scope, codes, stores, for_update=True, exclude_entry=doc.name)
+    rows = _rows(
+        "SELECT * FROM `tabBin` WHERE warehouse IN %s AND item_code IN %s ORDER BY item_code,name",
+        (stores, codes), True,
+    )
+    _, free, _ = physical_pools(claims, {(r.item_code, r.warehouse): r for r in rows})
+    for r in doc.items:
+        key = (r.item_code, r.s_warehouse)
+        free[key] = free.get(key, 0) - c.decimal(r.transfer_qty)
+        c.require(free[key] >= -EPSILON,
+                  f"{r.item_name or r.item_code} 可用库存不足，请核对食谱预留。周食谱领料请从厨房日领料办理。")
+
+
 def guard(doc, method=None):
     if not doc.name or not frappe.db.table_exists(a.DT):
         return
@@ -362,6 +429,8 @@ def guard(doc, method=None):
             json.loads(row.payload)["result"]["seal"] == seal(doc),
             "原始移动单据已变化，请核对后重新登记",
         )
+        if doc.doctype == a.ST and doc.purpose == "Material Issue":
+            check_free_issue(doc)
 
 
 def approve(ctx, k, d):
@@ -399,12 +468,21 @@ def orders(ctx):
     from tongjianyun.tongjianyun_cockpit import business
     from tongjianyun.tongjianyun_supervision import regional_board as board
 
-    headers = frappe.get_list(
-        a.PO,
-        filters=dict(company=ctx.co, transaction_date=ctx.day),
-        fields="name custom_meal_week supplier_name status schedule_date currency grand_total".split(),
-        limit_page_length=0,
-    )
+    def headers_for(**filters):
+        return frappe.get_list(
+            a.PO,
+            filters=dict(company=ctx.co, **filters),
+            fields="name custom_meal_week supplier_name status schedule_date currency grand_total transaction_date".split(),
+            order_by="transaction_date desc, name desc",
+            limit_page_length=0,
+        )
+
+    headers = headers_for(transaction_date=ctx.day)
+    if ctx.day == ctx.today:
+        headers.extend(headers_for(
+            docstatus=1, per_received=["<", 100], transaction_date=["<", ctx.today],
+            status=["not in", sorted(purchasing.FINAL_ORDER_STATES)],
+        ))
     sites = business.kitchens(ctx)
     result = []
     for h in headers:
@@ -428,6 +506,7 @@ def orders(ctx):
                 title=h.supplier_name or h.name,
                 state=h.status,
                 fields={
+                    "下单日期": str(h.transaction_date or ""),
                     "预计到货": str(h.schedule_date or ""),
                     "金额": str(h.grand_total) + " " + str(h.currency),
                 },

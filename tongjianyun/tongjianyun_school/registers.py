@@ -213,7 +213,7 @@ def options(ctx, kind):
 
         orders = frappe.get_list(
             "Purchase Order",
-            filters=dict(company=ctx.co, docstatus=1, custom_meal_week=["is", "set"]),
+            filters=dict(company=ctx.co, docstatus=1, custom_meal_week=["is", "set"], per_received=[">=", 100]),
             fields=["name", "supplier_name", "custom_meal_week"],
             limit_page_length=0,
         )
@@ -274,7 +274,7 @@ def validate(ctx, kind, raw, day):
         label, t = f["label"], f["type"]
         v = text(raw.get(label, ""), 140, f["required"])
         if t in choices:
-            c.require(v in choices[t], "请选择本校有效的" + label)
+            c.require(v in choices[t], "仅可评价本食堂已全部验收入库的采购订单。" if t == "order" else "请选择本校有效的" + label)
         if "/" in t:
             c.require(v in t.split("/"), "请核对" + label)
         if t in ("qty", "temp", "score", "pct", "count"):
@@ -314,6 +314,12 @@ def validate(ctx, kind, raw, day):
             (values["结果"] == "异常") == (values["处理"] != "无"),
             "异常检查须选择处理措施",
         )
+    if kind == "review":
+        order = frappe.db.get_value("Purchase Order", {
+            "company": ctx.co, "name": values["订单"], "docstatus": 1,
+        }, ["name", "per_received"], as_dict=True, for_update=True)
+        c.require(order and float(order.per_received or 0) >= 100,
+                  "全部验收入库后才能评价整单。部分到货请先在验收单记录差异。")
     if kind == "binding":
         c.require(values["生效日期"] <= values["截止日期"], "请核对折扣有效期")
         c.require(

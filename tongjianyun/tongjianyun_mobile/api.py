@@ -480,6 +480,11 @@ def view(ctx, k, key=""):
         result["foods"] = stock.catalog(ctx)
         if "inventory" in ctx.actions:
             result["balances"] = stock.balances(ctx)
+    if k == "count":
+        account = stock.opening_balance(ctx.co)
+        if account is not None:
+            result["notice"] = ("本校首次盘点。复核后生成期初库存草稿，请财务核对估值和期初科目。"
+                                if account else "本校尚无库存流水。可先登记实盘，请财务确认期初临时开账科目后再调整。")
     if k in ("request", *a.MOVES):
         result["rows"] = journal_rows(ctx, k)
         if k == "return" and key:
@@ -527,6 +532,15 @@ def view(ctx, k, key=""):
         if k == "visit":
             result["visitors"] = field.visits(ctx)
     elif k in a.CONTROLS:
+        from tongjianyun.canteen_ops import service_flow as flow
+        if frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": flow.SERVICE, "is_active": 1}):
+            monday = flow.monday_of(ctx.day)
+            service = flow._week_for_stage(ctx.co, ctx.id, monday)
+            if not service or service.workflow_state not in flow._source_submit_states(ops.SAFETY):
+                status = f"处于「{service.workflow_state}」" if service and service.workflow_state else "尚未创建"
+                result["notice"] = (f"{monday} 的供餐周总单{status}。请联系园务负责人在「供餐全流程」"
+                                    "核对本周阶段。可先记录现场情况，待阶段开放后刷新再提交。")
+                result["defer"] = True
         result.update(
             rows=records(ctx, k),
             create=frappe.has_permission(ops.SAFETY, "submit")
