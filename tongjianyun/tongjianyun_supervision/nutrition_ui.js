@@ -5,7 +5,7 @@ function tjyNutritionUI(route) {
     const tabs={"":local?"本校报表":"报表监管总览",weekly:"周营养餐入出库表",monthly:"月结算公示表",review:"报表报送与审核",history:"历史报表查询"};
     const current=path=>path[0]===route&&Object.hasOwn(tabs,path[1])?path[1]:"";
     const sent=r=>["已公示","已审核","待审核"].includes(r.state);
-    const matches=(r,key)=>!key||({"已报送":sent(r),"未报送":!sent(r),"逾期":r.late,"异常":r.alerts.length>0||r.state==="已退回"}[key]??r.state===key);
+    const matches=(r,key)=>!key||({"已报送":sent(r),"未报送":r.state!=="建档前"&&!sent(r),"逾期":r.late,"异常":r.alerts.length>0||r.state==="已退回"}[key]??r.state===key);
     const shift=(day,kind,by)=>{
         const d=new Date(day+"T00:00:00Z");
         if(kind==="week")d.setUTCDate(d.getUTCDate()+7*by);else d.setUTCMonth(d.getUTCMonth()+by);
@@ -21,7 +21,7 @@ function tjyNutritionUI(route) {
     const sel=(key,opts,v)=>`<select name="${key}" aria-label="${esc(opts[0][1])}">${opts.map(([k,t])=>`<option value="${esc(k)}" ${k===v?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
     const table=(heads,rows)=>`<table><thead><tr>${heads.map(k=>"<th>"+esc(k)+"</th>").join("")}</tr></thead><tbody>${rows.map(r=>"<tr>"+r.map(v=>"<td>"+v+"</td>").join("")+"</tr>").join("")}</tbody></table>`;
     const tag=k=>`<span class="rp-tag ${["已审核","已公示"].includes(k)?"green":k==="待审核"?"blue":["已退回","逾期","已撤下"].includes(k)?"red":"amber"}">${esc(k)}</span>`;
-    const cards=(s)=>`<div class="rp-kpis">${[["应报学校",s.count,""],["已报送",s.filed,"已报送"],["未报送",s.missing,"未报送"],["逾期未报",s.late,"逾期"],["异常报表",s.alerts,"异常"],["报送完成率",s.rate+"%","已报送"]].map(([k,v,f])=>`<button data-act="metric" data-val="${f}"><span>${k}</span><b>${v}</b> ${k.endsWith("率")?"":k==="异常报表"?"份":"所"}</button>`).join("")}</div>`;
+    const cards=(s)=>`<div class="rp-kpis">${[["应报学校",s.count,""],["已报送",s.filed,"已报送"],["未报送",s.missing,"未报送"],["逾期未报",s.late,"逾期"],["异常报表",s.alerts,"异常"],["报送完成率",s.rate==null?"—":s.rate+"%","已报送"]].map(([k,v,f])=>`<button data-act="metric" data-val="${f}"><span>${k}</span><b>${v}</b> ${k.endsWith("率")?"":k==="异常报表"?"份":"所"}</button>`).join("")}</div>`;
     const risks=d=>[...d.issues,...d.flags].map(t=>`<div>· ${esc(t)}</div>`).join("");
     const grid=pairs=>`<div class="nr-grid">${pairs.map(([k,v])=>`<div><small>${esc(k)}</small><strong>${val(v)}</strong></div>`).join("")}</div>`;
     function header(item) {
@@ -85,7 +85,7 @@ function tjyNutritionUI(route) {
                 rows.sort(([a],[b])=>work(a)-work(b));
                 $(".rp-scroll").innerHTML=rows.length?table(["学校","报送状态","提交时间","制表人","审核人","办理说明","操作"],rows.map(([r,i])=>[
                     esc(r.title),tag(r.state)+(r.late?tag("逾期"):""),esc(r.filed||"—"),esc(r.preparer||"—"),esc(r.reviewer||"—"),
-                    '<div class="nr-review">'+esc(r.review_note||r.alerts[0]||"—")+"</div>",btn("open",r.state==="待审核"&&local?"核对报表":"查看 ›",i,"link")
+                    '<div class="nr-review">'+esc(r.review_note||r.alerts[0]||"—")+"</div>",r.state==="建档前"?"—":btn("open",r.state==="待审核"&&local?"核对报表":"查看 ›",i,"link")
                 ])):'<div class="rp-empty">暂无匹配报表</div>';
                 $(".rp-foot span").textContent="共 "+rows.length+" 所学校";
                 return;
@@ -93,8 +93,8 @@ function tjyNutritionUI(route) {
             const nums=week?["purchase","used","loss","closing"]:["income","expense","balance","closing"];
             $(".rp-scroll").innerHTML=rows.length?table(["学校","统计期间","报表状态",...nums.map(k=>d.labels[k]),"核对提示","操作"],rows.map(([r,i])=>[
                 "<b>"+esc(r.title)+"</b><small>"+esc((r.area||"未分区")+" · "+r.currency)+"</small>",
-                esc(r.start)+"<small>至 "+esc(r.end)+"</small>",tag(r.state)+(r.late?tag("逾期"):"")+"<small>"+(r.revision?"第 "+r.revision+" 版 · "+esc(r.filed):"按需生成草稿")+"</small>",
-                ...nums.map(k=>val(r.values[k])),esc(r.alerts[0]||"—"),btn("open",history?"查看版本":r.state==="未报送"?"预览草稿":r.state==="待审核"&&local?"核对 ›":"查看 ›",i,"link")
+                esc(r.start)+"<small>至 "+esc(r.end)+"</small>",tag(r.state)+(r.late?tag("逾期"):"")+"<small>"+(r.revision?"第 "+r.revision+" 版 · "+esc(r.filed):r.state==="建档前"?"不计入应报":"按需生成草稿")+"</small>",
+                ...nums.map(k=>val(r.values[k])),esc(r.alerts[0]||"—"),r.state==="建档前"?"—":btn("open",history?"查看版本":r.state==="未报送"?"预览草稿":r.state==="待审核"&&local?"核对 ›":"查看 ›",i,"link")
             ])):'<div class="rp-empty">暂无匹配报表</div>';
             $(".rp-foot span").textContent="共 "+rows.length+(history?" 个版本":" 所学校");
         }
@@ -109,7 +109,7 @@ function tjyNutritionUI(route) {
                  ${history?"":`${btn("move","‹","-1")}<input type="date" name="day" aria-label="选择周期内任一日" value="${q.day}" max="${d.today}">${btn("move","›","1","",d.end>=d.today)}${btn("today",week?"本周":"本月")}`}
                  ${local?"":sel("area",[["","全部区域"],...[...new Set(d.schools.map(s=>s.area).filter(Boolean))].map(x=>[x,x])],q.area)}
                  ${sel("company",[["","全部学校"],...filtered.map(s=>[s.id,s.title])],q.company)}
-                 ${sel("state",[["","全部状态"],...(history?["待审核","已审核","已公示","已退回","已撤下"]:["已报送","未报送","逾期","异常","待审核","已审核","已公示","已退回","已撤下"]).map(k=>[k,k])],key)}
+                 ${sel("state",[["","全部状态"],...(history?["待审核","已审核","已公示","已退回","已撤下"]:["已报送","未报送","建档前","逾期","异常","待审核","已审核","已公示","已退回","已撤下"]).map(k=>[k,k])],key)}
                  ${btn("reset","重置","","link")}</div>
                <div class="rp-note">${history?"保留每次提交的快照，含退回及撤下版本。":d.start+" 至 "+d.end+" · 报送期限 "+d.due+" · "+(d.closed?"按最新版本统计。":"本期未结束，仅供预览。")+"学校汇总仅计入已审核或已公示报表。"}${q.view==="review"?(local?" 经办人提交后，由另一名负责人复核。":" 如需更正，可退回已审核且尚未公示的报表。"):""}</div>
                ${totals}<div class="rp-scroll"></div><div class="rp-foot"><span></span><small>未报送不代表金额为零 · 导出全表含所选学校的所有状态</small></div></section>`;

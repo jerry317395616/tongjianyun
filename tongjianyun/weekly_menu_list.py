@@ -32,10 +32,11 @@ def progress(week):
     first = planning.draft_start(week, serving)
     expected = {(day, slot) for day in days if day >= first for slot in planning.SLOTS}
     rows = get_effective_meals(week) if week.docstatus == 1 else week.meals
-    handled = {(getdate(r.meal_date), r.meal_type) for r in rows if r.menu or r.service_suspended}
+    stopped = {(getdate(r.meal_date), r.meal_type) for r in rows if r.service_suspended}
     if serving is not None:
-        handled.update(key for key in expected if key[0] not in serving)
-    return len(handled & expected), len(expected)
+        stopped.update(key for key in expected if key[0] not in serving)
+    scheduled = {(getdate(r.meal_date), r.meal_type) for r in rows if r.menu} - stopped
+    return len(scheduled & expected), len(stopped & expected), len(expected)
 
 
 @frappe.whitelist()
@@ -76,10 +77,11 @@ def board(filters=None, search="", canteen="", start=None, end=None, status="全
     rows = []
     for name in items:
         week = frappe.get_doc(WEEK, name)
-        done, slots = progress(week)
+        scheduled, stopped, slots = progress(week)
         state = stage(week.docstatus, week.review_pending)
         rows.append(dict(name=name, title=week.title or name, start=week.week_start, end=week.week_end,
                          canteen=titles.get(week.custom_tjy_canteen) or week.custom_tjy_canteen,
-                         status=state, done=done, slots=slots, modified=week.modified,
+                         status=state, done=scheduled + stopped, slots=slots, modified=week.modified,
+                         scheduled=scheduled, stopped=stopped,
                          editable=state == "草稿" and week.has_permission("write")))
     return dict(rows=rows, sites=sites, counts=counts, total=total, page=page, pages=pages)

@@ -68,9 +68,13 @@
 		frm.add_custom_button("从本餐选菜",async()=>{
 			const rows=await read("class_dishes",{...scope(frm.doc),meal_type:frm.doc.meal_type,
 				meal_week:frm.doc.meal_week,publication:frm.doc.publication});
-			frappe.prompt([{fieldname:"dish",label:"实际菜品",fieldtype:"Select",options:rows,reqd:1}],v=>{
-				if(!(frm.doc.observations||[]).some(r=>r.dish===v.dish)) frm.add_child("observations",{dish:v.dish,acceptance:"未观察"});
+			const choices = rows.filter(dish => !(frm.doc.observations || []).some(r => r.dish === dish));
+			if (!choices.length) return frappe.show_alert(rows.length ? "本餐菜品已全部添加" : "本餐没有可选菜品");
+			frappe.prompt([{fieldname:"dish",label:"实际菜品",fieldtype:"Select",options:choices,default:choices[0],reqd:1}],v=>{
+				if (!v.dish || (frm.doc.observations || []).some(r => r.dish === v.dish)) return;
+				frm.add_child("observations",{dish:v.dish,acceptance:"未观察"});
 				frm.refresh_field("observations");frm.dirty();
+				frappe.show_alert({indicator:"green",message:"已添加 " + frappe.utils.escape_html(v.dish) + "，请保存反馈"});
 			},"选择观察菜品");
 		});
 	}});

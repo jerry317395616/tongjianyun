@@ -21,6 +21,16 @@
     throw Error(s);
   };
   async function rpc(name, args = {}, post = false) {
+    try {
+      return await request(name, args, post);
+    } catch (err) {
+      // Retry transient reads once. Never replay a write or an upload here.
+      if (post || !err.network) throw err;
+      await new Promise(resolve => setTimeout(resolve, 600));
+      return request(name, args, false);
+    }
+  }
+  async function request(name, args, post) {
     const path = "/api/method/tongjianyun.tongjianyun_mobile.api." + name,
       body = new URLSearchParams(args);
     let r;
@@ -40,7 +50,9 @@
     try {
       data = await r.json();
     } catch {
-      throw Object.assign(Error("未收到处理结果，请重新登录或检查网络"), { network: true });
+      if (r.redirected || [401, 403].includes(r.status)) throw Error("请重新登录后核对当前岗位权限");
+      const message = post ? "未收到提交结果，请先在记录中核对，避免重复提交" : "读取失败，请检查网络后刷新";
+      throw Object.assign(Error(message), { network: true });
     }
     if (!r.ok || data.exc_type || !Object.hasOwn(data, "message")) {
       let msg = "";
@@ -152,6 +164,10 @@
     if (msg) {
       msg.textContent = err.message;
       msg.hidden = false;
+      msg.setAttribute("role", "alert");
+      msg.tabIndex = -1;
+      msg.focus({preventScroll:true});
+      msg.scrollIntoView({block:"center"});
     }
     tell(err.message);
   }
@@ -395,7 +411,17 @@
   function foods(s) {
     const fav = favorites(),
       codes = Object.keys(panel.foods).filter((k) => matches([k, panel.foods[k].name], s));
-    codes.sort((a, b) => Number(fav.includes(b)) - Number(fav.includes(a)));
+    const query = s.trim().toLowerCase();
+    const available = new Set((panel.balances || [])
+      .filter(x => x.store === draft.store && Number(x.issuable ?? x.qty) > 0).map(x => x.code));
+    const rank = new Map(codes.map(k => {
+      const name = panel.foods[k].name.toLowerCase();
+      const match = query && (name === query || k.toLowerCase() === query) ? 8 :
+        query && name.startsWith(query) ? 4 : 0;
+      return [k, match + (fav.includes(k) ? 2 : 0) + Number(available.has(k))];
+    }));
+    const collator = new Intl.Collator("zh-CN");
+    codes.sort((a, b) => rank.get(b) - rank.get(a) || collator.compare(panel.foods[a].name, panel.foods[b].name));
     return (
       codes
         .slice(0, s ? 30 : 6)
@@ -745,7 +771,8 @@
       r.lines?.length && ["orders", "issue", "request"].includes(kind) && desk.actions.request && kind !== "issue";
     return `<article class="record"><h3>${e(r.title)}<em>${e(r.state)}</em></h3>${hint(
       [r.operation, r.id].filter(Boolean).join(" · ")
-    )}${facts(r.fields || r.payload)}
+    )}${facts(r.fields && r.food_name ?
+      { ...r.fields, 食材: r.food_name + " · " + r.fields.食材 } : r.fields || r.payload)}
  ${
    detail
      ? `<details><summary>查看明细 · ${r.lines.length} 项</summary>${detail}${

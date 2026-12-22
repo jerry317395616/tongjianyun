@@ -71,6 +71,18 @@ def test_report_grants_export_and_source_isolation():
     assert sheet["A2"].data_type == "s" and sheet["B2"].value == 1.5
 
 
+def test_reporting_before_school_registration():
+    from tongjianyun.tongjianyun_supervision import regional_nutrition_reports as reports
+    school = dict(id="S", title="School", area="A", currency="CNY", rights=set(), registered=date(2026, 12, 22))
+    q = frappe._dict(start=date(2026, 11, 1), end=date(2026, 11, 30), now=date(2026, 12, 22), due=date(2026, 12, 5))
+    prior = reports._row(school, q, None)
+    assert prior["state"] == "建档前" and not prior["late"]
+    assert reports.summary([prior], "month")["count"] == 0
+    school["registered"] = q.end
+    current = reports._row(school, q, None)
+    assert current["late"] and reports.summary([prior, current], "month")["missing"] == 1
+
+
 def test_report_statistics_and_monthly_cash_separation():
     prototype = dict(
         late=False,

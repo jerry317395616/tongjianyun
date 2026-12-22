@@ -241,7 +241,7 @@
           (c) => `<article>${esc(c.day)} · ${esc(c.category)} · ${esc(c.status)}<p>${esc(c.reply)}</p></article>`
         )
         .join("") || empty("暂无反馈")
-    }</section><a href="/?cmd=web_logout">退出登录</a>`;
+    }</section><a href="/logout">退出登录</a>`;
   }
 
   function stop() {
@@ -421,7 +421,7 @@
  <p class="fm-asof">校内授权查看 · 更新于 ${esc(
    feed.updated
  )}<br>仅列出可查看的公示，空白不代表未开展或检查合格。</p>
- <nav aria-label="家长服务">${Object.entries(tabs)
+ <nav class="fm-nav" aria-label="家长服务">${Object.entries(tabs)
    .map(([k, t]) => btn("tab", icon(k) + t, tab === k ? "fm-now" : "", k))
    .join("")}</nav><dialog id="fm-player"></dialog>`;
     if (tab === "visit") {
@@ -454,7 +454,7 @@
         root.innerHTML =
           empty("暂无关联食堂，请联系学校核对家长账号、监护关系和在读班级。") +
           btn("retry", "重新核对") +
-          " · <a href='/?cmd=web_logout'>退出登录</a>";
+          " · <a href='/logout'>退出登录</a>";
         return;
       }
       const [data, personal] = await Promise.all([

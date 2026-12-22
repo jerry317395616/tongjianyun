@@ -237,7 +237,8 @@ def sample_scope_dishes(day, week, meal_type):
     """Resolve the scoped, approved meal plan without exposing native student or week documents."""
     from json import JSONDecodeError, loads
 
-    if week.has_permission("read"):
+    # A teacher may see this meal without having full access to the week.
+    if frappe.has_permission(week.doctype, "read", doc=week):
         from tongjianyun.meal_adjustments import get_effective_meals
 
         row = next((row for row in get_effective_meals(week)

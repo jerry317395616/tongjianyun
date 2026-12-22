@@ -16,11 +16,14 @@ app_description = "幼儿园膳食、采购与食堂管理"
 app_email = "admin@example.com"
 app_license = "mit"
 required_apps = ["erpnext"]
-web_include_js = ["/assets/tongjianyun/js/password_setup.js"]
+web_include_js = [
+    "/assets/tongjianyun/js/password_setup.js",
+    "/assets/tongjianyun/js/portal_logout.js?v=20261222.1.js",
+]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
 app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261222.school.js",
-                  "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261214.quote.js",
+                  "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261222.mobile.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261215.admin.js"]
 app_include_css = ["/assets/tongjianyun/css/school_center.css?v=20261221.school.css",
                    "/assets/tongjianyun/css/canteen_cockpit.css?v=20261221.2.css",

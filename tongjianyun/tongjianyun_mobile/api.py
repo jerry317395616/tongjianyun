@@ -519,6 +519,12 @@ def view(ctx, k, key=""):
         result["rows"] = stock.history(ctx)
     elif k in (*a.REG, "dispatch"):
         result["rows"] = entries(ctx, k)
+        if k in ("issue", "dispatch", "loss") and a.CAT not in ctx.denied and frappe.has_permission("Item", "read"):
+            codes = {r["fields"].get("食材") for r in result["rows"]} - {None, ""}
+            if codes:
+                foods = result.get("foods") or stock.catalog(ctx, sorted(codes))
+                for row in result["rows"]:
+                    row["food_name"] = foods.get(row["fields"].get("食材"), {}).get("name")
         if k == "loss":
             choices = {}
             choices.update(

@@ -201,8 +201,18 @@ def checks(site, day):
                 ref += f'。可见在册 {school.get("当日可见在册学生", "待核")} 人，{empty} 个班未见在册档案。'
                 enrolled = school.get("当日可见在册学生")
                 uncertain |= bool(empty or not enrolled)
-                if enrolled and any(n and n != enrolled for n in counts):
-                    ref += "计划与可见在册人数不同，请核对请假、分餐和陪餐人数。"
+                from tongjianyun.student_presence import kitchen_population
+                population = kitchen_population(site.company, day) if enrolled and not empty else None
+                if population and population["enrolled"] == enrolled:
+                    expected = population["expected"]
+                    ref += f'整日请假 {population["leave"]} 人，应到 {expected} 人。'
+                    differences = [f'{r["slot"]} {r["planned"] - expected:+d}' for r in active
+                                   if r.get("planned") and r["planned"] != expected]
+                    if differences:
+                        ref += "计划与应到相差（人）：" + "、".join(differences) + "。请核对分餐和陪餐人数。"
+                        uncertain = True
+                elif enrolled and not empty:
+                    ref += "无法核对全校请假人数，请核对班级和在册范围。"
                     uncertain = True
             else:
                 ref += "。本岗位仅显示计划人数，请由园方核对名册。"

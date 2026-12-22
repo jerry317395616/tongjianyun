@@ -880,7 +880,7 @@ def validate_material_request(doc, method=None):
 	if not week or doc.docstatus == 2:
 		if not week and _narrow_operator_only():
 			from tongjianyun.tongjianyun_mobile.stock import is_mobile_request
-			if old and is_mobile_request(doc):
+			if (old or doc.is_new()) and is_mobile_request(doc):
 				return
 			frappe.throw(
 				_("仅可办理已核实的食谱申请或本食堂原始移动申购单。"),

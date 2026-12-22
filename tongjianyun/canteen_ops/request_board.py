@@ -102,12 +102,20 @@ def fulfilment(names):
 def project(rows, detailed=False):
     names = [r.name for r in rows]
     lines = _children(MR, names, ["name", "production_plan", "item_code", "item_name", "qty", "uom",
-                                  "rate", "amount", "stock_qty", "ordered_qty", "received_qty", "schedule_date"])
+                                  "rate", "amount", "stock_qty", "ordered_qty", "received_qty", "schedule_date",
+                                  "warehouse", "conversion_factor"])
     plans = request_progress._parents("Production Plan", {l.production_plan for group in lines.values()
                                       for l in group if l.production_plan}, ["name", "custom_meal_week", "company"])
     weeks = by_name(WEEK, {p.custom_meal_week for p in plans.values() if p.custom_meal_week},
                     ["name", "custom_tjy_canteen", "company", "title", "notes"])
-    canteens = by_name(CANTEEN, {w.custom_tjy_canteen for w in weeks.values() if w.custom_tjy_canteen},
+    from tongjianyun.tongjianyun_mobile.stock import verified_request_sites
+    mobile = verified_request_sites({
+        r.name: frappe._dict({**r, "doctype": MR, "material_request_type": "Purchase", "items": lines[r.name]})
+        for r in rows if not r.custom_meal_adjustment and not r.custom_meal_superseded_by
+        and lines[r.name] and not any(l.production_plan for l in lines[r.name])
+    })
+    sites = {w.custom_tjy_canteen for w in weeks.values() if w.custom_tjy_canteen}
+    canteens = by_name(CANTEEN, sites | set(mobile.values()),
                        ["name", "canteen_name", "company"])
     received, arrived, exceptions, docs = fulfilment(names)
     applicants = {owner: frappe.utils.get_fullname(owner) for owner in {r.owner for r in rows}}
@@ -116,13 +124,20 @@ def project(rows, detailed=False):
         items = lines[r.name]
         sources = {plans[l.production_plan].custom_meal_week for l in items if l.production_plan in plans
                    and plans[l.production_plan].company == r.company and plans[l.production_plan].custom_meal_week}
-        if len(sources) != 1:
-            continue
-        week = weeks.get(next(iter(sources)))
-        site = canteens.get(week.custom_tjy_canteen) if week and week.company == r.company else None
+        onsite = r.name in mobile
+        if onsite:
+            week = None
+            site = canteens.get(mobile[r.name])
+            if not site or site.company != r.company:
+                continue
+        else:
+            if len(sources) != 1:
+                continue
+            week = weeks.get(next(iter(sources)))
+            site = canteens.get(week.custom_tjy_canteen) if week and week.company == r.company else None
         r.canteen = site.name if site and site.company == r.company else None
         r.canteen_title = site.canteen_name if r.canteen else None
-        r.source = "单餐变更" if r.custom_meal_adjustment else "食谱计划"
+        r.source = "现场申购" if onsite else "单餐变更" if r.custom_meal_adjustment else "食谱计划"
         r.applicant = applicants[r.owner]
         r.currency = frappe.get_cached_value("Company", r.company, "default_currency")
         r.total = len(items)
@@ -143,7 +158,7 @@ def project(rows, detailed=False):
             issues.add("需求逾期" if not ordered else "到货逾期")
         r.issues = sorted(issues)
         r.ingredients = [l.item_name or l.item_code for l in items]
-        r.reviewable = bool(r.stage == "待审核" and r.owner != frappe.session.user and
+        r.reviewable = bool(not onsite and r.stage == "待审核" and r.owner != frappe.session.user and
                             meal_purchasing._can_review(r.company) and frappe.has_permission(MR, "submit", doc=r.name))
         if detailed:
             r.week = week.name if week and week.company == r.company else None
@@ -152,6 +167,8 @@ def project(rows, detailed=False):
                 r.source_note = source.reason if source else None
             elif week:
                 r.source_note = week.notes
+            elif onsite:
+                r.source_note = "由另一位有权限的审核员在移动作业中复核，独立于周食谱采购下发流程。"
             r.lines = [dict(title=l.item_name or l.item_code, unit=l.uom, qty=l.qty, rate=l.rate,
                             amount=flt(l.amount) or flt(l.rate) * flt(l.qty)) for l in items]
             r.documents = {dt: sorted(ids) for dt, ids in docs[r.name].items() if ids}
@@ -269,7 +286,7 @@ def detail(name, form_view=0):
         return None
     require(r and doc.material_request_type == "Purchase", "请选择膳食采购申请。")
     r.pop("ingredients")
-    r.progress = request_progress.detail(name)
+    r.progress = request_progress.detail(name) if r.week else None
     if r.reviewable:
         try:
             require(r.week, "请由有来源周食谱读取权限的审核员办理。")
@@ -288,8 +305,8 @@ def detail(name, form_view=0):
         plans = by_name("Production Plan", {i.production_plan for i in doc.items if i.production_plan},
                         ["name", "company", "custom_meal_type"])
         r.meals = {p.name: p.custom_meal_type for p in plans.values() if p.company == doc.company}
-    r.can_withdraw = r.stage == "待审核" and doc.owner == frappe.session.user and doc.has_permission("write")
-    r.can_send = r.stage in {"已驳回", "已撤回"} and doc.owner == frappe.session.user and doc.has_permission("write")
+    r.can_withdraw = bool(r.week) and r.stage == "待审核" and doc.owner == frappe.session.user and doc.has_permission("write")
+    r.can_send = bool(r.week) and r.stage in {"已驳回", "已撤回"} and doc.owner == frappe.session.user and doc.has_permission("write")
     r.history = [dict(label="创建申请", actor=r.applicant, at=doc.creation, note="")]
     for c in frappe.get_all("Comment", filters={"reference_doctype": MR, "reference_name": name,
             "comment_type": ["in", ["Workflow", "Submitted", "Cancelled"]]}, fields=["content", "comment_type",

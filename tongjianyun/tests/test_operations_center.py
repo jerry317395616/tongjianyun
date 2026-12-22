@@ -137,7 +137,9 @@ class OperationsTests(TestCase):
         meal = dict(status="已编排", slot="午餐", menu="粥", planned=50)
         facts = {"menu": {"周营养达标率（%）": 100, "含估算指标": 1},
                  "school": {"当日可见在册学生": 50, "未见在册学生班级": 1}}
-        with (patch.object(oc, "_overview", return_value=([meal], dict(name="W"), "", False)),
+        population = dict(enrolled=50, leave=0, expected=50, present=0)
+        with (patch("tongjianyun.student_presence.kitchen_population", return_value=population),
+              patch.object(oc, "_overview", return_value=([meal], dict(name="W"), "", False)),
               patch.object(oc, "staff_checks", return_value=[]),
               patch.object(briefing, "permitted", side_effect=lambda topic: topic in facts),
               patch.object(briefing, "describe", side_effect=lambda site, topic, day: {"facts": facts[topic]})):
@@ -147,10 +149,16 @@ class OperationsTests(TestCase):
             self.db.get_value.return_value = 1
             facts["menu"]["含估算指标"] = facts["school"]["未见在册学生班级"] = 0
             self.assertEqual([r["state"] for r in oc.checks(SITE, TODAY)], [oc.READY] * 3)
+            population.update(leave=1, expected=49)
+            row = oc.checks(SITE, TODAY)[1]
+            self.assertEqual(row["state"], oc.REVIEW)
+            self.assertIn("整日请假 1 人，应到 49 人", row["note"])
+            meal["planned"] = 49
+            self.assertEqual(oc.checks(SITE, TODAY)[1]["state"], oc.READY)
             facts["school"]["当日可见在册学生"] = 51
             row = oc.checks(SITE, TODAY)[1]
             self.assertEqual(row["state"], oc.REVIEW)
-            self.assertIn("计划与可见在册人数不同", row["note"])
+            self.assertIn("无法核对全校请假人数", row["note"])
 
     def test_staff_matches_people_once_and_does_not_expose_employee_names(self):
         rule = frappe._dict(day_scope=staff.WEEKDAYS)

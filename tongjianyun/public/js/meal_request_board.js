@@ -32,7 +32,7 @@
 			<div class="db-cards po-cards" aria-label="采购申请概览"></div>
 			<div class="db-controls"><form class="db-filters"><label class="db-search">${icon("search")}<input type="search" name="search" aria-label="搜索采购申请" placeholder="搜索申请编号、申请名称、食材名称…"></label>
 			<select name="canteen" aria-label="园所 / 食堂"></select><select name="applicant" aria-label="申请人"></select>
-			<select name="source" aria-label="申请来源"><option value="">申请来源</option><option>食谱计划</option><option>单餐变更</option></select>
+			<select name="source" aria-label="申请来源"><option value="">申请来源</option><option>食谱计划</option><option>单餐变更</option><option>现场申购</option></select>
 			<label class="po-dates">需要日期 <input type="date" name="start" aria-label="需要日期起"><span>至</span><input type="date" name="end" aria-label="需要日期止"></label>
 			${btn("more",icon("funnel")+" 高级筛选","","aria-expanded=false")}<div class="po-more" hidden><label><input type="checkbox" name="issues_only" value="1"> 仅显示异常申请</label>${btn("clear","重置筛选","db-link")}</div>
 			</form><nav class="db-tabs" aria-label="申请状态"></nav></div><div class="db-list"><div class="db-tools po-bulk"></div><div class="db-table-wrap" aria-live="polite"></div><footer class="db-pager"></footer></div>
@@ -109,7 +109,7 @@
 		v.$.find(".db-tabs").html(tabs.map(s=>btn("stage",`${s} <b>${counts[s]||0}</b>`,q.stage===s?"po-active":"",`data-stage="${s}" aria-pressed="${q.stage===s}"`)).join(""));
 		const picked=[...v.selected.values()], reviewable=picked.some(r=>r.reviewable);
 		v.$.find(".po-bulk").html(`<span>${n?`已选择 <b>${n}</b> 项 ${btn("unselect","取消选择","db-link")}`:"选择申请以批量办理"}</span><div>
-			${frappe.boot.read_only?"":btn("approve","✓ 批量审核通过并下发","",reviewable?"":"disabled")+btn("return","× 批量驳回","",reviewable?"":"disabled")+btn("convert","批量转采购订单","",picked.some(r=>["已通过","已下单","部分到货"].includes(r.stage))?"":"disabled")}
+			${frappe.boot.read_only?"":btn("approve","✓ 批量审核通过并下发","",reviewable?"":"disabled")+btn("return","× 批量驳回","",reviewable?"":"disabled")+btn("convert","批量转采购订单","",picked.some(r=>r.source!=="现场申购"&&["已通过","已下单","部分到货"].includes(r.stage))?"":"disabled")}
 			${v.data.export?btn("export-selected","批量导出","",n?"":"disabled"):""}</div>`);
 		const heads=["采购申请名称 / 编号","申请来源","园所 / 食堂","申请日期","需要日期","食材数量","预估金额","申请状态","履行进度","异常提醒","操作"];
 		const body=rows.map(r=>{
@@ -187,7 +187,7 @@
 		const eligible=[], fields=[], skipped=[];
 		for(const r of rows) {
 			if(decision==="convert") {
-				if(!["已通过","已下单","部分到货"].includes(r.stage)) continue;
+				if(r.source==="现场申购"||!["已通过","已下单","部分到货"].includes(r.stage)) continue;
 				const d=r.progress?r:await api("detail",{name:r.name});
 				if(d.progress?.action!=="make_order" || !d.progress.quotes.length) continue;
 				const idx=eligible.length, choices=d.progress.quotes;

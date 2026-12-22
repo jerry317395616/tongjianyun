@@ -79,7 +79,8 @@
 			return `<tr><td><a class="wm-title" href="${link}">${icon("file-text")}<span>${esc(r.title)}</span></a></td>
 				<td>${fmt(r.start)} – ${fmt(r.end).slice(String(r.start).slice(0,4)===String(r.end).slice(0,4)?5:0)}</td>
 				<td>${esc(r.canteen || "未指定")}</td><td><div class="wm-progress" title="已编排及已确认停餐的餐次">
-				<span>${r.done} / ${r.slots}</span><progress value="${r.done}" max="${r.slots || 1}"></progress></div></td>
+				<span>${r.done} / ${r.slots}</span><progress value="${r.done}" max="${r.slots || 1}"></progress>
+				<small>已排 ${r.scheduled} · 停供 ${r.stopped} · 待排 ${r.slots-r.done}</small></div></td>
 				<td><span class="wm-badge ${states[r.status]}">${r.status}</span></td>
 				<td><time title="${esc(r.modified)}">${esc(String(r.modified).slice(5,16))}</time></td>
 				<td><a class="wm-action" href="${link}">${r.editable?"继续编排":"查看"}</a></td></tr>`;

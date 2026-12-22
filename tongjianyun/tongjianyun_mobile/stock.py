@@ -1,5 +1,6 @@
 """Native procurement, returns, reconciliation and stock documents for one kitchen."""
 
+from contextvars import ContextVar
 from datetime import timedelta
 import json
 import frappe
@@ -11,6 +12,9 @@ from tongjianyun.tongjianyun_supervision import food_scope
 from tongjianyun.tongjianyun_cockpit.access import text
 from tongjianyun.nutrition_math import mass_in_grams
 from . import access as a, journal as j
+
+
+_creating_request = ContextVar('tjy_creating_request', default=None)
 
 
 def catalog(ctx, codes=None):
@@ -168,7 +172,11 @@ def request(ctx, k, d):
     for row in items:
         doc.append("items", dict(row, warehouse=store, schedule_date=due))
     # Request-only staff can send a constrained draft. Only a separate native approver can submit it.
-    doc.insert(ignore_permissions=True)
+    token = _creating_request.set(doc)
+    try:
+        doc.insert(ignore_permissions=True)
+    finally:
+        _creating_request.reset(token)
     c.require(
         doc.docstatus == 0 and all(r.warehouse == store for r in doc.items),
         "申请仓库不匹配",
@@ -391,26 +399,52 @@ def seal(doc):
                 )
             ]
             + [float(line.get(f) or 0) for f in amounts]
-            for line in doc.items
+            for line in doc.get("items")
         ],
     )
 
 
-def is_mobile_request(doc):
-    if (doc.doctype != a.MR or doc.is_new() or doc.material_request_type != "Purchase"
-            or not frappe.db.table_exists(a.DT)):
-        return False
-    row = frappe.db.get_value(
-        a.DT,
-        dict(company=doc.company, record_type=a.MR, reference=doc.name, kind="request"),
-        ["canteen", "payload"], as_dict=True,
+def verified_request_sites(docs):
+    """Match the original request, never a subsequent review event."""
+    if not docs or not frappe.db.table_exists(a.DT):
+        return {}
+    records = frappe.get_all(
+        a.DT, filters=dict(record_type=a.MR, kind="request", reference=["in", list(docs)]),
+        fields=["reference", "company", "actor", "canteen", "payload"], order_by="creation asc, name asc",
     )
-    if not row or not doc.items:
+    originals = {}
+    for row in records:
+        originals.setdefault(row.reference, row)
+    if not originals:
+        return {}
+    sites = {s.name: s for s in frappe.get_all(
+        c.CANTEEN, filters={"name": ["in", list({r.canteen for r in originals.values()})]},
+        fields=["name", "company", "raw_warehouse", "kitchen_warehouse"],
+    )}
+    verified = {}
+    for name, row in originals.items():
+        doc, site = docs[name], sites.get(row.canteen)
+        if not site or doc.owner != row.actor or doc.company != row.company or site.company != doc.company:
+            continue
+        stores = {site.raw_warehouse, site.kitchen_warehouse} - {None, ""}
+        items = doc.get("items")
+        if not items or any(line.warehouse not in stores for line in items):
+            continue
+        try:
+            original = json.loads(row.payload)["result"]["seal"]
+        except (ValueError, TypeError, KeyError):
+            continue
+        if original == seal(doc):
+            verified[name] = site.name
+    return verified
+
+
+def is_mobile_request(doc):
+    if doc.doctype != a.MR or doc.material_request_type != "Purchase":
         return False
-    stores = frappe.db.get_value(c.CANTEEN, {"company": doc.company, "name": row.canteen},
-                                 ["raw_warehouse", "kitchen_warehouse"]) or ()
-    return bool(document_stores(doc) <= (set(stores) - {None, ""})
-                and json.loads(row.payload)["result"].get("seal") == seal(doc))
+    if doc.is_new():
+        return _creating_request.get() is doc
+    return doc.name in verified_request_sites({doc.name: doc})
 
 
 def check_free_issue(doc):

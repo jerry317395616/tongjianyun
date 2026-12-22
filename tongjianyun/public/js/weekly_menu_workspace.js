@@ -166,13 +166,14 @@
 			el(row, "span", "", label);
 			return {card, number: el(card, "strong", "", value)};
 		}
-		const planned = stat("已编排餐次", "utensils", counts.scheduled + " / " + counts.total);
+		const handled = counts.scheduled + counts.stopped;
+		const planned = stat("餐次完成进度", "utensils", handled + " / " + counts.total);
 		if (counts.total) {
 			const progress = el(planned.card, "div", "tgy-wb-progress-line");
-			$("<progress>", {value:counts.scheduled, max:counts.total, "aria-label":"已编排餐次"}).appendTo(progress);
-			el(progress, "span", "", Math.round(100 * counts.scheduled / counts.total) + "%");
+			$("<progress>", {value:handled, max:counts.total, "aria-label":"餐次完成进度"}).appendTo(progress);
+			el(progress, "span", "", Math.round(100 * handled / counts.total) + "%");
 		}
-		if (counts.stopped) planned.card.attr("title", "停餐 " + counts.stopped + " 餐");
+		el(planned.card, "small", "", "已排 " + counts.scheduled + " · 停供 " + counts.stopped + " · 待排 " + (counts.total - handled));
 		const coverage = stat("营养达标率", "leaf", "待校验");
 		const rateBadge = el(coverage.number.wrap('<div class="tgy-wb-rate-line">').parent(),
 			"span", "tgy-wb-rate-badge").hide();

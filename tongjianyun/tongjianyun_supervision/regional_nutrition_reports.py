@@ -87,7 +87,7 @@ def scope(mode):
     for co in board._rows(
         "Company",
         dict(name=board._inside(records), is_group=0),
-        "name default_currency",
+        "name default_currency creation",
     ):
         r = records[co.name]
         schools[co.name] = dict(
@@ -95,6 +95,7 @@ def scope(mode):
             title=r["school_name"],
             area=r["area_label"],
             currency=co.default_currency,
+            registered=getdate(co.creation) if co.get("creation") else None,
             rights=set(r["rights"]),
             lead=r.get("lead", False),
             local=mode == "school",
@@ -169,7 +170,9 @@ def _records(q, history=False):
 
 
 def _row(s, q, r):
-    state = r.state if r else "未报送"
+    # Historic filings take precedence even if migrated before the school's registration.
+    prior = not r and s.get("registered") and q.end < s["registered"]
+    state = r.state if r else ("建档前" if prior else "未报送")
     return dict(
         company=s["id"],
         title=s["title"],
@@ -180,7 +183,7 @@ def _row(s, q, r):
         end=str(r.period_end if r else q.end),
         preparer=r.preparer if r else "",
         reviewer=r.reviewer if r else "",
-        review_note=r.comment if r else "",
+        review_note=r.comment if r else ("本期结束时学校尚未建档，不计入应报。" if prior else ""),
         filed=str(r.submitted_at)[:16] if r else "",
         values=json.loads(r.totals) if r else {},
         currency=r.unit_currency if r else s["currency"],
@@ -220,6 +223,7 @@ def compare_costs(rows):
 
 
 def summary(rows, kind):
+    rows = [r for r in rows if r["state"] != "建档前"]
     done = sum(r["state"] in (*READY, "待审核") for r in rows)
     aggregated = {}
     for r in rows:

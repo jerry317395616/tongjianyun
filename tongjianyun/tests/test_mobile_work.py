@@ -236,6 +236,13 @@ def test_documents(kitchen):
     row = panel("request")["rows"][0]
     send("request", op="复核提交", job=row["job"], version=row["version"])
     assert frappe.db.get_value(a.MR, req["id"], "docstatus") == 1
+    from tongjianyun.canteen_ops.request_board import detail
+    assert detail(req["id"]).source == "现场申购"
+    doc = frappe.get_doc(a.MR, req["id"])
+    assert stock.is_mobile_request(doc)
+    doc.items[0].qty += 1
+    assert not stock.is_mobile_request(doc)
+    assert not stock.is_mobile_request(frappe.copy_doc(doc))
     for k in ("in", "out", "count"):
         result = send(k, **inputs, photo=picture())
         assert panel(k)["rows"][0]["id"] == result["id"]

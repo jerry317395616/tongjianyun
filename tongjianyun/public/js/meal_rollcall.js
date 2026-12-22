@@ -1,15 +1,16 @@
-(() => {
-	const dt = frappe.get_route()[1];
-	if (!["Student", "Student Attendance"].includes(dt)) return;
-	const settings = frappe.listview_settings[dt] ||= {};
-	if (settings.tjyRollcall) return;
-	settings.tjyRollcall = true;
-	const previous = settings.onload;
-	settings.onload = function (list) {
-		previous?.call(this, list);
-		if (!["童健云管理员", "班级教师", "教务主任"].some(role => frappe.user.has_role(role))) return;
-		list.page.add_inner_button("供餐点名与请假", () => open(list));
-	};
+;(() => {
+	// Link fields can load Student metadata before the first visit to its list.
+	for (const dt of ["Student", "Student Attendance"]) {
+		const settings = frappe.listview_settings[dt] ||= {};
+		if (settings.tjyRollcall) continue;
+		settings.tjyRollcall = true;
+		const previous = settings.onload;
+		settings.onload = function (list) {
+			previous?.call(this, list);
+			if (!["童健云管理员", "班级教师", "教务主任"].some(role => frappe.user.has_role(role))) return;
+			list.page.add_inner_button("供餐点名与请假", () => open(list));
+		};
+	}
 
 	function open(list) {
 		const call = (method, args) => frappe.xcall("tongjianyun.meal_rollcall." + method, args);

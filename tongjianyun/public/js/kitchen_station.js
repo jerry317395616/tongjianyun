@@ -215,11 +215,13 @@
 		review() {
 			const b = this.data, l = b.ledger;
 			if (!b.day) return hint("未建立当日执行单。");
-			const pending = b.meals.filter(m => m.actual == null);
+			const pending = b.meals.filter(m => !m.suspended && m.actual == null);
+			const served = b.meals.filter(m => !m.suspended && Number(m.actual) > 0).length;
+			const stopped = b.meals.filter(m => m.suspended).length;
 			const total = b.meals.reduce((sum, m) => sum + Number(m.actual || 0), 0);
 			const unmet = b.meals.filter(m => m.actual && ((b.samples?.required &&
 				(!m.samples?.length || m.samples.some(s => !s.submitted))) || m.specials?.some(d => !d.submitted)));
-			return `<div class="ks-between"><h4>已确认 ${b.meals.length - pending.length} 餐 · 合计 ${total} 人次</h4>
+			return `<div class="ks-between"><h4>实供 ${served} 餐 · 停供 ${stopped} 餐 · 合计 ${total} 人次</h4>
 				${tag(b.closed ? "已日结" : l?.ready ? "待复核" : "待核对", b.closed)}</div>
 				${pending.length ? `<div class="ks-inline">待确认 ${pending.map(m => button("pending:" + b.meals.indexOf(m), m.slot)).join("")}</div>` : ""}
 				${l ? `<div class="ks-row">库存草稿${tag(l.drafts ? "待处理" : "无待处理草稿", !l.drafts)}</div>

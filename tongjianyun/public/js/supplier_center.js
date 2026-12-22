@@ -206,11 +206,12 @@
       if (aggregated()) return data.ledger;
       return data[tab] || data.records.filter((r) => r.kind === tab);
     }
+    const needsPrep = (r) => ["已接单", "备货", "分拣"].includes(r.stage);
     function matches(r) {
       return (
         (!filters.co || filters.co === r.co) &&
         (!filters.site || filters.site === r.site) &&
-        (!filters.stage || filters.stage === r.stage) &&
+        (!filters.stage || (tab === "deliveries" && filters.stage === "待备货" ? needsPrep(r) : filters.stage === r.stage)) &&
         (!filters.start || r.day >= filters.start) &&
         (!filters.end || r.day <= filters.end) &&
         (!filters.q ||
@@ -276,7 +277,8 @@
         page === "home"
           ? [
               ["待接订单", data.orders.filter((r) => r.canAccept).length, "orders", "cart"],
-              ["在途配送", data.deliveries.filter((r) => r.stage === "配送").length, "delivery", "truck"],
+              ["待备货", data.deliveries.filter(needsPrep).length, "delivery", "truck", {stage: "待备货"}],
+              ["在途配送", data.deliveries.filter((r) => r.stage === "配送").length, "delivery", "truck", {stage: "配送"}],
               ...(can("quote") ? [["待我报价", data.pending, "work", "quote"]] : []),
               ...(can("money")
                 ? [["待确认对账", data.statements.filter((r) => r.stage === "待确认").length, "finance", "wallet"]]
@@ -308,8 +310,8 @@
           : [];
       $(".vc-over").innerHTML = items
         .map(
-          ([title, count, to, i]) =>
-            `<a ${to ? `href="${url(to)}"` : ""}>${icon(i || "list")}<div>${title}<strong>${count}</strong></div>${
+          ([title, count, to, i, extra]) =>
+            `<a ${to ? `href="${url(to, extra)}"` : ""}>${icon(i || "list")}<div>${title}<strong>${count}</strong></div>${
               to ? icon("chevron") : ""
             }</a>`
         )
@@ -359,7 +361,7 @@
    tab === "team"
      ? ""
      : `<select aria-label="状态" data-filter="stage">${select(
-         pairs(records().map((r) => r.stage)),
+         pairs([...(tab === "deliveries" ? ["待备货"] : []), ...records().map((r) => r.stage)]),
          filters.stage,
          "全部状态"
        )}</select><span><input type="date" data-filter="start" aria-label="开始日期" value="${e(
@@ -377,7 +379,7 @@
       "下单日期",
       "需用日期",
       ...(price ? ["订单金额"] : []),
-      "收货进度",
+      "收货进度（按量）",
       "状态",
     ];
     const ledgerCols = [
@@ -444,7 +446,7 @@
             e(r.day),
             e(r.due),
             ...(price ? [cash(r.total, r.currency)] : []),
-            `<progress max="100" value="${Number(r.percent)}"></progress> ${num(r.percent)}%`,
+            `<progress max="100" value="${Number(r.percent)}"></progress> ${Number(r.percent || 0).toLocaleString("zh-CN", { maximumFractionDigits: 1 })}%`,
             tag(r.stage),
             open(i) + (r.canAccept ? button("accept", "接单", i, true) : ""),
           ],
@@ -522,6 +524,8 @@
     }
     function render() {
       const all = records().filter(matches);
+      if (tab === "deliveries" && filters.stage === "待备货")
+        all.sort((a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id));
       results = aggregated() ? aggregate(all) : all;
       const [cols, format] = layout();
       idx = Math.min(idx, Math.max(0, Math.ceil(results.length / n) - 1));
@@ -768,11 +772,15 @@
         (d) => commit({ ...d, op: "case", order: r.id, version: r.version, kind })
       );
     }
+    function ingredient(code) {
+      const title = data.ledger.find(row => row.code === code && row.title)?.title;
+      return title && title !== code ? title + " · " + code : code;
+    }
     function statement(r, i) {
       const tools = r.write && r.stage === "待确认" ? button("confirm", "确认对账", i, true) : "";
       const rows = r.lines.map((l, j) => [
         e(l.receipt),
-        e(l.code),
+        e(ingredient(l.code)),
         num(l.qty),
         num(l.rate),
         num(l.amount),
@@ -939,7 +947,7 @@
           "验收明细 · " + r.id,
           table(
             ["食材", "单位", "应收", "实收", "拒收", "原因"],
-            r.lines.map((l) => [l.code, l.unit, l.expected, l.qty, l.rejected, l.reason])
+            r.lines.map((l) => [ingredient(l.code), l.unit, l.expected, l.qty, l.rejected, l.reason])
           ),
           "",
           null,

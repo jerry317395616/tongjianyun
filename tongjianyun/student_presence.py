@@ -145,8 +145,8 @@ def excluded(roster_map, day):
     return {r.student for r in leaves(roster_map, day, day) if deducts(r)}
 
 
-def kitchen_forecast(company, day, meals):
-    """Use the current roster to compare with an approved plan. Never edit plan or attendance."""
+def kitchen_population(company, day):
+    """Aggregate the active roster and approved full-day absences without exposing students."""
     if not all(frappe.db.exists("DocType", dt) for dt in (BATCH, "Student", LEAVE)):
         return
     batches, students = roster([company], day)
@@ -156,12 +156,18 @@ def kitchen_forecast(company, day, meals):
     expected = len(students) - len(absent)
     evidence = by_student(attendance({k: v[FIELD] for k, v in students.items()}, day, day)) if students else {}
     present = sum(day_status(records) == "出勤" for records in evidence.values())
+    return dict(enrolled=len(students), leave=len(absent), expected=expected, present=present)
+
+
+def kitchen_forecast(company, day, meals):
+    """Use the current roster to compare with an approved plan. Never edit plan or attendance."""
+    population_counts = kitchen_population(company, day)
+    if not population_counts:
+        return
     for meal in meals:
         if meal["suspended"] and meal.get("stop_reason") != population.LEAVE_STOP_REASON:
             continue
         meal["forecast"] = dict(
-            enrolled=len(students),
-            leave=len(absent),
-            expected=expected, present=present,
-            difference=expected - cint(meal["planned"]),
+            **population_counts,
+            difference=population_counts["expected"] - cint(meal["planned"]),
         )

@@ -2,6 +2,36 @@
   const panel = document.querySelector(".tjy-login__forms");
   if (!panel) return;
 
+  // A portal user cannot resume the previous operator's Desk page.
+  function portalLanding() {
+    const handlers = window.login?.login_handlers;
+    if (!handlers?.[200]) return;
+    const success = handlers[200];
+    handlers[200] = function (data, ...args) {
+      if (data?.message === "No App" && /^\/?(?:family_center|meal-supplier)\/?$/.test(data.home_page)) {
+        const deskPage = value => {
+          if (!value) return false;
+          try {
+            const target = new URL(value, window.location.origin);
+            return target.origin === window.location.origin && /^\/(?:desk|app|apps|suite)(?:\/|$)/.test(target.pathname);
+          } catch { return false; }
+        };
+        try {
+          if (deskPage(localStorage.getItem("last_visited"))) localStorage.removeItem("last_visited");
+        } catch { /* Storage may be unavailable in private browsing. */ }
+        const current = new URL(window.location.href);
+        if (deskPage(current.searchParams.get("redirect-to"))) {
+          current.searchParams.delete("redirect-to");
+          window.history.replaceState(window.history.state, "", current);
+        }
+        if (deskPage(data.redirect_to)) data = { ...data, redirect_to: data.home_page };
+      }
+      return success.call(this, data, ...args);
+    };
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", portalLanding, { once: true });
+  else portalLanding();
+
   function rememberAccount(form, submit) {
     const field = form.querySelector("#login_email");
     if (!field || !submit) return;

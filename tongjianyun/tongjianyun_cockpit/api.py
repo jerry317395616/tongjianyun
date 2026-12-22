@@ -58,18 +58,23 @@ def options():
 
 def _samples(ctx, q):
     result = []
-    for r in board._rows(
+    rows = board._rows(
         c.SAMPLE,
         dict(ctx.filters, docstatus=1, meal_date=("between", [q.start, q.end])),
         "name meal_date meal_type dish external_dish weight sampled_at operator storage_location disposed_at modified_by",
-    ):
+    )
+    refs = {row.dish for row in rows if row.dish}
+    dishes = {b.name: b.item_name for b in board._rows(
+        "BOM", {"name": board._inside(refs), "company": ctx.co}, "name item_name"
+    )} if refs else {}
+    for r in rows:
         result.append(
             dict(
                 day=str(r.meal_date),
                 time=str(r.sampled_at),
                 kind="食品留样",
                 slot=r.meal_type,
-                title=r.dish or r.external_dish,
+                title=dishes.get(r.dish) or r.external_dish or r.dish,
                 id=r.name,
                 weight=r.weight,
                 unit=r.storage_location,

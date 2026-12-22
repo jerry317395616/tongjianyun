@@ -116,10 +116,15 @@ def supplier_login_home(response, request):
     from tongjianyun.meal_supplier_portal import website_home
 
     data = response.get_json(silent=True)
-    if not isinstance(data, dict) or data.get("message") != "No App" or data.get("redirect_to"):
+    if not isinstance(data, dict) or data.get("message") != "No App":
         return
-    if (data.get("home_page") or "").strip("/") not in {"desk", "suite", "apps", "rfq", ""}:
+    redirect = data.get("redirect_to") or ""
+    if redirect and redirect.lstrip("/").split("/", 1)[0].split("?", 1)[0] not in {"app", "desk", "suite", "apps"}:
+        return
+    if not redirect and (data.get("home_page") or "").strip("/") not in {"desk", "suite", "apps", "app", "rfq", ""}:
         return
     if home := website_home(frappe.session.user):
+        if redirect:
+            data["redirect_to"] = home
         data["home_page"] = home
         response.set_data(frappe.as_json(data))
