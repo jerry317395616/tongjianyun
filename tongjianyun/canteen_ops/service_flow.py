@@ -934,7 +934,13 @@ def signoff_tasks(queue, site):
                     title = "复核本周归档" if mine else "等待园方负责人归档"
                 action = "查看办结清单"
                 target["view"] = "archive"
+            start = getdate(row.week_start)
+            current = monday_of(queue.today)
+            if start != current:
+                title = title.replace("本周", f"{start.month}月{start.day}日起的")
+                detail = detail.replace("本周食谱", "该周食谱")
             queue.add((SERVICE, row.name), title, home_tasks.form(SERVICE, row.name, action, **target),
+                      group="history" if start < current else "kitchen",
                       detail=detail, date=row.week_start, waiting_for=f"等{responsible}" if responsible else "",
                       priority=16 if review else 36, waiting=not mine)
 
