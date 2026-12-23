@@ -34,7 +34,7 @@
         const page=frappe.ui.make_app_page({parent:w,title:"监管局报表",single_column:true});
         const root=document.createElement("section");
         root.className="tjy-rp tjy-br";page.main.empty().append(root);
-        let q={},d,seq=0,dialog,chosen,ai,busy=false;
+        let q={},d,seq=0,dialog,chosen,ai,busy=false,retry;
         const filters=()=>JSON.stringify(q);
         const show=(title,html,wide=false)=>{
             dialog?.close();
@@ -107,10 +107,14 @@
             try{
                 const r=await call("dashboard",{filters:JSON.stringify(next),page:number});
                 if(seq!==id)return;
-                d=r;q={...next,start:r.start,end:r.end};draw();
-            }catch{
+                retry=null;d=r;q={...next,start:r.start,end:r.end};draw();
+            }catch(err){
                 if(seq!==id)return;
-                root.innerHTML=`<div class="rp-feedback">无法读取所选范围，请核对日期和学校授权。${btn("home","返回总览")}</div>`;
+                retry={filters:next,page:number};
+                const status=err?.status||err?.xhr?.status;
+                const hint=[401,403].includes(status)?"登录已失效或没有所选学校的查看权限。":
+                    status===417?"请核对日期、学校与筛选条件。":"报表加载失败，已保留筛选条件。";
+                root.innerHTML=`<div class="rp-feedback" role="alert">${hint}${btn("retry","按原条件重试")}${btn("home","返回总览")}</div>`;
             }finally{if(seq===id)root.removeAttribute("aria-busy")}
         }
         function openRow({row:r,media}){
@@ -163,6 +167,7 @@
             const {act:a,value:v}=el.dataset;
             if(a==="close"){dialog.close();busy=false;return}
             if(busy||root.hasAttribute("aria-busy"))return;
+            if(a==="retry"&&retry)return load(retry.filters,retry.page,true);
             if(a==="home")return load({view:""},1,true);
             if(a==="refresh")return load({},d.page);
             if(a==="reset")return load({view:q.view},1,true);

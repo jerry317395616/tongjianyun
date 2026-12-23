@@ -191,17 +191,19 @@
 			const tips = carry ? (l.drafts ? "请先处理库存草稿，再逐项实盘。" : l.counted ? "本日余料已实盘确认。" :
 				"逐项填写实际称重量，说明余料留存方式。与账面不符时请先复称并核对库存流水。") :
 				"按全天登记，未填的食材不计入本次操作。生成草稿后交库存主管核对。";
+			const adjusted = prep && canEdit && visible.some(({r}) => Number(r.attendance_qty) > 0);
 			const empty = prep ? "当日计划没有可领用的食材。" : "当前无可用结存，请核对领料及耗用流水。";
 			const reason = carry ? "留厨说明" : action === "损耗" ? "损耗原因" : prep ? "超计划领用原因" : "说明";
 			return `${nav}<div class="ks-between"><h4>全天${action} · ${visible.length} 种食材</h4>
 				${button("ledger", "库存流水")}</div>
 				${pending.length ? pending.map(en => `<div class="ks-row">${esc(en.action)}草稿待审核
 					${button("entry:" + l.entries.indexOf(en), "核对草稿")}</div>`).join("") : hint(tips)}
+				${adjusted ? button("fill-presence","按点名填入空白领料量") + hint("仅折算千克用量，扣除留厨及已领数量。请核对实际称重后再建立草稿。") : ""}
 				${visible.length > 5 ? '<input data-search type="search" placeholder="查找食材" aria-label="查找食材">' : ""}
 				${visible.length ? visible.map(({r, i}) => {
 					const name = r.item_name || r.item_code, unit = __(r.stock_uom);
 					const value = prep ? "计划 " + fmt(r.planned_qty) + " · 已领 " + fmt(r.issued_qty)
-						+ " · 建议再领 " + fmt(r.suggested_issue_qty) : "账面结存 " + fmt(balance(r));
+						+ " · 按计划再领 " + fmt(r.suggested_issue_qty) + (r.attendance_qty ? " · 按点名 " + fmt(r.attendance_qty) : "") : "账面结存 " + fmt(balance(r));
 					return `<div class="ks-row" data-item="${esc((name + " " + r.item_code).toLowerCase())}">
 						<div><b>${esc(name)}</b><small>${esc(value)} ${esc(unit)}</small></div>
 						${canEdit ? `<label class="ks-qty"><input type="number" min="0" step="any" inputmode="decimal"
@@ -305,6 +307,16 @@
 				const [cmd, arg] = command.split(":"), index = Number(arg);
 				if (cmd === "counts") return await this.saveCounts();
 				if (cmd === "stock") return await this.saveStock();
+				if (cmd === "fill-presence" && this.step === 0 && this.data.writable) {
+					for (const el of this.root.querySelectorAll("[data-index]")) {
+						const qty = this.data.ledger.rows[Number(el.dataset.index)].attendance_qty;
+						if (Number(qty) > 0 && !el.value && !el.validity?.badInput && !el.closest("[hidden]")) {
+							el.value = qty;
+							this.dirty = true;
+						}
+					}
+					return;
+				}
 				if (!await this.discard()) return;
 				if (["prev", "next", "today", "date", "refresh"].includes(cmd)) {
 					let date = this.date;

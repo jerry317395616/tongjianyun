@@ -104,7 +104,7 @@
 		const meals=r.meals.filter(hasMeal).map(m=>m.meal_type).join(" / ")||"停供";
 		return `<tr data-name="${esc(r.name)}" class="${r.name===v.name?"wt-current":""}"><td><input type="checkbox" data-check value="${esc(r.name)}" aria-label="选择 ${esc(r.meal_date)}"></td><td>${dayLink(r)}<small>${esc(r.site)}</small></td>
 			<td>${esc(meals)}</td><td>${fmt(r.planned)}</td><td>${r.actual==null?"—":fmt(r.actual)}${r.actual!=null&&r.confirmed<r.meals.length?`<small>已确认 ${r.confirmed} 餐</small>`:""}</td>
-			<td>${tag(r.service)}</td><td class="kd-ellipsis" title="${esc(r.issues.join("；"))}">${esc(r.issues[0]||"—")}</td><td>${tag(r.stage)}</td><td>${btn("open","查看","wt-inline",withId(r.name))}</td></tr>`;
+			<td>${tag(r.service)}</td><td class="kd-ellipsis" title="${esc(r.issues.join("；")||r.attendance_note||"")}">${esc(r.issues[0]||r.attendance_note||"—")}</td><td>${tag(r.stage)}</td><td>${btn("open","查看","wt-inline",withId(r.name))}</td></tr>`;
 	}
 	function table(headers,body,check=false){
 		return `<div class="wt-scroll"><table class="wt-table"><thead><tr>${check?'<th><input type="checkbox" aria-label="选择本页" data-all></th>':""}${headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -125,7 +125,7 @@
 	function issueTable(list){
 		const body=[];
 		for(const r of list){
-			for(const m of r.meals.filter(m=>m.actual_confirmed&&m.actual_headcount!==m.planned_headcount))body.push([r,m.meal_type,m.reason||"人数差异","人数已核对",btn("open","查看","wt-inline",withId(r.name)+' data-slot="'+esc(m.meal_type)+'"')]);
+			for(const m of r.meals.filter(m=>m.actual_confirmed&&!m.attendance_matched&&m.actual_headcount!==m.planned_headcount))body.push([r,m.meal_type,m.reason||"人数差异","人数已核对",btn("open","查看","wt-inline",withId(r.name)+' data-slot="'+esc(m.meal_type)+'"')]);
 			for(const f of r.findings)body.push([r,"当日",f.finding_title,f.progress,record(FINDING,f.name,"办理记录")]);
 		}
 		return body.length?table(["供餐日期","餐次","异常情况","处理状态","操作"],body.map(([r,s,n,p,a])=>`<tr><td>${dayLink(r)}</td><td>${esc(s)}</td><td>${esc(n)}</td><td>${esc(p)}</td><td>${a}</td></tr>`).join("")):empty("当前筛选范围没有已记录的供餐异常");
@@ -184,7 +184,7 @@
 		const sampleStatus=!d.sample_access?"无查看权限":expected.length?"已留样 "+expected.filter(x=>sampleSet.has(x)).length+" / "+expected.length+" 道":"已提交 "+samples.filter(x=>x.docstatus===1).length+" 份";
 		const diff=m.actual_confirmed&&m.actual_headcount!==m.planned_headcount;
 		const nonEmpty=r.issues.length>0,findings=d.findings.map(f=>`<li>${tag(f.progress)}<span>${esc(f.finding_title)}</span>${record(FINDING,f.name,"查看处理")}</li>`).join("");
-		const check= !d.ledger_available?"待核对业务来源":r.docstatus?"已归档":d.blockers.length?"待核对":"资料已齐";
+		const check= !d.ledger_available?"待核对业务来源":r.docstatus?"已归档":d.blockers.length?"待核对":"厨房流水可结算";
 		const fact=(label,value)=>`<div><small>${label}</small><b>${value}</b></div>`;
 		v.$.find(".kd-drawer").html(drawerHead()+`<div class="db-drawer-body"><div class="kd-title"><h2>${esc(dow(r.meal_date))} ${tag(r.service)}</h2><div>${btn("prevday","‹ 上一天","",prev?"":"disabled")}${btn("nextday","下一天 ›","",next?"":"disabled")}</div></div>
 			<small>${esc(d.site)} · ${esc(r.name)}</small><nav class="kd-meals" aria-label="餐次">${r.meals.map(x=>btn("slot",icon(x.meal_type.includes("点")?"coffee":"utensils")+" "+esc(x.meal_type),x.meal_type===s?"on":"",`data-slot="${esc(x.meal_type)}" aria-pressed="${x.meal_type===s}"`)).join("")}</nav>
@@ -193,7 +193,7 @@
 			<div class="kd-strip">${fact("班级称重盘余",sum.count?kg(sum.left):"—")}${fact("剩余率",rate(sum.left,sum.served))}${fact("餐次评价",evaluations.length?esc(evaluations.join("、")):"待记录")}</div>
 			${reviews.length||d.create_feedback?btn("feedback","查看 / 登记班级反馈","wt-inline"):""}</section>
 			<section><div class="kd-section-title"><h3>异常与处理</h3>${d.create_finding&&!frappe.boot.read_only?btn("finding","+ 新增异常"):""}</div><ul class="kd-issues">
-			${diff?`<li>${badge("人数差异","amber")}<span>${esc(m.reason)} · 实供 ${m.actual_headcount} / 计划 ${m.planned_headcount} 人</span></li>`:""}${findings}
+			${diff?`<li>${m.attendance_matched?badge("与点名一致","green"):badge("人数差异","amber")}<span>${esc(m.reason)} · 实供 ${m.actual_headcount} / 计划 ${m.planned_headcount} 人</span></li>`:""}${findings}
 			${!diff&&!findings?`<li>${icon("circle-check")} ${m.actual_confirmed?"本餐暂无已记录异常":"本餐尚待核对"}</li>`:""}</ul></section>
 			<section class="kd-samples"><div class="kd-section-title"><h3>餐食留样</h3>${badge(sampleStatus,"green")}</div><div class="kd-sample-list">
 			${samples.map(x=>`<div>${safe(x.photo)?`<a href="${esc(x.photo)}" target="_blank" rel="noopener"><img alt="现场留样照片" src="${esc(x.photo)}"></a>`:icon("flask-conical")}
@@ -215,7 +215,7 @@
 		const items=selected.flatMap(r=>r.meals.filter(m=>!slot||m.meal_type===slot).map(m=>({r,m})));
 		const body=items.map(({r,m},i)=>`<tr data-i="${i}"><td><input type="checkbox" data-use aria-label="登记此餐"></td><td>${esc(r.meal_date)}<small>${esc(r.site)}</small></td><td>${esc(m.meal_type)}</td><td>${m.planned_headcount}</td>
 			<td><input type="number" min="0" step="1" data-actual value="${m.actual_confirmed?m.actual_headcount:""}" placeholder="待录入" aria-label="${esc(m.meal_type)}实际人数"></td><td><input data-reason value="${esc(m.reason||"")}" placeholder="停供或差异原因" aria-label="差异原因"></td></tr>`).join("");
-		const dlg=new frappe.ui.Dialog({title:slot?"核对"+slot+"人数":"批量录入就餐人数",size:"large",fields:[{fieldname:"grid",fieldtype:"HTML",options:`<p>填写实际人数后，本餐会被选中。保存时确认所选餐次。</p><div class="kd-count-grid">${table(["登记","供餐日期","餐次","计划人数","实际人数","说明"],body)}</div>`}],primary_action_label:"保存并确认所选人数",
+		const dlg=new frappe.ui.Dialog({title:slot?"核对"+slot+"人数":"批量录入就餐人数",size:"large",fields:[{fieldname:"grid",fieldtype:"HTML",options:`<p>填写实际人数后，本餐会被选中。保存时确认所选餐次。${items.some(({m})=>m.rollcall>0)?'<button type="button" class="btn btn-default btn-xs" data-fill-presence>按点名填入空白餐次</button>':""}</p><div class="kd-count-grid">${table(["登记","供餐日期","餐次","计划人数","实际人数","说明"],body)}</div>`}],primary_action_label:"保存并确认所选人数",
 			async primary_action(){
 				const changes=new Map();
 				for(const tr of dlg.$wrapper.find("tr[data-i]").toArray()){
@@ -229,12 +229,21 @@
 				if(!changes.size)return frappe.msgprint("请选择本次要登记的餐次。");
 				await api("update_days",{changes:[...changes.values()],action:"counts"});dlg.hide();v.selected.clear();await load(v);frappe.show_alert({message:"实供人数已保存",indicator:"green"});
 			}});
+		dlg.$wrapper.on("click","[data-fill-presence]",()=>{
+			for(const tr of dlg.$wrapper.find("tr[data-i]").toArray()){
+				const m=items[Number(tr.dataset.i)].m, actual=tr.querySelector("[data-actual]"), reason=tr.querySelector("[data-reason]");
+				if(!m.rollcall || actual.value || reason.value || m.actual_confirmed) continue;
+				actual.value=m.rollcall;
+				if(m.planned_headcount>m.rollcall) reason.value="整日请假 "+(m.planned_headcount-m.rollcall)+" 人，按当日点名实供";
+				tr.querySelector("[data-use]").checked=true;
+			}
+		});
 		dlg.$wrapper.on("input","[data-actual],[data-reason]",e=>{e.target.closest("tr").querySelector("[data-use]").checked=true;});dlg.show();
 	}
 	function submitDays(v,selected){
 		if(!selected.length||selected.some(r=>r.docstatus))return frappe.msgprint("请选择尚未日结的记录。");
 		const changes=selected.map(r=>({name:r.name,modified:r.modified}));
-		return frappe.confirm("确认复核并归档 "+changes.length+" 天供餐记录？提交后将按厨房流水核销并关闭相应餐次计划。",async()=>{
+		return frappe.confirm("确认复核并归档 "+changes.length+" 天供餐记录？提交后将按厨房流水核销并关闭相应餐次计划。<br>请先与食安员核对当天晨午检、留样及晒饭记录。日结不会自动补录这些台账。",async()=>{
 			if(v.busy)return;v.busy=true;
 			try{await api("update_days",{action:"close",changes});v.selected.clear();await load(v);frappe.show_alert({message:"日结已归档",indicator:"green"});}finally{v.busy=false;}
 		});
@@ -285,7 +294,7 @@
 		const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF",values.map(row=>row.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
 	}
 	const reportRows=list=>[["供餐日期","园所","食堂","供餐单号","计划人次","实供人次（已确认）","已确认餐次","供餐状态","日结状态","异常情况","称重供出（kg）","餐盘剩余（kg）"],...list.map(r=>{
-		const t=totals([r],r.meal_date);return [r.meal_date,r.company,r.site,r.name,r.planned,r.actual,r.confirmed,r.service,r.stage,r.issues.join("；"),t.weighed?t.served/1000:null,t.weighed?t.left/1000:null];})];
+		const t=totals([r],r.meal_date);return [r.meal_date,r.company,r.site,r.name,r.planned,r.actual,r.confirmed,r.service,r.stage,r.issues.join("；")||r.attendance_note||"",t.weighed?t.served/1000:null,t.weighed?t.left/1000:null];})];
 	function exportRows(v){
 		if(v.tab!==tabs[0]){
 			const values=v.$.find(".kd-content tr").toArray().map(tr=>Array.from(tr.cells,x=>x.innerText.trim()));

@@ -171,6 +171,12 @@ function bindDelivery() {
     const allowed=right=>!model.rights||model.rights.includes(right);
     const editable=d.writable && allowed("pack") && ["已接单","备货","分拣"].includes(d.progress);
     const pending=d.items.filter(i=>!complete(i)).length;
+    const byCode=new Map();
+    d.items.forEach((r,idx)=>{
+      if(complete(r))return;
+      if(!byCode.has(r.code))byCode.set(r.code,[]);
+      byCode.get(r.code).push(idx);
+    });
     const action=d.writable && allowed(d.progress==="待接单"?"accept":["已接单","备货"].includes(d.progress)?"pack":"ship") && deliveryActions[d.progress];
     const reject=d.writable && allowed("accept") && ["待接单","已接单"].includes(d.progress);
     const canAct=action && (d.progress!=="分拣" || (d.can_ship&&!pending));
@@ -180,8 +186,12 @@ function bindDelivery() {
       <button class="button" type="button" data-do="close">关闭</button></header>
       <div class="ship-hint">${safe(d.reason||step.instruction||"请核对配送记录。")}</div>
       ${d.overdue && d.progress==="待接单"?'<label>原计划已过期，请填写与学校确认的到货日 <input type="date" data-agreed required></label>':""}
-      <div class="ship-section"><strong>配送明细 · ${d.items.length} 行</strong>
+      <div class="ship-section"><strong>配送明细 · ${new Set(d.items.map(i=>i.code)).size} 种 · ${d.items.length} 行</strong>
       ${editable&&pending?`<label><input type="checkbox" data-all> 全选待补录 <b>${pending}</b> 行</label>`:""}</div>
+      ${editable&&pending?`<div class="ship-hint">同批勾选
+        <select data-group aria-label="按同种食材勾选待补录行"><option value="">选择食材（仅勾选该食材）</option>
+        ${Array.from(byCode.values(),ids=>`<option value="${ids[0]}">${safe(d.items[ids[0]].title)} · ${ids.length} 行</option>`).join("")}</select>
+        <span data-picked>未选食材</span></div>`:""}
       <div class="ship-scroll">${d.items.map((i,idx)=>`<label class="ship-item">
         ${editable&&!complete(i)?`<input type="checkbox" data-line="${idx}">`:""}
         <span>${safe(i.title)}<small>${complete(i)?safe(i.lot+" · "+i.made+" 至 "+i.expires):"批次资料待补录"}</small></span>
@@ -211,9 +221,19 @@ function bindDelivery() {
   dlg.onchange=e=>{
     if(e.target.name==="source")find("[data-code]").hidden=e.target.value!=="上游原批号";
     if(e.target.hasAttribute("data-all"))dlg.querySelectorAll("[data-line]").forEach(el=>el.checked=e.target.checked);
+    if(e.target.hasAttribute("data-group")){
+      const idx=e.target.value;
+      dlg.querySelectorAll("[data-line]").forEach(el=>{
+        el.checked=idx!=="" && current.items[el.dataset.line].code===current.items[idx].code;
+      });
+    }else if(find("[data-group]")&&e.target.matches("[data-line],[data-all]"))find("[data-group]").value="";
     const all=find("[data-all]");
     if(all){
-      const count=selected().length;
+      const picked=selected().map(el=>current.items[Number(el.dataset.line)]);
+      const count=picked.length;
+      const units=new Set(picked.map(r=>r.unit));
+      const total=units.size===1?" · 共 "+Number(picked.reduce((sum,r)=>sum+Number(r.qty),0).toFixed(6))+" "+picked[0].unit:"";
+      find("[data-picked]").textContent="已选 "+new Set(picked.map(r=>r.code)).size+" 种 · "+count+" 行"+total;
       all.checked=count===dlg.querySelectorAll("[data-line]").length;
       all.indeterminate=count>0&&!all.checked;
       find('[data-do="lots"]').textContent="保存所选批次资料（"+count+" 行）";

@@ -196,7 +196,34 @@ def _waiting_for_buyer(lines, dispatches, user):
                for buyer in set(owners.values()))
 
 
+def mobile_request_tasks(q, site):
+    """Include standalone on-site requests even if there is no published menu."""
+    from tongjianyun.canteen_ops import request_board as board
+    from tongjianyun.tongjianyun_mobile import access as mobile
+    from tongjianyun.tongjianyun_mobile.stock import verified_request_sites
+
+    rows = visible(board.MR, dict(company=site.company, material_request_type="Purchase", docstatus=0,
+                                   custom_meal_superseded_by=("is", "not set")))
+    if not rows or not frappe.db.table_exists(mobile.DT):
+        return
+    refs = frappe.get_all(mobile.DT, filters=dict(company=site.company, canteen=site.name,
+        kind="request", record_type=board.MR, reference=["in", [r.name for r in rows]]), pluck="reference")
+    drafts = {name: frappe.get_doc(board.MR, name) for name in set(refs)}
+    for name, location in verified_request_sites(drafts).items():
+        doc = drafts[name]
+        if location != site.name or not doc.has_permission("read"):
+            continue
+        own = doc.owner == q.user
+        if not own and not board._mobile_review_job(doc, location):
+            continue
+        q.add((board.MR, name), "现场申购待复核" if own else "复核现场申购",
+              dict(kind="list", doctype=board.MR, open_request=name, label="查看申请" if own else "复核申购"),
+              group="buying", waiting=own, waiting_for="等其他审核员复核", date=doc.schedule_date,
+              priority=10, detail=f"{name} · {len(doc.items)} 行食材 · 独立于周食谱采购")
+
+
 def buying_tasks(q, site, weeks):
+    mobile_request_tasks(q, site)
     names = [w.name for w in weeks if w.docstatus == 1]
     if not names:
         return

@@ -21,6 +21,7 @@
   border-radius: 10px;
   overflow: auto;
   isolation: isolate;
+  container: kitchen-screen / inline-size;
 }
 .tjy-ck:fullscreen {
   width: 100vw;
@@ -668,6 +669,58 @@
   }
 }
 
+/* The Desk sidebar may leave significantly less room than the viewport width. */
+@container kitchen-screen (max-width: 1100px) {
+  .tjy-ck .ck-top nav {
+    order: 1;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .tjy-ck nav button {
+    flex: none;
+    min-height: 32px;
+  }
+  .tjy-ck .ck-tools select:first-child {
+    max-width: min(24em, 100%);
+  }
+  .tjy-ck .ck-tools,
+  .tjy-ck .ck-top {
+    flex: none;
+  }
+  .tjy-ck .ck-stats strong,
+  .tjy-ck .ck-env strong {
+    max-width: 100%;
+    font-size: 1.35em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tjy-ck .ck-stack .ck-scroll table {
+    min-width: 23em;
+  }
+  .tjy-ck .ck-rings i {
+    width: clamp(42px, 6cqi, 64px);
+  }
+}
+
+@container kitchen-screen (max-width: 910px) {
+  .tjy-ck .ck-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 320px minmax(560px, auto);
+    flex: none;
+  }
+  .tjy-ck .ck-grid .ck-center {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .tjy-ck .ck-stats,
+  .tjy-ck .ck-env {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex: none;
+  }
+}
+
 @media (max-width: 1050px) {
   .tjy-ck {
     height: auto;
@@ -679,6 +732,12 @@
   .tjy-ck .ck-teams {
     display: flex;
     flex-direction: column;
+  }
+  .tjy-ck .ck-stack,
+  .tjy-ck .ck-center,
+  .tjy-ck .ck-grid,
+  .tjy-ck main {
+    flex: none;
   }
   .tjy-ck .ck-grid .ck-center {
     order: -1;

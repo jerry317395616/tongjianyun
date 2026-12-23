@@ -306,7 +306,18 @@ def _actual(week, site, all_meals, first, last):
     return amounts
 
 
-def _week(week, site, currency, first, last, details):
+def _reprice(data, book, meal):
+    """Copy frozen ingredients and quantities. Only the price basis may change."""
+    if not data:
+        return data
+    lines = []
+    for line in data["lines"]:
+        price = book.lookup(line["code"], line["unit"], str(meal.meal_date), meal.production_plan)
+        lines.append({**line, **price})
+    return {**data, "lines": lines, "priced_on": str(book.as_of)}
+
+
+def _week(week, site, currency, first, last, details, trial=False):
     original, meals = _meals(week)
     meals = [m for m in meals if first <= getdate(m.meal_date) <= last]
     fixed = _frozen(week, currency)
@@ -322,6 +333,10 @@ def _week(week, site, currency, first, last, details):
         source = fixed.get(m.adjustment or "")
         mode = "审核快照" if source is not None else ("历史回算" if week.docstatus == 1 else "草稿预估")
         data = (source if source is not None else current).get(m.production_plan)
+        if trial:
+            if source is not None:
+                data = _reprice(data, book, m)
+            mode = "现价试算" if source is not None else "现价试算（回算配方）"
         groups[str(m.meal_date)].append(_meal(m, data, mode))
     orders = defaultdict(list)
     for line in book.orders:
@@ -360,7 +375,7 @@ def _week(week, site, currency, first, last, details):
     return results
 
 
-def _query(start, end, company, site, draft, week_id=None):
+def _query(start, end, company, site, draft, week_id=None, trial=False):
     schools, admin = _scope(company)
     now = getdate(today())
     first, last = board._period(start, end, now)
@@ -403,7 +418,7 @@ def _query(start, end, company, site, draft, week_id=None):
             )
             try:
                 rows.extend(
-                    _week(week, sites[match][0], schools[w.company]["currency"], first, last, bool(week_id))
+                    _week(week, sites[match][0], schools[w.company]["currency"], first, last, bool(week_id), trial=trial)
                 )
             except (frappe.ValidationError, ValueError, TypeError, KeyError):
                 if week_id:
@@ -423,16 +438,16 @@ def _query(start, end, company, site, draft, week_id=None):
 
 @frappe.whitelist(methods=["GET"])
 def overview(start=None, end=None, company=None, site=None, stage="approved"):
-    require(stage in ("approved", "draft"), "请选择食谱状态。")
-    return _query(start, end, company, site, stage == "draft")
+    require(stage in ("approved", "draft", "trial"), "请选择食谱状态。")
+    return _query(start, end, company, site, stage == "draft", trial=stage == "trial")
 
 
 @frappe.whitelist(methods=["GET"])
 def detail(company, site, week, day, stage="approved"):
     permission(
-        all(isinstance(v, str) and v for v in (company, site, week, day)) and stage in ("approved", "draft")
+        all(isinstance(v, str) and v for v in (company, site, week, day)) and stage in ("approved", "draft", "trial")
     )
-    rows = _query(day, day, company, site, stage == "draft", week)["rows"]
+    rows = _query(day, day, company, site, stage == "draft", week, trial=stage == "trial")["rows"]
     permission(
         len(rows) == 1 and rows[0]["week"] == week and rows[0]["company"] == company and rows[0]["site"] == site
     )

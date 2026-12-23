@@ -78,7 +78,7 @@
 		select.value=v.query[key] || "";
 	}
 
-	async function load(v) {
+	async function load(v, refreshDetail=false) {
 		if (current !== v || !active()) return;
 		const seq=++v.seq;
 		v.$.find(".db-list").attr("aria-busy","true");
@@ -92,9 +92,15 @@
 			v.data=data;
 			for(const r of data.rows) if(v.selected.has(r.name)) v.selected.set(r.name,r);
 			options(v,"canteen",data.canteens,"园所 / 食堂"); options(v,"applicant",data.applicants,"申请人");
-			if(v.id && !data.rows.some(r=>r.name===v.id)) close(v,false);
+			const match=v.id && data.rows.find(r=>r.name===v.id);
+			if(v.id && !match) close(v,false);
+			else if(match && (refreshDetail || !v.detail || ["stage","modified","done","total","pending_rows"].some(k=>match[k]!==v.detail[k])))
+				await open(v,match.name,false);
+			if(seq!==v.seq || current!==v || !active()) return;
 			render(v);
-			if(v.auto && data.rows.length && window.innerWidth>=1400) {v.auto=false; open(v,data.rows[0].name,false);}
+			if(v.focusRequest && data.rows.some(r=>r.name===v.focusRequest)){
+				const name=v.focusRequest;v.focusRequest=null;v.auto=false;await open(v,name);
+			}else if(v.auto && data.rows.length && window.innerWidth>=1400) {v.auto=false; open(v,data.rows[0].name,false);}
 		} catch(err) {
 			if(seq===v.seq) v.$.find(".db-table-wrap").html(`<div class="db-empty">采购申请读取失败。${btn("retry","重新加载")}</div>`);
 			console.error(err);
@@ -160,6 +166,7 @@
 		v.$.find(".po-drawer").html(head()+`<div class="db-drawer-body"><h2>${esc(title(d))}</h2><div class="rq-sub">${esc(d.name)}　${pill(d.stage)}</div>
 			${section("申请流程",`<ol class="db-steps">${steps.map((s,i)=>`<li class="${i<=d.phase?"done":""}" ${i===d.phase?'aria-current="step"':""}><i>${i<=d.phase?"✓":""}</i>${s}<time>${esc((d.times?.[i]||"").slice(5,16))}</time></li>`).join("")}</ol>${p && !["已完成","已下单","部分到货"].includes(d.stage)?`<small class="db-calm">${esc(p.stage)}　${esc(p.role)}</small>`:""}`)}
 			${section("基本信息",`<dl>${facts.map(([k,x])=>`<div><dt>${k}</dt><dd>${esc(x||"—")}</dd></div>`).join("")}</dl>${d.source_note?`<p class="rq-note"><small>来源说明</small>${esc(d.source_note)}</p>`:""}`)}
+			${d.attendance_notes?.length ? section("备餐人数核对",d.attendance_notes.map(s=>`<p>${esc(s)}</p>`).join("")+"<small>请核对备货及领用量。原申请与已下订单保持不变。</small>") : ""}
 			${section(`食材明细 <small>（共 ${d.total} 项）</small>`,`<table class="db-lines"><thead><tr><th>食材名称</th><th>单位</th><th>申请数量</th><th>预估单价</th><th>预估金额</th></tr></thead><tbody>${d.lines.slice(0,3).map(line).join("")}</tbody><tbody data-extra hidden>${d.lines.slice(3).map(line).join("")}</tbody></table>${d.total>3?btn("lines","查看全部 "+d.total+" 项 ›","db-link","aria-expanded=false"):""}`)}
 			${section("关联单据",docs||'<small class="db-calm">尚无关联单据</small>')}
 			${section("审核记录",`<ol class="rq-history">${hist.map(h=>`<li><strong>${esc(h.label)}</strong><span>${esc(h.actor)}</span><time>${esc(String(h.at||"").slice(0,16))}</time>${h.note?`<p>${esc(h.note)}</p>`:""}</li>`).join("")}</ol>`)}
@@ -169,8 +176,7 @@
 			${btn("form","打开申请单")}</footer>`);
 	}
 	async function refreshed(v) {
-		const name=v.id; await load(v);
-		if(name && v.id===name) await open(v,name,false);
+		await load(v,true);
 	}
 	function create(v) {
 		const dialog=new frappe.ui.Dialog({title:"新建采购申请",fields:[{fieldname:"week",fieldtype:"Link",options:"Meal Planning Week",label:"来源周食谱",reqd:1,
@@ -311,6 +317,14 @@
 		current=v; v.$.prop("hidden",false); list.page.main.addClass("po-list-host"); list.page.wrapper?.addClass("po-list-page rq-list-page");
 		const filters=JSON.stringify(list.get_filters_for_args());
 		if(filters!==v.lastFilters) {v.lastFilters=filters; v.query.offset=0; v.selected.clear();}
+		if(frappe.tjyPendingRequest){
+			v.focusRequest=frappe.tjyPendingRequest;
+			delete frappe.tjyPendingRequest;
+			v.root.querySelector("form").reset();
+			v.root.querySelector("[name=search]").value=v.focusRequest;
+			v.query={search:v.focusRequest,stage:"全部",offset:0,limit:v.query.limit};
+			v.selected.clear();
+		}
 		return load(v);
 	}
 	frappe.router.on("change",()=>{if(!active()) detach();});

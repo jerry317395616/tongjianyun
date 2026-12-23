@@ -168,7 +168,9 @@ def project(rows, detailed=False):
             elif week:
                 r.source_note = week.notes
             elif onsite:
-                r.source_note = ("请由其他有权限的审核员在本页或移动作业中复核。" if not r.docstatus else "") + "现场申购独立于周食谱采购下发流程。"
+                r.source_note = ("请由其他有权限的审核员在本页或移动作业中复核。" if not r.docstatus else "") + (
+                    "已复核，请由采购员核对已有订单及库存，再决定是否另行采购。不会自动下单。"
+                    if r.stage == "已通过" else "现场申购独立于周食谱采购下发流程。")
             r.lines = [dict(title=l.item_name or l.item_code, unit=l.uom, qty=l.qty, rate=l.rate,
                             amount=flt(l.amount) or flt(l.rate) * flt(l.qty)) for l in items]
             r.documents = {dt: sorted(ids) for dt, ids in docs[r.name].items() if ids}
@@ -278,6 +280,30 @@ def _approve_and_dispatch(doc, week, expected_assignee):
         f"{dispatch.name} · 已下发给{frappe.utils.get_fullname(user)}（{user}）"))
 
 
+def _headcount_notes(doc, row):
+    """Show planning discrepancies as reference only. Never revise the order here."""
+    if not row.week or not frappe.has_permission(WEEK, "read", doc=row.week):
+        return []
+    from tongjianyun.meal_adjustments import _effective_meals_from_doc
+    from tongjianyun.student_presence import kitchen_population
+
+    week = frappe.get_doc(WEEK, row.week)
+    if week.company != doc.company or week.docstatus != 1:
+        return []
+    plan_days = {item.production_plan for item in doc.items if item.production_plan}
+    by_date = {}
+    for m in _effective_meals_from_doc(week):
+        if not m.service_suspended and m.production_plan in plan_days:
+            by_date.setdefault(getdate(m.meal_date), set()).add(m.planned_headcount)
+    notes = []
+    for day, planned in sorted(by_date.items()):
+        count = kitchen_population(doc.company, day)
+        if not count or not count["leave"] or planned != {count["enrolled"]}:
+            continue
+        notes.append(f"{day}　计划 {count['enrolled']} 人，整日请假 {count['leave']} 人，应到 {count['expected']} 人")
+    return notes
+
+
 @frappe.whitelist()
 def detail(name, form_view=0):
     doc = linked(MR, name)
@@ -287,6 +313,8 @@ def detail(name, form_view=0):
     require(r and doc.material_request_type == "Purchase", "请选择膳食采购申请。")
     r.pop("ingredients")
     r.progress = request_progress.detail(name) if r.week else None
+    if not cint(form_view):
+        r.attendance_notes = _headcount_notes(doc, r)
     if r.source == "现场申购" and not cint(form_view):
         r.can_review_mobile = bool(_mobile_review_job(doc, r.canteen))
     if r.reviewable:

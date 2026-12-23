@@ -105,7 +105,7 @@
                 ${select("company","全部授权学校",data.schools.map(s=>[s.id,s.title]),state.company)}
                 ${select("site","全部校内食堂",places.map(r=>[r.id,r.title]),state.site)}
                 ${currencies.length>1?select("currency","币种",currencies.map(c=>[c,c]),state.currency,true):""}
-                ${select("stage","食谱状态",[["approved","已审核食谱"],["draft","草稿试算"]],state.stage,true)}
+                ${select("stage","食谱状态",[["approved","已审核食谱"],["trial","按现价试算"],["draft","草稿试算"]],state.stage,true)}
                 ${!tab?select("status","全部状态",[["warning","偏差预警"],["missing","缺价或配方待核对"],["open","待核实日结"]],state.status)+
                     `<label>偏差提醒 ≥ <input type="number" name="limit" min="1" max="999" value="${state.limit}">%</label>`:""}
                 ${btn("reset","重置","","link")}</section>
@@ -118,11 +118,11 @@
             const notes=data.notes.filter(n=>(!state.company||n.company===state.company)&&schools.get(n.company)?.currency===state.currency);
             const dates=data.start===data.end?data.start:data.start+" 至 "+data.end;
             $(".mc-period").innerHTML=`<strong>${esc(dates)}</strong> · ${esc(state.currency||"—")} ·
-                ${state.stage==="draft"?"草稿仅试算，未计入审核数据。":"仅统计校内食谱。历史回算采用查询时可追溯的价格。"}
+                ${state.stage==="trial"?"按截至今天已知的本餐、本周订单等价格重算计划用量，保留原审核快照。实际耗用仍取日结。":state.stage==="draft"?"草稿仅试算，未计入审核数据。":"仅统计校内食谱。历史回算采用查询时可追溯的价格。"}
                 ${notes.length?pill(notes.length+" 份食谱依据不全，已排除，汇总暂停","warn"):""}`;
             if(!tab){
                 rows=rollup(filtered,state.mode).filter(r=>!state.status||(state.status==="warning"?anomaly(r,state.limit):
-                    state.status==="missing"?r.invalid||r.missing:state.stage==="approved"&&r.used==null));
+                    state.status==="missing"?r.invalid||r.missing:state.stage!=="draft"&&r.used==null));
                 visible=rows;
                 costBoard(notes);
             }else{
@@ -145,7 +145,7 @@
             const max=Math.max(0,...dayGroups.flatMap(d=>[d.planned,d.used]));
             const bar=(value,type)=>value==null?"":`<i class="${type}" style="height:${max?Math.max(1,100*value/max):1}%"></i>`;
             const content=`<div class="mc-kpis">
-              ${metric("计划食材成本",report(s.planned),s.missing||s.invalid?`缺价 ${s.missing} 行 · 异常 ${s.invalid} 条`:`计划 ${fmt(s.people,0)} 人次`)}
+              ${metric(state.stage==="trial"?"现价试算成本":"计划食材成本",report(s.planned),s.missing||s.invalid?`缺价 ${s.missing} 行 · 异常 ${s.invalid} 条`:`计划 ${fmt(s.people,0)} 人次`)}
               ${metric("采购订单金额",report(s.purchased),"按原餐次归属 · 未税")}
               ${metric("实际耗用成本",report(s.used),`日结覆盖 ${s.covered} / ${days.length} 条`)}
               ${metric("每人每餐 · 计划 / 实际",per(s.forecast)+" / "+per(s.average),"按总人次加权")}
@@ -201,7 +201,7 @@
                 if(id!==detailSeq)return;
                 const purchases=r.purchases.map(p=>[esc(p.order),esc(p.meal),esc(p.code),fmt(p.qty,6)+" "+esc(p.unit),cost(p.amount)]);
                 $(".mc-facts").innerHTML=`<h4>${esc(r.day)} · ${esc(r.week)}</h4>
-                    <div class="mc-kpis">${metric("计划成本",cost(r.planned),r.people+" 计划人次")}
+                    <div class="mc-kpis">${metric(state.stage==="trial"?"现价试算成本":"计划成本",cost(r.planned),r.people+" 计划人次")}
                     ${metric("订单金额",cost(r.purchased),r.unlinked?"存在未归属采购行":r.orders+" 行")}
                     ${metric("实际耗用",cost(r.used),r.voucher||"暂无有效日结")}</div>
                     <p>${esc(basis([r]))} · 每餐人数按餐次统计，实际耗用以日结为准。</p>

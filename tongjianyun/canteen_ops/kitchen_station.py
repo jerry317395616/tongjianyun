@@ -1,5 +1,6 @@
 """Read-only projection for the kitchen station. Mutations stay on the native services."""
 from collections import defaultdict
+from decimal import Decimal, ROUND_HALF_UP
 
 import frappe
 from frappe.utils import getdate
@@ -86,6 +87,28 @@ def _samples(scope, selected, day, week, meals):
                 required=bool(policy.sample_required) if policy else None)
 
 
+def suggest_issue(meals, ledger):
+    """Suggest day totals only for uniform, full-school meals with completed roll call."""
+    active = [m for m in meals if not m["suspended"]]
+    if not active or not ledger or not ledger["can_draft"] or ledger["drafts"]:
+        return
+    counts = active[0].get("forecast")
+    if not counts or not counts["leave"] or not 0 < counts["present"] == counts["expected"] < counts["enrolled"]:
+        return
+    if any(m.get("forecast") != counts or m["planned"] != counts["enrolled"]
+           or m.get("actual") not in (None, counts["present"]) for m in active):
+        return
+    for row in ledger["rows"]:
+        if not row["can_issue"] or row["stock_uom"] not in ("Kg", "kg", "千克", "公斤"):
+            continue
+        planned = Decimal(row["planned_qty"])
+        adjusted = (planned * counts["present"] / counts["enrolled"]).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+        residual = min(adjusted - Decimal(row["opening_qty"]) - Decimal(row["issued_qty"]),
+                       Decimal(row["suggested_issue_qty"]))
+        if residual > 0:
+            row["attendance_qty"] = str(residual)
+
+
 def _ledger(day, writable):
     if not frappe.has_permission("Stock Entry", "read"):
         return None
@@ -168,6 +191,7 @@ def board(canteen, date=None):
     result["samples"] = _samples(scope, selected, day, week, result["meals"])
     try:
         result["ledger"] = _ledger(day, result["writable"])
+        suggest_issue(result["meals"], result["ledger"])
     except (frappe.PermissionError, frappe.ValidationError):
         result.update(ledger=None, notice=result["notice"] + "暂不能核实库存流水，请从执行单核对权限与库存依据。")
     return result

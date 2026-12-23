@@ -149,7 +149,7 @@
 		}
 		if (list.doctype === "Material Request") {
 			const path = "/assets/tongjianyun/js/meal_request_board.js";
-			await frappe.assets.load_asset(path, path + "?v=20261223.review");
+			await frappe.assets.load_asset(path, path + "?v=20261223.flow");
 			return frappe.tjyRequestBoard.refresh(list);
 		}
 		if (list.doctype === "Meal Planning Week" && (!frappe.get_route()[2] || frappe.get_route()[2] === "List")) {

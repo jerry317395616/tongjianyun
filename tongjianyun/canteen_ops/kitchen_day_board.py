@@ -105,9 +105,25 @@ def weighed(feedback):
     }
 
 
-def meal_state(meals, findings, docstatus):
+def attendance_matches(meal, counts):
+    """Corroborate an explicit full-day leave reason without clearing other exceptions."""
+    if not counts or not counts["leave"] or counts["expected"] <= 0:
+        return False
+    reason = re.fullmatch(
+        r"(?:【[^】]{1,20}】)?\s*(?:整日)?请假\s*(\d+)\s*人(?:[，,]\s*按当日点名实供)?[。.]?",
+        (meal.reason or "").strip(),
+    )
+    return bool(reason and int(reason[1]) == counts["leave"]
+                and meal.planned_headcount == counts["enrolled"]
+                and meal.actual_headcount == counts["expected"] == counts["present"])
+
+
+def meal_state(meals, findings, docstatus, counts=None):
     confirmed = [m for m in meals if m.actual_confirmed]
     adjusted = [m for m in confirmed if m.actual_headcount != m.planned_headcount]
+    matched = [m for m in adjusted if attendance_matches(m, counts)]
+    for m in matched:
+        m.attendance_matched = True
     archived = docstatus == 1
     stage = (
         "已结算"
@@ -118,7 +134,7 @@ def meal_state(meals, findings, docstatus):
         if confirmed
         else "待填写"
     )
-    issues = [f"{m.meal_type}：{m.reason or '实供与计划不符'}" for m in adjusted] + [
+    issues = [f"{m.meal_type}：{m.reason or '实供与计划不符'}" for m in adjusted if m not in matched] + [
         f.finding_title for f in findings
     ]
     if issues:
@@ -135,6 +151,7 @@ def meal_state(meals, findings, docstatus):
         stage=stage,
         service=service,
         issues=issues,
+        attendance_note=f"请假 {counts['leave']} 人，{len(matched)} 餐与点名一致" if matched else "",
         planned=sum(m.planned_headcount or 0 for m in meals),
         actual=sum(m.actual_headcount or 0 for m in confirmed) if confirmed else None,
         confirmed=len(confirmed),
@@ -184,13 +201,24 @@ def board(month=None, filters=None):
             findings[f.source].append(f)
     reviews = meal_feedback(weeks, first, last)
     sites = lookup_labels({CANTEEN: [w.custom_tjy_canteen for w in menus.values() if w.custom_tjy_canteen]})
+    from tongjianyun.student_presence import kitchen_population
+    populations = {}
     for r in data:
         w = menus.get(r.meal_week) or frappe._dict()
         r.canteen = w.custom_tjy_canteen
         r.site = sites.get(CANTEEN, {}).get(r.canteen) or r.canteen or r.company
         r.meals = meals[r.name]
         r.findings = findings[r.name]
-        r.update(meal_state(r.meals, r.findings, r.docstatus))
+        key = (r.company, getdate(r.meal_date))
+        needs_check = any(m.actual_confirmed and m.actual_headcount != m.planned_headcount for m in r.meals)
+        if key not in populations and (needs_check or (not r.docstatus and key[1] == getdate())):
+            populations[key] = kitchen_population(*key)
+        counts = populations.get(key)
+        if counts and counts["present"] == counts["expected"] > 0:
+            for meal in r.meals:
+                if not meal.actual_confirmed and meal.planned_headcount == counts["enrolled"]:
+                    meal.rollcall = counts["present"]
+        r.update(meal_state(r.meals, r.findings, r.docstatus, counts))
         r.modified = str(r.modified)
         for m in r.meals:
             m.weigh = weighed(reviews[(r.meal_week, str(r.meal_date), m.meal_type)])

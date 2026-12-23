@@ -511,7 +511,7 @@ async function openControl(view,date=controlDay(view),tab) {
   if(!board.controls?.[view]) return frappe.show_alert("当前岗位暂无法打开该功能");
   const component={forecast:"supply_outlook",director:"director_board",station:"kitchen_station"}[view];
   const scripts=view==="station"?[component]:["operations_center",component].filter(Boolean);
-  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261222.8.${ext}`;
+  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261223.1.${ext}`;
   try {
     await frappe.require(scripts.flatMap(file=>[asset(file,"js"),asset(file,"css")]));
     if(board!==model || !root.isConnected) return;
@@ -754,6 +754,7 @@ async function act(a) {
     return frappe.new_doc(a.doctype,a.defaults);
   }
   if(a.kind==="list") {
+    if(a.doctype==="Material Request" && a.open_request) frappe.tjyPendingRequest=a.open_request;
     frappe.route_options=a.filters || {};
     return frappe.set_route("List",a.doctype);
   }

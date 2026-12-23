@@ -43,8 +43,10 @@
         body: post ? body : undefined,
         signal: (typeof AbortSignal !== "undefined" && AbortSignal.timeout?.(60000)) || undefined,
       });
-    } catch {
-      throw Object.assign(Error("网络不可用，请检查连接"), { network: true });
+    } catch (err) {
+      const timeout = ["TimeoutError","AbortError"].includes(err?.name);
+      const hint = timeout ? "连接超时" : "网络不可用";
+      throw Object.assign(Error(hint + (post ? "，请先核对办理记录" : "，请检查连接并刷新")), { network: true });
     }
     let data;
     try {
@@ -65,14 +67,15 @@
         msg ||
         data._error_message ||
         data.message?.message ||
-        (r.status === 403 ? "登录已失效或岗位权限不足" : "操作未完成，请核对现场信息");
+        ([401,403].includes(r.status) ? "登录已失效或岗位权限不足" :
+          r.status >= 500 ? (post ? "服务异常，请先核对办理记录" : "服务暂时不可用，请刷新重试") : "操作未完成，请核对现场信息");
       throw Object.assign(
         Error(
           String(err)
             .replace(/<[^>]*>/g, " ")
             .slice(0, 480)
         ),
-        { network: r.status >= 502 }
+        { network: r.status >= 502 || (!post && r.status === 500) }
       );
     }
     return data.message;
