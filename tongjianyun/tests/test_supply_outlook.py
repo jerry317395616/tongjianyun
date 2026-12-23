@@ -230,8 +230,9 @@ class OutlookActionTests(TestCase):
               patch.object(outlook.purchasing, "order_site", return_value="site"),
               patch.object(outlook.c, "linked", return_value=order),
               patch.object(outlook.purchasing, "create_delivery", return_value="D1") as create,
-              patch.object(frappe, "db", Mock()) as db):
-            db.get_value.return_value = None
+              patch.object(outlook.purchasing, "delivery_drafts", return_value=[]) as drafts,
+              patch.object(frappe, "get_all", return_value=[frappe._dict(
+                  parent="D1", order_item=str(DAY), quantity=1)])):
             first, later = outlook._delivery_plan(self.site, order, DAY, LATER)
             self.assertTrue(first["can_create"])
             self.assertIsNone(later["fingerprint"])
@@ -239,7 +240,7 @@ class OutlookActionTests(TestCase):
             self.assertEqual(first["date"], str(DAY))
             self.assertEqual(len(first["lines"]), 1)
             self.assertTrue(outlook.create_delivery("site", DAY, "PO", first["fingerprint"])["created"])
-            db.get_value.return_value = "D1"
+            drafts.return_value = ["D1"]
             self.assertFalse(outlook.create_delivery("site", DAY, "PO", first["fingerprint"])["created"])
             create.assert_called_once_with("PO", None)
 

@@ -41,7 +41,7 @@ def route_deliveries(groups):
     """Describe concurrent work without treating all unshipped order lines as a new batch."""
     pending = []
     for group in groups:
-        drafts, rejected, in_progress = set(), set(), set()
+        drafts, rejected, in_progress = {}, set(), set()
         for batch in group["batches"]:
             if batch["status"] == "拒接":
                 rejected.add(batch["order"])
@@ -54,11 +54,15 @@ def route_deliveries(groups):
             if not step:
                 continue
             if batch["status"] in ("待接单", "已接单", "备货", "分拣"):
-                drafts.add(batch["order"])
+                key = batch["order"]
+                drafts[key] = min(drafts.get(key) or "9999", batch["planned"] or "9999")
             batch["handoff"] = step
             pending.append(dict(step, date=batch["planned"], supplier=group["supplier"], ref=batch["name"]))
         for order in group["orders"]:
-            if not order["remaining"] or order["name"] in drafts:
+            if not order["remaining"]:
+                continue
+            draft_day = drafts.get(order["name"])
+            if draft_day and (not order.get("next_day") or order["next_day"] >= draft_day):
                 continue
             step = handoff("拒接" if order["name"] in rejected - in_progress else "待安排")
             order["handoff"] = step
@@ -183,14 +187,17 @@ def enrich(rows, site, *, summary=False):
     """Enrich only on the server, once per visible document type for the whole week."""
     batches = rows[c.DELIVERY]
     times = defaultdict(dict) if summary else events(batches)
-    lines = defaultdict(list) if summary else _children(c.DELIVERY, batches, ["name", "item_code", "quantity", "uom", "order_item"])
+    fields = ["order_item", "quantity"] if summary else ["name", "item_code", "quantity", "uom", "order_item"]
+    lines = _children(c.DELIVERY, batches, fields)
     checks = _children(c.RECEIVING, [r for r in rows[c.RECEIVING] if r.docstatus == 1],
                        ["delivery_item", "expected_qty", "accepted_qty", "rejected_qty", "reason",
                         "custom_tjy_pending_quantity"])
     details = _children(flow.ORDER, rows[flow.ORDER], ["name", "item_name", "qty", "received_qty", "uom", "schedule_date"])
     rule = policy(site.name)
     for b in batches:
-        b.update(dict(times=times[b.name], lines=lines[b.name], limits=deadlines(b, rule)))
+        b.update(dict(times=times[b.name], lines=[] if summary else lines[b.name], limits=deadlines(b, rule)))
+        if summary:
+            b.reservations = lines[b.name]
     for r in rows[c.RECEIVING]:
         r.checks = checks[r.name]
     for o in rows[flow.ORDER]:
@@ -243,7 +250,7 @@ def grouped(rows, now):
     scheduled = defaultdict(float)
     for b in rows[c.DELIVERY]:
         if b.progress != "拒接" and b.name not in receipts:
-            for line in b.get("lines") or []:
+            for line in b.get("reservations") or b.get("lines") or []:
                 scheduled[b.purchase_order, line.order_item] += flt(line.quantity)
     for order in orders.values():
         missing = [i for i in order.get("lines") or [] if

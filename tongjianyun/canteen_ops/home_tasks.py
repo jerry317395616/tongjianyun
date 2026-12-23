@@ -329,7 +329,10 @@ def buying_tasks(q, site, weeks):
                           ["name", "purchase_order", "progress", "docstatus", "expected_on", "creation",
                            "resolved_issue_key"])
         shipped = {b.purchase_order for b in batches if b.docstatus == 1}
-        pending = {b.purchase_order: b for b in batches if not b.docstatus and b.progress != "拒接"}
+        pending = {}
+        for b in batches:
+            if not b.docstatus and b.progress != "拒接":
+                pending.setdefault(b.purchase_order, {})[b.name] = b
         refused = {b.purchase_order for b in batches if b.progress == "拒接" and not b.resolved_issue_key
                    and frappe.has_permission(common.DELIVERY, "read", doc=b.name)}
         orders = visible(po, {"company": site.company, "custom_meal_week": ("in", names), "docstatus": 1,
@@ -345,7 +348,11 @@ def buying_tasks(q, site, weeks):
                 continue
             if purchasing.order_site(doc, strict=False) != site.name:
                 continue
-            batch = pending.get(row.name)
+            drafts = pending.get(row.name, {})
+            current, remaining = purchasing.dispatch_balance(
+                list(purchasing.remaining_delivery_items(doc)), row.schedule_date, drafts
+            )
+            batch = drafts.get(current)
             if batch:
                 if not frappe.has_permission(common.DELIVERY, "read", doc=batch.name):
                     continue
@@ -357,11 +364,12 @@ def buying_tasks(q, site, weeks):
                       alert=bool(late), waiting=not late, waiting_for=waiting_for,
                       detail=f"{batch.name} · {status['label'] if status else batch.progress} · 预计 {batch.expected_on} 到货")
                 continue
-            remaining = list(purchasing.remaining_delivery_items(doc))
             if remaining:
                 expected, lines = purchasing.next_delivery(remaining, row.schedule_date)
                 waiting = _waiting_for_buyer(lines, dispatches, q.user)
                 title = "安排下一批配送" if row.name in shipped else "安排首批配送"
+                if drafts and row.name in shipped:
+                    title = "安排缺口补送"
                 if row.name in refused:
                     title = "重新安排配送"
                 title = ("等待采购员" if waiting else "") + title

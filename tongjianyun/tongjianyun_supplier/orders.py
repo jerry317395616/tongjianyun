@@ -188,23 +188,17 @@ def snapshot(ctx):
         if not status and h.name in blocked:
             status = "调价处理中"
         live = not status and (h.per_received or 0) < 100
-        can = (
-            live
-            and "accept" in ctx.rights
-            and (
-                pending
-                or not any(b["stage"] in ("已接单", "备货", "分拣") for b in bs)
-                and (
-                    not accepted
-                    or any(
-                        True
-                        for _ in p.remaining_delivery_items(
-                            frappe.get_doc(a.PO, h.name)
-                        )
-                    )
-                )
-            )
-        )
+        can = live and "accept" in ctx.rights
+        accept_day = min((b["day"] for b in bs if b["stage"] == "待接单"), default=str(h.schedule_date or ""))
+        supplement = False
+        if can and accepted and not pending:
+            doc = frappe.get_doc(a.PO, h.name)
+            drafts = [b["id"] for b in bs if b["stage"] in ("已接单", "备货", "分拣")]
+            _, balance = p.dispatch_balance(list(p.remaining_delivery_items(doc)), h.schedule_date, drafts)
+            can = bool(balance)
+            if can:
+                accept_day = str(p.first_delivery_date(balance, h.schedule_date))
+                supplement = bool(drafts)
         state = status or (
             "已收齐" if not live else "待接单" if pending or not accepted else "履约中"
         )
@@ -218,10 +212,9 @@ def snapshot(ctx):
                 stage=state,
                 accepted=accepted,
                 canAccept=can,
-                overdue=bool(can and (
-                    any(b["day"] < str(ctx.today) for b in bs if b["stage"] == "待接单")
-                    if pending else h.schedule_date and str(h.schedule_date) < str(ctx.today)
-                )),
+                accept_day=accept_day if can else None,
+                supplement=supplement,
+                overdue=bool(can and accept_day and accept_day < str(ctx.today)),
                 canChange=live
                 and not h.per_received
                 and "quote" in ctx.rights
@@ -364,13 +357,15 @@ def accept(ctx, selection):
             fields=["name", "progress"],
         )
         rescheduled = {}
-        if drafts:
-            pending = [r.name for r in drafts if r.progress == "待接单"]
-            c.require(pending, "已有执行中的配送批次，请刷新")
-        else:
-            remaining = list(p.remaining_delivery_items(order))
+        pending = [r.name for r in drafts if r.progress == "待接单"]
+        if not pending:
+            _, remaining = p.dispatch_balance(
+                list(p.remaining_delivery_items(order)), order.schedule_date, [r.name for r in drafts]
+            )
             c.require(remaining, "已安排所有待收食材，请刷新")
-            pending = []
+            if drafts:
+                # Other accepted days remain intact. Only pick up the first shortage.
+                _, remaining = p.next_delivery(remaining, order.schedule_date)
             while remaining:
                 expected, lines = p.next_delivery(remaining, order.schedule_date)
                 doc = frappe.get_doc(

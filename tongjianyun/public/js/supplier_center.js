@@ -448,7 +448,7 @@
             ...(price ? [cash(r.total, r.currency)] : []),
             `<progress max="100" value="${Number(r.percent)}"></progress> ${Number(r.percent || 0).toLocaleString("zh-CN", { maximumFractionDigits: 1 })}%`,
             tag(r.stage),
-            open(i) + (r.canAccept ? button("accept", "接单", i, true) : ""),
+            open(i) + (r.canAccept ? button("accept", r.supplement ? "接补送单" : "接单", i, true) : ""),
           ],
         ];
       if (tab === "deliveries")
@@ -624,10 +624,10 @@
         throw Error("请选择 1 至 40 张可以接单的订单。");
       show(
         "确认接单",
-        `<p>已选 ${rows.length} 张。优先接收已有待接批次，尚无批次的按需用日期安排配送。</p>` +
+        `<p>已选 ${rows.length} 张。优先接收待接批次。补送只安排最早缺货日的差额，其他已接批次不变。</p>` +
           table(
             ["订单编号", "餐厅", "需用日期"],
-            rows.map((r) => [r.id, site(r.site), r.due])
+            rows.map((r) => [r.id, site(r.site), r.accept_day || r.due])
           ) + rows.map((r, i) => r.overdue
             ? `<label class="vc-line">${e(r.id)} 已逾期，请填写与学校确认的到货日
                 <input name="due${i}" type="date" required min="${e(data.today)}"></label>
@@ -746,7 +746,7 @@
           (r.stage === "已取消" ? "" : button("support", "售后申请", i)) +
           (r.canChange ? button("change", "申请改价", i) : "") +
           button("single", "打印", i) +
-          (r.canAccept ? button("accept", "接单", i, true) : "")
+          (r.canAccept ? button("accept", r.supplement ? "接补送单" : "接单", i, true) : "")
       );
     }
     async function request(r, kind) {

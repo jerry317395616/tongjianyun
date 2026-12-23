@@ -636,6 +636,37 @@ def next_delivery(remaining, order_date):
     return expected, items
 
 
+def delivery_drafts(order_name):
+    """Reserve all active draft lines, even when a viewer cannot open a particular batch."""
+    return frappe.get_all(DELIVERY, filters={"purchase_order": order_name, "docstatus": 0,
+        "progress": ("!=", "拒接")}, pluck="name", order_by="creation asc, name asc")
+
+
+def dispatch_balance(remaining, order_date, drafts):
+    """Reuse a batch covering the first service date, or offer just the unassigned quantities.
+
+    The order line identifies the demand even after rescheduling, splitting lots, or
+    reusing an ingredient on another day. Submitted shipments are already deducted
+    by remaining_delivery_items. Writers hold the company lock across both reads.
+    """
+    if not drafts or not remaining:
+        return next(iter(drafts), None), remaining
+    _, due = next_delivery(remaining, order_date)
+    reserved = defaultdict(lambda: ZERO)
+    owners = {}
+    for row in frappe.get_all(
+        "Tongjianyun Canteen Delivery Item",
+        filters={"parenttype": DELIVERY, "parentfield": "items", "parent": ("in", list(drafts)), "docstatus": 0},
+        fields=["parent", "order_item", "quantity"], order_by="parent asc, idx asc",
+    ):
+        reserved[row.order_item] += decimal(row.quantity)
+        owners.setdefault(row.order_item, row.parent)
+    if all(reserved[line.name] >= qty for line, qty in due):
+        return owners[due[0][0].name], []
+    return None, [(line, qty - reserved[line.name]) for line, qty in remaining
+                  if qty > reserved[line.name]]
+
+
 def delivery_date(expected, agreed_day=None):
     expected = getdate(expected)
     if expected >= getdate():
@@ -656,11 +687,11 @@ def create_delivery(purchase_order, agreed_day=None):
     order = submitted(linked(ORDER, purchase_order, lock=True))
     site = order_site(order)
     require(site and order.status not in FINAL_ORDER_STATES, "请选择已下发且尚待收货的食堂采购订单。")
-    pending = next(iter(records(DELIVERY, {"purchase_order": order.name, "docstatus": 0,
-                                          "progress": ("!=", "拒接")}, order_by="creation asc")), None)
+    pending, remaining = dispatch_balance(list(remaining_delivery_items(order)), order.schedule_date,
+                                          delivery_drafts(order.name))
     if pending:
-        return pending.name
-    remaining = list(remaining_delivery_items(order))
+        permission(frappe.has_permission(DELIVERY, "read", doc=pending))
+        return pending
     require(remaining, "本订单已全部安排配送。")
     expected, remaining = next_delivery(remaining, order.schedule_date)
     expected = delivery_date(expected, agreed_day)

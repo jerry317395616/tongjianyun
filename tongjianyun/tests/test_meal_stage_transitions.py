@@ -234,16 +234,14 @@ class DeliveryStageTests(TestCase):
         self.assertEqual(purchasing.next_delivery(legacy, DAY), (DAY, legacy))
 
     def test_repeat_request_reuses_pending_batch_and_empty_order_cannot_create_one(self):
-        order = Document(name="PO-1", company="甲园", docstatus=1, status="To Receive", items=[])
+        order = Document(name="PO-1", company="甲园", docstatus=1, status="To Receive", items=[], schedule_date=DAY)
         with (patch.object(purchasing, "linked", return_value=order),
               patch.object(purchasing, "lock_company"), patch.object(purchasing, "order_site", return_value="食堂"),
-              patch.object(purchasing, "records", side_effect=[[frappe._dict(name="D1")], []]) as records,
-              patch.object(purchasing, "remaining_delivery_items", return_value=[]) as remaining,
+              patch.object(purchasing, "delivery_drafts", side_effect=[["D1"], []]),
+              patch.object(frappe, "has_permission", return_value=True),
+              patch.object(purchasing, "remaining_delivery_items", return_value=[]),
               patch.object(frappe, "get_doc") as create):
             self.assertEqual(purchasing.create_delivery(order.name), "D1")
-            self.assertEqual(records.call_args.args[1], {"purchase_order": "PO-1", "docstatus": 0,
-                                                        "progress": ("!=", "拒接")})
-            remaining.assert_not_called()
             with self.assertRaises(frappe.ValidationError):
                 purchasing.create_delivery(order.name)
             create.assert_not_called()

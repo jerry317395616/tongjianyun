@@ -283,15 +283,16 @@ def _delivery_plan(site, order, start, end, *, lock=False):
     remaining = list(purchasing.remaining_delivery_items(order))
     if not remaining:
         return []
+    pending, available = purchasing.dispatch_balance(
+        remaining, order.schedule_date, purchasing.delivery_drafts(order.name)
+    )
     first, _ = purchasing.next_delivery(remaining, order.schedule_date)
     groups = defaultdict(list)
-    for line, qty in remaining:
+    for line, qty in (remaining if pending else available):
         day = getdate(line.schedule_date or first)
         if start <= day <= end or (day == first and day < start):
             groups[day].append(dict(order_item=line.name, item_code=line.item_code,
                                     item_name=line.item_name or line.item_code, qty=float(qty), uom=line.uom))
-    pending = frappe.db.get_value(c.DELIVERY, dict(purchase_order=order.name, docstatus=0,
-                                  progress=("!=", "拒接")), "name", for_update=lock)
     visible = pending if pending and frappe.has_permission(c.DELIVERY, "read", doc=pending) else None
     allowed = not pending and frappe.has_permission(c.DELIVERY, "create")
     return [dict(order=order.name, supplier=order.supplier, date=str(day), lines=lines,

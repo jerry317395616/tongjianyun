@@ -126,8 +126,11 @@ def order_delivery_status(purchase_order):
     if order.status in purchasing.FINAL_ORDER_STATES or purchasing.restricted_supplier() or not frappe.has_permission(DELIVERY, "create"):
         return result
     if purchasing.order_site(order, strict=False):
-        remaining = list(purchasing.remaining_delivery_items(order))
-        result["can_create"] = bool(remaining)
+        pending, remaining = purchasing.dispatch_balance(
+            list(purchasing.remaining_delivery_items(order)), order.schedule_date, purchasing.delivery_drafts(order.name)
+        )
+        result["pending"] = pending if any(b.name == pending for b in result["batches"]) else None
+        result["can_create"] = bool(remaining or result["pending"])
         if remaining and not result.get("pending"):
             result["overdue"] = purchasing.first_delivery_date(remaining, order.schedule_date) < getdate()
         if not result.get("pending") and any(batch.docstatus == 1 for batch in result["batches"]):
