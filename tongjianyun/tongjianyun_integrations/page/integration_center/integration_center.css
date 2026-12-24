@@ -153,3 +153,57 @@
   .tjy-integrations article small { font-size: 12px; }
   .tjy-integrations .ti-coverage { gap: 6%; }
 }
+
+.tjy-integrations .ti-settings { display: grid; gap: 14px; }
+.tjy-integrations :is(.ti-fields,.ti-actions,.ti-latest,.ti-pager) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.tjy-integrations :is(.ti-actions,.ti-latest,.ti-pager) { margin-top: 14px; }
+.tjy-integrations .ti-settings > .ti-actions, .tjy-integrations nav.ti-actions { margin-top: 0; }
+.tjy-integrations .ti-actions [data-do="disconnect"] { color: #bd3c30; }
+.tjy-integrations .ti-fields label {
+  display: grid;
+  flex: 1 1 210px;
+  gap: 8px;
+  font-weight: 550;
+  margin: 0;
+  min-width: 0;
+}
+.tjy-integrations input {
+  background: var(--ti-bg);
+  border: 1px solid var(--ti-border);
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  min-width: 0;
+  padding: 8px 12px;
+}
+.tjy-integrations input:focus-visible { outline: 2px solid var(--ti-green); outline-offset: 2px; }
+.tjy-integrations :disabled { cursor: default; opacity: .65; }
+.tjy-integrations details { padding-top: 12px; border-top: 1px solid var(--ti-border); }
+.tjy-integrations summary { cursor: pointer; font-weight: 550; margin-bottom: 8px; }
+.tjy-integrations .ti-latest { margin: 8px 0; }
+.tjy-integrations .ti-latest small { margin-left: auto; }
+.tjy-integrations .ti-scroll { overflow: auto; max-height: max(300px, 56vh); margin-top: 16px; }
+.tjy-integrations table { width: 100%; font-size: 13px; text-align: left; }
+.tjy-integrations :is(th,td) {
+  min-width: 96px;
+  max-width: 340px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--ti-border);
+  padding: 11px;
+}
+.tjy-integrations th { position: sticky; top: 0; z-index: 1; background: var(--ti-soft); color: var(--ti-green); }
+.tjy-integrations tr:hover td { background: var(--ti-subtle); }
+.tjy-integrations td select { max-width: 260px; width: 100%; min-width: 160px; }
+.tjy-integrations .ti-pager { justify-content: flex-end; font-size: 13px; }
+.tjy-integrations .ti-feedback { background: var(--ti-soft); padding: 10px 14px; border-radius: 8px; }
+.tjy-integrations [hidden] { display: none; }
+@media (max-width: 760px) {
+  .tjy-integrations .ti-actions input { width: 100%; }
+  .tjy-integrations .ti-fields label { flex-basis: 100%; }
+}

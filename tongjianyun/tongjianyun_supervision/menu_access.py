@@ -343,6 +343,8 @@ def boot(bootinfo):
     if not (frappe.flags.in_install or frappe.flags.in_migrate) and (bootinfo.get("module_sidebars") or {}).get("学校管理中心") and school_access.schools():
         school_areas=set(school_access.areas(*school_access.identity()))
     def visible(row):
+        if row.get("link_to") == "integration-center":
+            return "Page:integration-center" not in hidden and (admin or row.get("route") in (None, "", "dingtalk"))
         if row.get("link_to")=="school-center":
             return (row.get("route") or "home") in school_areas and "Page:school-center" not in hidden
         if row.get("link_to") == "regional-video":

@@ -1,0 +1,48 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy DingTalk Run",
+ "module": "Tongjianyun Integrations",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "园所",
+   "fieldtype": "Link",
+   "options": "Company",
+   "search_index": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "action",
+   "label": "操作",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "state",
+   "label": "结果",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "note",
+   "label": "摘要",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "finished_at",
+   "label": "结束时间",
+   "fieldtype": "Datetime"
+  }
+ ],
+ "field_order": [
+  "company",
+  "action",
+  "state",
+  "note",
+  "finished_at"
+ ],
+ "permissions": [],
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0
+}

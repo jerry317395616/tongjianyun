@@ -1,0 +1,106 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy DingTalk Link",
+ "module": "Tongjianyun Integrations",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "园所",
+   "fieldtype": "Link",
+   "options": "Company",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "app_key",
+   "label": "应用标识",
+   "fieldtype": "Data",
+   "unique": 1
+  },
+  {
+   "fieldname": "app_secret",
+   "label": "应用密钥",
+   "fieldtype": "Password",
+   "hidden": 1
+  },
+  {
+   "fieldname": "root_id",
+   "label": "根部门编号",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "root_title",
+   "label": "授权部门",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "revision",
+   "label": "版本",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "schedule",
+   "label": "同步策略",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "daily_hour",
+   "label": "每日执行时",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "checked_at",
+   "label": "验证时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "synced_at",
+   "label": "上次成功",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "attempted_at",
+   "label": "上次尝试",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "active_run",
+   "label": "当前任务",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "snapshot",
+   "label": "通讯录快照",
+   "fieldtype": "Long Text",
+   "hidden": 1
+  },
+  {
+   "fieldname": "bindings",
+   "label": "人员关联",
+   "fieldtype": "Long Text",
+   "hidden": 1
+  }
+ ],
+ "field_order": [
+  "company",
+  "app_key",
+  "app_secret",
+  "root_id",
+  "root_title",
+  "revision",
+  "schedule",
+  "daily_hour",
+  "checked_at",
+  "synced_at",
+  "attempted_at",
+  "active_run",
+  "snapshot",
+  "bindings"
+ ],
+ "permissions": [],
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0
+}

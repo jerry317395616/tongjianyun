@@ -18,13 +18,22 @@ def _check_owner():
 
 
 def upgrade():
-    """Targeted upgrade for existing sites. No HR records or scheduled jobs are needed."""
+    """Install the directory tables, sidebar and dispatcher without changing existing jobs."""
+    from frappe.core.doctype.scheduled_job_type.scheduled_job_type import insert_single_event
+
     if not frappe.db.exists("Module Def", MODULE):
         frappe.get_doc(dict(doctype="Module Def", module_name=MODULE, app_name=APP)).insert(
             ignore_permissions=True
         )
     _check_owner()
     frappe.setup_module_map()
+    for key in ("tjy_dingtalk_link", "tjy_dingtalk_run"):
+        name = "Tjy DingTalk " + key.rsplit("_", 1)[1].title()
+        owner = frappe.db.get_value("DocType", name, "module")
+        if owner and owner != MODULE:
+            frappe.throw("钉钉集成表已由其他模块使用。")
+        frappe.reload_doc("tongjianyun_integrations", "doctype", key, force=True)
+    insert_single_event("Cron", "tongjianyun.tongjianyun_integrations.directory.dispatch_due", "*/10 * * * *")
     frappe.reload_doc("tongjianyun_integrations", "page", "integration_center", force=True)
     frappe.reload_doc("tongjianyun_integrations", "sidebar", SHELL, force=True)
     install()

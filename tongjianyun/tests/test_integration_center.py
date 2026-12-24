@@ -54,6 +54,7 @@ class IntegrationCenterTest(unittest.TestCase):
     def test_school_summary_never_exposes_external_ids(self):
         with (
             patch.object(access, "scope", return_value=(True, ["甲园", "乙园"])),
+            patch("tongjianyun.tongjianyun_integrations.directory.view", return_value={}),
             patch.object(api, "_available", return_value=True),
             patch.object(frappe.db, "count", return_value=2),
             patch.object(frappe, "get_meta"),

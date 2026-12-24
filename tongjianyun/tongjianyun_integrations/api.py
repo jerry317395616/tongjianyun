@@ -1,4 +1,4 @@
-"""Local checks only. The attendance connector and login flows are independent."""
+"""Local checks and an authorized view of the latest integration snapshot."""
 
 from collections import Counter
 
@@ -54,7 +54,7 @@ def _summarize(values):
 
 
 @frappe.whitelist(methods=["GET"])
-def overview(company=""):
+def overview(company="", panel=""):
     admin, schools = access.scope()
     permission(isinstance(company, str) and (admin or schools), "当前账号无权访问集成中心。")
     if company:
@@ -67,4 +67,8 @@ def overview(company=""):
     if _available("Department", company):
         result["departments"] = frappe.db.count("Department", {"company": company, "disabled": 0})
     result["employees"] = _employee_stats(company, admin)
+    if frappe.db.table_exists("Tjy DingTalk Link"):
+        from .directory import view
+
+        result["directory"] = view(company, admin, panel)
     return result

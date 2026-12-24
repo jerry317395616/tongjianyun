@@ -310,6 +310,8 @@ doc_events = {
 scheduler_events = _combine_hooks(_core.scheduler_events, scheduler_events)
 scheduler_events["cron"] = {
     **scheduler_events.get("cron", {}),
+    "*/10 * * * *": [*scheduler_events.get("cron", {}).get("*/10 * * * *", []),
+                     "tongjianyun.tongjianyun_integrations.directory.dispatch_due"],
     "* * * * *": [*scheduler_events.get("cron", {}).get("* * * * *", []),
                   "tongjianyun.tongjianyun_cockpit.incidents.check_connections"],
 }

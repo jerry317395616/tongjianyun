@@ -17,7 +17,7 @@ test("集成中心独立入口与授权菜单一致，二级检查不重复展�
   const page = JSON.parse(read(prefix + ".json"));
   assert.equal(page.module, shell.module);
   assert.deepEqual(page.roles.map(r => r.role), ["童健云管理员", "园务负责人", "园务经办员"]);
-  assert.deepEqual(shell.items.map(x => [x.link_to, x.route || ""]), [[key, ""], [key, "dingtalk"]]);
+  assert.deepEqual(shell.items.map(x => [x.link_to, x.route || ""]), ["", "dingtalk", "organization", "people", "matching", "policy", "history"].map(route => [key, route]));
   const env = {frappe: {}, module: {exports: {}}};
   vm.runInNewContext(read("../public/js/suite_navigation.js"), env);
   const links = sidebar => env.module.exports.catalog({"第三方集成中心": sidebar}, () => "/desk/integration-center")
@@ -60,7 +60,7 @@ test("本地汇总与资料检查都只读，未把已填写 ID 显示为已连�
   assert.match(root.innerHTML, /25%/);
   assert.match(root.innerHTML, /甲园 &lt;A&gt;/);
   assert.doesNotMatch(root.innerHTML, /<A>/);
-  click("dingtalk");
+  click("go-dingtalk");
   await show();
   assert.match(root.innerHTML, /2 人共用了 ID/);
   assert.match(root.innerHTML, /1 人未填写/);
@@ -100,5 +100,58 @@ test("区分无权限、空园所、加载错误并支持重试", async () => {
   await show();
   assert.match(root.innerHTML, /无法加载资料/);
   await click("refresh");
-  assert.match(root.innerHTML, /人员映射/);
+  assert.match(root.innerHTML, /原有考勤 ID/);
+});
+
+test("园方基础查看不出现凭据输入框和同步动作", async () => {
+  const {show,click,root,calls}=mount(async()=>({...data,directory:{manager:false}}));
+  await show();
+  assert.doesNotMatch(root.innerHTML,/data-do="sync"/);
+  click("go-dingtalk");
+  await show();
+  assert.doesNotMatch(root.innerHTML,/app_secret/);
+  click("sync");
+  assert.equal(calls.length, 2);
+});
+
+test("验证动作使用 POST 并清空密钥框，策略提示站点调度未开启", async () => {
+  const directory={manager:true,revision:"version1",configured:false};
+  const {show,click,root,calls}=mount(async req=>req.type==="POST"?{error:"权限不足"}:{...data,directory});
+  const inputs={root:{value:"1"},app_key:{value:"unit-key"},app_secret:{value:"mock-secret"}},notice={};
+  root.querySelector=key=>key===".ti-feedback"?notice:inputs[key.split('"')[1]];
+  click("go-dingtalk");
+  await show();
+  assert.match(root.innerHTML,/type="password"/);
+  await click("connect");
+  assert.equal(calls.at(-1).type,"POST");
+  assert.equal(calls.at(-1).args.revision,"version1");
+  assert.equal(inputs.app_secret.value,"");
+  assert.equal(notice.textContent,"权限不足");
+  Object.assign(directory,{configured:true,schedule:"daily",hour:9,scheduler:false});
+  click("go-policy");
+  await show();
+  assert.match(root.innerHTML,/站点调度已关闭/);
+  assert.match(root.innerHTML,/value="9" selected/);
+});
+
+test("匹配页展示同一园所的数据，未确认前不会提交关联", async () => {
+  const directory={manager:true,revision:"v1",configured:true,synced_at:"2026-12-24",departments:[{id:"1",name:"厨房"}],
+    people:[{key:"abc",name:"<img>",departments:["1"],suggestion:"e1",reason:"仅姓名一致"}],
+    employees:[{id:"e1",name:"甲",version:"v2"}]};
+  const {show,click,root,calls,frappe}=mount(async()=>({...data,directory}));
+  let accept;
+  frappe.confirm=(msg,fn)=>{accept=fn;};
+  const results={},inputs={search:{value:""},filter:{value:""},"emp-abc":{value:"e1"}};
+  root.querySelector=k=>k===".ti-results"?results:k===".ti-feedback"?{}:inputs[k.split('"')[1]];
+  click("go-matching");
+  await show();
+  assert.match(results.innerHTML,/&lt;img&gt;/);
+  assert.match(results.innerHTML,/厨房/);
+  assert.match(results.innerHTML,/仅姓名一致/);
+  click("bind-abc");
+  assert.equal(calls.length,1);
+  await accept();
+  assert.equal(calls[1].args.employee,"e1");
+  assert.equal(calls[1].args.employee_version,"v2");
+  assert.ok(calls[1].method.endsWith(".bind"));
 });
