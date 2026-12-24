@@ -118,6 +118,7 @@
     let returnsAvailable=false,returnsChecked=false,stockAvailable=false,countsAvailable=false,lossesAvailable=false,issuesAvailable=false;
     function catalog(shells,route,returnsEnabled=false,stockEnabled=false,countsEnabled=false,lossesEnabled=false,issuesEnabled=false){
         const links=new Map();
+        const org=shells["学校管理中心"]?.items?.find(r=>!r.hidden&&r.link_to==="school-center"&&r.route==="people");
         for(const shell of [MEAL,EDU,REGION,COCKPIT,"学校管理中心","第三方集成中心",...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
@@ -143,6 +144,11 @@
                     label="学校管理中心";
                 }
                 if(!label||links.has(label))continue;
+                if(org && item.link_type==="DocType" && item.link_to==="Department"){
+                    const href=route(org,false,"学校管理中心");
+                    if(typeof href==="string" && href.startsWith("/desk/"))links.set(label,{label,href,shell:"学校管理中心",target:"school-center",tab:"people"});
+                    continue;
+                }
                 const href=route(item,false,shell);
                 if(typeof href!=="string"||!href.startsWith("/desk/"))continue;
                 links.set(label,{label,href,shell,target:item.link_to,tab:item.route||""});

@@ -427,6 +427,12 @@ def _summary(reg, pair, now):
 
 
 @frappe.whitelist(methods=["GET"])
+def regional_organization(company):
+    from tongjianyun.tongjianyun_school.organization import regional
+    return regional(company)
+
+
+@frappe.whitelist(methods=["GET"])
 def overview():
     schools, admin = _scope()
     now = now_datetime()

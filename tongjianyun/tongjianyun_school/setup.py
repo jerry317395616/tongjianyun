@@ -19,6 +19,9 @@ def upgrade():
     frappe.reload_doc(
         "tongjianyun_school", "doctype", "tongjianyun_school_record", force=True
     )
+    if frappe.db.get_value("DocType", "Tjy School Org Entry", "module") not in (None, MODULE):
+        frappe.throw("组织管理记录已属于其他模块。")
+    frappe.reload_doc("tongjianyun_school", "doctype", "tjy_school_org_entry", force=True)
     frappe.reload_doc("tongjianyun_school", "page", "school_center", force=True)
     frappe.reload_doc("tongjianyun_school", "sidebar", SHELL, force=True)
     install()

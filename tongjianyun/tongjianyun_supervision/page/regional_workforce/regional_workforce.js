@@ -93,7 +93,7 @@
                     <select name="site" aria-label="筛选食堂"></select>
                     ${analytics?"":`<select name="status" aria-label="筛选状态">${options([["alerts","全部待关注"],["shift","排班日无有效证"],["check","晨午检缺失或异常"],["abnormal","晨午检异常"],["training","培训未完成"],
                         ["valid","持证有效"],["即将到期","即将到期"],["已过期","已过期"],["未登记","健康证未登记"],["pending","待核对或未生效"]],"全部状态")}</select>`}
-                    ${btn("reset","重置","","link")}<small>${esc(model.today)} · ${model.admin?"管理员":"只读监管"}</small></div>
+                    <span data-org-action></span>${btn("reset","重置","","link")}<small>${esc(model.today)} · ${model.admin?"管理员":"只读监管"}</small></div>
                     <div class="wf-table"></div><footer></footer></section></main><dialog></dialog>`;
                 $("dialog").addEventListener("cancel",e=>{e.preventDefault();close();});
                 if($("[name=status]"))$("[name=status]").value=status;
@@ -119,6 +119,8 @@
                 .map(s=>[s.id,school?s.title:title(s)+" · "+s.title]),"全部食堂",site);
         }
         function render(){
+            const slot=$("[data-org-action]");
+            if(slot)slot.innerHTML=school?btn("org","组织架构"):"";
             const analytics=tab==="staffing";
             const base=(analytics?model.analysis:model.people).filter(scope);
             const worst=analytics?null:worstStates(base);
@@ -326,6 +328,14 @@
             if(busy)return;
             if(a==="nav")return frappe.set_route(route,...(id?[id]:[]));
             if(a==="reload")return load();
+            if(a==="org"&&school)return run(async()=>{
+                const target=school, rev=revision;
+                const units=await rpc("regional_organization",{company:target});
+                if(rev!==revision||school!==target)return;
+                const names=new Map(units.map(row=>[row.id,row.title]));
+                drawer(target+" · 组织架构",history(["部门","上级部门","直属在职人数","状态"],
+                    units.map(r=>[esc(r.title),esc(names.get(r.parent)||"本校"),esc(r.count),r.disabled?"已停用":"启用"])));
+            });
             if(a==="school"||a==="reset"){
                 school=a==="reset"?"":id;site="";status="";q="";start=0;
                 $("[name=find]").value="";$("[name=schools]").value="";

@@ -1,0 +1,71 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy School Org Entry",
+ "module": "Tongjianyun School",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "记录分类",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "department",
+   "label": "部门",
+   "fieldtype": "Link",
+   "options": "Department"
+  },
+  {
+   "fieldname": "employee",
+   "label": "员工",
+   "fieldtype": "Link",
+   "options": "Employee"
+  },
+  {
+   "fieldname": "designation",
+   "label": "职务",
+   "fieldtype": "Link",
+   "options": "Designation"
+  },
+  {
+   "fieldname": "title",
+   "label": "名称",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "detail",
+   "label": "内容",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "disabled",
+   "label": "停用",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "company",
+  "kind",
+  "department",
+  "employee",
+  "designation",
+  "title",
+  "detail",
+  "disabled"
+ ],
+ "permissions": [],
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0
+}

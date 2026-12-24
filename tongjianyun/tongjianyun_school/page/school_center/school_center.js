@@ -124,6 +124,13 @@
         .join("");
     function tools() {
       const extra = [];
+      const org = data.organization;
+      if (ui.key === "profile" && org?.view) {
+        extra.push(button("org", "部门 · 组织架构", "tree"));
+        if (org.staff) extra.push(button("org", "员工档案", "staff"));
+        if (org.jobs) extra.push(button("org", "岗位管理", "jobs"));
+        if (org.attendance) extra.push(button("org", "员工考勤", "attendance"));
+      }
       if (ui.key === "stock" && area.links.includes("实时库存与效期"))
         for (const [dt, title] of [
           ["Warehouse", "库房管理"],
@@ -147,7 +154,9 @@
         );
       for (const [k, v] of Object.entries(data.registers))
         if (v.area === ui.key) extra.push(button("panel", v.label, k, ui.panel === k ? "on" : ""));
-      return extra.join("") + native(area.links);
+      const labels = ["profile","people"].includes(ui.key)
+        ? area.links.filter(x => x !== "部门" && !(org?.view && ["职务","员工档案"].includes(x))) : area.links;
+      return extra.join("") + native(labels);
     }
     function top() {
       return `<div class="sc-top"><div><h2>${esc(area.title)}</h2><small>更新于 ${esc(
@@ -283,11 +292,11 @@
       const content = tools();
       root.innerHTML =
         top() +
-        (!ui.canteen ? empty("当前学校暂无可用食堂，您可以先维护学校基础资料。") : "") +
+        (!ui.canteen && ui.key !== "people" ? empty("当前学校暂无可用食堂，您可以先维护学校基础资料。") : "") +
         (ui.key === "home"
           ? home()
           : `<div class="sc-box sc-catalog">${rep}<div class="sc-links">${
-              content || (!rep ? empty("本岗位暂无可用入口") : "")
+              content || (!rep && !(ui.key === "people" && data.organization?.view) ? empty("本岗位暂无可用入口") : "")
             }</div></div><div data-content class="sc-main"></div>`);
       root.querySelector("nav .on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
@@ -647,7 +656,10 @@
       ui.end = ui.day;
       ui.find = "";
     };
+    let organization;
     async function refresh(reset = false) {
+      organization?.dispose();
+      organization = null;
       const id = ++serial;
       close();
       root.innerHTML = empty("正在读取学校数据…");
@@ -687,6 +699,16 @@
               : Object.keys(data.registers).find((k) => data.registers[k].area === ui.key) ||
                 (getReport(shortcuts[ui.key]) ? shortcuts[ui.key] : "");
         draw();
+        if (ui.key === "people" && data.organization?.view) {
+          await frappe.require("/assets/tongjianyun/js/school_organization.js?v=20261224.1.js");
+          if (id !== serial) return;
+          organization = frappe.tjyOrganization({
+            host: root.querySelector("[data-content]"), company: ui.company, day: ui.day,
+            start: frappe.get_route()[2] || "tree", call, esc, printGrid, empty,
+          });
+          await organization.load();
+          return;
+        }
       } catch (e) {
         if (id === serial)
           root.innerHTML = empty("学校数据未加载，请核对当前权限或重试。") + button("reload", "重试");
@@ -699,6 +721,8 @@
       switch (action) {
         case "reload":
           return refresh(true);
+        case "org":
+          return frappe.set_route(PAGE, "people", k);
         case "go":
           return frappe.set_route(PAGE, ...(k === "home" ? [] : [k]));
         case "day":
@@ -870,6 +894,8 @@
       return refresh(true);
     };
     const hide = () => {
+      organization?.dispose();
+      organization = null;
       close();
       serial++;
       root.replaceChildren();

@@ -77,6 +77,12 @@
    "hidden": 1
   },
   {
+   "fieldname": "department_links",
+   "label": "部门关联",
+   "fieldtype": "Long Text",
+   "hidden": 1
+  },
+  {
    "fieldname": "bindings",
    "label": "人员关联",
    "fieldtype": "Long Text",
@@ -97,6 +103,7 @@
   "attempted_at",
   "active_run",
   "snapshot",
+  "department_links",
   "bindings"
  ],
  "permissions": [],

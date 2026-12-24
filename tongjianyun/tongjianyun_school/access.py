@@ -18,7 +18,7 @@ AREAS = {
         "学校基础管理",
         (r.OFFICE, r.ACADEMIC, r.TEACHER, r.HEALTH, r.SAFETY, r.STOCK),
     ),
-    "people": ("人员与权限", ()),
+    "people": ("组织与人员", (r.OFFICE,)),
     "nutrition": (
         "营养膳食",
         (r.HEALTH, r.KITCHEN, r.TEACHER, r.BUYER, r.STOCK, r.FINANCE, r.SAFETY),
@@ -77,6 +77,7 @@ def areas(roles, admin):
         key
         for key, (_, jobs) in AREAS.items()
         if admin or r.DIRECTOR in roles or roles.intersection(jobs)
+        or (key == "people" and roles and frappe.has_permission("Department", "read"))
     ]
 
 

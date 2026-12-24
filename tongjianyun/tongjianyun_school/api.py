@@ -7,7 +7,7 @@ from tongjianyun import business_roles as r, meal_procurement
 from tongjianyun.canteen_ops import common as c, home, weekly_progress, request_progress
 from tongjianyun.tongjianyun_cockpit.access import window, text
 from tongjianyun.tongjianyun_supervision import menu_catalog, school_menus
-from . import access as ac, registers, reports
+from . import access as ac, organization, registers, reports
 
 
 @frappe.whitelist(methods=["GET"])
@@ -162,6 +162,7 @@ def dashboard(company, canteen="", day=""):
         )
     return dict(
         areas=areas(ctx),
+        organization=organization.capabilities(company,ctx.roles,ctx.admin,ctx.denied),
         supplier=_supplier(ctx),
         mobile=_mobile(ctx),
         publishing=_publishing(ctx),

@@ -22,7 +22,7 @@
   },
   {
    "type": "Link",
-   "label": "人员与权限",
+   "label": "组织与人员",
    "link_type": "Page",
    "link_to": "school-center",
    "icon": "users",

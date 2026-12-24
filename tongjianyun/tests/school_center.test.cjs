@@ -79,3 +79,14 @@ test("默认学校和食堂由授权结果确定，外部地址、未授权工�
   assert.match(root.innerHTML, /\/desk\/purchase-order/);
   assert.doesNotMatch(root.innerHTML, /<img|invalid.example|用户管理|采购申请/);
 });
+
+test("学校基础管理的部门入口保留学校上下文，权限不足时也不回退至人事应用", async()=>{
+  for(const view of [true,false]){
+    const {root}=await mount("profile",{
+      areas:[{key:"profile",title:"学校基础管理",links:["部门"]}],
+      organization:{view},registers:{},reports:{},now:"2026-12-24 08:00:00"
+    },{tjySuite:{schoolLinks:()=>[{label:"部门",href:"/desk/hrms/department"}]}});
+    assert.equal(root.innerHTML.includes("部门 · 组织架构"),view);
+    assert.doesNotMatch(root.innerHTML,/hrms/);
+  }
+});

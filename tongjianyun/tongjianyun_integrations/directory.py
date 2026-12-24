@@ -196,6 +196,7 @@ def disconnect(company, revision, confirm):
         checked_at=None,
         snapshot=None,
         bindings=None,
+        department_links=None,
         active_run=None,
         synced_at=None,
         attempted_at=None,
