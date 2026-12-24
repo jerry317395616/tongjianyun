@@ -336,10 +336,9 @@ def boot(bootinfo):
     food_requests = menus.can_manage(user,"food_nutrition")
 
     from tongjianyun.tongjianyun_school import access as school_access
-    if (bootinfo.get("module_sidebars") or {}).get("第三方集成中心"):
-        from tongjianyun.tongjianyun_integrations.access import can_open
-        if not can_open():
-            hidden.add("Page:integration-center")
+    from tongjianyun.tongjianyun_integrations import access as integrations
+    if (bootinfo.get("module_sidebars") or {}).get("第三方集成中心") and not integrations.can_open():
+        hidden.add("Page:integration-center")
     school_areas=set()
     if not (frappe.flags.in_install or frappe.flags.in_migrate) and (bootinfo.get("module_sidebars") or {}).get("学校管理中心") and school_access.schools():
         school_areas=set(school_access.areas(*school_access.identity()))
@@ -376,6 +375,7 @@ def boot(bootinfo):
             key: frappe._dict({**sidebar, "items": [r for r in sidebar.get("items", []) if visible(r)]})
             for key, sidebar in (bootinfo.get("module_sidebars") or {}).items()
         }
+    integrations.filter_dock(bootinfo)
     side = (bootinfo.get("module_sidebars") or {}).get("膳食与食堂")
     if side and "Page:school-nutrition-reports" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:
         from tongjianyun.tongjianyun_supervision.regional_nutrition_reports import local

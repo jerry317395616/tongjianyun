@@ -82,6 +82,21 @@ class IntegrationCenterTest(unittest.TestCase):
             meta.return_value.get_field.return_value = None
             self.assertIn("未安装", api._employee_stats("甲园", True)["notice"])
 
+    def test_hide_empty_icon_without_changing_personal_dock(self):
+        rows = [
+            dict(link_type="Sidebar", link_to="学校管理中心"),
+            dict(link_type="Sidebar", link_to=setup.SHELL),
+            dict(link_type="Sidebar", link_to="膳食与食堂", hidden=1),
+        ]
+        dock = {"tongjianyun": rows}
+        info = {"dock": dock, "module_sidebars": {setup.SHELL: {"items": []}}}
+        access.filter_dock(info)
+        self.assertEqual(info["dock"]["tongjianyun"], [rows[0], rows[2]])
+        self.assertEqual(len(dock["tongjianyun"]), 3)
+        authorized = {"dock": dock, "module_sidebars": {setup.SHELL: {"items": [{"link_to": setup.PAGE}]}}}
+        access.filter_dock(authorized)
+        self.assertIs(authorized["dock"], dock)
+
     def test_no_duplicate_dock_entry_or_replacement(self):
         rows = [dict(link_type="Sidebar", link_to="学校管理中心")]
         with (

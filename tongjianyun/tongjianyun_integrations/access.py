@@ -24,3 +24,17 @@ def scope():
 def can_open():
     admin, schools = scope()
     return admin or bool(schools)
+
+
+def filter_dock(bootinfo):
+    """Desk filters sidebar links by Page role but the rail checks only the module."""
+    shell = "第三方集成中心"
+    sidebar = (bootinfo.get("module_sidebars") or {}).get(shell, {})
+    if any(row.get("link_to") == PAGE and not row.get("hidden") for row in sidebar.get("items", [])):
+        return
+    dock = bootinfo.get("dock") or {}
+    rows = dock.get("tongjianyun", [])
+    visible = [row for row in rows if not (row.get("link_type") == "Sidebar" and row.get("link_to") == shell)]
+    if len(rows) != len(visible):
+        # Only change this boot response. Never save a user's arrangement or change shared rows.
+        bootinfo["dock"] = {**dock, "tongjianyun": visible}
