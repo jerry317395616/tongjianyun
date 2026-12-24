@@ -35,9 +35,11 @@
         const planned=total(rows,"planned"),used=total(rows,"used"),people=sum(rows,"people"),actual=total(rows,"actual");
         const covered=rows.filter(r=>r.used!=null).length;
         const purchases=rows.filter(r=>r.orders);
-        return {planned,used,people,actual,covered,purchased:rows.some(r=>r.unlinked)?null:total(purchases,"purchased"),
+        const priced=rows.map(r=>({value:r.invalid?null:r.estimate??r.planned}));
+        const estimate=rows.some(r=>r.estimate!=null)?total(priced,"value"):null;
+        return {planned,estimate,used,people,actual,covered,purchased:rows.some(r=>r.unlinked)?null:total(purchases,"purchased"),
             forecast:avg(planned,people),average:avg(used,actual),delta:delta(planned,used),
-            missing:sum(rows,"missing"),invalid:rows.filter(r=>r.invalid).length};
+            missing:sum(rows,"missing"),remaining:rows.reduce((n,r)=>n+Number(r.estimate_missing??r.missing??0),0),invalid:rows.filter(r=>r.invalid).length};
     }
     function rollup(rows,mode){
         return group(rows,r=>JSON.stringify([r.company,r.site,range(r.day,mode)[0],r.currency])).map(days=>{
@@ -78,8 +80,9 @@
         const school=co=>schools.get(co)?.title||co;
         const site=id=>sites.get(id)?.title||id;
         const title=r=>`<strong>${esc(school(r.company))}</strong><small>${esc(site(r.site))}</small>`;
+        const planText=r=>r.estimate!=null?cost(r.estimate)+"（补价试算）":cost(r.planned);
         const basis=days=>[...new Set(days.flatMap(d=>d.meals.map(m=>m.basis)))].join(" / ")||"无有效配方";
-            const issue=r=>r.invalid?"配方待核对":r.missing?"缺价 "+r.missing+" 行":anomaly(r,state.limit)?"偏差预警":
+        const issue=r=>r.invalid?"配方待核对":r.estimate!=null?"已试算 · 快照缺 "+r.missing+" 行":r.missing?"待核价 "+r.remaining+" 行":anomaly(r,state.limit)?"偏差预警":
             r.days.some(d=>d.unlinked)?"采购待核对":r.used==null?(state.stage==="draft"?"草稿预估":"待核实日结"):"已核算";
         function close(){
             detailSeq++;chosen=null;
@@ -142,21 +145,21 @@
             const dayGroups=group(days,d=>d.day).map(items=>({day:items[0].day,...stats(items)})).sort((a,b)=>a.day.localeCompare(b.day));
             bySchool=group(days,d=>d.company).map(days=>({company:days[0].company,...stats(days)}))
                 .filter(r=>r.forecast!=null&&!notes.some(n=>n.company===r.company)).sort((a,b)=>b.forecast-a.forecast);
-            const max=Math.max(0,...dayGroups.flatMap(d=>[d.planned,d.used]));
+            const max=Math.max(0,...dayGroups.flatMap(d=>[d.estimate??d.planned,d.used]));
             const bar=(value,type)=>value==null?"":`<i class="${type}" style="height:${max?Math.max(1,100*value/max):1}%"></i>`;
             const content=`<div class="mc-kpis">
-              ${metric(state.stage==="trial"?"现价试算成本":"计划食材成本",report(s.planned),s.missing||s.invalid?`缺价 ${s.missing} 行 · 异常 ${s.invalid} 条`:`计划 ${fmt(s.people,0)} 人次`)}
+              ${metric(state.stage==="trial"?"现价试算成本":s.estimate!=null?"补价试算成本":"计划食材成本",report(s.estimate??s.planned),s.estimate!=null?"已补算 "+s.missing+" 行，审核快照保留原值":s.missing||s.invalid?`仍缺 ${s.remaining} 行 · 异常 ${s.invalid} 条`:`计划 ${fmt(s.people,0)} 人次`)}
               ${metric("采购订单金额",report(s.purchased),"按原餐次归属 · 未税")}
               ${metric("实际耗用成本",report(s.used),`日结覆盖 ${s.covered} / ${days.length} 条`)}
-              ${metric("每人每餐 · 计划 / 实际",per(s.forecast)+" / "+per(s.average),"按总人次加权")}
+              ${metric(s.estimate!=null?"每人每餐 · 试算 / 实际":"每人每餐 · 计划 / 实际",per(s.estimate!=null?avg(s.estimate,s.people):s.forecast)+" / "+per(s.average),"按总人次加权")}
               ${metric("实际较计划偏差",ok?pct(s.delta):"—",`${warn.length} 条达到提醒阈值`)}
               </div>
               <div class="mc-charts">
-                <article><h4>每日食材成本 <small><i></i> 计划　<i class="actual"></i> 实际</small></h4>
+                <article><h4>每日食材成本 <small><i></i> ${dayGroups.some(d=>d.estimate!=null)?"计划（含补价试算）":"计划"}　<i class="actual"></i> 实际</small></h4>
                 ${ok&&dayGroups.length?`<div class="mc-bars">${dayGroups.map(d=>`<button data-do="day" data-id="${d.day}"
-                    title="${d.day} · 计划 ${cost(d.planned)} / 实际 ${cost(d.used)}">
-                    <small>${dayGroups.length<=10?cost(d.planned):""}</small>
-                    <div>${bar(d.planned,"")}${bar(d.used,"actual")}</div>${d.day.slice(-2)}</button>`).join("")}</div>`:
+                    title="${d.day} · ${d.estimate!=null?"试算":"计划"} ${cost(d.estimate??d.planned)} / 实际 ${cost(d.used)}">
+                    <small>${dayGroups.length<=10?cost(d.estimate??d.planned):""}</small>
+                    <div>${bar(d.estimate??d.planned,"")}${bar(d.used,"actual")}</div>${d.day.slice(-2)}</button>`).join("")}</div>`:
                     empty("暂无完整的成本趋势")}</article>
                 <article><h4>学校成本排行 <small>每人每餐计划成本 · 从高到低</small></h4>
                     <div class="mc-rank">${bySchool.map((r,i)=>`<button data-do="school" data-id="${i}"><span>${i+1}</span>
@@ -164,8 +167,8 @@
               </div>`;
             $(".mc-results").innerHTML=content+`<section class="mc-list"><h4>食谱成本明细 <small>${rows.length} 条 · 空值不按零元计</small></h4><div class="mc-table">${rows.length?
                 table(["学校 / 食堂","计划人次","计划成本","采购金额","实际耗用","计划 / 实际每人每餐","偏差率","核对状态","操作"],rows.map(r=>[
-                    title(r)+`<small>${esc(basis(r.days))}</small>`,fmt(r.people),cost(r.planned),cost(r.purchased),cost(r.used),
-                    cost(r.forecast,3)+" / "+cost(r.average,3),pct(r.delta),pill(issue(r),r.invalid||r.missing||anomaly(r,state.limit)?"warn":""),
+                    title(r)+`<small>${esc(basis(r.days))}</small>`,fmt(r.people),planText(r),cost(r.purchased),cost(r.used),
+                    cost(r.estimate!=null?avg(r.estimate,r.people):r.forecast,3)+" / "+cost(r.average,3),pct(r.delta),pill(issue(r),r.invalid||r.missing||anomaly(r,state.limit)?"warn":""),
                     btn("detail","查看明细","","link")]),true):empty("当前范围没有匹配的食谱记录")}</div></section>`;
         }
         function mealTable(){
@@ -177,7 +180,7 @@
                     const m=r.entry;
                     return [title(r),esc(r.day)+`<small>${esc(m.slot)}${m.adjusted?" · 已调整":""}</small>`,
                         ...(nutrition?Object.keys(keys).map(k=>fmt(m.metrics[k]?.value)+(m.metrics[k]?.estimated?" *":"")):
-                        [esc(m.dishes.join("、")||"配方待核对"),fmt(m.people),cost(m.amount),pill(m.basis)]),btn("detail","详情","","link")];
+                        [esc(m.dishes.join("、")||"配方待核对"),fmt(m.people),planText({...m,planned:m.amount}),pill(m.basis)]),btn("detail","详情","","link")];
                 }),true):empty("当前范围没有排餐记录")}</div></section>`;
         }
         function dialog(title,html){
@@ -201,25 +204,28 @@
                 if(id!==detailSeq)return;
                 const purchases=r.purchases.map(p=>[esc(p.order),esc(p.meal),esc(p.code),fmt(p.qty,6)+" "+esc(p.unit),cost(p.amount)]);
                 $(".mc-facts").innerHTML=`<h4>${esc(r.day)} · ${esc(r.week)}</h4>
-                    <div class="mc-kpis">${metric(state.stage==="trial"?"现价试算成本":"计划成本",cost(r.planned),r.people+" 计划人次")}
+                    <div class="mc-kpis">${metric(state.stage==="trial"?"现价试算成本":r.estimate!=null?"补价试算成本":"计划成本",cost(r.estimate??r.planned),r.people+" 计划人次")}
                     ${metric("订单金额",cost(r.purchased),r.unlinked?"存在未归属采购行":r.orders+" 行")}
                     ${metric("实际耗用",cost(r.used),r.voucher||"暂无有效日结")}</div>
                     <p>${esc(basis([r]))} · 每餐人数按餐次统计，实际耗用以日结为准。</p>
+                    ${r.estimate_missing!=null?`<p>审核快照缺价 ${r.missing} 行，仅对缺价行按现有依据补算，仍缺 ${r.estimate_missing} 行。试算不改写快照或日结。</p>`:""}
                     ${r.meals.map(m=>`<details ${slot===m.slot||(!slot&&r.meals[0]===m)?"open":""}>
-                        <summary>${esc(m.slot)}　${fmt(m.people)} 人 · ${cost(m.amount)}　${m.missing?pill("缺价 "+m.missing+" 行","warn"):""}</summary>
+                        <summary>${esc(m.slot)}　${fmt(m.people)} 人 · ${planText({...m,planned:m.amount})}　${m.missing?pill(m.estimate!=null?"快照缺价 "+m.missing+" 行":"待核价 "+(m.estimate_missing??m.missing)+" 行","warn"):""}</summary>
                         <small>${esc(m.plan)} · ${esc(m.basis)} · 计价日 ${esc(m.priced_on)}</small>
-                        ${group(m.lines,r=>r.bom).map(lines=>`<h4>${esc(lines[0].dish)} <small>${cost(total(lines,"amount"),4)}</small></h4>
+                        ${group(m.lines,r=>r.bom).map(lines=>`<h4>${esc(lines[0].dish)} <small>${cost(total(lines.map(i=>({v:i.amount??i.estimate_price?.amount})),"v"),4)}</small></h4>
                             ${table(["食材","总毛料量","库存单价","金额","计价依据"],lines.map(i=>[
-                                esc(i.title)+`<small>${esc(i.code)}</small>`,fmt(i.qty,6)+" "+esc(i.unit),fmt(i.rate,6),cost(i.amount,5),
+                                esc(i.title)+`<small>${esc(i.code)}</small>`,fmt(i.qty,6)+" "+esc(i.unit),fmt(i.rate??i.estimate_price?.rate,6),cost(i.amount??i.estimate_price?.amount,5),
+                                i.estimate_price?pill(i.estimate_price.rate==null?"仍待核价":"试算 · "+i.estimate_price.kind,"warn")+
+                                    "<small>"+esc(i.estimate_price.source||"未找到有效价格")+" · "+esc(i.estimate_price.as_of)+"</small>":
                                 pill(i.kind,i.rate==null?"warn":"")+`<small>${esc(i.source)}</small>`]))}`).join("")||empty("缺少有效配方依据")}</details>`).join("")}
                     <details><summary>采购明细 · ${purchases.length} 行</summary>
                         ${purchases.length?table(["订单","餐次","食材编码","采购量","未税金额"],purchases):"暂无已提交采购单"}</details>`;
             }catch{if(id===detailSeq)$(".mc-facts").textContent="无法核对所属学校、食谱或原始依据，请刷新。";}
         }
         function download(){
-            const records=[["学校","食堂","起始日","结束日","币种","计划人次","计划成本","采购未税金额","实供人次","实际耗用","计划每人每餐","实际每人每餐","偏差率(%)","状态","价格依据","预警阈值(%)"],
+            const records=[["学校","食堂","起始日","结束日","币种","计划人次","计划成本","采购未税金额","实供人次","实际耗用","计划每人每餐","实际每人每餐","偏差率(%)","状态","价格依据","预警阈值(%)","补价试算成本"],
                 ...rows.map(r=>[school(r.company),site(r.site),r.first,r.last,r.currency,r.people,r.planned,r.purchased,r.actual,r.used,
-                    r.forecast,r.average,r.delta,issue(r),basis(r.days),state.limit])];
+                    r.forecast,r.average,r.delta,issue(r),basis(r.days),state.limit,r.estimate])];
             const csv=records.map(row=>row.map(v=>csvCell(typeof v==="number"?Number(v.toFixed(6)):v)).join(",")).join("\r\n");
             const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
             a.download="食谱成本-"+data.start+"-"+data.end+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);

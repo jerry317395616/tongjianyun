@@ -48,7 +48,7 @@ def orders(company, week, as_of, first):
     lines = board._rows(
         "Purchase Order Item",
         dict(parenttype="Purchase Order", parentfield="items", parent=board._inside(parents)),
-        "parent item_code stock_uom stock_qty conversion_factor base_net_rate base_net_amount returned_qty is_free_item material_request_item material_request",
+        "parent item_code stock_uom stock_qty conversion_factor base_net_rate base_net_amount received_qty returned_qty is_free_item material_request_item material_request",
     )
     sources = _indexed(
         "Material Request Item",
@@ -87,7 +87,11 @@ def orders(company, week, as_of, first):
             unlinked += int(po.custom_meal_week == week)
             continue
         qty, factor, rate = positive(r.stock_qty), positive(r.conversion_factor), positive(r.base_net_rate)
-        usable = bool(qty and factor and rate and not r.is_free_item and not r.returned_qty)
+        # ERPNext received_qty is net of returns, including any replacement receipts.
+        # Do not subtract returned_qty twice or revalue the original purchase amount.
+        net = positive(r.get("received_qty")) if r.returned_qty else None
+        weight = (min(qty, net * factor) if qty and net and factor else None) if r.returned_qty else qty
+        usable = bool(weight and factor and rate and not r.is_free_item)
         result.append(
             dict(
                 order=po.name,
@@ -99,6 +103,7 @@ def orders(company, week, as_of, first):
                 code=r.item_code,
                 unit=r.stock_uom,
                 qty=qty,
+                price_weight=weight,
                 rate=rate / factor if usable else None,
                 amount=number(r.base_net_amount),
             )
@@ -187,7 +192,9 @@ class PriceBook:
         self.guides = defaultdict(list)
         for row in self.orders:
             if row["rate"]:
-                self.by_item[row["code"], row["unit"]].append(row)
+                self.by_item[row["code"], row["unit"]].append(
+                    {**row, "qty": row.get("price_weight", row["qty"])}
+                )
         from tongjianyun.tongjianyun_supervision.admission_rules import Gate
         agreements = contracts(company, first, last)
         vendors = {r["supplier"] for r in agreements if r.get("supplier")}

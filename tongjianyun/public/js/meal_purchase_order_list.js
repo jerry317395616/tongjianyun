@@ -108,7 +108,7 @@
 			<td>${button("open",esc(r.name),"db-link po-number",idAttr(r.name))}</td><td title="${esc(r.supplier_name)}">${esc(r.supplier_name||r.supplier)}</td>
 			<td class="po-plan" title="${esc(r.week_title)}">${esc(r.week_title)}</td><td>${date(r.schedule_date)}</td><td class="po-amount">${money(r)}</td>
 			<td><small>${r.done} / ${r.total} 项　${pct(r)}%</small><progress max="100" value="${pct(r)}"></progress></td><td>${badge(r.stage)}</td><td>${badge(r.invoice)}</td>
-			<td>${r.issues.length?`<span class="db-issue" title="${esc(r.issues.join("、"))}">${esc(r.issues.join("、"))}</span>`:"—"}</td>
+			<td>${r.issues.length?`<span class="db-issue" title="${esc(r.issues.join("、"))}">${esc(r.issues.join("、"))}</span>`:r.replenished?badge("已补齐 "+r.replenished+" 项"):"—"}</td>
 			<td>${button("open",({"待入库":"验收","待开票":"开票","已完成":"查看"})[r.stage]||"处理","po-handle",idAttr(r.name))}</td></tr>`).join("");
 		v.$.find(".db-table-wrap").html(`<table class="db-table"><thead><tr><th><input type="checkbox" data-check-all aria-label="选择本页订单"></th>${heads.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>${rows.length?"":'<div class="db-empty"><h3>没有符合条件的采购订单</h3>可调整筛选条件或从周食谱添加订单。</div>'}`);
 		const all=v.root.querySelector("[data-check-all]"), selected=rows.filter(r=>v.selected.has(r.name)).length;
@@ -191,7 +191,7 @@
 		v.$.find(".po-drawer").html(head()+`<div class="db-drawer-body"><h2>${esc(d.name)} ${badge(d.stage)}</h2>
 		<ol class="db-steps">${steps.map((s,i)=>`<li class="${i<=phase?"done":""}" ${i===phase?'aria-current="step"':""}><i>${i<phase?"✓":i===phase?"●":""}</i>${s}</li>`).join("")}</ol>
 		${section("基本信息",`<dl>${facts.map(([k,x])=>`<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join("")}<div><dt>订单金额</dt><dd>${money(d)}</dd></div></dl>${checkAmounts(d)}`)}
-		${section("到货进度",`<strong>${d.done} / ${d.total} 项（${pct(d)}%）</strong><progress max="100" value="${pct(d)}"></progress><div class="po-chips">${badge("已到齐 "+d.done+" 项")}${badge("待到齐 "+(d.total-d.done)+" 项")}${badge(d.exceptions+" 项验收异常")}</div>${d.issues.length?`<p class="po-warning">${esc(d.issues.join(" · "))}</p>`:""}`)}
+		${section("到货进度",`<strong>${d.done} / ${d.total} 项（${pct(d)}%）</strong><progress max="100" value="${pct(d)}"></progress><div class="po-chips">${badge("已到齐 "+d.done+" 项")}${badge("待到齐 "+(d.total-d.done)+" 项")}${badge(d.exceptions+" 项验收异常")}${d.replenished?badge("已补齐 "+d.replenished+" 项"):""}</div>${d.issues.length?`<p class="po-warning">${esc(d.issues.join(" · "))}</p>`:""}`)}
 		${section(`食材明细 <small>（共 ${d.total} 项）</small>`,`<table class="db-lines"><thead><tr><th>食材名称</th><th>采购数量</th><th>已到货</th><th>验收结果</th></tr></thead><tbody>${d.lines.slice(0,3).map(row).join("")}</tbody></table>${lineTools(d)}${d.total>3?button("lines","查看全部 "+d.total+" 项 ›","db-link","aria-expanded=false"):""}`)}
 		${section("配送、入库与发票",links||'<span class="db-calm">尚无关联单据</span>')}</div>
 		<footer class="db-drawer-actions">${writable()&&d.can_write&&["采购中","待到货"].includes(d.stage)?button("remind","催促到货"):""}

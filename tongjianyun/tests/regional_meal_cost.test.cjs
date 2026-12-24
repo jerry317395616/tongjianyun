@@ -39,6 +39,17 @@ test("导出防止公式执行且空值不转成数字",()=>{
     assert.equal(csvCell(null),'""');
     assert.equal(csvCell('1"2'),'"1""2"');
 });
+test("补价试算只补缺项，混合汇总保留审核原值且不漏算缺价日",()=>{
+    const partial={...row,planned:null,missing:2,estimate:105};
+    const s=stats([row,partial]);
+    assert.equal(s.planned,null);
+    assert.equal(s.estimate,205);
+    assert.equal(s.delta,null);
+    assert.equal(stats([partial,{...row,planned:null}]).estimate,null);
+    assert.equal(stats([row]).estimate,null);
+    assert.equal(stats([partial,{...row,invalid:true}]).estimate,null);
+    assert.equal(stats([{...partial,estimate_missing:0}]).remaining,0);
+});
 test("四个入口使用独立权限页面",()=>{
     const nav=require("../tongjianyun_supervision/sidebar/区域监管中心/区域监管中心.json");
     assert.deepEqual(nav.items.filter(x=>x.link_to==="regional-meal-cost").map(x=>x.route||""),["menus","","nutrition","compliance","prices","monitor"]);

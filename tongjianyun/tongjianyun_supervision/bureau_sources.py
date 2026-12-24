@@ -508,7 +508,7 @@ def collect(q, selected, sites):
                         values=[str(v) if v is not None else "" for v in line],
                         required=required,
                         filled=True,
-                        status="已填" if required else "已登记",
+                        status="已登记 · 待日结" if r.get("pending_close") else ("已填" if required else "已登记"),
                         flags=sorted(flags),
                         source=name,
                         task=f.name if f else "",

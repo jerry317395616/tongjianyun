@@ -107,7 +107,7 @@ def _suppliers(node, rows, now):
         node["role"] = "库管员" if any(not b["stocked"] for b in active) else "已交接"
 
 
-def _shipping(node, rows, facts):
+def _shipping(node, rows, facts, covered=0):
     orders = [d for d in rows[flow.ORDER] if d.docstatus == 1]
     batches = [d for d in rows[c.DELIVERY] if d.get("progress") != "拒接"]
     accepted = {d.delivery for d in rows[c.RECEIVING] if d.docstatus == 1 and d.get("delivery") and d.get("purchase_receipt")}
@@ -118,8 +118,9 @@ def _shipping(node, rows, facts):
             _mark(node, "active", "仍有订单未收齐")
     elif orders:
         _ratio(node, sum(flt(d.get("per_received")) >= 100 for d in orders), len(orders), "单收齐")
-    if facts.get("拒收记录"):
-        node["issues"].append(f'本周有 {facts["拒收记录"]} 行拒收记录，请核对处理结果。')
+    outstanding_rejections = (facts.get("拒收记录") or 0) - covered
+    if outstanding_rejections > 0:
+        node["issues"].append(f'本周有 {outstanding_rejections} 行拒收记录，请核对处理结果。')
 
 
 def _evidence(nodes, rows, facts, external, now):
@@ -167,8 +168,9 @@ def _evidence(nodes, rows, facts, external, now):
             label = "询价待提交" if invitations and not total else "询价中"
             _mark(nodes["order"], "active", f"{replies}/{total} 已报价" if total else label)
         _suppliers(nodes["supplier"], rows, now)
-        _shipping(nodes["delivery"], rows, facts)
         supplier = nodes["supplier"]
+        covered = sum(b.get("covered_rejections", 0) for g in supplier["suppliers"] for b in g["batches"])
+        _shipping(nodes["delivery"], rows, facts, covered)
         if supplier.get("total") and nodes["delivery"]["state"] == "pending":
             nodes["delivery"]["label"] = "待验收入库" if supplier["done"] else "待到货"
         if supplier["state"] == "later" and nodes["delivery"]["state"] == "unknown":

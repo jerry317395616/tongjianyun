@@ -48,7 +48,7 @@ def stage(row, ordered, touched, done, count):
 
 def fulfilment(names):
     order_lines = request_progress._children("Purchase Order Item", "material_request", names,
-        ["name", "parent", "material_request", "material_request_item", "received_qty", "conversion_factor"],
+        ["name", "parent", "material_request", "material_request_item", "qty", "received_qty", "conversion_factor"],
         parenttype=PO, docstatus=1)
     orders = by_name(PO, {x.parent for x in order_lines}, ["name", "company", "docstatus"])
     order_lines = [x for x in order_lines if x.parent in orders and orders[x.parent].docstatus == 1]
@@ -89,7 +89,7 @@ def fulfilment(names):
             if receipt and line.name in checked:
                 check = checked[line.name]
                 actual = flt(check.accepted_qty) + flt(check.rejected_qty)
-                if actual + EPS < flt(line.quantity) or flt(check.rejected_qty):
+                if (actual + EPS < flt(line.quantity) or flt(check.rejected_qty)) and not purchasing.line_received(item):
                     issues[req].add("验收异常")
                 onsite += actual
             elif batch.progress == "到货":

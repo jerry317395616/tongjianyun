@@ -96,7 +96,7 @@
 	function metrics(v){
 		const t=totals(v.data.rows.filter(r=>!v.f.site||r.site===v.f.site),v.data.today);
 		const facts=[["本月供餐天数",t.days+" 天","calendar-days","有实供或已确认异常的供餐日期"],["正常供餐天数",t.normal+" 天","circle-check","该日各记录已确认且无异常"],["异常供餐天数",t.abnormal+" 天","triangle-alert","已记录供餐日中出现人数差异或整改记录的日期"],
-			["正常供餐率",rate(t.normal,t.days),"activity","正常供餐天数 / 本月供餐天数"],["供餐完成率",rate(t.provided,t.expected),"clipboard-check","截至今天，已确认实供的计划餐次 / 应供餐次"],["食物剩余率",rate(t.left,t.served),"utensils","已提交班级反馈中，称重盘余总量 / 实际称重供出总量"]];
+			["正常供餐率",rate(t.normal,t.normal+t.abnormal),"activity","正常供餐天数 / 已判定正常或异常的供餐天数，供餐中且无异常的日期暂不计入"],["供餐完成率",rate(t.provided,t.expected),"clipboard-check","截至今天，已确认实供的计划餐次 / 应供餐次"],["食物剩余率",rate(t.left,t.served),"utensils","已提交班级反馈中，称重盘余总量 / 实际称重供出总量"]];
 		v.$.find(".kd-metrics").html(facts.map(([label,n,i,tip],idx)=>btn("metric",`<i>${icon(i)}</i><span><small>${label}</small><b>${esc(n)}</b></span>`,"wt-metric",`data-i="${idx}" title="${tip}"`)).join(""));
 	}
 	const dayLink=r=>btn("open",esc(dow(r.meal_date)),"wt-task-link",withId(r.name));

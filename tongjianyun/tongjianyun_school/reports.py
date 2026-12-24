@@ -123,6 +123,13 @@ def weeks(ctx, first, last):
 
 def cost_grid(days, view):
     rows = []
+    supplement = any("estimate" in d for d in days)
+
+    def estimate(value, people, missing):
+        if not supplement:
+            return []
+        per_person = Decimal(str(value)) / people if value is not None and people else None
+        return [money(value), money(per_person), missing]
     if view == "meal":
         headers = [
             "日期",
@@ -151,7 +158,7 @@ def cost_grid(days, view):
                         ),
                         m["basis"],
                         m["missing"],
-                    ]
+                    ] + estimate(m.get("estimate", amt), m["people"], m.get("estimate_missing", m["missing"]))
                 )
     else:
         headers = [
@@ -189,8 +196,13 @@ def cost_grid(days, view):
                     actual if settled else "—",
                     money(used),
                     money(used / actual if used is not None and actual else None),
-                ]
+                ] + estimate(
+                    total([d.get("estimate", d["planned"]) if not d["invalid"] else None for d in part]),
+                    n, sum(d.get("estimate_missing", d["missing"]) for d in part),
+                )
             )
+    if supplement:
+        headers.extend(["补价试算成本", "试算每人次", "仍待核价行"])
     return dict(headers=headers, rows=rows)
 
 
@@ -270,7 +282,7 @@ def generate(ctx, q):
             notes=[
                 "以学校本位币 "
                 + ctx.currency
-                + " 计价。计划按带量配方和计划人数，实际按已核实的日结耗用除以实际人次。月表仅汇总筛选范围，缺依据显示 —。"
+                + " 计价。计划按带量配方和计划人数，实际按已核实的日结耗用除以实际人次。月表仅汇总筛选范围，缺依据显示 —。补价试算仅对审核时缺价的食材按查询时可追溯价格估算，保留审核原值，不计入日结。"
             ],
         )
     c.require(q.end <= ctx.today, "实绩报表截止日期不能晚于今天")

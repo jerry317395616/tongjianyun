@@ -106,24 +106,32 @@ def weighed(feedback):
 
 
 def attendance_matches(meal, counts):
-    """Corroborate an explicit full-day leave reason without clearing other exceptions."""
+    """Confirm roster-based leave without clearing unrelated incidents."""
     if not counts or not counts["leave"] or counts["expected"] <= 0:
         return False
-    reason = re.fullmatch(
-        r"(?:【[^】]{1,20}】)?\s*(?:整日)?请假\s*(\d+)\s*人(?:[，,]\s*按当日点名实供)?[。.]?",
-        (meal.reason or "").strip(),
-    )
-    return bool(reason and int(reason[1]) == counts["leave"]
-                and meal.planned_headcount == counts["enrolled"]
-                and meal.actual_headcount == counts["expected"] == counts["present"])
+    if not (meal.planned_headcount == counts["enrolled"]
+            and meal.actual_headcount == counts["expected"] == counts["present"]
+            and counts["enrolled"] - counts["leave"] == counts["present"]):
+        return False
+    # The roster is authoritative. Only neutral attendance notes may be suppressed.
+    # Keep contradictory counts and any additional incident text visible.
+    text = re.sub(r"^【[^】]{0,12}(?:演练|测试)[^】]{0,8}】", "", (meal.reason or "").strip()).strip(" 。.")
+    for part in re.split(r"[，,、。；;]\s*", text):
+        part = re.sub(r"\s+", "", part)
+        if part in ("", "按当日点名实供", "按点名实供", "与点名一致", "请假", "整日请假"):
+            continue
+        match = re.fullmatch(r"(整日请假|请假|点名实到|点名|实到|实供|出勤)(\d{1,8})人", part)
+        if not match or int(match[2]) != counts["leave" if match[1].endswith("请假") else "present"]:
+            return False
+    return True
 
 
 def meal_state(meals, findings, docstatus, counts=None):
     confirmed = [m for m in meals if m.actual_confirmed]
     adjusted = [m for m in confirmed if m.actual_headcount != m.planned_headcount]
     matched = [m for m in adjusted if attendance_matches(m, counts)]
-    for m in matched:
-        m.attendance_matched = True
+    for m in meals:
+        m.attendance_matched = m in matched
     archived = docstatus == 1
     stage = (
         "已结算"

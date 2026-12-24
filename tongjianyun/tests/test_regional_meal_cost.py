@@ -115,6 +115,17 @@ class TestPricing(TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["rate"], 2)
         self.assertEqual(rows[0]["day"], "2026-12-16")
+        # Received quantity is already net of returns. Full returns must not supply a usable rate.
+        for received, weight in ((4, 20), (0, None), (5, 25)):
+            row.update(received_qty=received, returned_qty=1)
+            with (
+                patch.object(p.board, "_rows", side_effect=[[doc], [doc], [row]]),
+                patch.object(p, "_indexed", side_effect=refs),
+            ):
+                priced = p.orders("A", "W", DAY, DAY)[0][0]
+            self.assertEqual(priced["price_weight"], weight)
+            self.assertEqual(priced["qty"], 25)
+            self.assertEqual(priced["rate"], 2 if weight else None)
 
     def test_guidance_rejects_duplicate_or_invalid_dates(self):
         with patch.object(frappe.db, "get_value", side_effect=[D(name="x", stock_uom="Kg"), "existing"]):

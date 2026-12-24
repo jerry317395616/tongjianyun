@@ -51,15 +51,19 @@ def project(order, items, batches, manifests, receipts, checks):
             arrived[line.order_item] += delivered
 
     lines = []
+    replenished = {item.name for item in items if item.name in rejected | shortages
+                   and purchasing.line_received(item)}
+    rejected -= replenished
+    shortages -= replenished
     for item in items:
         received = flt(item.received_qty)
         quantity = flt(item.qty)
-        onsite = max(received, arrived[item.name])
+        onsite = received if item.name in replenished else max(received, arrived[item.name])
         result = "待到货"
         if item.name in rejected or item.name in shortages:
             result = "拒收" if item.name in rejected else "数量不符"
         elif received + EPSILON >= quantity:
-            result = "合格"
+            result = "已补齐" if item.name in replenished else "合格"
         elif onsite > received + EPSILON:
             result = "待验收"
         elif received:
@@ -90,7 +94,7 @@ def project(order, items, batches, manifests, receipts, checks):
     else:
         stage = "采购中"
     order.update(dict(stage=stage, invoice=invoice, done=done, total=len(lines), issues=sorted(warnings),
-                      exceptions=len(rejected | shortages), transit=in_transit, awaiting=awaiting))
+                      exceptions=len(rejected | shortages), replenished=len(replenished), transit=in_transit, awaiting=awaiting))
     return lines
 
 

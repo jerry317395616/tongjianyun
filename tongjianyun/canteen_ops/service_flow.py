@@ -436,7 +436,7 @@ def _track_record(ref, row, users, receipts, title, today, fulfilled):
     if dt == c.FINDING and row.progress in ("待整改", "待复核"):
         ref["reason"] = "整改待园务复核" if row.progress == "待复核" else "整改措施和凭证待提交"
     if dt == ORDER and row.get("schedule_date"):
-        ref.update(planned=str(row.schedule_date), plan_label="预计到货")
+        ref.update(planned=str(row.get("next_due") or row.schedule_date), plan_label="预计到货")
         if (row.docstatus == 1 and row.get("per_received") is not None and flt(row.per_received) < 100
                 and row.get("status") not in ("Closed", "Completed", "On Hold") and ref["planned"] < today):
             ref.update(reason="已过预计到货日，订单尚未收齐。", overdue=True)
@@ -517,6 +517,11 @@ def _track_steps(steps, rows, today, milestones, *, external=False):
         step["tracking"] = tracking
 
 
+def next_due(items, fallback):
+    from tongjianyun.canteen_ops.purchasing import line_received
+    return min((getdate(i.schedule_date or fallback) for i in items if not line_received(i)), default=fallback)
+
+
 def _week_evidence(canteen, week):
     site = site_for_user(canteen)
     monday = getdate(week)
@@ -553,6 +558,12 @@ def _week_evidence(canteen, week):
         for step in steps:
             if step["title"] == "库存核对与采购申请":
                 step["status"] = parent.stock_route
+    # An order header usually carries the first delivery date, including already stocked days.
+    from tongjianyun.canteen_ops import supplier_progress
+    orders = [o for o in rows[ORDER] if o.docstatus == 1 and o.get("schedule_date") and flt(o.per_received) < 100]
+    due_lines = supplier_progress._children(ORDER, orders, ["qty", "received_qty", "schedule_date"])
+    for order in orders:
+        order.next_due = next_due(due_lines[order.name], order.schedule_date)
     _track_steps(steps, rows, today, milestones, external=site.service_mode == "园外供餐")
     if not links[ops.PUBLIC] and frappe.has_permission(ops.PUBLIC, "read"):
         cancelled = home_tasks.visible(ops.PUBLIC, dict(company=site.company, canteen=site.name, week_start=monday, docstatus=2))

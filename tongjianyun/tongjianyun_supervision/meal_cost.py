@@ -247,7 +247,7 @@ def _meal(m, data, basis):
         and data.get("meal") == m.meal_type
         and data.get("people") == people
     )
-    lines = data["lines"] if valid else []
+    lines = [dict(line) for line in data["lines"]] if valid else []
     for r in lines:
         rate, qty = positive(r["rate"]), positive(r["qty"])
         r["amount"] = rate * qty if rate and qty else None
@@ -317,6 +317,21 @@ def _reprice(data, book, meal):
     return {**data, "lines": lines, "priced_on": str(book.as_of)}
 
 
+def _estimate_missing(entry, book, meal):
+    """Supplement only gaps. Keep the original amount, price source and audit snapshot intact."""
+    values = []
+    for line in entry["lines"]:
+        amount = line["amount"]
+        if amount is None and positive(line["qty"]):
+            price = book.lookup(line["code"], line["unit"], str(meal.meal_date), meal.production_plan)
+            rate = positive(price["rate"])
+            amount = rate * positive(line["qty"]) if rate else None
+            line["estimate_price"] = dict(price, amount=amount, as_of=str(book.as_of))
+        values.append(amount)
+    entry["estimate"] = _total(values)
+    entry["estimate_missing"] = sum(v is None for v in values)
+
+
 def _week(week, site, currency, first, last, details, trial=False):
     original, meals = _meals(week)
     meals = [m for m in meals if first <= getdate(m.meal_date) <= last]
@@ -337,7 +352,10 @@ def _week(week, site, currency, first, last, details, trial=False):
             if source is not None:
                 data = _reprice(data, book, m)
             mode = "现价试算" if source is not None else "现价试算（回算配方）"
-        groups[str(m.meal_date)].append(_meal(m, data, mode))
+        entry = _meal(m, data, mode)
+        if source is not None and entry["missing"] and not trial:
+            _estimate_missing(entry, book, m)
+        groups[str(m.meal_date)].append(entry)
     orders = defaultdict(list)
     for line in book.orders:
         if line["week"] == week.name and first <= getdate(line["day"]) <= last:
@@ -366,6 +384,9 @@ def _week(week, site, currency, first, last, details, trial=False):
             actual=closed.get("actual"),
             meals=[{**m, "dishes": list(dict.fromkeys(r["dish"] for r in m["lines"]))} for m in entries],
         )
+        if any("estimate" in m for m in entries):
+            row["estimate"] = _total(m.get("estimate", m["amount"]) for m in entries)
+            row["estimate_missing"] = sum(m.get("estimate_missing", m["missing"]) for m in entries)
         if details:
             row.update(purchases=ordered, voucher=closed.get("voucher"))
         else:

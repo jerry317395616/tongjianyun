@@ -33,6 +33,24 @@ class DeliveryBoardTests(TestCase):
         self.check.update(accepted_qty=8, rejected_qty=2)
         self.assertTrue(self.project(self.receipt)["pending"])
 
+    def test_only_matching_submitted_replacements_clear_both_warnings(self):
+        self.batch.purchase_order = "PO"
+        self.receipt.docstatus = 1
+        self.check.update(accepted_qty=7, rejected_qty=2, reason="短送和破损")
+        checks = [self.check, frappe._dict(self.check, delivery_item="D2", rejected_qty=0)]
+        lines = [frappe._dict(name="D1", order_item="L1"), frappe._dict(name="D2", order_item="L2")]
+        def state(stocked):
+            return _project(self.batch, lines, self.receipt, checks, self.today, stocked)
+        self.assertTrue(state({("PO", "L1"), ("OTHER", "L2")})["pending"])
+        full = {("PO", "L1"), ("PO", "L2")}
+        result = state(full)
+        self.assertFalse(result["pending"])
+        self.assertEqual(result["issues"], ["数量异常", "食材拒收"])
+        self.assertTrue(result["replenished"])
+        self.assertEqual(result["covered_rejections"], 1)
+        self.receipt.docstatus = 0
+        self.assertTrue(state(full)["pending"])
+
     def test_cancelled_batch_is_never_overdue(self):
         self.batch.docstatus = 2
         self.assertEqual(self.project()["stage"], "已取消")

@@ -198,7 +198,10 @@ def journal_rows(ctx, k):
             out["fields"].update({"库房": result["store"], "说明": result["reason"]})
             if frappe.db.exists(a.DT, dict(kind="adjusted", reference=row.name)):
                 out["state"] = "已生成调整单"
-            elif row.actor != ctx.actor and frappe.has_permission(a.SC, "create"):
+            elif all(c.decimal(line["qty"]) == c.decimal(line["book"]) for line in result["lines"]):
+                out["fields"]["盘点结果"] = "账实相符，无需调整"
+            elif (ctx.day == ctx.today and row.actor != ctx.actor and "DocType:" + a.SC not in ctx.denied
+                  and frappe.has_permission(a.SC, "create")):
                 out["actions"] = ["生成调整草稿"]
         else:
             if row.record_type != dt or not frappe.db.exists(

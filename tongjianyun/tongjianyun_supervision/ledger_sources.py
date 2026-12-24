@@ -46,6 +46,7 @@ def collect(q, schools, sites, now, *, report_refs=None):
     notes = set()
     required = {}
     links = defaultdict(set)
+    pending_close = defaultdict(set)
     if not sites:
         return [], []
     span = ("between", [q.start, q.end])
@@ -185,6 +186,24 @@ def collect(q, schools, sites, now, *, report_refs=None):
         "name company meal_week meal_date execution_snapshot source_warehouse kitchen_warehouse creation modified",
     ):
         days[r.meal_week].append(r)
+    # A confirmed meal today can already have samples. It is not evidence of day close.
+    drafts = defaultdict(list)
+    if q.start <= now <= q.end:
+        for draft in board._rows(
+            c.DAY, dict(company=scope["company"], meal_date=now, docstatus=0),
+            "name company meal_week meal_date source_warehouse kitchen_warehouse",
+        ):
+            drafts[draft.meal_week].append(draft)
+    draft_ids = [d.name for group in drafts.values() for d in group]
+    served = defaultdict(set)
+    if draft_ids:
+        for meal in board._rows(
+            "Meal Kitchen Meal",
+            dict(parenttype=c.DAY, parentfield="meals", parent=board._inside(draft_ids),
+                 actual_confirmed=1, actual_headcount=(">", 0)),
+            "parent meal_type",
+        ):
+            served[meal.parent].add(meal.meal_type)
     weeks = dict(
         company=scope["company"],
         week_start=("between", [q.start - timedelta(days=q.start.weekday()), q.end]),
@@ -215,6 +234,12 @@ def collect(q, schools, sites, now, *, report_refs=None):
             continue
         for day, slots in plan.items():
             expect(site, day, slots)
+        for d in drafts[r.name]:
+            if (d.company == r.company and d.source_warehouse == info.raw_warehouse
+                    and d.kitchen_warehouse == info.kitchen_warehouse and getdate(d.meal_date) == now):
+                for slot in served[d.name]:
+                    if school.digest(r.company, site, str(now), SAMPLE, slot, "") in required:
+                        pending_close[site, str(now), slot].add(d.name)
         for d in days[r.name]:
             if (
                 d.company != r.company
@@ -267,7 +292,9 @@ def collect(q, schools, sites, now, *, report_refs=None):
         "meal_day external_handover meal_type dish weight sampled_at storage_location photo dispose_after disposed_at",
     ):
         owner = r.meal_day or r.external_handover
-        linked = owner in links[r.canteen, str(r.meal_date), r.meal_type]
+        key = (r.canteen, str(r.meal_date), r.meal_type)
+        provisional = bool(r.meal_day and owner in pending_close[key] and not links[key])
+        linked = owner in links[key] or provisional
         add(
             "safety",
             SAMPLE,
@@ -294,6 +321,10 @@ def collect(q, schools, sites, now, *, report_refs=None):
                 and "逾期未处置",
             ],
         )
+        if provisional:
+            uid = school.digest(r.company, *key[:2], SAMPLE, key[2], "")
+            if uid in data:
+                data[uid]["pending_close"] = True
     for r in rows(CHECK, "service_date", "period finding due_date"):
         add(
             "safety",

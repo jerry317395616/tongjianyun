@@ -5,7 +5,7 @@ from secrets import token_urlsafe
 from statistics import median
 
 import frappe
-from frappe.utils import cint, get_datetime, getdate, now_datetime
+from frappe.utils import cint, flt, get_datetime, getdate, now_datetime
 
 from tongjianyun.role_controls import needs_independent_receipt
 from tongjianyun.tongjianyun_supervision import pricing_rules as regional
@@ -604,6 +604,11 @@ class Delivery(Handler):
         permission(not restricted_supplier(), "请由采购主管撤销发货。")
         require(not frappe.db.exists(RECEIVING, {"delivery": self.doc.name, "docstatus": ("<", 2)}),
                 "配送已有验收记录，请先核对验收。")
+
+
+def line_received(item):
+    """Only net receipts close a shortage. A scheduled delivery does not count."""
+    return bool(item and flt(item.qty) > 0 and flt(item.received_qty) + 1e-9 >= flt(item.qty))
 
 
 def remaining_delivery_items(order):

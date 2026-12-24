@@ -45,7 +45,17 @@ def _recorded(line):
             or (line.reason or "").strip() not in ("", "待现场核对"))
 
 
-def _project(row, lines, receipt, checks, today):
+def _stocked_lines(batches):
+    # Only use the line keys for visible batches. No other PO data is returned.
+    parents = {b.purchase_order for b in batches if b.purchase_order}
+    return {
+        (order, item.name)
+        for order, items in _children("Purchase Order", parents, ["name", "qty", "received_qty", "docstatus"]).items()
+        for item in items if item.docstatus == 1 and purchasing.line_received(item)
+    }
+
+
+def _project(row, lines, receipt, checks, today, stocked=None):
     cancelled = row.docstatus == 2
     stage = "已取消" if cancelled else STAGES.get(row.progress, row.progress or "待接单")
     checked = [line for line in checks if _recorded(line) or receipt.docstatus == 1]
@@ -69,8 +79,16 @@ def _project(row, lines, receipt, checks, today):
         parts = [issues, str(row.expected_on), receipt.name if receipt else "",
                  [(r.delivery_item, flt(r.accepted_qty), flt(r.rejected_qty), r.reason) for r in short + rejected]]
         key = sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()
+    manifest = {line.name: line.order_item for line in lines if line.get("name")} if stocked else {}
+    discrepancies = {r.delivery_item for r in short + rejected}
+    replenished = bool(
+        discrepancies and receipt and receipt.docstatus == 1 and stocked and not cancelled
+        and row.progress != "拒接"
+        and all((row.purchase_order, manifest.get(item)) in stocked for item in discrepancies)
+    )
     return dict(stage=stage, acceptance=state, total=len(lines), done=len(checked), issues=issues,
-                pending=bool(key and key != row.resolved_issue_key), issue_key=key)
+                replenished=replenished, covered_rejections=len(rejected) if replenished else 0,
+                pending=bool(key and key != row.resolved_issue_key and not replenished), issue_key=key)
 
 
 def _summaries(rows, query):
@@ -87,10 +105,11 @@ def _summaries(rows, query):
                       filters={"parent": ["in", list({r.purchase_order for r in rows})],
                                "name": ["in", list(order_items)]}, fields=["name", "item_name"])}
     today = getdate()
+    stocked = _stocked_lines(rows) if checks else set()
     for row in rows:
         lines = manifests[row.name]
         receipt = receipts.get(row.name)
-        row.update(_project(row, lines, receipt, checks[receipt.name] if receipt else [], today))
+        row.update(_project(row, lines, receipt, checks[receipt.name] if receipt else [], today, stocked))
         row.supplier_title = titles.get("Supplier", {}).get(row.supplier) or row.supplier
         row.canteen_title = titles.get(CANTEEN, {}).get(row.canteen) or row.canteen
         if query:
@@ -160,7 +179,7 @@ def _detail_state(doc):
     receipt = _receipts([doc.name]).get(doc.name)
     check_doc = frappe.get_doc(RECEIVING, receipt.name) if receipt else None
     checks = check_doc.items if check_doc else []
-    state = _project(doc, doc.items, receipt, checks, getdate())
+    state = _project(doc, doc.items, receipt, checks, getdate(), _stocked_lines([doc]) if checks else None)
     return state, check_doc, {c.delivery_item: c for c in checks}
 
 

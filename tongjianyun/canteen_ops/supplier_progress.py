@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta
 import frappe
 from frappe.utils import flt, get_datetime, getdate
 
-from tongjianyun.canteen_ops import common as c, delivery_board, inquiry_board, service_flow as flow
+from tongjianyun.canteen_ops import common as c, delivery_board, inquiry_board, purchasing, service_flow as flow
 
 STAGES = ("已接单", "备货", "分拣", "配送", "到货")
 
@@ -187,7 +187,7 @@ def enrich(rows, site, *, summary=False):
     """Enrich only on the server, once per visible document type for the whole week."""
     batches = rows[c.DELIVERY]
     times = defaultdict(dict) if summary else events(batches)
-    fields = ["order_item", "quantity"] if summary else ["name", "item_code", "quantity", "uom", "order_item"]
+    fields = ["name", "order_item", "quantity"] if summary else ["name", "item_code", "quantity", "uom", "order_item"]
     lines = _children(c.DELIVERY, batches, fields)
     checks = _children(c.RECEIVING, [r for r in rows[c.RECEIVING] if r.docstatus == 1],
                        ["delivery_item", "expected_qty", "accepted_qty", "rejected_qty", "reason",
@@ -220,7 +220,10 @@ def _batch(b, receipt, order, now):
     timeline = [dict(label=label, done=i < step, at=_time(times.get(label)), due=_time(limits.get(label)))
                 for i, label in enumerate(STAGES)]
     checks = (receipt.get("checks") or []) if receipt else []
-    state = delivery_board._project(b, [], receipt, checks, now.date())
+    manifest = b.get("reservations") or b.get("lines") or []
+    stocked = {(order.name, line.name) for line in order.get("lines") or []
+               if purchasing.line_received(line)} if order else set()
+    state = delivery_board._project(b, manifest, receipt, checks, now.date(), stocked)
     risks = state["issues"] if state["pending"] else []
     late = delayed(b, limits, now)
     if late and not arrived:
@@ -236,6 +239,7 @@ def _batch(b, receipt, order, now):
                 status="已到货" if arrived else stage or "未见进度", arrived=arrived,
                 reason=b.get("progress_note") if stage == "拒接" else None, risks=risks,
                 resolved=bool(state["issues"] and not state["pending"]),
+                replenished=state["replenished"], covered_rejections=state["covered_rejections"],
                 late_arrival=bool(times.get("到货") and b.get("expected_on")
                                   and getdate(times["到货"]) > getdate(b.expected_on)),
                 timeline=timeline, items=items, received=bool(receipt), stocked=bool(receipt and receipt.get("purchase_receipt")))

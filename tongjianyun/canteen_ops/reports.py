@@ -1,3 +1,4 @@
+import json
 from collections import defaultdict
 from datetime import timedelta
 
@@ -190,19 +191,71 @@ def inventory_batches(ctx):
     return cols, rows, "原生账存与可追溯批次分别核对。预留数量取 ERPNext 库存记录。"
 
 
+def _count_history(ctx, site, native):
+    """Physical counts are immutable evidence. An adjustment is a separate, optional document."""
+    from tongjianyun.tongjianyun_mobile import access as mobile
+
+    if site.name not in mobile.schools().get(site.company, {}):
+        return []
+    scope = mobile.school.context(site.company, site.name)
+    if not mobile.enabled(scope) or "count" not in mobile.allowed(scope):
+        return []
+    stores = mobile.context(site.company, site.name, "count").stores
+    counts = frappe.get_all(
+        mobile.DT, filters=dict(scope.filters, kind="count", record_type="实盘", work_date=date_filter(ctx)),
+        fields=["name", "work_date", "payload"], order_by="work_date desc, creation desc",
+    )
+    if not counts:
+        return []
+    adjusted = {
+        log.reference: json.loads(log.payload).get("doc")
+        for log in frappe.get_all(
+            mobile.DT, filters=dict(scope.filters, kind="adjusted", reference=["in", [c.name for c in counts]]),
+            fields=["reference", "payload"],
+        )
+    }
+    rows = []
+    for event in counts:
+        data = json.loads(event.payload)["result"]
+        warehouse = data["store"]
+        if warehouse not in stores or (ctx.filters.warehouse and ctx.filters.warehouse != warehouse):
+            continue
+        key = adjusted.get(event.name)
+        adjustment = native.get(key)
+        if ctx.filters.stock_reconciliation and not adjustment:
+            continue
+        for item in data["lines"]:
+            before, after = decimal(item["book"]), decimal(item["qty"])
+            delta = after - before
+            row = dict(ctx.scope(site), date=event.work_date, item_code=item["code"], warehouse=warehouse,
+                       expected=float(before), actual=float(after), difference=float(delta),
+                       count_id=event.name, stage="账实相符" if not delta else "实盘有差异")
+            if adjustment and delta:
+                row.update(source_type=STOCK_COUNT, source=key, stage="已过账" if adjustment.docstatus else "调整草稿")
+            rows.append(row)
+    return rows
+
+
 def stock_count(ctx):
     cols = COMPANY_COLS + dates_cols() + [col("warehouse", "仓库", "Link", options="Warehouse"),
         col("item_code", "食材", "Link", options="Item"), col("expected", "盘点前账存", "Float"),
-        col("actual", "盘点数量", "Float"), col("difference", "盘点差异", "Float"), col("stage", "单据状态")] + SOURCE_COLS
+        col("actual", "盘点数量", "Float"), col("difference", "盘点差异", "Float"), col("stage", "单据状态"),
+        col("count_id", "实盘记录", width=170)] + SOURCE_COLS
     rows = []
     for site in ctx.sites:
         warehouses = {site.raw_warehouse, site.kitchen_warehouse, site.quarantine_warehouse}
         filters = {"company": site.company, "posting_date": date_filter(ctx), "docstatus": ("<", 2)}
         if ctx.filters.stock_reconciliation:
             filters["name"] = ctx.filters.stock_reconciliation
-        for row in accessible(STOCK_COUNT, filters):
-            doc = linked(STOCK_COUNT, row.name)
+        native = {row.name: linked(STOCK_COUNT, row.name) for row in accessible(STOCK_COUNT, filters)}
+        history = _count_history(ctx, site, native)
+        rows.extend(history)
+        related = {(r["source"], r["warehouse"], r["item_code"], r["actual"])
+                   for r in history if r.get("source")}
+        for doc in native.values():
             for line in doc.items:
+                if (doc.name, line.warehouse, line.item_code, float(decimal(line.get("qty")))) in related:
+                    continue
                 if line.warehouse and line.warehouse in warehouses and (
                     not ctx.filters.warehouse or ctx.filters.warehouse == line.warehouse
                 ):
@@ -211,7 +264,7 @@ def stock_count(ctx):
                                      expected=before, actual=after, difference=float(decimal(after) - decimal(before)),
                                      stage="已过账" if doc.docstatus == 1 else "草稿",
                                      source_type=STOCK_COUNT, source=doc.name))
-    return cols, rows, "报表可导出和打印。盘点审批与库存调整通过原生盘点单办理。"
+    return cols, rows, "按实盘日期展示移动盘点，账实相符无需调账。原单列可追溯关联的库存调整单，重复明细仅展示一次。"
 
 
 def credential_rows(ctx, site):

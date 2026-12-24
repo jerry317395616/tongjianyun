@@ -17,7 +17,7 @@
 	const batchHint = "已有配送草稿的订单沿用原批次。若有多个待送日期，每张订单本次只创建最早一天的批次，发货后可继续安排其余日期。";
 	const qty = (n,u) => n == null ? "—" : `${Number(n).toLocaleString("zh-CN",{maximumFractionDigits:9})} ${escape(__(u || ""))}`;
 	const section = (title,content,open=true) => `<details class="db-section" ${open?"open":""}><summary>${title}</summary><div>${content}</div></details>`;
-	const issueTag = (row) => row.issues.length ? `<span class="db-issue ${row.pending?"":"settled"}">${escape(row.issues.join("、"))}${row.pending?"":" · 已处理"}</span>` : "—";
+	const issueTag = (row) => row.issues.length ? `<span class="db-issue ${row.pending?"":"settled"}">${escape(row.issues.join("、"))}${row.pending?"":row.replenished?" · 已补齐":" · 已处理"}</span>` : "—";
 	const rowAttrs = name => `data-id="${escape(name)}"`;
 	const writable = () => !frappe.boot.read_only;
 	const safeFile = value => {

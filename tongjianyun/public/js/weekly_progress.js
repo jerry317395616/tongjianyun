@@ -82,7 +82,7 @@ frappe.tjyWeekProgress = ({panel, board, data, esc, icon, act, openAssistant}) =
                 <small>${t.at?esc(t.at.slice(5,10)+" "+t.at.slice(11)):t.done?"已完成":"待完成"}</small>
             </div>`).join("")}</div>
             ${b.timeline.filter(t=>t.due&&!t.done).map(t=>`<small>${t.label==="已接单"?"接单":"发货"}期限 ${esc(t.due)}</small>`).join("")}`}
-            ${b.risks.length?`<p class="wp-warning">${esc(b.risks.join(" · "))}，请核对处理或补送安排</p>`:b.resolved?"<small>异常已登记处理</small>":""}
+            ${b.risks.length?`<p class="wp-warning">${esc(b.risks.join(" · "))}，请核对处理或补送安排</p>`:b.replenished?"<small>验收差异已补齐</small>":b.resolved?"<small>异常已登记处理</small>":""}
             ${b.items.length?`<details><summary>配送明细 · ${b.items.length} 行</summary><ul>
                 ${b.items.map(i=>`<li><div>${esc(i.title)}<small>${i.accepted==null?"":esc("实收 "+i.accepted+" · 拒收 "+i.rejected)}</small></div>
                     <span>${esc(i.qty+" "+i.uom)}</span></li>`).join("")}</ul></details>`:""}</article>`;

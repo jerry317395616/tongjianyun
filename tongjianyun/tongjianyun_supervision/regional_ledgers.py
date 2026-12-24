@@ -144,6 +144,8 @@ def _enrich(rows, schools, now):
         r["status"] = (
             ("缺报" if "缺报" in r["flags"] else "今日待填")
             if not r["filled"]
+            else "已登记"
+            if r.get("pending_close")
             else "已填"
             if r["required"]
             else "已登记"
