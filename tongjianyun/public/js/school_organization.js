@@ -200,7 +200,7 @@
             ...(rights.staff ? ["负责人　" + leader(treeId)] : []),
             ...(rights.integration ? ["钉钉　" + (linked.get(treeId) || "未关联")] : []),
           ]
-        : ["本校全部启用部门及保留的停用记录"];
+        : [rights.staff ? "选择左侧部门可查看直属员工" : "选择左侧部门查看下级部门"];
       return `<div class="so-detail"><div><h3>${esc(d?.title || company)} ${d?.disabled ? "（停用）" : ""}</h3><small>${info.map(esc).join("　 ·　")}</small></div>
         <div>${edit}</div></div><div class="so-sub">
         ${rights.staff ? btn("detail", "部门人员", "members", detail === "members" ? "on" : "") : ""}
@@ -216,7 +216,10 @@
           ["在职员工", active.length, "staff"],
           ["未分配部门", active.filter((r) => !r.dept).length, "free"]
         );
-      if (rights.integration) stats.push(["已关联钉钉部门", linked.size, "ding"]);
+      if (rights.integration) {
+        const pending = data.ding.rows.filter((r) => r.state !== "已关联").length;
+        stats.push(pending ? ["钉钉部门待核对", pending, "ding"] : ["已关联钉钉部门", linked.size, "ding"]);
+      }
       const actions =
         rights.create && ["tree", "list"].includes(mode)
           ? btn("new", "＋ 新增部门", "", "primary")

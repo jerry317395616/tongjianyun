@@ -5,7 +5,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const school = path.resolve(__dirname, "../tongjianyun_school");
 const source = fs.readFileSync(path.join(school, "page/school_center/school_center.js"), "utf8");
-const sidebar = JSON.parse(fs.readFileSync(path.join(school, "sidebar/学校管理中心/学校管理中心.json"), "utf8"));
+const sidebar = JSON.parse(
+  fs.readFileSync(path.join(school, "sidebar/学校管理中心/学校管理中心.json"), "utf8")
+);
 
 test("独立模块的入口与分组保持一致", () => {
   assert.equal(new Set(sidebar.items.map((x) => x.route || "home")).size, 13);
@@ -80,13 +82,49 @@ test("默认学校和食堂由授权结果确定，外部地址、未授权工�
   assert.doesNotMatch(root.innerHTML, /<img|invalid.example|用户管理|采购申请/);
 });
 
-test("学校基础管理的部门入口保留学校上下文，权限不足时也不回退至人事应用", async()=>{
-  for(const view of [true,false]){
-    const {root}=await mount("profile",{
-      areas:[{key:"profile",title:"学校基础管理",links:["部门"]}],
-      organization:{view},registers:{},reports:{},now:"2026-12-24 08:00:00"
-    },{tjySuite:{schoolLinks:()=>[{label:"部门",href:"/desk/hrms/department"}]}});
-    assert.equal(root.innerHTML.includes("部门 · 组织架构"),view);
-    assert.doesNotMatch(root.innerHTML,/hrms/);
+test("学校基础管理的部门入口保留学校上下文，权限不足时也不回退至人事应用", async () => {
+  for (const view of [true, false]) {
+    const { root } = await mount(
+      "profile",
+      {
+        areas: [{ key: "profile", title: "学校基础管理", links: ["部门"] }],
+        organization: { view },
+        registers: {},
+        reports: {},
+        now: "2026-12-24 08:00:00",
+      },
+      { tjySuite: { schoolLinks: () => [{ label: "部门", href: "/desk/hrms/department" }] } }
+    );
+    assert.equal(root.innerHTML.includes("部门 · 组织架构"), view);
+    assert.doesNotMatch(root.innerHTML, /hrms/);
   }
+});
+
+test("组织与人员收起低频操作，保留学校选择与用户管理", async () => {
+  let school;
+  const { root } = await mount(
+    "people",
+    {
+      areas: [{ key: "people", title: "组织与人员", links: [] }],
+      accounts: true,
+      organization: { view: true },
+      registers: {},
+      reports: {},
+      now: "2026-12-24 08:00:00",
+    },
+    {
+      require: async () => {},
+      tjyOrganization: ({ company }) => ({
+        async load() {
+          school = company;
+        },
+      }),
+    }
+  );
+  assert.equal(school, "甲校");
+  assert.match(root.innerHTML, /选择学校/);
+  assert.match(root.innerHTML, /用户管理/);
+  assert.match(root.innerHTML, /更多设置/);
+  assert.match(root.innerHTML, /so-more" hidden/);
+  assert.doesNotMatch(root.innerHTML, /业务日期|选择食堂|<nav/);
 });

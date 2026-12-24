@@ -139,7 +139,11 @@
         ])
           if (frappe.model?.can_read?.(dt)) extra.push(button("list", title, dt));
       if (area.key === "people") {
-        if (data.accounts) extra.push(...Object.entries(accounts).map(([k, v]) => button("accounts", v, k)));
+        if (data.accounts) {
+          for (const [k, title] of Object.entries(accounts)) {
+            if (k !== "users" || !org?.view) extra.push(button("accounts", title, k));
+          }
+        }
         if (data.menus) extra.push(button("menus", "角色与菜单权限"));
       }
       if (["nutrition", "purchase"].includes(ui.key) && data.procure)
@@ -277,7 +281,23 @@
  }`;
     }
 
+    function organizationHeader() {
+      const secondary = tools();
+      const schools = Object.fromEntries(opt.schools.map((r) => [r.name, r.name]));
+      return `<div class="sc-top so-top"><div><h2>${esc(area.title)}</h2><small>更新于 ${esc(data.now.slice(11))}</small></div>
+        <div class="sc-tools">${select("company", "选择学校", schools, ui.company)}
+          ${data.accounts ? button("accounts", accounts.users, "users") : ""}
+          ${secondary ? '<button type="button" data-do="org-tools" aria-expanded="false">更多设置 ▾</button>' : ""}
+          ${button("reload", "刷新")}
+        </div></div>
+        ${secondary ? `<div class="sc-box sc-catalog so-more" hidden><div class="sc-links">${secondary}</div></div>` : ""}
+        <div data-content class="sc-main"></div>`;
+    }
     function draw() {
+      if (ui.key === "people" && data.organization?.view) {
+        root.innerHTML = organizationHeader();
+        return;
+      }
       const rep =
         ui.key === "reports"
           ? Object.entries(data.reports)
@@ -296,7 +316,7 @@
         (ui.key === "home"
           ? home()
           : `<div class="sc-box sc-catalog">${rep}<div class="sc-links">${
-              content || (!rep && !(ui.key === "people" && data.organization?.view) ? empty("本岗位暂无可用入口") : "")
+              content || (!rep ? empty("本岗位暂无可用入口") : "")
             }</div></div><div data-content class="sc-main"></div>`);
       root.querySelector("nav .on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
@@ -700,7 +720,7 @@
                 (getReport(shortcuts[ui.key]) ? shortcuts[ui.key] : "");
         draw();
         if (ui.key === "people" && data.organization?.view) {
-          await frappe.require("/assets/tongjianyun/js/school_organization.js?v=20261224.1.js");
+          await frappe.require("/assets/tongjianyun/js/school_organization.js?v=20261224.2.js");
           if (id !== serial) return;
           organization = frappe.tjyOrganization({
             host: root.querySelector("[data-content]"), company: ui.company, day: ui.day,
@@ -721,6 +741,13 @@
       switch (action) {
         case "reload":
           return refresh(true);
+        case "org-tools": {
+          const panel = root.querySelector(".so-more");
+          panel.hidden = !panel.hidden;
+          el.setAttribute("aria-expanded", String(!panel.hidden));
+          el.textContent = panel.hidden ? "更多设置 ▾" : "收起设置 ▴";
+          return;
+        }
         case "org":
           return frappe.set_route(PAGE, "people", k);
         case "go":
