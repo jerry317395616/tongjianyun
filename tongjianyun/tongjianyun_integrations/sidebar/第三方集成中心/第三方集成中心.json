@@ -1,0 +1,28 @@
+{
+ "app": "tongjianyun",
+ "doctype": "Sidebar",
+ "header_icon": "plug",
+ "items": [
+  {
+   "type": "Link",
+   "label": "集成总览",
+   "link_type": "Page",
+   "link_to": "integration-center",
+   "icon": "layout-dashboard",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "钉钉接入检查",
+   "link_type": "Page",
+   "link_to": "integration-center",
+   "icon": "clipboard-check",
+   "is_default_module": 1,
+   "route": "dingtalk"
+  }
+ ],
+ "module": "Tongjianyun Integrations",
+ "name": "第三方集成中心",
+ "standard": 1,
+ "title": "第三方集成中心"
+}

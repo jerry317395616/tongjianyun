@@ -161,6 +161,9 @@ class SchoolPage:
         if self.name == "family-publishing":
             from tongjianyun.tongjianyun_family.access import managed
             return bool(managed())
+        if self.name == "integration-center":
+            from tongjianyun.tongjianyun_integrations.access import can_open
+            return can_open()
         if self.name == "school-center":
             from tongjianyun.tongjianyun_school.access import schools
             return bool(schools())
@@ -333,6 +336,10 @@ def boot(bootinfo):
     food_requests = menus.can_manage(user,"food_nutrition")
 
     from tongjianyun.tongjianyun_school import access as school_access
+    if (bootinfo.get("module_sidebars") or {}).get("第三方集成中心"):
+        from tongjianyun.tongjianyun_integrations.access import can_open
+        if not can_open():
+            hidden.add("Page:integration-center")
     school_areas=set()
     if not (frappe.flags.in_install or frappe.flags.in_migrate) and (bootinfo.get("module_sidebars") or {}).get("学校管理中心") and school_access.schools():
         school_areas=set(school_access.areas(*school_access.identity()))

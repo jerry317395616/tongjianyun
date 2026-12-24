@@ -1,0 +1,20 @@
+{
+ "doctype": "Page",
+ "name": "integration-center",
+ "page_name": "integration-center",
+ "title": "第三方集成中心",
+ "module": "Tongjianyun Integrations",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "园务负责人"
+  },
+  {
+   "role": "园务经办员"
+  }
+ ]
+}
