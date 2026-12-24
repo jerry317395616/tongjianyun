@@ -107,7 +107,7 @@
         <label>AppSecret<input type="password" name="app_secret" maxlength="256" autocomplete="new-password" placeholder="${saved ? "已加密保存，留空沿用" : "仅在本页输入应用密钥"}"></label>
         <label>根部门 ID<input type="text" name="root" inputmode="numeric" maxlength="19" value="${esc(d.root || "1")}" ${saved ? "disabled" : ""}></label>
       </div>
-      <p>根部门默认为 1。若只同步指定园区，请填写该部门编号。更换应用或根部门前需解除原连接。</p>
+      <p>根部门默认为 1，仅同步内部通讯录，自动排除家校通讯录。只同步指定园区时请填写该部门编号。更换应用或根部门前需解除原连接。</p>
       ${saved ? `<div class="ti-latest">已验证部门　<b>${esc(d.title)}</b><small>${time(d.checked)}</small></div>` : ""}
       ${last(d)}
       <div class="ti-actions">${action("connect",saved ? "重新验证并保存" : "验证并保存", !saved, d.busy)}
@@ -153,7 +153,7 @@
       ${d.synced_at ? `<div class="ti-actions"><input name="search" type="search" placeholder="${org?"搜索部门":"搜索姓名、部门、职务"}" aria-label="搜索通讯录">
         ${org?go("people","查看人员"):match?`<select name="filter" aria-label="关联状态"><option value="">全部状态</option><option value="pending">待确认及复核</option><option value="bound">已确认</option></select>`:go("matching","确认人员关联")}
         ${go("history","同步日志")}</div><div class="ti-results"></div>` : '<div class="ti-empty">暂无通讯录，请先同步组织与人员。</div>'}
-      ${note(org ? "部门人数只统计直属人员。一人属于多个部门时，各部门分别统计，人员列表去重。" :
+      ${note(org ? "仅显示内部部门，不含家校通讯录。部门人数按直属人员统计，跨部门人员在人员列表中去重。" :
         "同步结果仅保存于集成中心。关联前请核对身份，解除关联不会更改原有考勤资料。")}</section>`;
   }
 

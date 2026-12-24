@@ -9,6 +9,8 @@ import requests
 TOKEN = "https://api.dingtalk.com/v1.0/oauth2/accessToken"
 CONTACT = "https://oapi.dingtalk.com/topapi/v2/"
 LIMITS = (500, 5000)
+# DingTalk returns a separate home-school directory beside the internal departments.
+HOME_SCHOOL_DIRECTORY = "-7"
 
 
 class DirectoryError(Exception):
@@ -51,7 +53,8 @@ def _valid(ok):
 
 
 def _dept_id(value):
-    _valid(re.fullmatch(r"[1-9]\d{0,18}", str(value)))
+    if not re.fullmatch(r"[1-9]\d{0,18}", str(value)):
+        raise DirectoryError("钉钉返回了无效的内部部门编号，请核对授权部门范围。")
     return str(value)
 
 
@@ -81,13 +84,26 @@ class Client:
 
     def _children(self, dept):
         result = self._call("department/listsub", dept_id=int(dept))
-        _valid(isinstance(result, list))
-        return result
+        if not isinstance(result, list):
+            raise DirectoryError("钉钉子部门列表不完整，请稍后重试。")
+        children = []
+        for child in result:
+            if not isinstance(child, dict) or str(child.get("parent_id", dept)) != dept:
+                raise DirectoryError("钉钉子部门与上级部门不一致，请核对组织架构后重试。")
+            # This virtual root entry is not valid for department/listsub or user/list.
+            if dept == "1" and str(child.get("dept_id")) == HOME_SCHOOL_DIRECTORY:
+                continue
+            children.append((_dept_id(child.get("dept_id")), _text(child.get("name"))))
+        return children
 
     def _page(self, dept, cursor, size):
         result = self._call("user/list", dept_id=int(dept), cursor=cursor, size=size)
-        _valid(isinstance(result, dict) and isinstance(result.get("list"), list))
-        _valid(isinstance(result.get("has_more"), bool))
+        if not (
+            isinstance(result, dict)
+            and isinstance(result.get("list"), list)
+            and isinstance(result.get("has_more"), bool)
+        ):
+            raise DirectoryError("钉钉人员列表或分页信息不完整，请稍后重试。")
         return result
 
     def verify(self):
@@ -104,14 +120,13 @@ class Client:
         seen, departments, people = {self.root}, [], {}
         while queue:
             dept, name, parent, depth = queue.popleft()
-            for child in self._children(dept):
-                _valid(isinstance(child, dict))
-                child_id = _dept_id(child.get("dept_id"))
-                _valid(child_id not in seen and str(child.get("parent_id", dept)) == dept)
+            for child_id, child_name in self._children(dept):
+                if child_id in seen:
+                    raise DirectoryError("钉钉部门编号重复或层级循环，请核对组织架构后重试。")
                 seen.add(child_id)
                 if len(seen) > LIMITS[0]:
                     raise DirectoryError("超过单园 500 个部门，请缩小通讯录范围。")
-                queue.append((child_id, _text(child.get("name")), dept, depth + 1))
+                queue.append((child_id, child_name, dept, depth + 1))
             members, cursors, cursor = set(), set(), 0
             while True:
                 _valid(cursor not in cursors)
@@ -130,7 +145,8 @@ class Client:
                             departments=[],
                         ),
                     )
-                    _valid(full_name == person["name"])
+                    if full_name != person["name"]:
+                        raise DirectoryError("同一钉钉人员在不同部门的姓名不一致，请核对后重试。")
                     if uid not in members:
                         members.add(uid)
                         person["departments"].append(dept)

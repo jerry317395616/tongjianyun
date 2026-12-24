@@ -49,6 +49,43 @@ class DirectoryTransportTest(unittest.TestCase):
 
     @patch.object(dd, "sleep")
     @patch.object(dd, "_post")
+    def test_school_directory_is_never_queried(self, req, sleep):
+        for special in (-7, "-7"):
+            with self.subTest(dept_id=special):
+                req.reset_mock()
+                req.side_effect = [
+                    "token",
+                    dict(name="本园", dept_id=1),
+                    [
+                        dict(name="家校通讯录", dept_id=special, parent_id=1),
+                        dict(name="教研组", dept_id="8", parent_id="1"),
+                    ],
+                    dict(list=[], has_more=False),
+                    [],
+                    dict(list=[dict(name="陈", userid="d1")], has_more=False),
+                ]
+                deps, users = dd.Client("key", "secret", "1").fetch("本园")
+                self.assertEqual([d["id"] for d in deps], ["1", "8"])
+                self.assertEqual(users["d1"]["departments"], ["8"])
+                self.assertEqual(
+                    [call.args[1]["dept_id"] for call in req.call_args_list[1:]], [1, 1, 1, 8, 8]
+                )
+
+    @patch.object(dd, "sleep")
+    @patch.object(dd, "_post")
+    def test_only_filter_documented_root_placeholder(self, req, sleep):
+        for parent, child in (("1", -6), ("1", 0), ("1", None), ("8", -7)):
+            with self.subTest(parent=parent, child=child):
+                req.side_effect = [
+                    "token",
+                    dict(name="本园", dept_id=int(parent)),
+                    [dict(name="家校通讯录", dept_id=child, parent_id=parent)],
+                ]
+                with self.assertRaisesRegex(dd.DirectoryError, "内部部门编号"):
+                    dd.Client("key", "secret", parent).verify()
+
+    @patch.object(dd, "sleep")
+    @patch.object(dd, "_post")
     def test_abort_on_incomplete_or_changed_tree(self, req, sleep):
         for result in ([{"dept_id": 1, "name": "本园"}], None, [], [{"dept_id": 2, "parent_id": 89}]):
             req.side_effect = [
