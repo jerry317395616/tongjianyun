@@ -360,7 +360,7 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     result["can_manage_accounts"] = bool(company and (
         result["can_monitor"] or (opening_allowed and ADMIN in common.roles()
         and not any(common.allowed_values(dt) for dt in ("Warehouse", "Student Batch Name")))))
-    if result["can_manage_accounts"] and admin:
+    if result["can_manage_accounts"]:
         from tongjianyun.tongjianyun_integrations import provisioning
         task = provisioning.reminder(company)
         if task:

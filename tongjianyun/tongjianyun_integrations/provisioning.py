@@ -48,7 +48,10 @@ def _recommend(title, units, rules):
 
 def available(company):
     admin, schools = dd.access.scope()
-    return bool(admin and company in schools)
+    if not admin or company not in schools:
+        return False
+    blocked = org.menu_access.restrictions()[0]
+    return all(company not in blocked.get(key, ()) for key in ("DocType:Employee", "DocType:Department"))
 
 
 def _context(company, revision=None):
@@ -456,10 +459,7 @@ def reminder(company):
     """No staff names, contact details or activation credentials on the dashboard."""
     if not available(company):
         return
-    try:
-        ctx = _load(company)
-    except frappe.PermissionError:
-        return
+    ctx = _load(company)
     if not ctx:
         return
     counts = Counter()

@@ -26,7 +26,8 @@ class ProvisioningTests(TestCase):
             self.addCleanup(m.stop)
         for m in (patch.object(q.login,"available",return_value=True),
                   patch.object(q.login,"methods",return_value=self.ctx.methods),
-                  patch.object(frappe,"get_system_settings",return_value=600),
+                  patch.object(frappe,"get_system_settings",side_effect=lambda key:
+                               600 if key == "reset_password_link_expiry_duration" else "Asia/Shanghai"),
                   patch.object(q,"_load",return_value=self.ctx)):
             m.start()
             self.addCleanup(m.stop)
