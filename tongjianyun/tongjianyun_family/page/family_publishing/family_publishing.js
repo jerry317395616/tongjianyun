@@ -308,7 +308,7 @@
       if (k === "back") return close();
       if (k === "route") return frappe.set_route(v);
       if (k === "users") {
-        await frappe.require("/assets/tongjianyun/js/regional_accounts.js");
+        await frappe.require("/assets/tongjianyun/js/regional_accounts.js?v=20261225.open.js");
         if (tick === seq) return frappe.tjySchoolAccounts(company, "users", () => load(true));
         return;
       }

@@ -206,7 +206,7 @@
           ]
         : [rights.staff ? "选择左侧部门可查看直属员工" : "选择左侧部门查看下级部门"];
       return `<div class="so-detail"><div><h3>${esc(d?.title || company)} ${d?.disabled ? "（停用）" : ""}</h3><small>${info.map(esc).join("　 ·　")}</small></div>
-        <div>${edit}</div></div><div class="so-sub">
+        <div>${rights.integration && rights.staff && !d?.disabled ? btn("provision", "人员快速开通", treeId || "") : ""}${edit}</div></div><div class="so-sub">
         ${rights.staff ? btn("detail", "部门人员", "members", detail === "members" ? "on" : "") : ""}
         ${btn("detail", "下级部门", "children", !rights.staff || detail === "children" ? "on" : "")}
         ${rights.staff ? btn("detail", "操作记录", "history", detail === "history" ? "on" : "") : ""}</div>`;
@@ -527,6 +527,8 @@
             d.disabled ? "确认启用" : "确认停用",
             () => rpc("toggle_department", { key, version: d.version }, true)
           );
+        case "provision":
+          return frappe.tjyOpenProvisioning(company, {department:key, refresh:load});
         case "hire":
           return staffing();
         case "move":

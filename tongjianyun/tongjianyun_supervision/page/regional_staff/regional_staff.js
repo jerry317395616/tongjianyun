@@ -314,7 +314,7 @@
             });
         }
         async function openUsers(company,view){
-            await frappe.require("/assets/tongjianyun/js/regional_accounts.js?v=20261216.staff.js");
+            await frappe.require("/assets/tongjianyun/js/regional_accounts.js?v=20261225.open.js");
             return frappe.tjySchoolAccounts(company,view,load);
         }
         function selectUser(i){

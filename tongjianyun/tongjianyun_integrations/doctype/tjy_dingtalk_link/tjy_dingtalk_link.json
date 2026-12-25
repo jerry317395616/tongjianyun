@@ -83,6 +83,12 @@
    "hidden": 1
   },
   {
+   "fieldname": "provisioning",
+   "label": "账号开通设置",
+   "fieldtype": "Long Text",
+   "hidden": 1
+  },
+  {
    "fieldname": "bindings",
    "label": "人员关联",
    "fieldtype": "Long Text",
@@ -104,6 +110,7 @@
   "active_run",
   "snapshot",
   "department_links",
+  "provisioning",
   "bindings"
  ],
  "permissions": [],

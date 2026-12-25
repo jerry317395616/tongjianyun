@@ -163,8 +163,9 @@ def _public(row):
 @frappe.whitelist(methods=["GET"])
 def workspace(company: str):
     p.authorize(company)
+    from tongjianyun.tongjianyun_integrations.provisioning import available
     people = _members(company)
-    return dict(company=company, login=login.methods(), users=[_public(row) for row in people.values()],
+    return dict(company=company, can_provision=available(company), login=login.methods(), users=[_public(row) for row in people.values()],
                 roles=[dict(id=role, label=r.LABELS.get(role, role), duty=r.DUTIES[role])
                        for role in (*p.MANAGED, *r.PORTAL_ROLES)],
                 options=_options(company), parties=_parties(company), matrix=p.matrix(),

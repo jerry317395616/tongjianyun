@@ -82,7 +82,7 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         const counts=[["","全部用户",list.length],["active","已启用",list.filter(u=>u.enabled).length],
             ["gap","待完善",list.filter(warning).length],["off","已停用",list.filter(u=>!u.enabled).length]];
         const filterMap=Object.fromEntries([...new Set(list.flatMap(u=>u.roles))].map(k=>[k,roleName(k)]));
-        $("main").innerHTML=`<div class="ac-top"><h2>用户管理</h2>${btn("import","批量导入")}${btn("new","＋ 新建用户","ac-primary")}</div>
+        $("main").innerHTML=`<div class="ac-top"><h2>用户管理</h2>${data.can_provision?btn("provision","从钉钉开通"):""}${btn("import","批量导入")}${btn("new","＋ 新建用户","ac-primary")}</div>
           <div class="ac-counts">${counts.map(([k,t,n])=>btn("filter",t+"   "+n,status===k?"ac-selected":"",k)).join("")}</div>
           <div class="ac-tools"><input type="search" id="ac-search" aria-label="搜索账号" placeholder="搜索姓名、用户名、手机或邮箱" value="${esc(search)}">
           <select aria-label="岗位筛选" id="ac-roles"><option value="">全部岗位</option>${opts(filterMap,role)}</select>
@@ -448,6 +448,7 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
             case "filter": status=value;return users();
             case "prev": offset=Math.max(0,offset-30);return history();
             case "next": offset+=30;return history();
+            case "provision": return frappe.tjyOpenProvisioning(company,{refresh:()=>{changed=true;return reload();}});
             case "new": return editor("new");
             case "edit": return editor("edit",u);
             case "bulk": return editor("bulk");

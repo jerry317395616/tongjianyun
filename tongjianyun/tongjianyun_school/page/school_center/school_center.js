@@ -741,7 +741,7 @@
                 (getReport(shortcuts[ui.key]) ? shortcuts[ui.key] : "");
         draw();
         if (ui.key === "people" && data.organization?.view) {
-          await frappe.require("/assets/tongjianyun/js/school_organization.js?v=20261225.1.js");
+          await frappe.require("/assets/tongjianyun/js/school_organization.js?v=20261225.open.js");
           if (id !== serial) return;
           organization = frappe.tjyOrganization({
             host: root.querySelector("[data-content]"), company: ui.company, day: ui.day,
@@ -796,7 +796,7 @@
           return frappe.set_route("Form", a.doctype, a.name);
         }
         case "accounts":
-          await frappe.require("/assets/tongjianyun/js/regional_accounts.js");
+          await frappe.require("/assets/tongjianyun/js/regional_accounts.js?v=20261225.open.js");
           return frappe.tjySchoolAccounts(ui.company, k, () => refresh(true));
         case "list":
           frappe.route_options = { company: ui.company };

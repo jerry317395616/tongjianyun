@@ -442,7 +442,7 @@ async function showHealth() {
 async function showAccounts(view="users") {
   if(!model.can_manage_accounts)return;
   const scope={company:model.company,canteen:model.canteen,service_date:model.date};
-  await frappe.require(["/assets/tongjianyun/css/school_accounts.css?v=20261214.portal.css","/assets/tongjianyun/js/school_accounts.js?v=20261225.1.js"]);
+  await frappe.require(["/assets/tongjianyun/css/school_accounts.css?v=20261214.portal.css","/assets/tongjianyun/js/school_accounts.js?v=20261225.open.js"]);
   return frappe.tjyAccounts({company:scope.company,view,review:showRoles,refresh:()=>load(scope,true)});
 }
 async function showRoles() {
@@ -643,6 +643,7 @@ function render() {
   actions=[];
   const opening=openingStatus();
   const inScope=model.canteen || opening.steps.length;
+  const staffTask=!inScope && model.todos?.find(t=>t.action?.kind==="provision");
   const tasks=taskGroups(opening);
   const links=model.canteen?businessLinks():"";
   const noticeBar=notice(opening);
@@ -661,6 +662,7 @@ function render() {
     </header>
     ${noticeBar}
     ${model.canteen&&model.days?.length?'<section class="mh-panel mh-progress" aria-label="供餐周进度"><div class="wp-head">正在核对本周业务进度…</div></section>':""}
+    ${staffTask ? `<div class="mh-panel">${esc(staffTask.title)} ${actionButton(staffTask.action,"mh-row-btn")}</div>` : ""}
     ${model.office_links?.length?"":kpiBar(tasks.groups)}
     ${model.class_only?`<strong class="mh-class">${esc(model.class_note)}</strong>`:""}
     ${model.office_links?.length?`<section class="mh-panel rc-office"><h2>本园工作</h2>
@@ -754,6 +756,7 @@ function openClassDialog(company) {
   return dialog.show();
 }
 async function act(a) {
+  if(a.kind==="provision" && model.can_manage_accounts) return frappe.tjyOpenProvisioning(a.company,{refresh:()=>load({company:model.company,canteen:model.canteen,service_date:model.date},false,null,true)});
   if(a.kind==="control") return openControl(a.view,a.date,a.tab);
   if(a.kind==="week-flow") return frappe.tjyMealDesk.openServiceFlow({...a,act});
   if(a.kind==="report") return frappe.set_route("query-report",a.report,a.filters);

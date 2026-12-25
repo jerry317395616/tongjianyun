@@ -93,7 +93,7 @@
       <p>${d.synced_at ? "上次同步成功　"+time(d.synced_at) : "先核对园所与应用范围，再同步通讯录并确认人员关联。"}</p></div>
       ${d.manager && d.configured ? sync(d) : go("dingtalk",d.manager?"配置钉钉":"查看本园检查",true)}</section>
       ${last(d)}
-      ${d.manager && d.configured ? `<nav class="ti-actions">${go("dingtalk","接入配置")}${go("organization","组织架构")}${go("people","人员名单")}${go("matching","确认人员关联",true)}${go("policy","同步策略")}${go("history","同步日志")}</nav>` : ""}`;
+      ${d.manager && d.configured ? `<nav class="ti-actions">${go("dingtalk","接入配置")}${go("organization","组织架构")}${go("people","人员名单")}${go("matching","确认人员关联")}${d.synced_at?action("provision","人员快速开通",true,d.busy):""}${go("policy","同步策略")}${go("history","同步日志")}</nav>` : ""}`;
   }
 
   function connection(data,d) {
@@ -152,7 +152,7 @@
       ${last(d)}
       ${d.synced_at ? `<div class="ti-actions"><input name="search" type="search" placeholder="${org?"搜索部门":"搜索姓名、部门、职务"}" aria-label="搜索通讯录">
         ${org?go("people","查看人员"):match?`<select name="filter" aria-label="关联状态"><option value="">全部状态</option><option value="pending">待确认及复核</option><option value="bound">已确认</option></select>`:go("matching","确认人员关联")}
-        ${go("history","同步日志")}</div><div class="ti-results"></div>` : '<div class="ti-empty">暂无通讯录，请先同步组织与人员。</div>'}
+        ${!org?action("provision","人员快速开通",true,d.busy):""}${go("history","同步日志")}</div><div class="ti-results"></div>` : '<div class="ti-empty">暂无通讯录，请先同步组织与人员。</div>'}
       ${note(org ? "仅显示内部部门，不含家校通讯录。部门人数按直属人员统计，跨部门人员在人员列表中去重。" :
         "同步结果仅保存于集成中心。关联前请核对身份，解除关联不会更改原有考勤资料。")}</section>`;
   }
@@ -289,6 +289,7 @@
       if(!data?.directory?.manager) return;
       const id=serial, d=data.directory;
       const ask=(msg,method,args)=>frappe.confirm(msg,()=>{if(id===serial) return write(method,args);});
+      if(name==="provision") return frappe.tjyOpenProvisioning(company,{refresh:()=>refresh(true)});
       if(name==="connect"){
         const args={root:el("root").value,app_key:el("app_key").value,app_secret:el("app_secret").value};
         if(!d.configured && (!args.app_key.trim()||!args.app_secret.trim())) return feedback("请填写本园 AppKey 和 AppSecret。");

@@ -360,6 +360,11 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
     result["can_manage_accounts"] = bool(company and (
         result["can_monitor"] or (opening_allowed and ADMIN in common.roles()
         and not any(common.allowed_values(dt) for dt in ("Warehouse", "Student Batch Name")))))
+    if result["can_manage_accounts"] and admin:
+        from tongjianyun.tongjianyun_integrations import provisioning
+        task = provisioning.reminder(company)
+        if task:
+            result["todos"].append(task)
     certificates = credential_opening.snapshot(site, today)
     if opening_allowed and company and frappe.has_permission(common.CANTEEN, "create"):
         result["opening"] = home_opening.checklist(company, site, today, certificates=certificates)
@@ -426,6 +431,7 @@ def dashboard(service_date=None, company=None, canteen=None, queue_scope="cantee
                 by_company[scope.company].append(scope)
         for school, school_sites in by_company.items():
             queues["todos"].extend(work_for_school(school, school_sites, today))
+    queues["todos"].extend(result["todos"])
     for bucket, entries in queues.items():
         result[bucket] = sorted(entries, key=lambda row: home_tasks.task_order(row,today))
     result["completed"] = home_history.recent({scope.name: scope for scope in work_sites}, weeks_by_site, today)
