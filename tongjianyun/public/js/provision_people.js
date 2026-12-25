@@ -47,7 +47,35 @@
         }
         return payload;
     }
-    if(typeof module!=="undefined" && module.exports)module.exports={filtered,draft,request,scopes};
+    function fillProfiles(text,drafts,rows,data){
+        const lines=text.trim().split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split("\t").map(v=>v.trim()));
+        const used=new Set(), skipped=[];
+        const date=s=>{
+            const match=/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
+            if(!match)return "";
+            const iso=match[1]+"-"+match[2].padStart(2,"0")+"-"+match[3].padStart(2,"0");
+            const time=Date.parse(iso);
+            return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===iso?iso:"";
+        };
+        lines.forEach((line,i)=>{
+            const [name,sex,birthTime,joinTime,deptName]=line;
+            if(i===0 && name==="姓名")return;
+            const d=drafts.find(x=>rows.get(x.key).name===name);
+            const depts=Object.keys(data.departments).filter(k=>k===deptName || data.departments[k]===deptName);
+            const gender=({男:"Male",女:"Female",其他:"Other"})[sex]||sex;
+            const birth=date(birthTime), joined=date(joinTime);
+            if(line.length!==5 || !d || d.employee || rows.get(d.key).duplicate || used.has(name) ||
+               lines.filter(l=>l[0]===name).length!==1 || depts.length!==1 || !data.genders.includes(gender) ||
+               !birth || !joined || birth>=joined || joined>data.today ||
+               (d.dept && d.dept!==depts[0]) || d.gender || d.birth || d.joined) {
+                skipped.push(i+1);return;
+            }
+            Object.assign(d,{gender,birth,joined,dept:depts[0],confirmed:false});
+            used.add(name);
+        });
+        return {filled:used.size,skipped};
+    }
+    if(typeof module!=="undefined" && module.exports)module.exports={filtered,draft,request,scopes,fillProfiles};
     frappe.tjyProvisionPeople = async (company,{department="",refresh}={}) => {
         if(document.querySelector("dialog.tjy-open[open]"))return;
         const box=document.createElement("dialog");
@@ -128,7 +156,7 @@
             picked.clear();
             step="list";
             page=0;
-            $("header small").textContent=d.synced?"同步于 "+d.synced_at:"";
+            $("header small").textContent=d.synced?"钉钉来源 · "+(d.source||"本校")+"　同步于 "+d.synced_at:"";
             if(!d.synced) {
                 main.innerHTML='<div class="qp-empty"><h3>本校尚无钉钉通讯录</h3><p>请在第三方集成中心核对学校和应用后，手动同步组织与人员。</p></div>';
                 foot.innerHTML=button("reload","重新读取")+button("close","返回","","primary");
@@ -190,6 +218,7 @@
             main.innerHTML=`<div class="qp-edit"><div class="qp-tools"><b>核对资料 · ${drafts.length} 人</b>
               ${creates.length?field("delivery","新账号激活",select("delivery",{setup:"本人通过一次性链接设置密码",password:"生成独立密码，仅显示一次",
                   ...(data.mail?{mail:"发送激活邮件"}:{})},delivery,"")):""}
+              ${drafts.some(d=>!d.employee)?button("profiles","从表格补档"):""}
               ${creates.length>1?button("uniform","统一设置岗位及范围"):""}
               </div><div class="qp-cards">${drafts.map(card).join("")}</div></div>`;
             $(".qp-cards").scrollTop=scroll;
@@ -269,6 +298,21 @@
                 errors={};delivery="setup";
                 drafts=(op==="one"?[key]:[...picked]).map(k=>draft(data,rows.get(k)));
                 return edit();
+            }
+            if(op==="profiles"){
+                step="profiles";
+                main.innerHTML=`<div class="qp-sheet"><h3>从表格补齐入职资料</h3>
+                    <p>请从本校表格复制以下五列，日期使用 YYYY-MM-DD。只填本批未建档且姓名唯一的空白资料，匹配后请逐人核实。</p>
+                    <label>姓名　性别　出生日期　入职日期　本校部门
+                    <textarea rows="9" maxlength="24000" autocomplete="off" spellcheck="false" aria-label="粘贴本校入职资料"></textarea></label>
+                    <small>本步只在当前页面匹配，不会上传原表。跳过同名、部门不明确、资料冲突或日期无效的行。</small></div>`;
+                foot.innerHTML=button("edit","取消")+button("fill","匹配资料","","primary");return;
+            }
+            if(op==="fill"){
+                const {filled,skipped}=fillProfiles($("textarea").value,drafts,rows,data);
+                edit();
+                notice(`已补齐 ${filled} 人，请逐人核实身份。`+(skipped.length?`跳过 ${skipped.length} 行，原表行号 ${skipped.slice(0,10).join("、")}。`:""));
+                return;
             }
             if(op==="uniform")return uniform();
             if(op==="set"){

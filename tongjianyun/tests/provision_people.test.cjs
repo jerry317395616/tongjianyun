@@ -30,3 +30,18 @@ test("选择已有账号后只传关联信息",()=>{
     assert.equal(req.user_version,"v");
     for(const field of ["username","role","birth","sites","classes"])assert.ok(!(field in req));
 });
+
+test("粘贴补档按唯一姓名和部门匹配，不覆盖、不替人确认",()=>{
+    const d=draft(data,row),rows=new Map([[row.key,row]]);
+    const opts={genders:["Female"],departments:{D:"教学部"},today:"2026-12-25"};
+    const line="演练教师\t女\t1992/3/2\t2021-09-01\t教学部";
+    const fill=text=>env.module.exports.fillProfiles(text,[d],rows,opts);
+    assert.equal(fill(line+"\n"+line).filled,0);
+    assert.equal(fill(line.replace("3/2","2/30")).filled,0);
+    assert.equal(fill(line.replace("教学部","同名部门")).filled,0);
+    assert.equal(fill(line).filled,1);
+    assert.equal(d.birth,"1992-03-02");
+    assert.equal(d.dept,"D");
+    assert.equal(d.confirmed,false);
+    assert.equal(fill(line).filled,0);
+});

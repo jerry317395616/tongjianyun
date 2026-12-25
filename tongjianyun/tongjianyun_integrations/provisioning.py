@@ -193,6 +193,7 @@ def _entry(ctx, item, assigned):
     if state == "skip":
         action = "skip"
     return dict(key=item["key"], name=item["name"], title=item["title"], units=list(units), depts=sorted(depts),
+                duplicate=ctx.names[item["name"]] > 1,
                 state=state, reason=note, action=action, role=role, hint=hint, choices=possible,
                 bound=bool(item.get("bound")), employee=emp.name if emp else "", version=str(emp.modified) if emp else "",
                 work_email=bool(emp and emp.company_email),
@@ -217,7 +218,7 @@ def workspace(company):
         return dict(company=company, synced=False)
     assigned = set()
     rows = [_entry(ctx, item, assigned) for item in ctx.directory.values()]
-    return dict(company=company, synced=True, synced_at=str(ctx.row.synced_at)[:19],
+    return dict(company=company, synced=True, source=ctx.row.root_title, synced_at=str(ctx.row.synced_at)[:19],
                 busy=bool(ctx.row.active_run), revision=ctx.row.revision, people=rows,
                 units=list(ctx.units.values()), rules=ctx.rules, departments=ctx.depts, hire=ctx.caps.hire,
                 employees={k: dict(label=v.employee_name, dept=v.department, version=str(v.modified),
