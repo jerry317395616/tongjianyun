@@ -22,7 +22,8 @@ web_include_js = [
 ]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/suite_navigation.js?v=20261224.org.js",
+app_include_js = ["/assets/tongjianyun/js/kitchen_context.js?v=20261225.1.js",
+                  "/assets/tongjianyun/js/suite_navigation.js?v=20261224.org.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261225.handoff.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261225.handoff.js"]
 app_include_css = ["/assets/tongjianyun/css/school_center.css?v=20261224.org2.css",
@@ -107,6 +108,7 @@ doctype_js = {
     "BOM": "public/js/standard_recipes.js",
     "Purchase Invoice": "public/js/meal_settlement.js",
     "Payment Entry": "public/js/canteen_payment_entry.js",
+    "Stock Entry": "public/js/kitchen_stock_entry.js",
     "Item": ["public/js/standard_dishes.js", "public/js/standard_ingredients.js"],
     "Meal Planning Week": ["public/js/meal_portions.js", "public/js/weekly_menu_workspace.js",
                            "public/js/weekly_menu_editor.js",
@@ -241,7 +243,8 @@ doc_events = {
                           "tongjianyun.canteen_ops.inventory.on_purchase_return"],
         "before_cancel": "tongjianyun.canteen_ops.inventory.check_cancel",
     },
-    "Stock Entry": {"before_submit": ["tongjianyun.tongjianyun_mobile.stock.guard", "tongjianyun.canteen_ops.inventory.check_stock_entry"],
+    "Stock Entry": {"onload": "tongjianyun.meal_kitchen.stock_order_onload",
+                    "before_submit": ["tongjianyun.tongjianyun_mobile.stock.guard", "tongjianyun.canteen_ops.inventory.check_stock_entry"],
                     "before_cancel": "tongjianyun.canteen_ops.inventory.check_cancel"},
     "Payment Entry": {"onload": "tongjianyun.canteen_ops.supplier_payments.add_report_link",
                       "before_submit": ["tongjianyun.role_controls.independent_payment",

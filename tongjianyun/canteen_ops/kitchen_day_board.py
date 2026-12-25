@@ -296,7 +296,8 @@ def detail(name):
     return dict(
         modified=str(day.modified),
         name=name,
-        can_write=writable,
+        can_write=writable and not ledger.get("service_hold"),
+        service_hold=ledger.get("service_hold"),
         can_close=bool(
             reviewer and ledger.get("can_close") and ledger.get("carry_reviewer") != frappe.session.user
         ),
@@ -317,6 +318,26 @@ def detail(name):
         create_sample=bool(site and frappe.has_permission(SAMPLE, "create")),
         create_feedback=bool(site and frappe.has_permission(FEEDBACK, "create")),
     )
+
+
+@frappe.whitelist(methods=["POST"])
+def count_holds(names):
+    """Check the entire selection before a clerk starts filling in a batch."""
+    names = frappe.parse_json(names)
+    require(isinstance(names, list) and 0 < len(names) <= 100
+            and all(isinstance(n, str) and n for n in names), "请先选择 1 至 100 条供餐记录。")
+    days = records(DAY, {"name": ["in", names]}, ["name", "company", "meal_week", "meal_date",
+                   "kitchen_warehouse", "docstatus"], order_by="meal_date asc, name asc")
+    permission(len(days) == len(names))
+    holds = []
+    for day in days:
+        require(not day.docstatus, "仅未日结记录可办理。")
+        permission(frappe.has_permission(DAY, "write", doc=day.name)
+                   and frappe.has_permission(WEEK, "read", doc=day.meal_week))
+        hold = kitchen.execution_hold(day)
+        if hold:
+            holds.append(dict(name=day.name, date=str(day.meal_date), reason=hold["message"]))
+    return holds
 
 
 @frappe.whitelist(methods=["POST"])
@@ -351,6 +372,7 @@ def update_days(changes, action):
         if action == "close":
             day.submit()
             continue
+        kitchen._check_execution_order(day)
         meals = {m.meal_type: m for m in day.meals}
         incoming = entry.get("meals")
         require(

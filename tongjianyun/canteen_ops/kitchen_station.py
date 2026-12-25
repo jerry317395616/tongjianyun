@@ -196,4 +196,9 @@ def board(canteen, date=None):
         suggest_issue(result["meals"], result["ledger"])
     except (frappe.PermissionError, frappe.ValidationError):
         result.update(ledger=None, notice=result["notice"] + "暂不能核实库存流水，请从执行单核对权限与库存依据。")
+    hold = result["ledger"].get("stock_hold") if result["ledger"] else (
+        kitchen.execution_hold(day) if result["writable"] and day.get("kitchen_warehouse") else None
+    )
+    if hold:
+        result.update(writable=False, stock_hold=hold)
     return result

@@ -72,6 +72,18 @@
 					this.carryNotes = undefined;
 				}
 				this.ledger = ledger;
+				const gate = ledger.service_hold || ledger.stock_hold;
+				if (gate && this.frm._tjyMealsReadOnly === undefined) {
+					this.frm._tjyMealsReadOnly = this.frm.fields_dict.meals?.df.read_only || 0;
+					this.frm.set_df_property?.("meals", "read_only", 1);
+				} else if (!gate && this.frm._tjyMealsReadOnly !== undefined) {
+					this.frm.set_df_property?.("meals", "read_only", this.frm._tjyMealsReadOnly);
+					delete this.frm._tjyMealsReadOnly;
+				}
+				frappe.tjyKitchenWatch?.(this.root[0], gate?.previous && gate.day_name, () => {
+					if (this.frm.doc.name !== this.name || this.frm.is_dirty()) return false;
+					return this.load();
+				});
 				const target = frappe.tjyKitchenOpen;
 				if (target?.name === this.name) {
 					delete frappe.tjyKitchenOpen;
@@ -166,7 +178,7 @@
 			else if (this.ledger.order_blocker) stage = "待核对执行顺序";
 			else if (this.ledger.can_close) stage = "待日结复核";
 			else if (this.ledger.carry_required && !this.ledger.carry_confirmation_current) stage = "待盘点";
-			const hold = this.ledger.stock_hold;
+			const hold = this.ledger.service_hold || this.ledger.stock_hold;
 			const weekday = frappe.datetime
 				.str_to_obj(d.meal_date)
 				.toLocaleDateString("zh-CN", { weekday: "short" });
@@ -174,8 +186,8 @@
 				.html(`<section class="ky-app"><header class="ky-heading"><div><h2>厨房每日执行</h2><p>${esc(d.company)}<i></i>${esc(d.meal_date)} · ${esc(weekday)}</p></div>
 				<span class="ky-tag">${esc(stage)}</span></header>
 				<nav class="ky-steps" aria-label="当日操作">${steps.map(([v, i, l]) => `<button type="button" data-act="view:${v}" aria-current="${this.view === v ? "step" : "false"}">${icon(i)}<b>${l}</b></button>`).join("")}</nav>
-				${hold ? `<div class="ky-next-stock" role="status"><span>${esc(hold.message)}</span>${hold.day_name ? btn("order-day", hold.previous ? "核对未结日期" : "查看后续流水") : ""}</div>` : ""}
-				${this.view === "prep" ? this.prep(editable && !hold && frappe.model.can_create("Stock Entry")) : this.view === "meals" ? this.service(editable) : this.view === "ledger" ? this.stock(editable) : this.review(editable)}</section>`);
+				${hold ? `<div class="ky-next-stock" role="status"><span>${esc(hold.message)}${!this.ledger.stock_hold ? " 可提前备料，实供人数待前日结清后登记。" : ""}</span>${btn("refresh","重新核对条件")}${hold.day_name ? btn("order-day", hold.previous ? "核对未结日期" : "查看后续流水") : ""}</div>` : ""}
+				${this.view === "prep" ? this.prep(editable && !this.ledger.stock_hold && frappe.model.can_create("Stock Entry")) : this.view === "meals" ? this.service(editable && !hold) : this.view === "ledger" ? this.stock(editable) : this.review(editable)}</section>`);
 			if (this.view === "meals" && this.mealRow()) this.updateDifference(this.mealRow());
 			this.root.find("[data-key=query]").each((_, el) => this.changed(el));
 			this.root.find("img").one("error", function () {
@@ -415,7 +427,9 @@
 			return `<div class="ky-ledger"><section class="ky-card ky-card-body"><h3>食材收支明细</h3><div class="ky-tools"><input type="search" data-key="query" aria-label="查找食材" placeholder="查找食材" value="${esc(this.query)}">
 				${canStock ? actions.map((a) => btn("stock:" + a, a)).join("") : ""}${btn("refresh", "刷新流水")}</div>
 				<div class="ky-scroll"><table><thead><tr><th>食材</th>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${l.rows.map((r) => `<tr data-search="${esc([r.item_name, r.item_code].join(" ").toLowerCase())}"><th>${esc(r.item_name || r.item_code)}<small>${esc(__(r.stock_uom))}</small></th>${[r.opening_qty, r.issued_qty, r.consumed_qty, r.returned_qty, r.loss_qty, balance(r)].map((q) => `<td>${fmt(q)}</td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="ky-no-match ky-empty" hidden>没有匹配的食材。</p>
-				<p class="ky-help">仅已提交的库存单计入余额。</p>${l.opening_day?.day_name ? `<a href="/desk/meal-kitchen-day/${encodeURIComponent(l.opening_day.day_name)}">查看期初来源日结</a>` : ""}
+				<p class="ky-help">仅已提交的库存单计入余额。</p>${(l.service_hold || l.stock_hold)?.previous
+					? `<p class="ky-next-stock" role="status">${esc((l.service_hold || l.stock_hold).date)} 尚未日结，期初结存待结转。${l.opening_day?.day_name ? `<a href="/desk/meal-kitchen-day/${encodeURIComponent(l.opening_day.day_name)}">查看最近已结日（仅供参考）</a>` : ""}</p>`
+					: l.opening_day?.day_name ? `<a href="/desk/meal-kitchen-day/${encodeURIComponent(l.opening_day.day_name)}">查看期初来源日结</a>` : ""}
 				${recent.length ? `<h4>关联库存单</h4>${recent.map(stockLink).join("")}` : ""}</section>${panel}</div>`;
 		}
 		stockForm() {
@@ -502,9 +516,9 @@
 		async activate(el) {
 			const [a, key] = el.dataset.act.split(":");
 			if (this.busy) return;
-			if (a === "order-day" && this.ledger?.stock_hold?.day_name) {
+			if (a === "order-day" && (this.ledger?.service_hold || this.ledger?.stock_hold)?.day_name) {
 				if (this.frm.is_dirty()) return frappe.msgprint("请先保存本日修改，再核对其他日期。");
-				const hold = this.ledger.stock_hold;
+				const hold = this.ledger.service_hold || this.ledger.stock_hold;
 				frappe.tjyKitchenOpen = {name: hold.day_name, view: hold.previous ? "close" : "ledger"};
 				return frappe.set_route("Form", "Meal Kitchen Day", hold.day_name);
 			}
@@ -578,6 +592,8 @@
 			}
 		}
 		async confirmMeal(row) {
+			const hold = this.ledger.service_hold || this.ledger.stock_hold;
+			if (hold) throw new Error(hold.message);
 			const ed = this.editFor(row),
 				actual = Number(ed.actual);
 			if (!ed.actual.trim() || !Number.isSafeInteger(actual) || actual < 0)

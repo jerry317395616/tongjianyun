@@ -513,7 +513,7 @@ async function openControl(view,date=controlDay(view),tab) {
   if(!board.controls?.[view]) return frappe.show_alert("当前岗位暂无法打开该功能");
   const component={forecast:"supply_outlook",director:"director_board",station:"kitchen_station"}[view];
   const scripts=view==="station"?[component]:["operations_center",component].filter(Boolean);
-  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261225.1.${ext}`;
+  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261225.3.${ext}`;
   try {
     await frappe.require(scripts.flatMap(file=>[asset(file,"js"),asset(file,"css")]));
     if(board!==model || !root.isConnected) return;
@@ -686,7 +686,7 @@ function render() {
   const active=root.querySelector('.mh-queue-tab[aria-pressed="true"]');
   if(active) active.parentElement.scrollLeft=Math.max(0,active.offsetLeft+active.offsetWidth-active.parentElement.clientWidth+5);
 }
-async function load(args={},restore=false,focus=null) {
+async function load(args={},restore=false,focus=null,background=false) {
   const version=++requestId;
   root.setAttribute("aria-busy","true");
   try {
@@ -703,10 +703,16 @@ async function load(args={},restore=false,focus=null) {
       }
     }
     try { sessionStorage.setItem(pref,JSON.stringify({company:model.company,canteen:model.canteen,queue_scope:model.queue_scope})); } catch {}
-    taskPage=0;
-    taskQuery="";
-    taskArea="all";
-    queueFilter="all";
+    if(!background){
+      taskPage=0;
+      taskQuery="";
+      taskArea="all";
+      queueFilter="all";
+    }else if(queueFilter==="blocked"&&!model.waiting?.some(t=>t.blocked)) queueFilter="mine";
+    frappe.tjyKitchenWatch?.(root,frappe.tjyKitchenWaitingDay(model.waiting),()=>{
+      if(version!==requestId || root.hasAttribute("aria-busy"))return false;
+      return load({company:model.company,canteen:model.canteen,service_date:model.date},false,null,true);
+    });
     render();
     if (focus) root.querySelector(focus)?.focus({preventScroll:true});
   } catch {
@@ -753,6 +759,7 @@ async function act(a) {
   if(a.kind==="report") return frappe.set_route("query-report",a.report,a.filters);
   if(a.kind==="opening-new") {
     if (a.doctype==="Student Batch Name") return openClassDialog(a.defaults.company);
+    if (a.doctype==="Tongjianyun Food Sample" && a.defaults.meal_date) return frappe.tjyNewSample(a.defaults.meal_date,[a.defaults]);
     return frappe.new_doc(a.doctype,a.defaults);
   }
   if(a.kind==="list") {

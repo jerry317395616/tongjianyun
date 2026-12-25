@@ -44,7 +44,10 @@
 					this.discard().then(ok => { if (ok) this.dialog.hide(); });
 				}
 			}).on("hidden.bs.modal", e => {
-				if (e.target === this.dialog.$wrapper[0]) this.root.replaceChildren();
+				if (e.target === this.dialog.$wrapper[0]) {
+					frappe.tjyKitchenWatch?.(this.root, null);
+					this.root.replaceChildren();
+				}
 			});
 			this.root.addEventListener("click", e => {
 				const b = e.target.closest("[data-ks]");
@@ -80,6 +83,9 @@
 				const data = await rpc("canteen_ops.kitchen_station.board", {canteen: this.canteen, date});
 				if (!data || data.canteen !== this.canteen || data.date !== date) throw new Error("日期或食堂不匹配");
 				this.data = data;
+				const gate = data.ledger?.stock_hold || data.stock_hold;
+				frappe.tjyKitchenWatch?.(this.root, gate?.previous && gate.day_name, () =>
+					this.dirty || this.busy || this.data !== data ? false : this.load(date));
 				if (!this.slot || !data.meals.some(m => m.slot === this.slot)) {
 					const pending = data.meals.find(m => !m.suspended && m.actual == null && m.planned > 0);
 					this.slot = (pending || data.meals.find(m => !m.suspended) || data.meals[0])?.slot;
@@ -371,7 +377,7 @@
 				const row = sample ? m.samples[index] : m.specials[index];
 				if (row?.name) action = {kind: "form", doctype, name: row.name};
 				else if ((sample ? b.samples : b.diet)?.create && writable()) {
-					const defaults = sample ? {meal_day: b.day, dish: row.dish, sampled_at: frappe.datetime.now_datetime()} :
+					const defaults = sample ? {meal_day: b.day, dish: row.dish, meal_date: b.date} :
 						{service_date: b.date, student_group: row?.group};
 					action = {kind: "opening-new", doctype, defaults: {...scope, meal_type: m.slot, ...defaults}};
 				}

@@ -94,7 +94,7 @@ def visible_filters(filters):
     return [f[:4] for f in native]
 
 
-def required_dishes(day, filters):
+def required_dishes(day, filters, sources=None):
     # This queue is determined by the confirmed service and the applicable canteen rule.
     if not frappe.has_permission(CANTEEN, "read"):
         return None
@@ -116,6 +116,10 @@ def required_dishes(day, filters):
             enabled[site] = bool(policy and policy.sample_required)
         return enabled[site]
 
+    def matches(**context):
+        return all(context.get(key) == value for _, key, op, value in filters
+                   if key in ("meal_day", "external_handover", "meal_type") and op == "=" and value)
+
     result = []
     if frappe.has_permission(DAY, "read") and frappe.has_permission(WEEK, "read"):
         for ref in records(DAY, {"meal_date": day, "docstatus": ["<", 2]}):
@@ -124,10 +128,15 @@ def required_dishes(day, filters):
                 continue
             week = linked(WEEK, source.meal_week)
             site = canteen_for(week)
-            if week.docstatus != 1 or not required(site):
+            if week.docstatus != 1 or site not in sites:
                 continue
             for meal in source.meals:
-                if not meal.actual_confirmed or not meal.actual_headcount:
+                if not matches(meal_day=source.name, meal_type=meal.meal_type):
+                    continue
+                if sources is not None and (meal.actual_headcount or meal.planned_headcount):
+                    sources.append(frappe._dict(company=source.company, canteen=site, meal_day=source.name,
+                        meal_type=meal.meal_type, confirmed=bool(meal.actual_confirmed and meal.actual_headcount)))
+                if not meal.actual_confirmed or not meal.actual_headcount or not required(site):
                     continue
                 for dish in sorted(sample_scope_dishes(source, week, meal.meal_type)):
                     result.append(
@@ -150,6 +159,11 @@ def required_dishes(day, filters):
             },
         ):
             source = linked(EXTERNAL, ref.name)
+            if not matches(external_handover=source.name, meal_type=source.meal_type):
+                continue
+            if sources is not None:
+                sources.append(frappe._dict(company=source.company, canteen=source.canteen,
+                    external_handover=source.name, meal_type=source.meal_type, confirmed=True))
             if required(source.canteen):
                 for dish in sorted(filter(None, meal_dishes(source))):
                     result.append(
@@ -224,7 +238,8 @@ def board(day=None, scope="date", filters=None):
         )[0].total
         for key, conditions in deadlines.items()
     }
-    requirements = required_dishes(selected, native)
+    sources = []
+    requirements = required_dishes(selected, native, sources)
     if requirements:
         # A list filter must not turn a previously submitted sample into a missing sample.
         done = records(
@@ -248,7 +263,7 @@ def board(day=None, scope="date", filters=None):
     cards = recipe_cards({r.dish for r in [*rows, *(requirements or [])] if r.dish})
     labels = lookup_labels(
         {
-            CANTEEN: {r.canteen for r in [*rows, *(requirements or [])] if r.canteen},
+            CANTEEN: {r.canteen for r in [*rows, *(requirements or []), *sources] if r.canteen},
         }
     )
     for row in [*rows, *(requirements or [])]:
@@ -256,6 +271,8 @@ def board(day=None, scope="date", filters=None):
         row.dish_image = card.image
         row.title = row.external_dish or card.item_name or row.dish or row.name
         row.site = labels.get(CANTEEN, {}).get(row.canteen) or row.canteen
+    for source in sources:
+        source.site = labels.get(CANTEEN, {}).get(source.canteen) or source.canteen
     for row in rows:
         row.state, row.seconds = retention(row, now)
     return dict(
@@ -264,6 +281,7 @@ def board(day=None, scope="date", filters=None):
         rows=rows,
         totals=totals,
         required=requirements,
+        sources=sources,
         create=frappe.has_permission(SAMPLE, "create"),
         write=frappe.has_permission(SAMPLE, "write"),
         printable=frappe.has_permission(SAMPLE, "print"),

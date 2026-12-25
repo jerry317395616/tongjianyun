@@ -175,7 +175,11 @@
 				if (allowed(type)) frm.add_custom_button(label,()=>newDoc(type,{company:frm.doc.company,meal_week:frm.doc.meal_week,service_date:frm.doc.meal_date}),"逐餐登记");
 			}
 			for (const [doctype, label] of [[sample, "登记留样"], [companion, "登记陪餐"]]) {
-				if (allowed(doctype)) frm.add_custom_button(label, () => newDoc(doctype, defaults), "逐餐登记");
+				if (allowed(doctype)) frm.add_custom_button(label, () => {
+					if (doctype !== sample) return newDoc(doctype, defaults);
+					f.route_options = {meal_day: frm.doc.name, meal_date: frm.doc.meal_date};
+					return f.set_route("List", sample);
+				}, "逐餐登记");
 			}
 		}
 	});
@@ -289,6 +293,13 @@
 	});
 	f.ui.form.on(sample, {
 		setup: setSiteQuery,
+		validate(frm) {
+			const doc = frm.doc;
+			if (!doc.sampled_at) return;
+			if (doc.meal_date && doc.sampled_at.slice(0, 10) !== doc.meal_date)
+				f.throw("留样时间须在所选供餐日 "+doc.meal_date+" 当天。");
+			if (doc.sampled_at > f.datetime.now_datetime()) f.throw("留样时间不能晚于当前时间。");
+		},
 		refresh(frm) {
 			photoExisting(frm);
 			if (frm.doc.docstatus !== 1) return;

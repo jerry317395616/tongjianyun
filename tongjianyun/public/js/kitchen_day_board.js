@@ -165,7 +165,10 @@
 		if(!r.meals.some(m=>m.meal_type===v.slot))v.slot=r.meals[0]?.meal_type;
 		v.$.find("tr[data-name]").each((_,el)=>el.classList.toggle("wt-current",el.dataset.name===name));
 		const pane=v.$.addClass("db-open").find(".kd-drawer").prop("hidden",false).html(drawerHead()+empty("正在读取逐餐详情…"));v.list.page.wrapper?.addClass("kd-detail-open");if(focus)pane[0].focus({preventScroll:true});
-		try{const d=await api("detail",{name});if(seq!==v.dseq||!active())return;if(r.modified!==d.modified)return load(v,name);v.detail=d;detail(v);}
+		try{const d=await api("detail",{name});if(seq!==v.dseq||!active())return;if(r.modified!==d.modified)return load(v,name);v.detail=d;detail(v);
+			frappe.tjyKitchenWatch?.(v.root,d.service_hold?.previous && d.service_hold.day_name,()=>{
+				if(active() && v.detail===d && v.name===name)return load(v,name);
+			});}
 		catch(e){if(seq===v.dseq)pane.html(drawerHead()+btn("open","重新读取详情","",withId(name)));console.error(e);}
 	}
 	function neighbors(v){
@@ -191,6 +194,7 @@
 		const fact=(label,value)=>`<div><small>${label}</small><b>${value}</b></div>`;
 		v.$.find(".kd-drawer").html(drawerHead()+`<div class="db-drawer-body"><div class="kd-title"><h2>${esc(dow(r.meal_date))} ${tag(r.service)}</h2><div>${btn("prevday","‹ 上一天","",prev?"":"disabled")}${btn("nextday","下一天 ›","",next?"":"disabled")}</div></div>
 			<small>${esc(d.site)} · ${esc(r.name)}</small><nav class="kd-meals" aria-label="餐次">${r.meals.map(x=>btn("slot",icon(x.meal_type.includes("点")?"coffee":"utensils")+" "+esc(x.meal_type),x.meal_type===s?"on":"",`data-slot="${esc(x.meal_type)}" aria-pressed="${x.meal_type===s}"`)).join("")}</nav>
+			${d.service_hold?`<p class="kd-order-hold" role="status">${esc(d.service_hold.message)} 人数登记暂不可用。${d.service_hold.day_name?btn("prior",d.service_hold.previous?"核对未结日期":"查看后续流水","wt-inline"):""}</p>`:""}
 			<section><h3>供餐核对</h3><div class="kd-facts">${fact("计划供餐人数",fmt(m.planned_headcount)+" 人")}${fact("实际就餐人数",(m.actual_confirmed?fmt(m.actual_headcount)+" 人":"待确认")+(edit?btn("onecount",icon("pencil"),"wt-inline","aria-label=编辑本餐人数"):""))}${fact("就餐率",m.actual_confirmed?rate(m.actual_headcount,m.planned_headcount):"—")}</div></section>
 			<section><h3>供餐菜品</h3>${dishRows?table(["菜品名称","计划供应量","称重供出量","餐盘剩余","操作"],dishRows):empty(menu.suspended?"本餐计划停供":"暂无可见菜品记录")}
 			<div class="kd-strip">${fact("班级称重盘余",sum.count?kg(sum.left):"—")}${fact("剩余率",rate(sum.left,sum.served))}${fact("餐次评价",evaluations.length?esc(evaluations.join("、")):"待记录")}</div>
@@ -214,13 +218,22 @@
 		if(batch&&v.selected.size)return v.data.rows.filter(r=>v.selected.has(r.name));
 		return selectedRow(v)?[selectedRow(v)]:[];
 	}
-	function countDialog(v,selected,slot=null){
+	async function countDialog(v,selected,slot=null){
 		if(!selected.length)return frappe.msgprint("请先在供餐记录中选择未日结的日期。");
 		if(selected.some(r=>r.docstatus))return frappe.msgprint("已归档的记录无法修改人数，请选择待办理的日期。");
+		const seq=v.seq;
+		const holds=await api("count_holds",{names:selected.map(r=>r.name)});
+		if(seq!==v.seq || !active())return;
+		if(holds.length)return frappe.msgprint({
+			title:"暂不能录入人数",
+			message:holds.slice(0,3).map(h=>esc(h.date+" · "+h.reason)).join("<br>")+
+				(holds.length>3?"<br>另有 "+(holds.length-3)+" 条受影响。":"")+
+				"<br>请先核对执行顺序，或仅选择可以办理的日期。"
+		});
 		const items=selected.flatMap(r=>r.meals.filter(m=>!slot||m.meal_type===slot).map(m=>({r,m})));
 		const body=items.map(({r,m},i)=>`<tr data-i="${i}"><td><input type="checkbox" data-use aria-label="登记此餐"></td><td>${esc(r.meal_date)}<small>${esc(r.site)}</small></td><td>${esc(m.meal_type)}</td><td>${m.planned_headcount}</td>
 			<td><input type="number" min="0" step="1" data-actual value="${m.actual_confirmed?m.actual_headcount:""}" placeholder="待录入" aria-label="${esc(m.meal_type)}实际人数"></td><td><input data-reason value="${esc(m.reason||"")}" placeholder="停供或差异原因" aria-label="差异原因"></td></tr>`).join("");
-		const dlg=new frappe.ui.Dialog({title:slot?"核对"+slot+"人数":"批量录入就餐人数",size:"large",fields:[{fieldname:"grid",fieldtype:"HTML",options:`<p>填写实际人数后，本餐会被选中。保存时确认所选餐次。${items.some(({m})=>m.rollcall>0)?'<button type="button" class="btn btn-default btn-xs" data-fill-presence>按点名填入空白餐次</button>':""}</p><div class="kd-count-grid">${table(["登记","供餐日期","餐次","计划人数","实际人数","说明"],body)}</div>`}],primary_action_label:"保存并确认所选人数",
+		const dlg=new frappe.ui.Dialog({title:slot?"核对"+slot+"人数":"批量录入就餐人数",size:"large",fields:[{fieldname:"grid",fieldtype:"HTML",options:`<p>手动输入后自动勾选。点名人数仅供参考，请按实核对后勾选。${items.some(({m})=>m.rollcall>0)?'<button type="button" class="btn btn-default btn-xs" data-fill-presence>按点名填入空白餐次</button>':""}</p><div class="kd-count-grid">${table(["登记","供餐日期","餐次","计划人数","实际人数","说明"],body)}</div>`}],primary_action_label:"保存并确认所选人数",
 			async primary_action(){
 				const changes=new Map();
 				for(const tr of dlg.$wrapper.find("tr[data-i]").toArray()){
@@ -237,10 +250,9 @@
 		dlg.$wrapper.on("click","[data-fill-presence]",()=>{
 			for(const tr of dlg.$wrapper.find("tr[data-i]").toArray()){
 				const m=items[Number(tr.dataset.i)].m, actual=tr.querySelector("[data-actual]"), reason=tr.querySelector("[data-reason]");
-				if(!m.rollcall || actual.value || reason.value || m.actual_confirmed) continue;
+				if(!m.rollcall || !m.planned_headcount || actual.value || reason.value || m.actual_confirmed) continue;
 				actual.value=m.rollcall;
-				if(m.planned_headcount>m.rollcall) reason.value="整日请假 "+(m.planned_headcount-m.rollcall)+" 人，按当日点名实供";
-				tr.querySelector("[data-use]").checked=true;
+				tr.querySelector("[data-use]").checked=false;
 			}
 		});
 		dlg.$wrapper.on("input","[data-actual],[data-reason]",e=>{e.target.closest("tr").querySelector("[data-use]").checked=true;});dlg.show();
@@ -264,7 +276,9 @@
 	}
 	function newSample(v){
 		const d=v.detail,r=selectedRow(v),dishes=(d.menus[v.slot]?.dishes||[]).filter(x=>x.recipe);
-		const make=dish=>frappe.new_doc(SAMPLE,{company:r.company,canteen:d.canteen,meal_day:r.name,meal_date:r.meal_date,meal_type:v.slot,...(dish?{dish}:{})});
+		const meal=r.meals.find(m=>m.meal_type===v.slot);
+		if(!meal?.actual_confirmed || !meal.actual_headcount)return frappe.msgprint("请先核对本餐实际供餐人数，再按实登记留样。");
+		const make=dish=>frappe.tjyNewSample(r.meal_date,[{company:r.company,canteen:d.canteen,site:d.site,meal_day:r.name,meal_type:v.slot,...(dish?{dish}:{})}]);
 		if(dishes.length<=1)return make(dishes[0]?.recipe);
 		frappe.prompt([{fieldname:"dish",label:"留样菜品",fieldtype:"Select",reqd:1,options:dishes.map(x=>({label:x.name,value:x.recipe}))}],x=>make(x.dish),"登记本餐留样","填写留样记录");
 	}
@@ -340,6 +354,12 @@
 				if(draft.length>100)return frappe.msgprint("请先筛选或选择不超过 100 条记录。");
 				if(!draft.length)return frappe.msgprint("当前筛选范围没有可录入人数的草稿。");
 				return countDialog(v,draft);}
+			case "prior":{
+				const hold=v.detail?.service_hold;
+				if(!hold?.day_name)return;
+				frappe.tjyKitchenOpen={name:hold.day_name,view:hold.previous?"close":"ledger"};
+				return frappe.set_route("Form",DAY,hold.day_name);
+			}
 			case "onecount":case "edit":return countDialog(v,[selectedRow(v)],cmd==="onecount"?v.slot:null);
 			case "bulkclose":case "submit":return submitDays(v,cmd==="submit"?[selectedRow(v)]:selectDays(v,true));
 			case "finding":return newFinding(v);
@@ -355,7 +375,7 @@
 	}
 	async function refresh(list){
 		await Promise.all(["delivery_board","meal_purchase_order_list","weekly_task_board","kitchen_day_board"].map(n=>{
-			const path="/assets/tongjianyun/css/"+n+".css";return frappe.assets.load_asset(path,path+(n==="kitchen_day_board"?"?v=20261225.handoff":"?v=20261209.kd2"));
+			const path="/assets/tongjianyun/css/"+n+".css";return frappe.assets.load_asset(path,path+(n==="kitchen_day_board"?"?v=20261225.order2":"?v=20261209.kd2"));
 		}));
 		if(!active())return;
 		list.page.main.addClass("po-list-host");list.page.wrapper?.addClass("po-list-page kd-list-page");return load(views.get(list)||setup(list));

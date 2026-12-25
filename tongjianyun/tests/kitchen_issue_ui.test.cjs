@@ -16,7 +16,7 @@ function screen(roles = ["Stock Manager"]) {
 		issue_quantities: { RICE: "200" }, review_token: "revision", source_warehouse: "原料仓", kitchen_warehouse: "厨房仓" };
 	const dateField = {value: "2026-11-28", reportValidity: () => true};
 	const widget = () => ({ off() {return this;}, on(e, selector, fn) {if (selector === "[data-consumption-date]") this.recheck = fn; return this;}, find(s) {return ["[data-issue-date]", "[data-consumption-date]"].includes(s) ? [dateField] : this;}, each() {return this;},
-		one() {return this;}, addClass() {return this;}, html(v) {this.content = v; return this;} });
+		one() {return this;}, text() {return this;}, addClass() {return this;}, html(v) {this.content = v; return this;} });
 	const root = widget();
 	class Dialog {
 		constructor() {this.$wrapper = widget(); this.fields_dict = { details: { $wrapper: widget() } }; dialogs.push(this);}
@@ -236,4 +236,29 @@ test("消耗量须实录，校验结存，清空所有余额需确认且提交�
 	frappe.confirm = (text, yes) => yes();
 	await k.createDraft();
 	assert.equal(calls[0].args.basis, "at-open");
+});
+
+test("前日未结禁止确认实供，待结转不把更早日期当成本日期初", async () => {
+	const {k, root, ledger, calls} = screen();
+	const readOnly = [];
+	k.frm.set_df_property = (field, key, value) => readOnly.push([field, key, value]);
+	k.frm.doc.meals = [{name:"r", meal_type:"早餐",actual_confirmed:0,planned_headcount:30}];
+	k.meal = "早餐";
+	Object.assign(ledger, {opening_day:{day_name:"OLDER"}, stock_hold:{date:"2026-11-29",previous:true,day_name:"PREV",message:"前一日未结"}});
+	await k.load();
+	await k.activate({dataset:{act:"view:ledger"}});
+	assert.match(root.content, /期初结存待结转/);
+	assert.match(root.content, /查看最近已结日（仅供参考）/);
+	assert.doesNotMatch(root.content, /查看期初来源日结/);
+	await k.activate({dataset:{act:"view:meals"}});
+	assert.match(root.content, /data-key="actual"[^>]*disabled/);
+	assert.doesNotMatch(root.content, /data-act="confirm-meal"/);
+	ledger.stock_hold = null;
+	ledger.opening_day = {day_name:"PREV"};
+	await k.load();
+	assert.match(root.content, /data-act="confirm-meal"/);
+	await k.activate({dataset:{act:"view:ledger"}});
+	assert.match(root.content, /PREV">查看期初来源日结/);
+	assert.deepEqual(readOnly, [["meals","read_only",1],["meals","read_only",0]]);
+	assert.equal(calls.length,0);
 });

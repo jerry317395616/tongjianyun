@@ -714,6 +714,11 @@
         const model = await call("api.dashboard", { ...scope(), day: ui.day });
         if (id !== serial) return;
         data = model;
+        frappe.tjyKitchenWatch?.(root, frappe.tjyKitchenWaitingDay(data.waiting), () => {
+          if (ui.key !== "home" || id !== serial || root.querySelector(".sc-drawer:not([hidden])")) return false;
+          return refresh();
+        });
+        if (ui.tab === "blocked" && !data.waiting.some(t => t.blocked)) ui.tab = "todos";
         links = new Map(
           (frappe.tjySuite?.schoolLinks() || [])
             .filter((l) => l.href.startsWith("/desk/"))

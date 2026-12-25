@@ -365,6 +365,13 @@ def _item_signature(items):
 	return result
 
 
+def _actual_meals(day):
+	return sorted(
+		(row.meal_type, _decimal(row.actual_headcount), int(row.actual_confirmed or 0), row.reason or "")
+		for row in day.meals
+	)
+
+
 def validate_day(doc, method=None):
 	week = _week(doc.meal_week, lock=True)
 	_warehouses(doc, week)
@@ -395,6 +402,9 @@ def validate_day(doc, method=None):
 			if not str(row.reason or "").strip():
 				_fail("停供或实际人数与计划不一致时必须填写原因。")
 		row.actual_headcount = int(actual)
+	# Also covers native edits and imports, not only the batch entry screen.
+	if old and doc.docstatus == 0 and _actual_meals(doc) != _actual_meals(old):
+		_check_execution_order(doc)
 	if old and (_day_business_signature(doc) != _day_business_signature(old)):
 		doc.carry_confirmed = 0
 		doc.carry_confirmation_snapshot = None
@@ -742,6 +752,27 @@ def planned_stock_hold(company, warehouse, service_date):
 	"""Check the same warehouse before an execution document exists."""
 	if warehouse and _date(service_date) <= _date(today()):
 		return execution_hold(frappe._dict(name="", company=company, kitchen_warehouse=warehouse, meal_date=service_date))
+
+
+def stock_order_onload(doc, method=None):
+	"""Match native submission, including pre-service issues and their own consumption."""
+	if doc.docstatus or not doc.get("custom_meal_kitchen_day"):
+		return
+	day = frappe.db.get_value(
+		"Meal Kitchen Day", doc.custom_meal_kitchen_day,
+		["name", "company", "meal_week", "meal_date", "kitchen_warehouse", "docstatus"], as_dict=True,
+	)
+	if not day or day.company != doc.company or day.meal_week != doc.custom_meal_week or day.docstatus:
+		return
+	if not frappe.has_permission("Meal Kitchen Day", "read", doc=day.name):
+		doc.set_onload("tjy_stock_hold", {"message": "请联系厨房经办员或库存主管核对本单的厨房执行来源。"})
+		return
+	entries = []
+	if doc.custom_meal_action == "耗用" and _date(doc.posting_date) < _date(day.meal_date):
+		entries = _read_entries(day.name)
+	hold = execution_hold(day, advance_prep=_is_advance_prep(day, doc, entries))
+	if hold:
+		doc.set_onload("tjy_stock_hold", hold)
 
 
 def _check_execution_order(day, advance_prep=False):
@@ -1130,6 +1161,7 @@ def get_kitchen_ledger(day_name, include_menu=False):
 		"weekly_blocker": workflow_hold,
 		"order_blocker": order_hold,
 		"stock_hold": stock_hold,
+		"service_hold": hold,
 		"waiting_for_service": waiting_for_service,
 		"blockers": blockers,
 		"carry_required": bool(positive),

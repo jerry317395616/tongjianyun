@@ -17,3 +17,6 @@
 @media(max-width:600px){.kd-list-page .po-head-tools [data-cmd=stats] {display:none}.kd-meals .icon {display:none}.kd-meals button {min-height:30px}.kd-drawer .db-drawer-actions {gap:4px;padding:8px}.kd-drawer .db-drawer-actions button {font-size:12px;padding-inline:6px}}
 
 .kd-drawer .kd-finding-link,.kd-content .kd-finding-link {display:inline-block;white-space:nowrap;padding:5px 8px;color:var(--green-700,#246943);font-weight:600;text-decoration:underline;position:relative}
+
+.kd-order-hold {padding:10px 12px;border-radius:8px;background:var(--orange-50);color:var(--orange-800);line-height:1.6}
+.kd-order-hold .wt-inline {margin-left:6px}

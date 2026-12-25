@@ -62,7 +62,7 @@
 		}
 		v.$.on("click", "[data-action]", click)
 			.on("click", "tr[data-name]", e => {if (!e.target.closest("button,input,label")) open(v, e.currentTarget.dataset.name);})
-			.on("change", "[data-day]", e => {if (e.target.value) {v.day = e.target.value; changeScope(v, "date");}})
+			.on("change", "[data-day]", e => {if (e.target.value) {v.day = e.target.value; v.detached = true; changeScope(v, "date");}})
 			.on("change", "[data-size]", e => {v.size = Number(e.target.value); v.page = 0; render(v);})
 			.on("change", "[data-select],[data-all]", e => {
 				const input = e.target, names = input.hasAttribute("data-all") ? v.pageRows.map(r => r.name) : [input.value];
@@ -79,10 +79,11 @@
 	async function load(v) {
 		const seq = ++v.seq;
 		clearTimeout(v.timer);
-		const native = v.list.get_filters_for_args() || [];
-		const key = JSON.stringify(native);
-		if (v.nativeKey !== undefined && key !== v.nativeKey) {v.day = null; v.scope = "date"; v.tab = "全部"; v.page = 0; v.selected.clear();}
+		const original = v.list.get_filters_for_args() || [];
+		const key = JSON.stringify(original);
+		if (v.nativeKey !== undefined && key !== v.nativeKey) {v.detached = false; v.day = null; v.scope = "date"; v.tab = "全部"; v.page = 0; v.selected.clear();}
 		v.nativeKey = key;
+		const native = v.detached ? original.filter(f => !["meal_day","external_handover","meal_date","meal_type"].includes(f[1])) : original;
 		const day = native.find(f => f[1] === "meal_date" && f[2] === "=")?.[3];
 		try {
 			const data = await api("board", {day:v.day || day || null, scope:v.scope, filters:native});
@@ -197,14 +198,14 @@
 			${writable(v) && r.docstatus === 1 && !r.disposed_at ? button("dispose", icon("trash-2") + " 标记处置", "primary",
 				r.disposable ? "" : 'disabled title="达到保留期限后可处置"') : ""}</footer>`);
 	}
-	function newSample(source) {
-		const defaults = {sampled_at:frappe.datetime.now_datetime()};
-		if (source) {
-			for (const key of ["company","canteen","meal_day","external_handover","meal_type","dish","external_dish"]) {
-				if (source[key]) defaults[key] = source[key];
-			}
-		}
-		return frappe.new_doc(TYPE, defaults);
+	function newSample(v, source) {
+		const data = v.data;
+		if (!data || data.day !== v.day) return frappe.msgprint("供餐日期已变化，请等留样记录加载完成。");
+		if (source) return frappe.tjyNewSample(data.day, [source]);
+		const available = (data.sources || []).filter(r => r.confirmed);
+		const pending = (data.sources || []).filter(r => !r.confirmed);
+		if (!available.length && pending.length) return frappe.msgprint("所选日期暂无已确认实供的餐次，请先在逐餐供餐中核对实供人数。");
+		return frappe.tjyNewSample(data.day, available, pending);
 	}
 	function showRequired(v) {
 		const items = v.data.required;
@@ -217,7 +218,7 @@
 			${items.length ? "<table><thead><tr><th>食品名称</th><th>餐次</th><th>登记状态</th><th>操作</th></tr></thead><tbody>"+content+"</tbody></table>" : "<p>当日暂无可见的应留样成品。</p>"}</div>`}]});
 		dlg.$wrapper.on("click", "[data-action=required-row]", e => {
 			const r = items[Number(e.currentTarget.dataset.index)]; dlg.hide();
-			if (r.record) return open(v, r.record); return newSample(r);
+			if (r.record) return open(v, r.record); return newSample(v, r);
 		});
 		dlg.show();
 	}
@@ -290,7 +291,7 @@
 			case "close": return close(v,true);
 			case "open": return open(v, el.dataset.name);
 			case "retry-detail": return open(v, v.name);
-			case "new": return newSample();
+			case "new": return newSample(v);
 			case "form": return toForm(v.name);
 			case "dispose": return dispose(v,[v.name]);
 			case "bulk-dispose": return dispose(v, selection(v).map(r => r.name));
