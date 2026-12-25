@@ -18,10 +18,12 @@
 .ti-classes button:disabled { opacity:.5; cursor:not-allowed; }
 .ti-classes button.ti-main { padding:7px 16px; }
 .ti-classes small { color:var(--ti-muted); font-size:12px; line-height:1.55; }
-.ti-classes .sc-source { background:var(--ti-soft); padding:8px 12px; gap:12px; border-radius:10px; font-size:13px; }
+.ti-classes .sc-source { background:var(--ti-soft); padding:8px 10px; gap:8px; border-radius:10px; font-size:13px; }
 .ti-classes .sc-source span { margin-right:auto; }
 .ti-classes .sc-source select { max-width:270px; }
-.ti-classes .sc-source b { margin:0 3px; }
+.ti-classes .sc-source b { margin:0 2px; }
+.ti-classes .sc-source button { padding-inline:8px; }
+.ti-classes .sc-source small { white-space:nowrap; }
 .ti-classes .sc-steps { border-bottom:var(--sc-line); gap:18px; }
 .ti-classes button.sc-step { padding:8px 4px 10px; background:none; border:0; border-bottom:2px solid transparent; border-radius:0; gap:7px; }
 .ti-classes .sc-step span { display:inline-grid; place-items:center; border-radius:50%; height:21px; width:21px; background:var(--ti-subtle); }
@@ -40,7 +42,10 @@
 .ti-classes .sc-tools { justify-content:flex-start; }
 .ti-classes .sc-actions { margin-left:auto; }
 .ti-classes input[type=search] { width:clamp(160px,17vw,255px); }
-.ti-classes input[type=checkbox] { min-height:0; width:15px; height:15px; margin:0; accent-color:var(--ti-green); cursor:pointer; vertical-align:middle; }
+.ti-classes input[type=checkbox] {
+  appearance:auto; flex:none; padding:0; margin:0; min-height:0; width:16px; height:16px;
+  accent-color:var(--ti-green); cursor:pointer; vertical-align:middle; border-radius:3px; box-shadow:none;
+}
 .ti-classes .sc-scroll { overflow:auto; min-height:120px; flex:1; border:var(--sc-line); border-radius:10px; background:var(--ti-bg); }
 .ti-classes .sc-scroll table { border-collapse:separate; border-spacing:0; margin:0; }
 .ti-classes .sc-scroll :is(td,th) { white-space:nowrap; padding:8px 12px; height:40px; vertical-align:middle; border-bottom:var(--sc-line); }

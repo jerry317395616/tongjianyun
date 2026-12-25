@@ -237,7 +237,7 @@
         if (search && el("search")) el("search").value=search;
         if (filter && el("filter")) el("filter").value=filter;
         if (panel==="classes" && data.directory?.manager && data.directory.configured) {
-          await frappe.require(["/assets/tongjianyun/css/school_sync.css?v=2.css",
+          await frappe.require(["/assets/tongjianyun/css/school_sync.css?v=3.css",
                                 "/assets/tongjianyun/js/school_sync.js?v=2.js"]);
           if (id!==serial) return;
           frappe.tjySchoolSync(root.querySelector(".ti-classes"),company,data.directory,()=>refresh(true));
