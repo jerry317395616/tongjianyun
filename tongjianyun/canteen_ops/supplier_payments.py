@@ -33,7 +33,8 @@ def add_tasks(q, active, site):
     requests = meal_settlement.applications([r.name for r in invoices])
     permissions = meal_settlement.authority(site.company)
     can_create = frappe.has_permission(PAYMENT, "create")
-    for invoice in invoices:
+    # One draft may reference several invoices. Its earliest outstanding due date wins.
+    for invoice in sorted(invoices, key=lambda x: (str(x.due_date or "9999-12-31"), x.name)):
         refs = drafts.get(invoice.name, ())
         money = f"{common.decimal(invoice.outstanding_amount):,f} {invoice.party_account_currency or invoice.currency}"
         detail = f"{invoice.name} · {invoice.supplier} · 发票未结 {money}"

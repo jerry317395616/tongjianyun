@@ -355,7 +355,7 @@
 	}
 	async function refresh(list){
 		await Promise.all(["delivery_board","meal_purchase_order_list","weekly_task_board","kitchen_day_board"].map(n=>{
-			const path="/assets/tongjianyun/css/"+n+".css";return frappe.assets.load_asset(path,path+"?v=20261209.kd2");
+			const path="/assets/tongjianyun/css/"+n+".css";return frappe.assets.load_asset(path,path+(n==="kitchen_day_board"?"?v=20261225.handoff":"?v=20261209.kd2"));
 		}));
 		if(!active())return;
 		list.page.main.addClass("po-list-host");list.page.wrapper?.addClass("po-list-page kd-list-page");return load(views.get(list)||setup(list));

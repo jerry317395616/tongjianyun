@@ -71,7 +71,11 @@ def review(name):
     invoices, sites = [], set()
     for invoice_id, allocated in sorted(amounts.items()):
         # Reuse settlement's company, canteen, invoice and non-disputed receipt line checks.
-        info = settlement._snapshot(invoice_id)
+        try:
+            info = settlement._snapshot(invoice_id)
+        except frappe.PermissionError:
+            # A permitted native payment may refer to an inaccessible statement.
+            return None
         if not info:
             return None
         c.permission((info.company, info.supplier) == (pay.company, pay.party))

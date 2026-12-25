@@ -338,6 +338,7 @@
 		usageHint(row) {
 			const actual = this.quantityFor(row);
 			if (actual === "") return "未填";
+			if (Number(actual) < 0 || Number(actual) > Number(balance(row))) return "超出结存，请核对";
 			const diff = Number(actual) - Number(row.suggested_consumption_qty);
 			const remaining = Number(balance(row)) - Number(actual);
 			return "余 " + fmt(remaining) + (Math.abs(diff) < 1e-9 ? " · 与建议一致" : " · 比建议" + (diff > 0 ? "多 " : "少 ") + fmt(Math.abs(diff)));
@@ -457,7 +458,7 @@
 		}
 		evidenceChecks() {
 			const ev = this.ledger.evidence;
-			if (!ev) return "";
+			if (!ev?.missing) return "";
 			const missing = ev.missing.map(x => x.slot + (x.unknown ? "缺成品清单" : "缺 " + x.count + " 道"));
 			const samples = ev.can_sample ? btn("samples", "核对留样") : "";
 			const findings = ev.can_find ? btn("findings", ev.finding ? "查看处理" : "查看整改记录") : "";
