@@ -147,10 +147,14 @@
         const byId = new Map();
         for (const r of marks)
           byId.set(r.employee, [...(byId.get(r.employee) || []), r.status + (r.draft ? "（草稿）" : "")]);
-        return rows(
+        const roster = data.employees.filter((r) => r.joined <= day && (r.status === "Active" || r.left >= day));
+        const submitted = new Set(marks.filter((r) => !r.draft).map((r) => r.employee));
+        const done = roster.filter((r) => submitted.has(r.id)).length;
+        const unmarked = roster.filter((r) => !byId.has(r.id)).length;
+        return `<p class="text-muted">当日名册 ${roster.length} 人 · 已提交 ${done} 人 · 仅草稿 ${roster.length - done - unmarked} 人 · 未登记 ${unmarked} 人</p>` + rows(
           "员工考勤 " + day,
           ["姓名", "部门", "考勤日期", "考勤结果"],
-          data.employees.filter((r) => r.joined <= day && (r.status === "Active" || r.left >= day)),
+          roster,
           (r) => [r.name, dept(r.dept), day, byId.get(r.id)?.join(" / ") || "未登记"],
           rights.mark
             ? (r) => (!byId.has(r.id) && r.status === "Active" ? btn("mark", "登记", r.id, "link") : "—")

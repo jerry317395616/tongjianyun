@@ -186,6 +186,9 @@ def inventory_batches(ctx):
         col("posted_qty", "账存或已追溯数量", "Float", 153), col("usable_qty", "合格批次数量", "Float"),
         col("reserved_qty", "原生库存预留", "Float"), col("stage", "状态", width=170)] + SOURCE_COLS
     rows = [row for site in ctx.sites for row in inventory.inventory_rows(site, ctx.filters, ctx.today)]
+    if ctx.filters.get("expires_on"):
+        expiry = getdate(ctx.filters.expires_on)
+        rows = [row for row in rows if row.get("expires_on") and getdate(row["expires_on"]) == expiry]
     if cint(ctx.filters.only_anomalies):
         rows = [row for row in rows if row["stage"] != "正常"]
     return cols, rows, "原生账存与可追溯批次分别核对。预留数量取 ERPNext 库存记录。"

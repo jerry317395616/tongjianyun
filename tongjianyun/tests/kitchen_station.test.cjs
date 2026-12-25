@@ -52,6 +52,21 @@ async function open(change = () => {}) {
 	return {root, click, values, quantities, calls, actions, dialogs, labels, frappe, messages};
 }
 
+test("前日未结时只核对原单，禁止再建领用或实盘", async () => {
+	const s = await open(b => {
+		b.ledger.stock_hold = {previous: true, day_name: "previous", message: "12月9日未结"};
+		b.ledger.entries = [{name: "draft", action: "领用", docstatus: 0, review_blocker: "未结"}];
+	});
+	assert.match(s.root.innerHTML, /12月9日未结/);
+	await s.click("step:0");
+	assert.match(s.root.innerHTML, /领用草稿暂缓复核/);
+	await s.click("stock");
+	await s.click("order-day");
+	assert.equal(s.actions[0].name, "previous");
+	assert.equal(s.actions[0].view, "close");
+	assert.ok(s.calls.every(c => c.name === "board"));
+});
+
 test("打开、切换餐次与刷新不写单，菜名按文本展示", async () => {
 	const s = await open(b => {b.day = null; b.can_start = true;});
 	assert.match(s.root.innerHTML, /建立当日执行单/);

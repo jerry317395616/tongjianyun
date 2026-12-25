@@ -22,7 +22,7 @@
     const sel=(key,label,opts,v)=>`<select name="${key}" aria-label="${label}">${opts.map(([k,t])=>`<option value="${esc(k)}" ${k===v?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
     const table=(heads,rows,cls="")=>`<table class="${cls}"><thead><tr>${heads.map(t=>`<th>${esc(t)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     const tag=(v,cls)=>`<span class="rp-tag ${cls}">${esc(v)}</span>`;
-    const state=r=>tag(r.status,r.filled?"green":r.status==="缺报"?"red":"amber");
+    const state=r=>tag(r.status,r.status==="已登记 · 待日结"?"amber":r.filled?"green":r.status==="缺报"?"red":"amber");
     const risk=r=>r.flags.length?`<span class="br-warn">${esc(r.flags.join(" · "))}</span>`:"—";
     const pager=(d,key)=>`<div class="rp-foot"><span>共 ${d.total} 行</span>${btn(key,"上一页",d.page-1,"",d.page===1)}${d.page} / ${Math.ceil(d.total/d.size)||1}${btn(key,"下一页",d.page+1,"",d.page*d.size>=d.total)}</div>`;
     const outputs=(single,uid="")=>btn("xlsx","Excel",uid)+btn("pdf","PDF",uid)+(single?btn("print","打印",uid):"");
@@ -94,7 +94,7 @@
                 ${q.company?sel("site","食堂",[["","全部食堂"],...Object.entries(d.sites)],q.site):""}
                 ${hist?"":sel("status","填报状态",d.states.map(t=>[t,t||"全部状态"]),q.status)+`<input type="search" name="search" aria-label="搜索明细" placeholder="搜索菜品、人员、原单号…" value="${esc(q.search)}">${btn("range","搜索")}`}
                 ${btn("reset","重置","","link")}</div>
-                <div class="rp-note">${hist?"按报表期间交集查询。归档为当时记录，最新填报和整改请查看实时查询。":isMatrix?"点击学校对应的格子查看明细。数字为已填 / 应填，红色表示缺报，黄色表示待核对，横线表示无应填依据。":"按任务核对完整率，明细包含缺报提示。"+(key==="checks"?"只按今天已开始的排班核对待检。":"")+(key==="samples"?"留样以餐次统计，逐菜核对。":"")+(d.can_export&&!q.company?"多校导出按学校打包。":"")}
+                <div class="rp-note">更新于 ${esc(d.refreshed_at)} · ${hist?"按报表期间交集查询。归档为当时记录，最新填报和整改请查看实时查询。":isMatrix?"点击学校对应的格子查看明细。数字为已填 / 应填，红色表示缺报，黄色表示待核对，横线表示无应填依据。":"按监管报表任务核对完整率，不含厨房日结任务。明细包含缺报提示。"+(key==="checks"?"只按今天已开始的排班核对待检。":"")+(key==="samples"?"留样以餐次统计，逐菜核对。":"")+(d.can_export&&!q.company?"多校导出按学校打包。":"")}
                 ${(d.notes||[]).map(t=>`<div>${esc(t)}</div>`).join("")}</div>
                 <div class="rp-scroll">${hist?archives():(isMatrix?matrix():"")+(q.view==="completeness"?"":records(d,key))}</div>
                 ${q.view==="completeness"?"":pager(d,"page")}</div>`;

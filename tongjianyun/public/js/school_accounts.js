@@ -87,7 +87,7 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
           <div class="ac-tools"><input type="search" id="ac-search" aria-label="搜索账号" placeholder="搜索姓名、用户名、手机或邮箱" value="${esc(search)}">
           <select aria-label="岗位筛选" id="ac-roles"><option value="">全部岗位</option>${opts(filterMap,role)}</select>
           <span id="ac-total"></span>${btn("bulk","批量增加岗位")}</div>
-          <div id="ac-list" class="ac-scroll"></div><small>只列本园单园账号。自己、园长、管理员及带其他系统权限的账号仅供查看。</small>`;
+          <div id="ac-list" class="ac-scroll"></div><small>仅统计本园单园账号，含供应商和家长网站账号。自己、园长、管理员及带其他系统权限的账号仅供查看。</small>`;
         table();
     }
     function positions(){

@@ -6,7 +6,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 import frappe
-from frappe.utils import cint, getdate, today
+from frappe.utils import cint, getdate, now_datetime, today
 from tongjianyun.canteen_ops import common as c, flow_assistant as flow
 from tongjianyun.tongjianyun_supervision import (
     alarm_input,
@@ -24,7 +24,7 @@ from tongjianyun.tongjianyun_supervision import (
 DT = "Tongjianyun Bureau Report"
 TOPIC = "regional_bureau"
 VIEWS = ("", *src.TITLES, "completeness", "archives")
-STATES = ("", "缺报", "待填", "已填", "迟填", "异常", "整改中", "已销项")
+STATES = ("", "缺报", "待填", "已填", "待日结", "迟填", "异常", "整改中", "已销项")
 SIZE = 20
 
 
@@ -95,6 +95,7 @@ def _match(r, q):
             "缺报": r["status"] == "缺报",
             "待填": not r["filled"] and r["status"] != "缺报",
             "已填": r["filled"],
+            "待日结": r["status"] == "已登记 · 待日结",
             "迟填": "迟填" in r["flags"],
             "异常": bool(r["flags"]),
             "整改中": r["task"] and r["progress"] != "已销项",
@@ -209,6 +210,7 @@ def dashboard(filters=None, page=1):
     archive_view = q.view == "archives"
     res = dict(
         today=str(q.now),
+        refreshed_at=str(now_datetime())[:19],
         start=str(q.start),
         end=str(q.end),
         kinds=kinds,

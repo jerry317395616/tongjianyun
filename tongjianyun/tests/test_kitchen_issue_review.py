@@ -106,6 +106,7 @@ class KitchenIssueReviewTests(unittest.TestCase):
         self.day.meals = []
         self.day.items = [{"item_code": "EGG", "stock_uom": "kg", "planned_qty": "0.624"}]
         self.frappe.db = Mock()
+        self.frappe.db.sql.return_value = []
         self.kitchen._carry_confirmation = Mock(return_value=(False, "", False, {}))
         for consumed, balance, expected in [
             ("0", "1", "0.624"), ("0.1", "0.7", "0.524"), ("0.1", "0.28", "0.28"),
@@ -120,6 +121,31 @@ class KitchenIssueReviewTests(unittest.TestCase):
                 })
                 row, = self.kitchen.get_kitchen_ledger("DAY")["rows"]
                 self.assertEqual(row["suggested_consumption_qty"], expected)
+
+    def test_unfinished_day_blocks_review_even_with_pending_meals_and_draft(self):
+        self.frappe.db = Mock()
+        self.frappe.has_permission = Mock(return_value=True)
+        self.frappe.db.count.return_value = 1
+        self.frappe.db.sql.return_value = [
+            SimpleNamespace(meal_date="2026-11-28", name="EARLY", meal_week="OTHER", docstatus=0),
+            SimpleNamespace(meal_date="2026-11-29", name="PREV", meal_week="OTHER", docstatus=0),
+        ]
+        self.day.meals = []
+        self.kitchen._carry_confirmation = Mock(return_value=(False, "", False, {}))
+        self.kitchen._ledger = Mock(return_value={
+            "allowed_items": {}, "totals": {}, "entries": [], "drafts": [self.entry],
+        })
+        ledger = self.kitchen.get_kitchen_ledger("DAY")
+        self.assertEqual(ledger["stock_hold"]["day_name"], "EARLY")
+        self.assertIn("2026-11-28", ledger["blockers"][0])
+        self.assertIn("1/5", ledger["blockers"][0])
+        self.assertFalse(ledger["can_close"])
+        self.assertFalse(ledger["stock_entries"][0]["can_review"])
+        self.assertEqual(ledger["stock_entries"][0]["review_blocker"], ledger["order_blocker"])
+        self.frappe.has_permission.return_value = False
+        self.assertIsNone(self.kitchen.execution_hold(self.day)["day_name"])
+        self.assertIsNone(self.kitchen.execution_hold(self.day, advance_prep=True))
+        self.entry.submit.assert_not_called()
 
     def test_uses_native_submission_and_handles_retry(self):
         self.assertFalse(self.approve()["already_submitted"])

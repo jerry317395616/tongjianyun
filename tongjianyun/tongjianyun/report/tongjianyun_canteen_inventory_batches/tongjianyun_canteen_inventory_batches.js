@@ -25,6 +25,11 @@ frappe.query_reports["Tongjianyun Canteen Inventory Batches"] = {
         "options": "Item"
     },
     {
+        "fieldname": "expires_on",
+        "label": "到期日",
+        "fieldtype": "Date"
+    },
+    {
         "fieldname": "only_anomalies",
         "label": "仅异常",
         "fieldtype": "Check"

@@ -229,10 +229,18 @@ def checks(site, day):
                 state = READY if rate == 100 and not estimated and not nutrition.get("待补或待编排指标") else REVIEW
                 text = f"周指标达标率 {rate}%，含估算 {estimated} 项。" if rate is not None else "尚未取得可核对的周营养快照。"
                 result.append(check("nutrition", "周营养校验", state, text, roles.HEALTH, link or week_link))
+    hold = None
+    if (not closed and indoor and active and day <= getdate() and getattr(site, "kitchen_warehouse", None)
+            and frappe.has_permission(c.DAY, "read")):
+        from tongjianyun.meal_kitchen import planned_stock_hold
+        hold = planned_stock_hold(site.company, site.kitchen_warehouse, day)
+        if hold:
+            target = home_tasks.form(c.DAY, hold["day_name"], "核对日结", view="close") if hold["day_name"] else None
+            result.append(check("execution", "厨房日结与领用", BLOCKED, hold["message"], roles.KITCHEN, target))
     if not closed and indoor and supply_outlook.is_allowed() and day >= getdate():
         snapshot = supply_outlook.preview(site.name, str(day))
         state, text = forecast_check(snapshot["days"][0])
-        result.append(check("stock", "食材备料", state, text, roles.STOCK, _component("forecast", day, "核对缺口")))
+        result.append(check("stock", "账面库存覆盖" if hold else "食材备料", state, text, roles.STOCK, _component("forecast", day, "核对缺口")))
     if indoor and briefing.permitted("buy"):
         summary = briefing.describe(site, "buy", day)
         facts = summary["facts"]

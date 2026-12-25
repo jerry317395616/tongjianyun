@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 from datetime import timedelta
 
 import frappe
-from frappe.utils import cint, getdate, today
+from frappe.utils import cint, getdate, now_datetime, today
 from tongjianyun.canteen_ops import common as c, flow_assistant as flow
 from tongjianyun.tongjianyun_supervision import (
     alarm_findings as cases,
@@ -332,6 +332,7 @@ def dashboard(filters=None, page=1):
         total=len(rows),
         page=start // 20 + 1,
         today=str(now),
+        refreshed_at=str(now_datetime())[:19],
         stats={} if config else stats(rows, selected),
         rows=rows[start : start + 20],
         ai=bool(

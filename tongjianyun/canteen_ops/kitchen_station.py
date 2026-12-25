@@ -118,7 +118,8 @@ def _ledger(day, writable):
     return dict(rows=ledger["rows"], entries=entries, blockers=ledger["blockers"],
                 drafts=ledger["has_drafts"], counted=ledger["carry_confirmation_current"],
                 carry=ledger["carry_required"], ready=ledger["can_close"],
-                can_draft=writable and frappe.has_permission("Stock Entry", "create"))
+                stock_hold=ledger.get("stock_hold"),
+                can_draft=writable and not ledger.get("stock_hold") and frappe.has_permission("Stock Entry", "create"))
 
 
 @frappe.whitelist()
@@ -179,6 +180,7 @@ def board(canteen, date=None):
             result["notice"] = "请先在周食谱中核对厨房仓库。"
         elif operator and not week.kitchen_reconciled and frappe.has_permission(c.DAY, "create"):
             result["can_start"] = True
+            result["stock_hold"] = kitchen.planned_stock_hold(site.company, week.kitchen_warehouse, selected)
         else:
             result["notice"] = "未见可操作的厨房执行单，请联系厨房经办员核对。"
         return result

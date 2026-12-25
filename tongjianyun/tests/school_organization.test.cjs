@@ -81,7 +81,7 @@ test("选择部门筛选直属成员，未分配、出勤、记录和比对不�
   assert.match(host.innerHTML, /李某/);
   assert.doesNotMatch(host.innerHTML, /张某/);
   await click("tab", "attendance");
-  assert.match(host.innerHTML, /未登记/);
+  assert.match(host.innerHTML, /当日名册 2 人 · 已提交 0 人 · 仅草稿 0 人 · 未登记 2 人/);
   assert.equal(calls.at(-1).args.day, "2026-12-24");
   await click("tab", "ding");
   assert.match(host.innerHTML, /选择部门/);

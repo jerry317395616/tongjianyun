@@ -103,6 +103,7 @@ function tjyWarningUI(route){
                 <input type="date" aria-label="截止日期" name="end" value="${q.end}" max="${d.today}">`;
             root.innerHTML=`<div class="rp-header"><h3>${local?"本校预警设置":titles[q.view]}</h3>
                 ${btn("help","规则说明","","link")}${range}${btn("search","刷新") }${d.ai?btn("preview","风险解读","","primary"):""}</div>
+                ${policy?"":`<div class="rp-note">更新于 ${esc(d.refreshed_at)} · 全部预警含已销项和已恢复记录，需继续处理的请查看“待跟进”。</div>`}
                 ${scope?"":metrics(d)}
                 <section class="rp-panel"><div class="rp-tabs">${Object.entries(titles).map(([id,title])=>btn("tab",title,id,q.view===id?"active":"")).join("")}</div>
                 <div class="rp-filters">${local?"":sel("area","全部区域",[...new Set(d.schools.map(s=>s.area))],q.area)}

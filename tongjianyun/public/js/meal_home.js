@@ -235,11 +235,12 @@ function taskGroups(opening) {
     return row || step;
   });
   const entries=[...setup,...queued.filter(row=>!matched.has(row))];
-  const areaLabels={setup:"开园准备",school:"班级反馈",safety:"食品安全",buying:"采购配送",stock:"库存验收",kitchen:"供餐执行",accounts:"财务对账",schedule:"食谱编排",history:"历史排期"};
-  const area=t=>setup.includes(t)?"setup":areaLabels[t.group]?t.group:"kitchen";
+  const areaLabels={setup:"开园准备",school:"班级反馈",safety:"食品安全",buying:"采购配送",stock:"库存验收",mealSlot:"逐餐登记",kitchen:"供餐执行",accounts:"财务对账",schedule:"食谱编排",history:"历史排期"};
+  const area=t=>setup.includes(t)?"setup":t.action?.view==="meals" && t.action?.slot?"mealSlot":areaLabels[t.group]?t.group:"kitchen";
   const sorted=[...new Set(entries)].sort((a,b)=>
     Number(a.group==="history")-Number(b.group==="history") ||
     Number(Boolean(a.waiting))-Number(Boolean(b.waiting)) ||
+    Number((b.priority??20)<=3)-Number((a.priority??20)<=3) ||
     Number(isOverdue(b))-Number(isOverdue(a)) ||
     (a.priority??20)-(b.priority??20) || (a.date || "9999").localeCompare(b.date || "9999"));
   const mine=sorted.filter(t=>!t.waiting);
@@ -440,7 +441,7 @@ async function showHealth() {
 async function showAccounts(view="users") {
   if(!model.can_manage_accounts)return;
   const scope={company:model.company,canteen:model.canteen,service_date:model.date};
-  await frappe.require(["/assets/tongjianyun/css/school_accounts.css?v=20261214.portal.css","/assets/tongjianyun/js/school_accounts.js?v=20261214.portal.js"]);
+  await frappe.require(["/assets/tongjianyun/css/school_accounts.css?v=20261214.portal.css","/assets/tongjianyun/js/school_accounts.js?v=20261225.1.js"]);
   return frappe.tjyAccounts({company:scope.company,view,review:showRoles,refresh:()=>load(scope,true)});
 }
 async function showRoles() {
@@ -511,7 +512,7 @@ async function openControl(view,date=controlDay(view),tab) {
   if(!board.controls?.[view]) return frappe.show_alert("当前岗位暂无法打开该功能");
   const component={forecast:"supply_outlook",director:"director_board",station:"kitchen_station"}[view];
   const scripts=view==="station"?[component]:["operations_center",component].filter(Boolean);
-  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261223.1.${ext}`;
+  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261225.1.${ext}`;
   try {
     await frappe.require(scripts.flatMap(file=>[asset(file,"js"),asset(file,"css")]));
     if(board!==model || !root.isConnected) return;

@@ -665,7 +665,8 @@ def _is_advance_prep(day, entry, entries):
 	if entry.custom_meal_action != "耗用":
 		return False
 	own_issues = {r.name for e in entries if e.docstatus == 1 and e.custom_meal_action == "领用" for r in e.get("items")}
-	return all(r.custom_meal_issue_detail in own_issues for r in entry.items)
+	lines = entry.get("items") if isinstance(entry, dict) else entry.items
+	return bool(lines) and all(r.custom_meal_issue_detail in own_issues for r in lines)
 
 
 def _carry_available_from(entry, facts):
@@ -677,9 +678,9 @@ def _carry_available_from(entry, facts):
 	return None
 
 
-def _execution_order_blocker(day, advance_prep=False, *, lock=False):
+def _execution_conflict(day, advance_prep=False, *, lock=False):
 	rows = frappe.db.sql(
-		"SELECT d.name,d.meal_date,d.docstatus, EXISTS(SELECT 1 FROM `tabStock Entry` e "
+		"SELECT d.name,d.meal_week,d.meal_date,d.docstatus, EXISTS(SELECT 1 FROM `tabStock Entry` e "
 		"WHERE e.custom_meal_kitchen_day=d.name AND e.docstatus=1 AND "
 		"(e.posting_date>=d.meal_date OR e.custom_meal_action NOT IN ('领用','耗用') OR "
 		"(e.custom_meal_action='耗用' AND EXISTS (SELECT 1 FROM `tabStock Entry Detail` u "
@@ -694,11 +695,53 @@ def _execution_order_blocker(day, advance_prep=False, *, lock=False):
 		(day.company, day.kitchen_warehouse, day.name),
 		as_dict=True,
 	)
-	if any(_date(row.meal_date) > _date(day.meal_date) and (row.docstatus == 1 or row.started_service) for row in rows):
-		return "厨房后日已有实际业务，不能回填或取消前日来源。请库存主管核对该仓库后续日期的库存流水和日结记录。"
-	if not advance_prep and any(_date(row.meal_date) < _date(day.meal_date) and row.docstatus != 1 for row in rows):
-		return "请先完成前一厨房执行日的真实日结，再使用留存。"
-	return None
+	service = _date(day.meal_date)
+	for row in rows:
+		if _date(row.meal_date) > service and (row.docstatus == 1 or row.started_service):
+			return row
+	if not advance_prep:
+		# The earliest unfinished day must be resolved first, even across weeks.
+		return next((r for r in rows if _date(r.meal_date) < service and r.docstatus != 1), None)
+
+
+def _order_message(day, conflict):
+	date = _date(conflict.meal_date)
+	if date > _date(day.meal_date):
+		return f"厨房后日（{date}）已有实际业务，不能回填或取消前日来源。请库存主管核对该仓库后续日期的库存流水和日结记录。"
+	return f"请先完成前一厨房执行日（{date}）的真实日结。请核对供餐人数、实际耗用和余料实盘，再返回处理本日单据。"
+
+
+def _execution_order_blocker(day, advance_prep=False, *, lock=False):
+	conflict = _execution_conflict(day, advance_prep, lock=lock)
+	return _order_message(day, conflict) if conflict else None
+
+
+def execution_hold(day, *, advance_prep=False):
+	"""Keep the warehouse gate independent of permission to open its source."""
+	conflict = _execution_conflict(day, advance_prep)
+	if not conflict:
+		return None
+	visible = frappe.has_permission("Meal Planning Week", "read", doc=conflict.meal_week) and frappe.has_permission(
+		"Meal Kitchen Day", "read", doc=conflict.name
+	)
+	message = _order_message(day, conflict)
+	if visible and _date(conflict.meal_date) < _date(day.meal_date):
+		n = frappe.db.count("Meal Kitchen Meal", {
+			"parenttype": "Meal Kitchen Day", "parentfield": "meals", "parent": conflict.name, "actual_confirmed": 1,
+		})
+		message = f"{_date(conflict.meal_date)} 尚未日结，餐次已确认 {n}/{len(SLOTS)}。请核对实际供餐、耗用和余料实盘后完成日结。"
+	return {
+		"message": message,
+		"date": str(_date(conflict.meal_date)),
+		"day_name": conflict.name if visible else None,
+		"previous": _date(conflict.meal_date) < _date(day.meal_date),
+	}
+
+
+def planned_stock_hold(company, warehouse, service_date):
+	"""Check the same warehouse before an execution document exists."""
+	if warehouse and _date(service_date) <= _date(today()):
+		return execution_hold(frappe._dict(name="", company=company, kitchen_warehouse=warehouse, meal_date=service_date))
 
 
 def _check_execution_order(day, advance_prep=False):
@@ -1048,17 +1091,20 @@ def get_kitchen_ledger(day_name, include_menu=False):
 			}
 		)
 	workflow_hold = None
-	order_hold = None
+	# A draft or an unconfirmed meal must not hide an earlier execution blocker.
+	hold = execution_hold(day) if day.docstatus == 0 else None
+	order_hold = hold["message"] if hold else None
+	stock_hold = hold if hold and not (future and hold["previous"]) else None
 	if day.docstatus == 0 and not blockers:
 		from tongjianyun.canteen_ops.service_flow import kitchen_close_workflow
 		workflow_hold = kitchen_close_workflow(day)
 		if workflow_hold:
 			blockers.append(workflow_hold["message"])
-		order_hold = _execution_order_blocker(day)
-		if order_hold:
-			blockers.append(order_hold)
+	if order_hold:
+		blockers.insert(0, order_hold)
+		waiting_for_service = False
 	pending_stock_step = None
-	if day.docstatus == 0 and positive_meals and not consumed and not facts["drafts"]:
+	if day.docstatus == 0 and not stock_hold and positive_meals and not consumed and not facts["drafts"]:
 		has_ingredients = any("耗用" in row["allowed_actions"] and _decimal(row["balance_qty"]) > ZERO for row in rows)
 		pending_stock_step = "耗用" if has_ingredients else "领用"
 	return {
@@ -1067,7 +1113,7 @@ def get_kitchen_ledger(day_name, include_menu=False):
 		**({"menus": _service_menus(day)} if str(include_menu).lower() in ("1", "true") else {}),
 		"rows": rows,
 		"stock_entries": [
-			_stock_entry_summary(day, entry, facts, include_menu=str(include_menu).lower() in ("1", "true"))
+			_stock_entry_summary(day, entry, facts, include_menu=str(include_menu).lower() in ("1", "true"), hold=stock_hold)
 			for entry in facts["entries"] + facts["drafts"]
 		],
 		"has_drafts": bool(facts["drafts"]),
@@ -1076,6 +1122,7 @@ def get_kitchen_ledger(day_name, include_menu=False):
 		"day_close_workflow": workflow_hold,
 		"weekly_blocker": workflow_hold,
 		"order_blocker": order_hold,
+		"stock_hold": stock_hold,
 		"waiting_for_service": waiting_for_service,
 		"blockers": blockers,
 		"carry_required": bool(positive),
@@ -1149,13 +1196,17 @@ def _consumption_preview(day, entry, facts, actual_date):
 	}
 
 
-def _stock_entry_summary(day, entry, facts, include_menu):
+def _stock_entry_summary(day, entry, facts, include_menu, *, hold=None):
 	result = {
 		"name": entry.name,
 		"action": entry.custom_meal_action,
 		"docstatus": entry.docstatus,
 		"posting_date": str(entry.posting_date),
 	}
+	if hold and entry.docstatus == 0 and hold["previous"] and _is_advance_prep(day, entry, facts["entries"]):
+		hold = None
+	if hold and entry.docstatus == 0:
+		result.update(can_review=False, review_blocker=hold["message"])
 	if not include_menu or entry.custom_meal_action not in ("领用", "耗用"):
 		return result
 	doc = frappe.get_doc({"doctype": "Stock Entry", **entry})
@@ -1165,7 +1216,9 @@ def _stock_entry_summary(day, entry, facts, include_menu):
 		result.update(kitchen_warehouse=day.kitchen_warehouse, prepared_by=doc.owner)
 		if doc.docstatus == 0:
 			actual_date = min(_date(doc.posting_date), _date(day.meal_date), _date(today()))
-			result.update(_consumption_preview(day, doc, facts, actual_date), can_review=_can_review_stock(doc))
+			result.update(_consumption_preview(day, doc, facts, actual_date), can_review=not hold and _can_review_stock(doc))
+			if hold:
+				result["review_blocker"] = hold["message"]
 		else:
 			result["consumption_lines"] = {
 				code: {"qty": _text(qty)} for code, qty in _stock_quantities(doc).items()
@@ -1181,9 +1234,9 @@ def _stock_entry_summary(day, entry, facts, include_menu):
 	result["issue_quantities"] = {code: _text(qty) for code, qty in _stock_quantities(doc).items()}
 	if doc.docstatus == 0:
 		result.update(
-			can_review=_can_review_stock(doc),
+			can_review=not hold and _can_review_stock(doc),
 			latest_issue_date=str(min(_date(day.meal_date), _date(today()))),
-			review_blocker=_stock_review_blocker(day, doc),
+			review_blocker=hold["message"] if hold else _stock_review_blocker(day, doc),
 			review_token=_stock_review_token(day, doc),
 		)
 	else:
@@ -1339,6 +1392,8 @@ def create_kitchen_stock_entry(day_name, action, items, reason=None):
 				frappe.get_doc("Stock Entry", existing.name, for_update=True).check_permission("read")
 				return {"stock_entry": existing.name, "created": False}
 		_fail("该动作已有库存草稿，请先核实并处理已有草稿。")
+	# A retry may return its existing draft. Never create a second blocked action.
+	_check_execution_order(day, advance_prep=action in ("领用", "耗用") and _date(day.meal_date) > _date(today()))
 	planned = _item_signature(day.items)
 	if (
 		action == "领用"

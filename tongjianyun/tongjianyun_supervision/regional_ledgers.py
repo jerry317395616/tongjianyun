@@ -7,7 +7,7 @@ import json
 from datetime import timedelta
 
 import frappe
-from frappe.utils import cint, getdate, today
+from frappe.utils import cint, getdate, now_datetime, today
 from tongjianyun.canteen_ops import common as c, flow_assistant as flow
 from tongjianyun.tongjianyun_supervision import (
     alarm_input,
@@ -25,6 +25,7 @@ VIEWS = ("", "schools", *sources.GROUPS, "issues", "completeness")
 STATES = (
     "应填",
     "已填",
+    "待日结",
     "今日待填",
     "缺报",
     "迟填",
@@ -144,7 +145,7 @@ def _enrich(rows, schools, now):
         r["status"] = (
             ("缺报" if "缺报" in r["flags"] else "今日待填")
             if not r["filled"]
-            else "已登记"
+            else "已登记 · 待日结"
             if r.get("pending_close")
             else "已填"
             if r["required"]
@@ -165,6 +166,10 @@ def _enrich(rows, schools, now):
 
 
 def _hit(r, status):
+    if status == "已填":
+        return r["required"] and r["filled"]
+    if status == "待日结":
+        return bool(r.get("pending_close"))
     if status == "应填":
         return r["required"]
     if status == "异常":
@@ -260,6 +265,7 @@ def dashboard(filters=None, page=1):
         total=count,
         page=page,
         today=today(),
+        refreshed_at=str(now_datetime())[:19],
         stats=summary(base),
         by_school=[
             dict(id=k, title=selected[k]["title"], **summary(v))

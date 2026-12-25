@@ -186,11 +186,13 @@ def collect(q, schools, sites, now, *, report_refs=None):
         "name company meal_week meal_date execution_snapshot source_warehouse kitchen_warehouse creation modified",
     ):
         days[r.meal_week].append(r)
-    # A confirmed meal today can already have samples. It is not evidence of day close.
+    # Unclosed service days still own their submitted samples after midnight.
+    # These links discharge a sample duty only, never the day-close duty.
     drafts = defaultdict(list)
-    if q.start <= now <= q.end:
+    last_service = min(q.end, now)
+    if q.start <= last_service:
         for draft in board._rows(
-            c.DAY, dict(company=scope["company"], meal_date=now, docstatus=0),
+            c.DAY, dict(company=scope["company"], meal_date=("between", [q.start, last_service]), docstatus=0),
             "name company meal_week meal_date source_warehouse kitchen_warehouse",
         ):
             drafts[draft.meal_week].append(draft)
@@ -235,11 +237,12 @@ def collect(q, schools, sites, now, *, report_refs=None):
         for day, slots in plan.items():
             expect(site, day, slots)
         for d in drafts[r.name]:
+            service_day = getdate(d.meal_date)
             if (d.company == r.company and d.source_warehouse == info.raw_warehouse
-                    and d.kitchen_warehouse == info.kitchen_warehouse and getdate(d.meal_date) == now):
+                    and d.kitchen_warehouse == info.kitchen_warehouse and q.start <= service_day <= last_service):
                 for slot in served[d.name]:
-                    if school.digest(r.company, site, str(now), SAMPLE, slot, "") in required:
-                        pending_close[site, str(now), slot].add(d.name)
+                    if school.digest(r.company, site, str(service_day), SAMPLE, slot, "") in required:
+                        pending_close[site, str(service_day), slot].add(d.name)
         for d in days[r.name]:
             if (
                 d.company != r.company

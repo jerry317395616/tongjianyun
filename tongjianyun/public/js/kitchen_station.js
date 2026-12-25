@@ -105,6 +105,7 @@
 		render() {
 			const b = this.data, m = this.meal;
 			const actions = (b.week ? button("week", "周食谱") : "") + (b.day ? button("day", "打开执行单") : "");
+			const hold = b.ledger?.stock_hold || b.stock_hold;
 			const note = (b.notice ? warn(b.notice) : "") + (b.can_start && writable()
 				? `<div class="ks-between">${hint("当天还没有执行单。创建草稿后即可登记人数和食材。")}${button("start", "建立当日执行单", true)}</div>` : "");
 			if (!m) {
@@ -127,6 +128,7 @@
 				${m.forecast ? hint(`本校在册 ${m.forecast.enrolled} 人 · 生效整日请假 ${m.forecast.leave} 人 · 应到 ${m.forecast.expected} 人 · 已点名实到 ${m.forecast.present ?? "—"} 人` +
 					(m.forecast.difference ? `。与计划相差 ${Math.abs(m.forecast.difference)} 人，请核对停餐、分餐和备餐量。` : "。实际人数请另行确认。")) : ""}
 				${note}
+				${hold ? warn(hold.message) + (hold.day_name ? button("order-day", hold.previous ? "核对未结日期" : "查看后续流水") : "") : ""}
 				<nav class="ks-steps" aria-label="办理步骤">${STEPS.map((s, i) =>
 					button("step:" + i, (i + 1) + " " + s, false, i === this.step)).join("")}</nav>
 				<section class="ks-body">${panel}</section>
@@ -185,7 +187,7 @@
 			if (!b.day) return hint("领料、耗用和余料均按整天记录。请先建立当日执行单。");
 			if (!l) return hint("暂不能核对本日库存流水，请查看执行单。");
 			const pending = l.entries.filter(row => row.docstatus === 0 && (carry || row.action === action));
-			const canEdit = writable() && b.writable && !pending.length && (carry ? !l.drafts && !l.counted : l.can_draft);
+			const canEdit = writable() && b.writable && !l.stock_hold && !pending.length && (carry ? !l.drafts && !l.counted : l.can_draft);
 			const visible = l.rows.map((r, i) => ({r, i})).filter(({r}) =>
 				carry ? Number(balance(r)) > 0 : r.allowed_actions.includes(action) && (prep || Number(balance(r)) > 0));
 			const tips = carry ? (l.drafts ? "请先处理库存草稿，再逐项实盘。" : l.counted ? "本日余料已实盘确认。" :
@@ -196,8 +198,8 @@
 			const reason = carry ? "留厨说明" : action === "损耗" ? "损耗原因" : prep ? "超计划领用原因" : "说明";
 			return `${nav}<div class="ks-between"><h4>全天${action} · ${visible.length} 种食材</h4>
 				${button("ledger", "库存流水")}</div>
-				${pending.length ? pending.map(en => `<div class="ks-row">${esc(en.action)}草稿待审核
-					${button("entry:" + l.entries.indexOf(en), "核对草稿")}</div>`).join("") : hint(tips)}
+				${pending.length ? pending.map(en => `<div class="ks-row">${esc(en.action)}草稿${en.review_blocker ? "暂缓复核" : "待审核"}
+					${button("entry:" + l.entries.indexOf(en), en.review_blocker ? "查看草稿" : "核对草稿")}</div>`).join("") : l.stock_hold ? "" : hint(tips)}
 				${adjusted ? button("fill-presence","按点名填入空白领料量") + hint("仅折算千克用量，扣除留厨及已领数量。请核对实际称重后再建立草稿。") : ""}
 				${visible.length > 5 ? '<input data-search type="search" placeholder="查找食材" aria-label="查找食材">' : ""}
 				${visible.length ? visible.map(({r, i}) => {
@@ -228,7 +230,7 @@
 				${pending.length ? `<div class="ks-inline">待确认 ${pending.map(m => button("pending:" + b.meals.indexOf(m), m.slot)).join("")}</div>` : ""}
 				${l ? `<div class="ks-row">库存草稿${tag(l.drafts ? "待处理" : "无待处理草稿", !l.drafts)}</div>
 					<div class="ks-row">厨房余料${tag(l.carry ? l.counted ? "已实盘" : "待实盘" : "无正结存", !l.carry || l.counted)}</div>
-					${!b.closed ? l.blockers.map(warn).join("") : ""}` : warn("未能核对库存，先查看执行单。")}
+					${!b.closed ? l.blockers.filter(x => x !== l.stock_hold?.message).map(warn).join("") : ""}` : warn("未能核对库存，先查看执行单。")}
 				${unmet.length ? warn(unmet.map(m => m.slot).join("、") + "的留样或特殊餐交接仍需核对。") : ""}
 				<div class="ks-between">${hint("日结须由独立复核人在原单核查，当日登记与审批分开办理。")}
 				${button("review", b.closed ? "查看日结" : "打开日结复核", true)}</div>`;
@@ -251,7 +253,7 @@
 		async saveStock() {
 			const b = this.data, l = b.ledger;
 			const action = this.step === 0 ? "领用" : this.operation, carry = action === "实盘";
-			if (!writable() || !b.writable || !l || (carry ? l.drafts || l.counted : !l.can_draft)) return;
+			if (!writable() || !b.writable || !l || l.stock_hold || (carry ? l.drafts || l.counted : !l.can_draft)) return;
 			const items = [];
 			for (const input of this.root.querySelectorAll("[data-index]")) {
 				const row = l.rows[Number(input.dataset.index)], qty = input.value.trim();
@@ -359,6 +361,10 @@
 			const b = this.data, m = this.meal, scope = {company: b.company, canteen: b.canteen};
 			let action;
 			if (cmd === "week") action = {kind: "form", doctype: "Meal Planning Week", name: b.week};
+			else if (cmd === "order-day" && (b.ledger?.stock_hold || b.stock_hold)?.day_name) {
+				const hold = b.ledger?.stock_hold || b.stock_hold;
+				action = {kind: "form", doctype: DAY, name: hold.day_name, view: hold.previous ? "close" : "ledger"};
+			}
 			else if (cmd === "sample-list") action = {kind: "list", doctype: SAMPLE, filters: {...scope, meal_date: b.date}};
 			else if (cmd === "diet" || cmd === "sample") {
 				const sample = cmd === "sample", doctype = sample ? SAMPLE : DIET;

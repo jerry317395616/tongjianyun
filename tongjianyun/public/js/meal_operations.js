@@ -66,11 +66,11 @@
 	async function feedbackCount(frm) {
 		if (!frm.is_new() || !frm.doc.student_group || !frm.doc.service_date ||
 			!frappe.user_roles.includes("班级教师") || !frappe.model.can_read("Student")) return;
-		const {student_group:batch, service_date:day} = frm.doc;
+		const {student_group:batch, service_date:day, company} = frm.doc;
 		const original = frm.doc.attendance;
 		if (frm.__countEdited || (original && original !== frm.__attendanceDefault)) return;
-		const data = await frappe.xcall("tongjianyun.meal_rollcall.roster", {batch, day}, "GET");
-		if (!frm.is_new() || frm.doc.student_group !== batch || frm.doc.service_date !== day ||
+		const data = await frappe.xcall("tongjianyun.meal_rollcall.roster", {batch, day, company}, "GET");
+		if (!frm.is_new() || frm.doc.company !== company || frm.doc.student_group !== batch || frm.doc.service_date !== day ||
 			frm.doc.attendance !== original || frm.__countEdited) return;
 		const complete = data.rows.length && data.rows.every(r => ["出勤","缺勤","请假"].includes(r.state));
 		const count = complete ? data.rows.filter(r => r.state === "出勤").length : null;

@@ -159,7 +159,11 @@
 	function refreshProgress(v){
 		const d=v.detail,n=d.lines.filter(completed).length,p=pct(n,d.lines.length),ex=d.lines.filter(issue);
 		v.$.find("[data-progress]").html(`已核对 ${n} / ${d.lines.length} 项（${p}%）<progress max="100" value="${p}"></progress>`);
-		v.$.find(".rc-exceptions").html(ex.length?`<h3>${icon("triangle-alert")} 异常与处理（${ex.length} 项）</h3>${ex.map(r=>`<div><span><b>${esc(r.title)}</b>　${esc(issue(r))}${r.actual==null?"":" · 实收 "+qty(r.actual)+" / 应到 "+qty(r.expected)+" "+unit(r)}${r.reason?" · "+esc(r.reason):""}</span>
+		const missing="缺少送货单", affected=ex.filter(r=>r.issues?.includes(missing));
+		// A shared voucher is resolved once. Keep every independent row exception visible.
+		const lines=ex.map(r=>({...r,issues:r.issues?.filter(x=>x!==missing)})).filter(issue);
+		const shared=affected.length?`<div><span><b>整批缺少送货单</b>　影响 ${affected.length} 项。请核对配送批次的送货单，补齐后刷新验收明细。</span>${d.receipt?btn("proof","核对整批凭证","rc-light"):""}</div>`:"";
+		v.$.find(".rc-exceptions").html(ex.length?`<h3>${icon("triangle-alert")} 异常与处理（涉及 ${ex.length} 项）</h3>${shared}${lines.map(r=>`<div><span><b>${esc(r.title)}</b>　${esc(issue(r))}${r.actual==null?"":" · 实收 "+qty(r.actual)+" / 应到 "+qty(r.expected)+" "+unit(r)}${r.reason?" · "+esc(r.reason):""}</span>
 			${editable(v)?btn("row","处理 / 填写说明","rc-light",`data-line="${esc(r.id)}"`):""}</div>`).join("")}`:"").prop("hidden",!ex.length);
 	}
 	function refreshRow(v,r){

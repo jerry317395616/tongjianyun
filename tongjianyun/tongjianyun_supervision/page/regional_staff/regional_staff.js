@@ -147,7 +147,7 @@
             check.indeterminate=!!picked.length&&!check.checked;
             check.disabled=!current.length;
             $('[data-cmd=batch]').disabled=!selected.size;
-            $(".st-list footer").innerHTML=`<span>共 ${rows.length} 人 · 跨页已选 ${selected.size}</span>${selected.size?button("clear","清空","plain"):""}
+            $(".st-list footer").innerHTML=`<span>共 ${rows.length} 人 · 含待开户员工，不含家长和供应商网站账号 · 跨页已选 ${selected.size}</span>${selected.size?button("clear","清空","plain"):""}
                 <div>${button("prev","上一页","","",!start)} ${Math.floor(start/limit)+1} / ${Math.max(1,Math.ceil(rows.length/limit))} ${button("next","下一页","","",start+limit>=rows.length)}</div>`;
         }
         function scopeBoxes(company,existing,prefix="",only=null){

@@ -146,6 +146,7 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
     credential_opening.renewal_tasks(q, site, certificates)
     home_tasks.purchasing_setup_tasks(q, site)
     home_tasks.buying_tasks(q, site, weeks)
+    home_tasks.expiring_stock(q, site)
     home_tasks.stock_tasks(q, site, weeks)
     home_tasks.receipt_tasks(q, site)
     home_tasks.sample_disposals(q, site)
@@ -258,13 +259,23 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
                       waiting=in_transit and getdate(d.expected_on) >= getdate(today),
                       waiting_for="等供应商送达" if in_transit else "",
                       date=d.expected_on, detail=f"{d.supplier} · {d.name}", group="stock", priority=9)
+    prep_checked = False
     for m in meals:
         action = m.get("action") or {}
         if (action.get("kind") == "kitchen" and action.get("date") == today and m.get("planned")
-                and home_tasks.can_start_prep(q)):
-            q.add(("prep", action["week"], today), "核对今日厨房备料",
-                  dict(action, view="prep", label="领用备料"), date=today, priority=16,
-                  detail="按当天食谱核对领用数量，生成草稿后由库存主管审核。")
+                and not prep_checked and home_tasks.can_start_prep(q)):
+            prep_checked = True
+            week = next((w for w in weeks if w.name == action["week"]), None)
+            hold = week and meal_kitchen.planned_stock_hold(site.company, week.kitchen_warehouse, today)
+            if hold and hold["day_name"]:
+                home_tasks.order_task(q, None, hold)
+            elif hold:
+                q.add(("prep", action["week"], today), "核对厨房执行顺序", home_tasks.form(common.WEEK, action["week"], "查看计划"),
+                      detail=hold["message"], date=today, priority=2, alert=True)
+            else:
+                q.add(("prep", action["week"], today), "核对今日厨房备料",
+                      dict(action, view="prep", label="领用备料"), date=today, priority=16,
+                      detail="按当天食谱核对领用数量，生成草稿后由库存主管审核。")
         if m.get("stop_confirmation"):
             q.add(("meal",today,m["slot"]), "确认"+m["slot"]+"停供",m["stop_confirmation"],
                   detail=m["menu"],date=today,priority=24)
@@ -275,7 +286,7 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
             # A supervisor with incidental write access sees review work first.
             a = dict(a,slot=m["slot"],view="meals",label="登记交接" if external else "登记供餐")
             q.add(("meal",today,m["slot"]),m["slot"]+"到园交接" if external else "登记"+m["slot"]+"供餐人数",a,
-                  detail=(m["menu"] if external else f'{m["slot"]} · 计划供餐 {m["planned"]} 人 · 实际人数待填'),
+                  detail=(m["menu"] if external else f'{m["slot"]} · 计划供餐 {m["planned"]} 人 · 开餐后按实登记'),
                   date=today,priority=17 + meal_kitchen.SLOTS.index(m["slot"]) / 10)
     from tongjianyun.canteen_ops.service_flow import signoff_tasks
     signoff_tasks(q, site)

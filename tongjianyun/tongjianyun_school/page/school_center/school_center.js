@@ -720,7 +720,7 @@
                 (getReport(shortcuts[ui.key]) ? shortcuts[ui.key] : "");
         draw();
         if (ui.key === "people" && data.organization?.view) {
-          await frappe.require("/assets/tongjianyun/js/school_organization.js?v=20261224.2.js");
+          await frappe.require("/assets/tongjianyun/js/school_organization.js?v=20261225.1.js");
           if (id !== serial) return;
           organization = frappe.tjyOrganization({
             host: root.querySelector("[data-content]"), company: ui.company, day: ui.day,

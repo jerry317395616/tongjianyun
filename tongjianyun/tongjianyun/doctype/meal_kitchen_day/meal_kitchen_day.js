@@ -149,6 +149,7 @@
 			else if (this.ledger.order_blocker) stage = "待核对执行顺序";
 			else if (this.ledger.can_close) stage = "待日结复核";
 			else if (this.ledger.carry_required && !this.ledger.carry_confirmation_current) stage = "待盘点";
+			const hold = this.ledger.stock_hold;
 			const weekday = frappe.datetime
 				.str_to_obj(d.meal_date)
 				.toLocaleDateString("zh-CN", { weekday: "short" });
@@ -156,7 +157,8 @@
 				.html(`<section class="ky-app"><header class="ky-heading"><div><h2>厨房每日执行</h2><p>${esc(d.company)}<i></i>${esc(d.meal_date)} · ${esc(weekday)}</p></div>
 				<span class="ky-tag">${esc(stage)}</span></header>
 				<nav class="ky-steps" aria-label="当日操作">${steps.map(([v, i, l]) => `<button type="button" data-act="view:${v}" aria-current="${this.view === v ? "step" : "false"}">${icon(i)}<b>${l}</b></button>`).join("")}</nav>
-				${this.view === "prep" ? this.prep(editable && frappe.model.can_create("Stock Entry")) : this.view === "meals" ? this.service(editable) : this.view === "ledger" ? this.stock(editable) : this.review(editable)}</section>`);
+				${hold ? `<div class="ky-next-stock" role="status"><span>${esc(hold.message)}</span>${hold.day_name ? btn("order-day", hold.previous ? "核对未结日期" : "查看后续流水") : ""}</div>` : ""}
+				${this.view === "prep" ? this.prep(editable && !hold && frappe.model.can_create("Stock Entry")) : this.view === "meals" ? this.service(editable) : this.view === "ledger" ? this.stock(editable) : this.review(editable)}</section>`);
 			if (this.view === "meals" && this.mealRow()) this.updateDifference(this.mealRow());
 			this.root.find("[data-key=query]").each((_, el) => this.changed(el));
 			this.root.find("img").one("error", function () {
@@ -192,7 +194,7 @@
 			const done = entry.docstatus === 1;
 			const rows = this.ledger.rows.filter((row) => Number(entry.issue_quantities?.[row.item_code]) > 0);
 			return `<section class="ky-issue-card"><header class="ky-between"><h4>${done ? "领用结果" : "领用单"}</h4>
-				<span class="ky-pill ${done ? "ok" : "pending"}">${done ? "已领用" : "待库存主管审核"}</span></header>
+				<span class="ky-pill ${done ? "ok" : "pending"}">${done ? "已领用" : entry.review_blocker ? "暂缓复核" : "待库存主管审核"}</span></header>
 				<a href="/desk/stock-entry/${encodeURIComponent(entry.name)}">${esc(entry.name)}</a>
 				${done ? `<p class="ky-issue-meta">实际领用日期 ${esc(entry.posting_date)} · 供餐日期 ${esc(this.frm.doc.meal_date)}</p>` : ""}
 				${rows.length ? `<ul class="ky-issue-lines">${rows.map((r) => `<li><span>${esc(r.item_name || r.item_code)}</span><b>${fmt(entry.issue_quantities[r.item_code])} ${esc(__(r.stock_uom))}</b></li>`).join("")}</ul>` : ""}
@@ -359,7 +361,7 @@
 		consumptionCard(entry) {
 			const done = entry.docstatus === 1;
 			return `<section class="ky-card ky-card-body"><header class="ky-between"><h3>耗用单</h3>
-				<span class="ky-pill ${done ? "ok" : "pending"}">${done ? "已耗用" : "待库存主管审核"}</span></header>
+				<span class="ky-pill ${done ? "ok" : "pending"}">${done ? "已耗用" : entry.review_blocker ? "暂缓复核" : "待库存主管审核"}</span></header>
 				<p class="ky-issue-meta">${esc(entry.name)} · 供餐日期 ${esc(this.frm.doc.meal_date)}${done ? " · 实际耗用 " + esc(entry.posting_date) : ""}</p>
 				${done && entry.approved_by ? `<p class="ky-help">审核人 ${esc(entry.approved_by)} · ${esc(frappe.datetime.str_to_user(entry.approved_at))}</p>` : ""}
 				${!done ? '<p class="ky-help">由另一位库存主管核对实际耗用，确认后扣减厨房库存。</p>' : ""}
@@ -369,12 +371,12 @@
 		stock(editable) {
 			const l = this.ledger,
 				headers = ["期初", "领用", "耗用", "退料", "损耗", "结存"];
-			const canStock = editable && frappe.model.can_create("Stock Entry");
+			const canStock = editable && !l.stock_hold && frappe.model.can_create("Stock Entry");
 			const recent = l.stock_entries || [];
 			const consumptions = recent.filter((e) => e.action === "耗用" && e.docstatus !== 2);
 			const latest = consumptions.find((e) => e.docstatus === 0) || consumptions.at(-1);
 			const panel = this.action && canStock ? this.stockForm()
-				: `<div class="ky-stock-panel">${latest ? this.consumptionCard(latest) : ""}${this.carry(editable)}</div>`;
+				: `<div class="ky-stock-panel">${latest ? this.consumptionCard(latest) : ""}${this.carry(editable && !l.stock_hold)}</div>`;
 			return `<div class="ky-ledger"><section class="ky-card ky-card-body"><h3>食材收支明细</h3><div class="ky-tools"><input type="search" data-key="query" aria-label="查找食材" placeholder="查找食材" value="${esc(this.query)}">
 				${canStock ? actions.map((a) => btn("stock:" + a, a)).join("") : ""}${btn("refresh", "刷新流水")}</div>
 				<div class="ky-scroll"><table><thead><tr><th>食材</th>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${l.rows.map((r) => `<tr data-search="${esc([r.item_name, r.item_code].join(" ").toLowerCase())}"><th>${esc(r.item_name || r.item_code)}<small>${esc(__(r.stock_uom))}</small></th>${[r.opening_qty, r.issued_qty, r.consumed_qty, r.returned_qty, r.loss_qty, balance(r)].map((q) => `<td>${fmt(q)}</td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="ky-no-match ky-empty" hidden>没有匹配的食材。</p>
@@ -425,7 +427,7 @@
 				closed = d.docstatus === 1;
 			const confirmed = (d.meals || []).filter((r) => r.actual_confirmed).length;
 			const weeklyBlocker = d.docstatus === 0 && l.weekly_blocker;
-			const blocks = (d.docstatus ? [] : l.blockers || []).filter((note) => note !== weeklyBlocker?.message);
+			const blocks = (d.docstatus ? [] : l.blockers || []).filter((note) => note !== weeklyBlocker?.message && note !== l.stock_hold?.message);
 			const stockStep = !d.docstatus && l.pending_stock_step;
 			const hasStockAction = stockStep && editable && frappe.model.can_create("Stock Entry");
 			const stockHelp = stockStep === "领用" ? "先核对当天的领用记录。厨房有已入账的可用食材后，再登记实际耗用。" : "请按当天实际用量登记耗用，保存后由另一位库存主管审核。";
@@ -447,6 +449,12 @@
 		async activate(el) {
 			const [a, key] = el.dataset.act.split(":");
 			if (this.busy) return;
+			if (a === "order-day" && this.ledger?.stock_hold?.day_name) {
+				if (this.frm.is_dirty()) return frappe.msgprint("请先保存本日修改，再核对其他日期。");
+				const hold = this.ledger.stock_hold;
+				frappe.tjyKitchenOpen = {name: hold.day_name, view: hold.previous ? "close" : "ledger"};
+				return frappe.set_route("Form", "Meal Kitchen Day", hold.day_name);
+			}
 			if (a === "refresh") return this.load();
 			if (a === "week") return frappe.set_route("Form", "Meal Planning Week", this.frm.doc.meal_week);
 			if (a === "weekly-service" && this.ledger?.weekly_blocker?.service_name) {

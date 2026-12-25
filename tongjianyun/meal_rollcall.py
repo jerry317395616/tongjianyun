@@ -12,7 +12,7 @@ from tongjianyun.tongjianyun_supervision import menu_access
 ONLY = "custom_tjy_meal_only_class"
 
 
-def _scope(day):
+def _scope(day=None, company=None):
     actor = frappe.session.user
     roles = set(frappe.get_roles(actor))
     admin = is_app_admin(actor)
@@ -23,6 +23,9 @@ def _scope(day):
     denied = menu_access.restrictions()[0]
     for dt in ("Student", pr.ATTENDANCE):
         companies -= set(denied.get("DocType:" + dt, ()))
+    if company is not None:
+        c.permission(isinstance(company, str) and company in companies)
+        companies = {company}
     assigned = c.allowed_values(pr.BATCH)
     if not companies or (teacher and not assigned):
         return {}
@@ -30,7 +33,19 @@ def _scope(day):
     if assigned:
         filters["name"] = ["in", sorted(assigned)]
     return {r.name: r.company for r in pr.rows(pr.BATCH, filters, "name company start_date end_date disabled")
-            if pr.covers(r, day)}
+            if day is None or pr.covers(r, day)}
+
+
+@frappe.whitelist()
+def schools():
+    return sorted(set(_scope().values()))
+
+
+def _groups(day, company):
+    groups = _scope(day, company)
+    # Single-school clients may omit the selector. Never combine schools.
+    c.require(company or len(set(groups.values())) <= 1, "请先选择点名学校。")
+    return groups
 
 
 def _roster(batch, day, lock=False):
@@ -55,9 +70,9 @@ def _roster(batch, day, lock=False):
 
 
 @frappe.whitelist()
-def roster(day, batch=None):
+def roster(day, batch=None, company=None):
     day = getdate(day)
-    groups = _scope(day)
+    groups = _groups(day, company)
     if not batch:
         return list(groups)
     c.permission(batch in groups)
@@ -67,13 +82,14 @@ def roster(day, batch=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def record(day, batch, entries):
+def record(day, batch, entries, company=None):
     day = getdate(day)
     entries = frappe.parse_json(entries)
     c.require(isinstance(entries, dict) and entries, "请选择未点名的学生。")
-    company = _scope(day).get(batch)
+    company = _groups(day, company).get(batch)
     c.permission(company)
     c.lock_company(company)
+    c.permission(_groups(day, company).get(batch) == company)
     open_ids = {r["id"] for r in _roster(batch, day, True) if not r["state"]}
     c.require(set(entries) <= open_ids, "学生不在供餐名册或已有点名、请假记录，请刷新。")
     for student, data in entries.items():

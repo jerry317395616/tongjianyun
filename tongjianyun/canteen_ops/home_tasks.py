@@ -96,7 +96,7 @@ def scoped_weeks(site):
 
 def task_order(row, today):
     overdue = row["deadline"] and row["date"] and row["date"] < today
-    return (not overdue, row["priority"], row["date"], row["title"])
+    return (0 if row["priority"] <= 3 else 1 if overdue else 2, row["priority"], row["date"], row["title"])
 
 
 class WorkQueue:
@@ -459,6 +459,36 @@ def buying_tasks(q, site, weeks):
             )
 
 
+def order_task(q, day, hold):
+    date = getdate(hold["date"])
+    target = hold["day_name"] or day.name
+    q.add(
+        ("close-order", target), f"核对{date.month}月{date.day}日厨房日结" if hold["previous"] else "核对后续厨房流水",
+        form(common.DAY, target, "核对日结" if hold["previous"] else "查看流水", view="close" if hold["previous"] else "ledger"),
+        group="stock", detail=hold["message"], date=date, deadline=True, priority=2, alert=True,
+    )
+
+
+def expiring_stock(q, site):
+    from tongjianyun.canteen_ops import reports
+
+    report = "Tongjianyun Canteen Inventory Batches"
+    if not frappe.has_permission("Report", "read", doc=report) or not frappe.get_doc("Report", report).is_permitted():
+        return
+    filters = dict(company=site.company, canteen=site.name, expires_on=str(q.today))
+    try:
+        rows = reports.run("Canteen Inventory Batches", filters)[1]
+    except frappe.PermissionError:
+        return
+    if rows:
+        q.add(
+            ("expires", site.name), f"今日到期库存 · {len(rows)} 条批次明细",
+            dict(kind="report", report=report, filters=filters, label="核对批次"),
+            group="stock", date=q.today, priority=3, alert=True,
+            detail="按仓库核对批号、实存和去向。账面数量不代表实盘可用数量。",
+        )
+
+
 def stock_tasks(q, site, weeks):
     names = [w.name for w in weeks if w.docstatus == 1]
     if not names:
@@ -493,7 +523,9 @@ def stock_tasks(q, site, weeks):
             or not frappe.has_permission(dt, "read" if own else "submit", doc=r.name)
         ):
             continue
-        origin = frappe.db.get_value(common.DAY, day, ["docstatus", "company", "meal_week"], as_dict=True)
+        origin = frappe.db.get_value(
+            common.DAY, day, ["name", "docstatus", "company", "meal_week", "meal_date", "kitchen_warehouse"], as_dict=True,
+        )
         if (
             not origin
             or origin.docstatus
@@ -501,6 +533,11 @@ def stock_tasks(q, site, weeks):
         ):
             continue
         issue = r.custom_meal_action == "领用"
+        if origin.kitchen_warehouse:
+            hold = meal_kitchen.execution_hold(origin, advance_prep=getdate(r.posting_date) < getdate(origin.meal_date))
+            if hold:
+                order_task(q, origin, hold)
+                continue
         action = form(
             common.DAY,
             day,
@@ -706,6 +743,11 @@ def kitchen_tasks(q, site, weeks):
         )
         pending_meal = next((m for m in day.meals if not m.actual_confirmed), None)
         if pending_meal:
+            if is_today and getattr(day, "kitchen_warehouse", None):
+                hold = meal_kitchen.execution_hold(day)
+                if hold:
+                    order_task(q, day, hold)
+                    continue
             if (is_today and day.items and can_record and can_start_prep(q)
                     and not frappe.db.exists("Stock Entry", {"custom_meal_kitchen_day": day.name, "docstatus": ("<", 2)})):
                 q.add(("prep", day.name), "核对今日厨房备料", form(common.DAY, day.name, "领用备料", view="prep"),
@@ -732,6 +774,9 @@ def kitchen_tasks(q, site, weeks):
                     priority=16,
                 )
             continue
+        if ledger.get("stock_hold"):
+            order_task(q, day, ledger["stock_hold"])
+            continue
         step = ledger["pending_stock_step"]
         if step and can_record and frappe.has_permission("Stock Entry", "create"):
             issue = step == "领用"
@@ -754,13 +799,6 @@ def kitchen_tasks(q, site, weeks):
                 priority=19,
             )
         hold = ledger["day_close_workflow"]
-        if ledger["order_blocker"] and not hold:
-            if q.user == day.owner or q.roles.intersection(meal_kitchen.MANAGER_ROLES):
-                q.add(
-                    ("close-order", day.name), "核对厨房执行顺序",
-                    form(common.DAY, day.name, "查看日结清单", view="close"),
-                    detail=f"{day.name} · {ledger['order_blocker']}", date=day.meal_date, deadline=True, priority=20,
-                )
         if ledger["can_close"] or hold:
             own = q.user in (day.owner, ledger["carry_reviewer"])
             if own or (q.roles.intersection(meal_kitchen.MANAGER_ROLES) and frappe.has_permission(ptype="submit", doc=day)):
