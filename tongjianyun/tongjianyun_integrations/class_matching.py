@@ -17,12 +17,21 @@ def label(value, company):
 
 def normalized(name, grade=""):
     name = re.sub(r"[\s()（）·-]", "", unicodedata.normalize("NFKC", name))
-    prefix = re.match(r"^(托|小|中|大)", grade)
+    prefix = re.match(r"^(学前|托|小|中|大)", grade)
     if prefix and re.fullmatch(r"[0-9一二三四五六七八九十]+班", name):
         name = prefix[1] + name
-    m = re.fullmatch(r"(托|小|中|大)(?:班|年级)?([一二三四五六七八九十]|\d{1,2})班?", name)
+    m = re.fullmatch(
+        r"(学前|托|小|中|大)(?:班|年级)?([一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九]|[0-9]{1,2})班?",
+        name,
+    )
     if m:
-        return m[1] + str(int(m[2]) if m[2].isdigit() else "〇一二三四五六七八九十".index(m[2])) + "班"
+        digits = "〇一二三四五六七八九"
+        if "十" in m[2]:
+            tens, units = m[2].split("十")
+            number = 10 * digits.index(tens or "一") + digits.index(units or "〇")
+        else:
+            number = int(m[2]) if m[2].isdigit() else digits.index(m[2])
+        return f"{m[1]}{number}班"
     return name
 
 
@@ -57,7 +66,11 @@ def class_rows(company, source, links, local, people):
                 status = "原班级不可用"
             else:
                 proposed = old["target"]
-                if old["name"] != c["name"] or old["path"] != c["path"]:
+                if (
+                    old["name"] != c["name"]
+                    or old["path"] != c["path"]
+                    or old.get("grade", c["grade"]) != c["grade"]
+                ):
                     status = "名称或年级变更"
                 elif old["teachers"] != teachers:
                     status = "任教变更"
@@ -103,3 +116,13 @@ def class_rows(company, source, links, local, people):
                 )
             )
     return rows
+
+
+def standard_name(name, grade=""):
+    match = re.fullmatch(r"(学前|[托小中大])([1-9][0-9]?)班", normalized(name, grade))
+    if not match:
+        return name
+    tens, units = divmod(int(match[2]), 10)
+    digits = "〇一二三四五六七八九"
+    numeral = (("" if tens == 1 else digits[tens]) + "十" if tens else "") + (digits[units] if units else "")
+    return match[1] + numeral + "班"

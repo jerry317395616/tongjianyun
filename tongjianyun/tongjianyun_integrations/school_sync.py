@@ -4,7 +4,7 @@ import json
 from collections import Counter, defaultdict
 
 import frappe
-from frappe.utils import today
+from frappe.utils import now, today
 
 from tongjianyun import education_meal_classes as batches
 from tongjianyun.canteen_ops.common import lock_company, permission, require
@@ -12,7 +12,7 @@ from tongjianyun.education_meal_students import ROSTER_ONLY, roster_import
 from tongjianyun.tongjianyun_supervision import menu_access
 
 from . import directory as dd
-from .class_matching import assignments, class_rows, digest, label, normalized, suggestions
+from .class_matching import assignments, class_rows, digest, label, normalized, standard_name, suggestions
 from .dingtalk import DirectoryError
 from .education import SchoolClient
 
@@ -85,11 +85,11 @@ def _context(company, revision, mode, year="", group="", lock=False):
     cfg = _config(row, lock)
     links = cfg.setdefault("years", {}).setdefault(year, dict(end=period["end"], links={}))
     links["end"] = period["end"]
-    local = {}
+    local, meal_classes = {}, set()
     for b in frappe.qb.get_query(
         BATCH,
         filters=dict(company=company),
-        fields=["name", "disabled", "start_date", "end_date", "modified"],
+        fields=["name", "batch_name", "disabled", "start_date", "end_date", "modified", batches.MEAL_ONLY],
         order_by="name",
         for_update=lock,
     ).run(as_dict=True):
@@ -99,9 +99,19 @@ def _context(company, revision, mode, year="", group="", lock=False):
             and (not b.end_date or str(b.end_date) >= max(year, today()))
         ):
             local[b.name] = str(b.modified)
+            if b.get(batches.MEAL_ONLY) and b.batch_name == b.name:
+                meal_classes.add(b.name)
+    scope = group.split(",") if group else []
     chosen = links["links"].get(group) or {}
     if mode != "classes":
-        require(chosen.get("target") in local, "请先关联当前学年的有效班级。")
+        require(
+            scope
+            and len(scope) == len(set(scope))
+            and all(links["links"].get(k, {}).get("target") in local for k in scope),
+            "请先关联当前学年的有效班级。",
+        )
+    else:
+        require(not group, "请重新加载班级列表。")
     return frappe._dict(
         company=company,
         row=row,
@@ -114,9 +124,64 @@ def _context(company, revision, mode, year="", group="", lock=False):
         local=local,
         links=links["links"],
         chosen=chosen,
+        scope=scope,
+        meal_classes=meal_classes,
         people=json.loads(row.snapshot or "{}").get("people", {}),
         lock=lock,
     )
+
+
+def _progress(ctx):
+    active = {v["target"] for v in ctx.links.values() if v["target"] in ctx.local}
+    students = families = 0
+    blocked = menu_access.restrictions()[0]
+    if (
+        active
+        and ctx.company not in blocked.get("DocType:Student", ())
+        and frappe.has_permission("Student", "read")
+    ):
+        enrolled = set(ctx.config.get("students", {}).values())
+        if enrolled:
+            enrolled = set(
+                frappe.get_all(
+                    "Student",
+                    filters={
+                        "name": ["in", list(enrolled)],
+                        "enabled": 1,
+                        "custom_student_batch": ["in", list(active)],
+                    },
+                    pluck="name",
+                    limit_page_length=0,
+                )
+            )
+        students = len(enrolled)
+        parents = set(ctx.config.get("guardians", {}).values())
+        if parents and enrolled and ctx.company not in blocked.get("DocType:Guardian", ()):
+            families = frappe.db.count(
+                "Student Guardian",
+                dict(
+                    parenttype="Student",
+                    parentfield="guardians",
+                    parent=["in", list(enrolled)],
+                    guardian=["in", list(parents)],
+                ),
+            )
+    staff = suggestions(ctx.links, ctx.people, active)
+    bindings = json.loads(ctx.row.bindings or "{}")
+    employees = [
+        bindings[k]["employee"]
+        for k in staff
+        if k in bindings and bindings[k]["name"] == ctx.people[k]["name"]
+    ]
+    enabled = 0
+    if employees and ctx.company not in blocked.get("DocType:Employee", ()):
+        enabled = frappe.db.sql(
+            """SELECT COUNT(DISTINCT e.user_id) FROM tabEmployee e
+            JOIN tabUser u ON e.user_id=u.name AND u.enabled=1
+            WHERE e.company=%s AND e.status='Active' AND e.name IN %s""",
+            (ctx.company, tuple(employees)),
+        )[0][0]
+    return dict(students=students, families=families, teachers=len(staff), enabled=enabled)
 
 
 def _summary(ctx):
@@ -124,6 +189,7 @@ def _summary(ctx):
         year=ctx.year,
         years=ctx.years,
         local=list(ctx.local),
+        progress=_progress(ctx),
         revision=ctx.row.revision,
         groups=[
             dict(
@@ -141,7 +207,25 @@ def _summary(ctx):
 
 @frappe.whitelist(methods=["POST"])
 def overview(company, revision, year=""):
-    return _summary(_context(company, revision, "classes", year))
+    ctx = _context(company, revision, "classes", year)
+    cached = frappe.cache.get_value(_cache_key(ctx))
+    if cached:
+        return dict(_plan(ctx, cached["source"])[0], checked=cached["checked"], cached=True)
+    return _summary(ctx)
+
+
+def _cache_key(ctx):
+    return "tjy-class-preview:" + digest(
+        [frappe.session.user, ctx.company, ctx.row.name, ctx.row.revision, ctx.year]
+    )
+
+
+def _remember(ctx, source):
+    checked = now()
+    # Never cache student or guardian lists. A cached view cannot authorize a write.
+    if ctx.mode == "classes":
+        frappe.cache.set_value(_cache_key(ctx), dict(source=source, checked=checked), expires_in_sec=300)
+    return checked
 
 
 def _fetch(ctx):
@@ -153,22 +237,83 @@ def _fetch(ctx):
         for key, entry in groups.items():
             entry["staff"] = client.members(key, "teacher")
         return dict(classes=groups)
-    entry = groups.get(ctx.group)
-    require(
-        entry and all(entry[k] == ctx.chosen[k] for k in ("name", "grade", "path")),
-        "源班级已变化或不可见，请先复核班级关联。",
+    sources = {}
+    for key in ctx.scope:
+        entry = groups.get(key)
+        require(
+            entry and all(entry[k] == ctx.links[key][k] for k in ("name", "grade", "path")),
+            "源班级已变化或不可见，请先复核班级关联。",
+        )
+        part = dict(students=client.members(key, "student"))
+        if ctx.mode == "families":
+            part["relations"] = [
+                dict(parent=p, child=s, **data) for (p, s), data in client.families(key).items()
+            ]
+        sources[key] = part
+    return sources[ctx.group] if len(ctx.scope) == 1 else dict(groups=sources)
+
+
+def _propose_names(ctx, rows):
+    # Education uses a globally unique batch name. Show the actual target, including any school suffix.
+    desired = {}
+    for r in rows:
+        if r.get("missing"):
+            continue
+        standard = standard_name(r["name"], r["grade"])
+        if r["status"] == "待新增":
+            desired[r["key"]] = {"standard": standard, "original": r["name"]}
+        elif r["status"] == "已关联" and r["old"] in (ctx.get("meal_classes") or set()):
+            original = label(r["old"], ctx.company)
+            if standard != original and normalized(original) == normalized(standard):
+                desired[r["key"]] = {"rename": standard}
+    if not desired:
+        return
+    names = {
+        name
+        for choices in desired.values()
+        for base in choices.values()
+        for name in batches._batch_names(ctx.company, base)
+    }
+    existing = frappe.get_all(
+        BATCH,
+        or_filters={"name": ["in", list(names)], "batch_name": ["in", list(names)]},
+        fields=["name", "batch_name"],
+        limit_page_length=0,
     )
-    source = dict(students=client.members(ctx.group, "student"))
-    if ctx.mode == "families":
-        source["relations"] = [
-            dict(parent=p, child=s, **data) for (p, s), data in client.families(ctx.group).items()
-        ]
-    return source
+    occupied = {n for b in existing for n in (b.name, b.batch_name)}
+    for r in rows:
+        for field, base in desired.get(r["key"], {}).items():
+            proposed = next((n for n in batches._batch_names(ctx.company, base) if n not in occupied), None)
+            if proposed and len(proposed) <= 140:
+                r[field] = proposed
+        if r["status"] == "待新增" and not r.get("standard"):
+            r["status"] = "待核对"
 
 
-def _save_classes(ctx, source, picks):
+def _rename(ctx, old, new):
+    # Only rename a confirmed, locally owned meal class. No merge, no free-form target from the browser.
+    require(old in ctx.meal_classes and new not in ctx.local, STALE)
+    permission(frappe.has_permission(BATCH, "write", doc=old))
+    require(not frappe.db.exists(BATCH, new) and not frappe.db.exists(BATCH, {"batch_name": new}), STALE)
+    from frappe.model.rename_doc import rename_doc
+
+    result = rename_doc(BATCH, old, new, force=True, merge=False, show_alert=False, rebuild_search=False)
+    require(result == new, STALE)
+    if frappe.db.get_value(BATCH, new, "batch_name") != new:
+        frappe.db.set_value(BATCH, new, "batch_name", new)
+    for period in ctx.config["years"].values():
+        for link in period["links"].values():
+            if link["target"] == old:
+                link["target"] = new
+    ctx.local[new] = ctx.local.pop(old)
+
+
+def _save_classes(ctx, source, picks, rows=None):
     occupied = {v["target"] for v in ctx.links.values()}
-    created = detached = 0
+    created = detached = renamed = 0
+    planned = {r["key"]: r for r in rows or []}
+    if any(v in ("new", "original", "rename") for v in picks.values()):
+        frappe.db.get_value("DocType", BATCH, "name", for_update=True)
     for key, choice in picks.items():
         old = ctx.links.get(key)
         if choice == "detach":
@@ -178,23 +323,25 @@ def _save_classes(ctx, source, picks):
             continue
         item = source["classes"].get(key)
         require(item, STALE)
-        if choice == "new":
+        proposal = planned.get(key, {})
+        if choice == "rename":
+            require(old and proposal.get("rename"), STALE)
+            _rename(ctx, old["target"], proposal["rename"])
+            renamed += 1
+            continue
+        if choice in ("new", "original"):
             permission(frappe.has_permission(BATCH, "create"))
-            require(not old, "请先解除原关联。")
-            name = item["name"]
-            if item["grade"] and normalized(name, item["grade"]) != normalized(name):
-                name = item["grade"] + name
+            require(not old and proposal.get("status") == "待新增", STALE)
+            name = proposal.get("standard" if choice == "new" else "original")
             require(
-                not any(normalized(label(b, ctx.company)) == normalized(name) for b in ctx.local),
-                "本园已有同名或近似班级，请核对后关联。",
+                name
+                and name not in ctx.local
+                and not frappe.db.exists(BATCH, name)
+                and not frappe.db.exists(BATCH, {"batch_name": name}),
+                STALE,
             )
-            if batches.installed_class(ctx.company, name):
-                name += " " + ctx.year[:4]
-            require(
-                len(name) <= 140 and not batches.installed_class(ctx.company, name),
-                "班名重复或过长，请先在班级管理建立班级再关联。",
-            )
-            target = batches.ensure_install_class(ctx.company, name, ctx.year, ctx.period["end"])
+            target = batches._new_meal_class(ctx.company, name, ctx.year, ctx.period["end"]).insert().name
+            require(target == name, STALE)
             ctx.local[target] = ""
             created += 1
         else:
@@ -210,7 +357,20 @@ def _save_classes(ctx, source, picks):
             target=target,
             teachers=assignments(item["staff"], ctx.people),
         )
-    return f"确认 {len(picks) - detached} 个班级，新增 {created} 个，解除关联 {detached} 个。教师账号和权限未变更。"
+    linked = len(picks) - detached - created - renamed
+    return (
+        "，".join(
+            f"{text} {n} 个"
+            for text, n in (
+                ("关联或更新", linked),
+                ("新增", created),
+                ("统一名称", renamed),
+                ("解除关联", detached),
+            )
+            if n
+        )
+        + "。教师账号和权限未变更。"
+    )
 
 
 def _roster(ctx):
@@ -227,8 +387,8 @@ def _roster(ctx):
     return {s.name: s for s in rows}
 
 
-def _students(ctx, source):
-    local = _roster(ctx)
+def _students(ctx, source, local=None):
+    local = _roster(ctx) if local is None else local
     bindings = ctx.config.setdefault("students", {})
     used = set(bindings.values())
     same_name = defaultdict(list)
@@ -322,8 +482,8 @@ def _save_students(ctx, source, picks, local):
     return "，".join(f"{k} {v} 人" for k, v in counts.items()) + "。"
 
 
-def _families(ctx, source):
-    local = _roster(ctx)
+def _families(ctx, source, local=None):
+    local = _roster(ctx) if local is None else local
     links = ctx.config.setdefault("guardians", {})
     students = ctx.config.get("students", {})
     rows = []
@@ -408,10 +568,48 @@ def _save_families(ctx, source, picks, local):
     return f"确认 {len(picks)} 条家长关系，未创建登录账号或发送邀请。"
 
 
+def _part(ctx, key):
+    return frappe._dict({**ctx, "chosen": ctx.links[key], "group": key})
+
+
+def _multi_rows(ctx, sources):
+    local = _roster(ctx)
+    rows = []
+    appearances = Counter(digest(uid) for part in sources.values() for uid in part["students"])
+    names = Counter(person["name"] for part in sources.values() for person in part["students"].values())
+    for key, part in sources.items():
+        items, _ = (_students if ctx.mode == "students" else _families)(_part(ctx, key), part, local)
+        for r in items:
+            if ctx.mode == "students":
+                if r["status"] == "源班未返回" and appearances[r["key"]]:
+                    continue  # A move is handled only at the destination, never as a simultaneous graduation.
+                if appearances[r["key"]] > 1 or (r["status"] == "待新增" and names[r["name"]] > 1):
+                    r.update(status="跨班重复待核对", choices={})
+            r.update(key=key + ":" + r["key"], batch=ctx.links[key]["target"])
+            rows.append(r)
+    return rows, local
+
+
+def _save_people(ctx, source, picks, local):
+    save = _save_students if ctx.mode == "students" else _save_families
+    if "groups" not in source:
+        return save(ctx, source, picks, local)
+    grouped = defaultdict(dict)
+    for key, action in picks.items():
+        group, uid = key.split(":", 1)
+        grouped[group][uid] = action
+    for group, changes in grouped.items():
+        save(_part(ctx, group), source["groups"][group], changes, local)
+    return f"已处理 {len(grouped)} 个班级，共 {len(picks)} 项。"
+
+
 def _plan(ctx, source):
     if ctx.mode == "classes":
         rows = class_rows(ctx.company, source["classes"], ctx.links, ctx.local, ctx.people)
+        _propose_names(ctx, rows)
         local = {}
+    elif "groups" in source:
+        rows, local = _multi_rows(ctx, source["groups"])
     else:
         rows, local = (_students if ctx.mode == "students" else _families)(ctx, source)
     stamp = digest(
@@ -432,7 +630,7 @@ def preview(company, revision, year, mode, group=""):
     ctx = _context(company, revision, mode, year, group)
     source = _source(ctx)
     dd._check_revision(dd._row(company), revision)
-    return _plan(ctx, source)[0]
+    return dict(_plan(ctx, source)[0], checked=_remember(ctx, source))
 
 
 def _picks(rows, mode, selections):
@@ -459,11 +657,13 @@ def apply(company, revision, year, mode, stamp, selections, confirm, group=""):
     picks = _picks(plan["rows"], mode, selections)
     if mode == "classes":
         permission(frappe.has_permission(BATCH, "write"))
-        result = _save_classes(ctx, source, picks)
+        result = _save_classes(ctx, source, picks, plan["rows"])
     else:
         permission(frappe.has_permission("Student", "write"))
         with roster_import(company):
-            result = (_save_students if mode == "students" else _save_families)(ctx, source, picks, local)
+            result = _save_people(ctx, source, picks, local)
     dd._write(ctx.row, school_links=dd._json(ctx.config))
     dd._audit(company, MODES[mode], "成功", f"{ctx.period['name']} · {ctx.chosen.get('target', '')} {result}")
-    return dict(message=result, **_summary(ctx))
+    # Reuse the source just verified for this write. Recompute statuses, options and stamp from saved rows.
+    saved = _context(company, ctx.row.revision, mode, ctx.year, group, lock=True)
+    return dict(message=result, checked=_remember(saved, source), **_plan(saved, source)[0])

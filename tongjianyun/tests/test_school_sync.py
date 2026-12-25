@@ -123,10 +123,12 @@ class EducationTest(TestCase):
         self.assertFalse(rows[0]["choices"])
         self.assertEqual(rows[0]["status"], "先关联学生")
 
+    @patch.object(ss, "_progress", return_value={})
+    @patch.object(ss, "_propose_names")
     @patch.object(ss, "_context")
     @patch.object(ss, "_fetch")
     @patch.object(ss, "_save_classes")
-    def test_revalidation_before_writes(self, save, fetch, context):
+    def test_revalidation_before_writes(self, save, fetch, context, propose, progress):
         context.return_value = frappe._dict(
             company="园",
             row=frappe._dict(revision="v"),
@@ -146,3 +148,52 @@ class EducationTest(TestCase):
         with patch.object(ss.dd, "_guard", side_effect=frappe.PermissionError):
             with self.assertRaises(frappe.PermissionError):
                 ss._guard("乙园", "families")
+
+    def test_standard_names_preserve_custom_names(self):
+        for raw, grade, standard in [
+            ("中班2班", "", "中二班"),
+            ("１１班", "大班", "大十一班"),
+            ("小班20班", "", "小二十班"),
+            ("学前班4班", "", "学前四班"),
+            ("向日葵班", "小班", "向日葵班"),
+        ]:
+            self.assertEqual(match.standard_name(raw, grade), standard)
+            self.assertEqual(match.standard_name(standard), standard)
+
+    @patch.object(frappe, "get_all")
+    def test_preview_uses_available_school_name_and_only_renames_local_meal_classes(self, existing):
+        existing.return_value = [frappe._dict(name="中二班", batch_name="中二班")]
+        ctx = frappe._dict(company="甲园", meal_classes={"中班3班"})
+        rows = [
+            dict(key="2", name="中班2班", grade="中班", status="待新增"),
+            dict(key="3", name="中班3班", grade="中班", status="已关联", old="中班3班"),
+            dict(key="4", name="中班4班", grade="中班", status="已关联", old="中班4班"),
+        ]
+        ss._propose_names(ctx, rows)
+        self.assertEqual(rows[0]["standard"], "中二班 · 甲园")
+        self.assertEqual(rows[0]["original"], "中班2班")
+        self.assertEqual(rows[1]["rename"], "中三班")
+        self.assertNotIn("rename", rows[2])
+
+    @patch.object(ss, "_roster")
+    def test_multiclass_move_not_graduation_and_duplicates_need_review(self, roster):
+        roster.return_value = {
+            "S": frappe._dict(name="S", student_name="小甲", enabled=1, meal_only=1, batch="小一班")
+        }
+        ctx = frappe._dict(
+            mode="students",
+            config={"students": {"u": "S"}},
+            links={"1": {"target": "小一班"}, "2": {"target": "小二班"}},
+        )
+        sources = {
+            "1": {"students": {"a": {"name": "同名"}}},
+            "2": {"students": {"u": {"name": "小甲"}, "b": {"name": "同名"}}},
+        }
+        rows, _ = ss._multi_rows(ctx, sources)
+        self.assertEqual([r["status"] for r in rows], ["跨班重复待核对", "待转班", "跨班重复待核对"])
+        self.assertEqual(rows[1]["key"], "2:" + ss.digest("u"))
+        self.assertIn("move", rows[1]["choices"])
+        self.assertFalse(rows[0]["choices"] or rows[2]["choices"])
+        sources["1"]["students"]["u"] = {"name": "小甲"}
+        repeated, _ = ss._multi_rows(ctx, sources)
+        self.assertFalse(any(r["choices"] for r in repeated))

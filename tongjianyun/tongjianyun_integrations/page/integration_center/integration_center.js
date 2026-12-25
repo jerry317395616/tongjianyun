@@ -163,8 +163,8 @@
     const options = data.schools.map(co => `<option ${co === data.company ? "selected" : ""} value="${esc(co)}">${esc(co)}</option>`).join("");
     return `<header><h2>${panels[panel]}</h2>
       ${data.schools.length > 1 ? `<select name="company" aria-label="选择园所">${options}</select>` : `<span class="ti-school">${esc(data.company)}</span>`}
-      <small>检查时间　${time(data.checked_at)}</small>
-      <button type="button" data-do="refresh">${icon("refresh")}刷新</button></header>
+      ${panel==="classes" && data.directory?.configured && data.directory?.manager?"":`<small>检查时间　${time(data.checked_at)}</small>
+      <button type="button" data-do="refresh">${icon("refresh")}刷新</button>`}</header>
       <div class="ti-feedback" role="status" hidden></div>${panelContent(data,panel)}`;
   }
 
@@ -237,13 +237,13 @@
         if (search && el("search")) el("search").value=search;
         if (filter && el("filter")) el("filter").value=filter;
         if (panel==="classes" && data.directory?.manager && data.directory.configured) {
-          await frappe.require(["/assets/tongjianyun/css/school_sync.css?v=1.css",
-                                "/assets/tongjianyun/js/school_sync.js?v=1.js"]);
+          await frappe.require(["/assets/tongjianyun/css/school_sync.css?v=2.css",
+                                "/assets/tongjianyun/js/school_sync.js?v=2.js"]);
           if (id!==serial) return;
           frappe.tjySchoolSync(root.querySelector(".ti-classes"),company,data.directory,()=>refresh(true));
         }
         drawRows();
-        if (data.directory?.busy) timer=setTimeout(()=>refresh(true),5000);
+        if (panel!=="classes" && data.directory?.busy) timer=setTimeout(()=>refresh(true),5000);
       } catch {
         if (id!==serial) return;
         company="";
