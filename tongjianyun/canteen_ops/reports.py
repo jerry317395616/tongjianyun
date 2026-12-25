@@ -397,7 +397,7 @@ def supplier_accounts(ctx):
                     counted.add(invoice.name)
                     line.update(amounts)
                 rows.append(dict(line, stage=state, source_type="Purchase Invoice", source=invoice.name))
-    return cols, rows, "已确认金额取已提交对账单的无争议明细。本单暂缓金额保留原记录，补结计入后续对账单。同一发票的应付、已结及未结金额按往来账户币种展示一次。"
+    return cols, rows, "本表包含与查询日期有交集的整张对账单，可能跨日，不代表单笔付款。已确认金额取已提交对账单的无争议明细。本单暂缓金额保留原记录，补结计入后续对账单。同一发票的应付、已结及未结金额按往来账户币种展示一次。"
 
 
 def financial_centers(site, ctx):

@@ -36,22 +36,23 @@ def add_tasks(q, active, site):
     for invoice in invoices:
         refs = drafts.get(invoice.name, ())
         money = f"{common.decimal(invoice.outstanding_amount):,f} {invoice.party_account_currency or invoice.currency}"
-        detail = f"{invoice.name} · {invoice.supplier} · 应付未结 {money}"
+        detail = f"{invoice.name} · {invoice.supplier} · 发票未结 {money}"
         visible_draft = False
         for name in sorted(refs):
             if not frappe.has_permission(PAYMENT, "read", doc=name):
                 continue
             visible_draft = True
             approve = frappe.has_permission(PAYMENT, "submit", doc=name)
-            if approve and frappe.session.user != "Administrator":
+            if approve:
                 approve = frappe.db.get_value(PAYMENT, name, "owner") != frappe.session.user
             q.add((PAYMENT, name), "复核供应商付款" if approve else "跟进付款草稿",
-                  dict(kind="form", doctype=PAYMENT, name=name, label="核对付款单"),
-                  group="buying", date=invoice.due_date, priority=25, detail=f"{name} · {detail}")
+                  dict(kind="form", doctype=PAYMENT, name=name, label="核对付款单", view="payment-review"),
+                  group="accounts", date=invoice.due_date, deadline=True, waiting=not approve,
+                  waiting_for="等财务复核", priority=25, detail=f"{name} · {detail}")
         if refs and not visible_draft:
             q.add(("payment-progress", invoice.name), "等待付款草稿复核",
                   dict(kind="form", doctype=finance.INVOICE, name=invoice.name, label="查看发票"),
-                  group="buying", date=invoice.due_date, waiting=True, detail=detail)
+                  group="accounts", date=invoice.due_date, deadline=True, waiting=True, detail=detail)
         if not refs and not invoice.on_hold and meal_settlement.pending_task(
             q, invoice, site, requests[invoice.name], permissions, detail
         ):
@@ -62,7 +63,7 @@ def add_tasks(q, active, site):
         q.add(("supplier-payment", invoice.name), "核对暂缓付款发票" if held else "登记供应商付款",
               dict(kind="form", doctype=finance.INVOICE, name=invoice.name, label="查看发票") if held else
               dict(kind="supplier-payment", invoice=invoice.name, canteen=site.name, label="登记付款"),
-              group="buying", date=invoice.due_date, priority=27, detail=detail)
+              group="accounts", date=invoice.due_date, deadline=True, priority=27, detail=detail)
 
 
 def payment_source(invoice, canteen, lock=False):

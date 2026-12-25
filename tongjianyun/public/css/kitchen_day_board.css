@@ -15,3 +15,5 @@
 @media(max-width:1500px){.kd-metrics .wt-metric i {display:none}.kd-list-page .po-head-tools {gap:4px}.kd-list-page .po-head-tools button {padding-inline:6px}}
 @media(max-width:850px){.kd-metrics {grid-template-columns:repeat(3,minmax(0,1fr))}.kd-metrics .wt-metric {min-height:50px}.kd-quick {padding:7px;gap:6px}.kd-quick>div {justify-content:flex-start}.kd-title {flex-wrap:wrap}.kd-hero img {height:70px}.kd-board .wt-switch nav {flex-wrap:wrap;gap:2px}.kd-board .wt-switch nav button {padding-inline:4px}.kd-list-page .po-head-tools button {font-size:11px}.kd-bar .wt-weeks {margin-left:auto}.kd-drawer .db-drawer-body {padding-inline:10px}}
 @media(max-width:600px){.kd-list-page .po-head-tools [data-cmd=stats] {display:none}.kd-meals .icon {display:none}.kd-meals button {min-height:30px}.kd-drawer .db-drawer-actions {gap:4px;padding:8px}.kd-drawer .db-drawer-actions button {font-size:12px;padding-inline:6px}}
+
+.kd-drawer .kd-finding-link,.kd-content .kd-finding-link {display:inline-block;white-space:nowrap;padding:5px 8px;color:var(--green-700,#246943);font-weight:600;text-decoration:underline;position:relative}

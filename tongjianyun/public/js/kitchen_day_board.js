@@ -13,7 +13,10 @@
 	const kg=g=>fmt(g/1000)+" kg";
 	const safe=s=>typeof s==="string"&&/^\/(?:private\/)?files\//.test(s);
 	const withId=name=>'data-id="'+esc(name)+'"';
-	const record=(type,name,label)=>btn("record",esc(label),"wt-inline",`data-type="${esc(type)}" ${withId(name)}`);
+	const record=(type,name,label)=>type===FINDING
+		? `<a class="wt-inline kd-finding-link" href="/desk/tongjianyun-canteen-finding/${encodeURIComponent(name)}">${esc(label)}</a>`
+		: btn("record",esc(label),"wt-inline",`data-type="${esc(type)}" ${withId(name)}`);
+	const issueSlot=f=>types.find(s=>f.finding_title?.startsWith(s+" · "))||"当日";
 	const types=["早餐","早点","午餐","午点","晚餐"], tabs=["供餐记录","供餐统计分析","剩余食物分析","异常记录台账"];
 	const initial=()=>({text:"",service:"",stage:"",issues:"",meal:"",site:"",from:"",to:""});
 	const hasMeal=m=>m.planned_headcount>0||m.actual_headcount>0;
@@ -126,7 +129,7 @@
 		const body=[];
 		for(const r of list){
 			for(const m of r.meals.filter(m=>m.actual_confirmed&&!m.attendance_matched&&m.actual_headcount!==m.planned_headcount))body.push([r,m.meal_type,m.reason||"人数差异","人数已核对",btn("open","查看","wt-inline",withId(r.name)+' data-slot="'+esc(m.meal_type)+'"')]);
-			for(const f of r.findings)body.push([r,"当日",f.finding_title,f.progress,record(FINDING,f.name,"办理记录")]);
+			for(const f of r.findings)body.push([r,issueSlot(f),f.finding_title,f.progress,record(FINDING,f.name,"办理记录")]);
 		}
 		return body.length?table(["供餐日期","餐次","异常情况","处理状态","操作"],body.map(([r,s,n,p,a])=>`<tr><td>${dayLink(r)}</td><td>${esc(s)}</td><td>${esc(n)}</td><td>${esc(p)}</td><td>${a}</td></tr>`).join("")):empty("当前筛选范围没有已记录的供餐异常");
 	}
@@ -144,7 +147,7 @@
 	function selection(v){
 		v.$.find("[data-check]").each((_,el)=>{el.checked=v.selected.has(el.value);});
 		const all=v.root.querySelector("[data-all]");if(all){const n=v.pageRows.filter(r=>v.selected.has(r.name)).length;all.checked=!!n&&n===v.pageRows.length;all.indeterminate=!!n&&!all.checked;}
-		v.$.find("[data-selection]").text(v.selected.size?"已选择 "+v.selected.size+" 项":"共 "+rows(v).length+" 条");
+		v.$.find("[data-selection]").text(v.selected.size?"已选择 "+v.selected.size+" 项":"共 "+(v.tab===tabs[3]?v.root.querySelectorAll(".kd-content tbody tr").length:rows(v).length)+" 条");
 		const enabled=v.selected.size&&v.data.rows.every(r=>!v.selected.has(r.name)||!r.docstatus);
 		v.$.find('[data-cmd=batchcounts],[data-cmd=bulkclose]').prop("disabled",!enabled);
 	}
@@ -183,7 +186,7 @@
 		}).join("");
 		const sampleStatus=!d.sample_access?"无查看权限":expected.length?"已留样 "+expected.filter(x=>sampleSet.has(x)).length+" / "+expected.length+" 道":"已提交 "+samples.filter(x=>x.docstatus===1).length+" 份";
 		const diff=m.actual_confirmed&&m.actual_headcount!==m.planned_headcount;
-		const nonEmpty=r.issues.length>0,findings=d.findings.map(f=>`<li>${tag(f.progress)}<span>${esc(f.finding_title)}</span>${record(FINDING,f.name,"查看处理")}</li>`).join("");
+		const nonEmpty=r.issues.length>0,findings=d.findings.filter(f=>issueSlot(f)==="当日"||issueSlot(f)===s).map(f=>`<li>${tag(f.progress)}<span>${esc(f.finding_title)}</span>${record(FINDING,f.name,"查看处理")}</li>`).join("");
 		const check= !d.ledger_available?"待核对业务来源":r.docstatus?"已归档":d.blockers.length?"待核对":"厨房流水可结算";
 		const fact=(label,value)=>`<div><small>${label}</small><b>${value}</b></div>`;
 		v.$.find(".kd-drawer").html(drawerHead()+`<div class="db-drawer-body"><div class="kd-title"><h2>${esc(dow(r.meal_date))} ${tag(r.service)}</h2><div>${btn("prevday","‹ 上一天","",prev?"":"disabled")}${btn("nextday","下一天 ›","",next?"":"disabled")}</div></div>
@@ -195,12 +198,14 @@
 			<section><div class="kd-section-title"><h3>异常与处理</h3>${d.create_finding&&!frappe.boot.read_only?btn("finding","+ 新增异常"):""}</div><ul class="kd-issues">
 			${diff?`<li>${m.attendance_matched?badge("与点名一致","green"):badge("人数差异","amber")}<span>${esc(m.reason)} · 实供 ${m.actual_headcount} / 计划 ${m.planned_headcount} 人</span></li>`:""}${findings}
 			${!diff&&!findings?`<li>${icon("circle-check")} ${m.actual_confirmed?"本餐暂无已记录异常":"本餐尚待核对"}</li>`:""}</ul></section>
-			<section class="kd-samples"><div class="kd-section-title"><h3>餐食留样</h3>${badge(sampleStatus,"green")}</div><div class="kd-sample-list">
+			<section class="kd-samples"><div class="kd-section-title"><h3>餐食留样</h3>${badge(sampleStatus,expected.length&&expected.every(x=>sampleSet.has(x))?"green":"amber")}</div><div class="kd-sample-list">
 			${samples.map(x=>`<div>${safe(x.photo)?`<a href="${esc(x.photo)}" target="_blank" rel="noopener"><img alt="现场留样照片" src="${esc(x.photo)}"></a>`:icon("flask-conical")}
 			<span>${record(SAMPLE,x.name,dishes.find(l=>l.recipe===x.dish)?.name||x.dish||"留样记录")}<small>${x.docstatus===1?"已提交":"草稿"} · ${fmt(x.weight)} g · ${esc(String(x.sampled_at||"").slice(11,16))} · ${esc(x.person||"")}</small></span></div>`).join("")}
 			${!samples.length?'<small>暂无可见留样记录</small>':""}</div>${d.create_sample&&!frappe.boot.read_only?btn("sample-new",icon("plus")+" 登记留样照片","wt-inline"):""}</section>
 			<section><div class="kd-section-title"><h3>当日日结检查</h3>${tag(check)}</div><div class="kd-checks">${badge("人数已确认 "+r.confirmed+"/"+r.meals.length,r.confirmed===r.meals.length?"green":"amber")}
 			${badge(d.sample_access?"当日留样 "+d.samples.filter(x=>x.docstatus===1).length+" 份":"留样不可见")}${badge(nonEmpty?"有异常记录":"暂无异常记录",nonEmpty?"amber":"")}</div>
+			${d.evidence?.pending?.length?`<small>待确认人数后核对留样 · ${esc(d.evidence.pending.join("、"))}</small>`:""}
+			${!r.docstatus&&d.ledger_available?btn("daily-review","打开完整日结清单","wt-inline"):""}
 			${!r.docstatus&&d.blockers.length?`<ul class="kd-blockers">${d.blockers.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}${r.docstatus?`<small>审核人 ${esc(d.approved_by||"—")}　${esc(String(d.approved_at||"").slice(0,16))}</small>`:""}
 			</section></div><footer class="db-drawer-actions">${btn("native",r.docstatus?"查看日结单":"厨房执行单")}${edit?btn("edit","编辑人数"):""}
 			${!r.docstatus&&v.data.submit&&!frappe.boot.read_only?btn("submit","提交日结并归档","primary",d.can_close?"":"disabled title=须满足日结条件并由有权限的独立审核人提交"):""}</footer>`);
@@ -343,6 +348,7 @@
 			case "samples":{const r=selectedRow(v)||rows(v).find(r=>r.meal_date===v.data.today)||rows(v)[0];
 				if(!r)return frappe.msgprint("当前没有可检查的供餐记录。");if(!v.detail||v.name!==r.name)await open(v,r.name);
 				v.root.querySelector(".kd-samples")?.scrollIntoView({block:"nearest"});return;}
+			case "daily-review":frappe.tjyKitchenOpen={name:v.name,view:"close"};return frappe.set_route("Form",DAY,v.name);
 			case "native":return frappe.set_route("Form",DAY,v.name);
 			case "record":return frappe.set_route("Form",el.dataset.type,el.dataset.id);
 		}

@@ -1048,7 +1048,7 @@ def get_kitchen_ledger(day_name, include_menu=False):
 	facts = _ledger(day, verify_sle=True)
 	blockers = []
 	if facts["drafts"]:
-		blockers.append("仍有未提交库存草稿，请核实后提交或删除。")
+		blockers.append("仍有未提交库存草稿，请在库存流水中核对办理条件。")
 	positive, basis, confirmed, proof = _carry_confirmation(day, facts)
 	if positive and not confirmed:
 		blockers.append("厨房正余料尚未按当前流水逐项实盘确认留存。")
@@ -1062,6 +1062,12 @@ def get_kitchen_ledger(day_name, include_menu=False):
 		blockers.append("有实际供餐人数但尚无实际耗用库存流水。")
 	if not positive_meals and consumed:
 		blockers.append("五餐均停供却存在供餐耗用，请先核对。")
+	evidence = {}
+	if day.meals:
+		from tongjianyun.canteen_ops.day_checks import inspect_day
+		evidence = inspect_day(day)
+	if day.docstatus == 0:
+		blockers.extend(evidence.get("blockers", []))
 	service_date = _date(day.meal_date)
 	future = service_date > _date(today())
 	waiting_for_service = future and not blockers
@@ -1110,6 +1116,7 @@ def get_kitchen_ledger(day_name, include_menu=False):
 	return {
 		"day_name": day.name,
 		"meal_date": str(_date(day.meal_date)),
+		"evidence": evidence,
 		**({"menus": _service_menus(day)} if str(include_menu).lower() in ("1", "true") else {}),
 		"rows": rows,
 		"stock_entries": [
@@ -1365,7 +1372,7 @@ def _allocate_sources(facts, quantities):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_kitchen_stock_entry(day_name, action, items, reason=None):
+def create_kitchen_stock_entry(day_name, action, items, reason=None, basis=None):
 	day = _day(day_name, lock=True)
 	_role(day.company)
 	week = _week(day.meal_week, lock=True)
@@ -1392,6 +1399,8 @@ def create_kitchen_stock_entry(day_name, action, items, reason=None):
 				frappe.get_doc("Stock Entry", existing.name, for_update=True).check_permission("read")
 				return {"stock_entry": existing.name, "created": False}
 		_fail("该动作已有库存草稿，请先核实并处理已有草稿。")
+	if action == "耗用" and basis is not None and basis != _carry_confirmation(day, facts)[1]:
+		_fail("厨房库存流水已变化，请刷新后重新核对耗用和剩余量。")
 	# A retry may return its existing draft. Never create a second blocked action.
 	_check_execution_order(day, advance_prep=action in ("领用", "耗用") and _date(day.meal_date) > _date(today()))
 	planned = _item_signature(day.items)
@@ -1844,6 +1853,10 @@ def before_submit_day(doc, method=None):
 	if positive and carry_proof.get("confirmed_by") == frappe.session.user:
 		_fail("留存实盘确认人与日结审核人必须不同。", permission=True)
 	_day_execution(doc, lock=True)
+	from tongjianyun.canteen_ops.day_checks import inspect_day
+	checks = inspect_day(doc, lock=True)
+	if checks["blockers"]:
+		_fail(" ".join(checks["blockers"]))
 	doc.approved_by = frappe.session.user
 	doc.approved_at = now_datetime()
 

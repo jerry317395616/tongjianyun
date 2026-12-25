@@ -37,12 +37,15 @@ test("开园事项与同一单据只显示一次，等待其他人和历史排�
 		opening: {policy: {action, title: "开园重复项"}, canteen: {done: true, title: "已建食堂"}},
 		todos: [{title: "历史周次", group: "history", deadline: true, date: "2026-12-01"},
 			{title: "学期项目", action: {...action}}],
-		waiting: [{title: "等其他人", waiting: true, deadline: true, date: "2026-12-01"}],
+		waiting: [{title: "等其他人", waiting: true, deadline: true, date: "2026-12-01"},
+			{title: "前日未结", waiting: true, blocked: true, deadline: true, date: "2026-12-01"}],
 	});
 	assert.doesNotMatch(root.innerHTML, /开园重复项/);
 	assert.ok(root.innerHTML.indexOf("学期项目") < root.innerHTML.indexOf("历史周次"));
-	assert.match(root.innerHTML, /待我办<b>2/);
-	assert.match(root.innerHTML, /待审核<b>1/);
+	assert.match(root.innerHTML, /待我办理<b>2/);
+	assert.match(root.innerHTML, /待复核<b>1/);
+	assert.match(root.innerHTML, /等待他人<b>1/);
+	assert.match(root.innerHTML, /前置未完成<b>1/);
 	assert.match(root.innerHTML, /逾期<b>1/);
 	click({metric: "review"});
 	assert.match(root.innerHTML, /学期项目/);

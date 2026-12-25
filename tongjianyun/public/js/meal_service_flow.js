@@ -94,7 +94,11 @@
         if (a.kind === "new") return frappe.new_doc(a.doctype, a.defaults);
         if (act) return act({...a, canteen:context.canteen, company:context.company});
         if (a.kind === "form") {
-            if (a.view) frappe.tjyKitchenOpen = {...a};
+            if (a.doctype === "Payment Entry" && a.view === "payment-review") {
+                await frappe.require("/assets/tongjianyun/js/payment_review.js");
+                return frappe.tjyPaymentReview(a.name);
+            }
+            if (a.doctype === "Meal Kitchen Day" && a.view) frappe.tjyKitchenOpen = {...a};
             return form(a.doctype, a.name);
         }
         if (a.kind === "kitchen") {
@@ -139,7 +143,7 @@
         const steps = data.steps;
         const groups = [["all","全部环节",steps.length],
             ["attention","待跟进",steps.filter(s => s.tracking?.attention).length],
-            ["late","已过计划",steps.filter(s => s.tracking?.overdue).length]];
+            ["late","周任务逾期",steps.filter(s => s.tracking?.overdue).length]];
         const filters = `<div class="tjy-track-chips" role="group" aria-label="跟踪范围">${groups.map(([id,label,n]) =>
             `<button type="button" data-track-filter="${id}" aria-pressed="false">${label} · ${n}</button>`).join("")}
             <small>只统计可见环节，点选即可查看原单</small></div>`;
@@ -164,7 +168,7 @@
                 +metric("任务实际完成",t.actual || "暂无办结时间") : "";
             return `<details class="tjy-flow-step" data-step-index="${i}" data-late="${Boolean(t.overdue)}" ${i===first?"open":""}>
                 <summary><strong>${esc(s.title)}</strong><span>${esc(s.status)}</span>
-                    ${t.attention ? `<em>${t.overdue ? "已过计划" : "待跟进"}</em>` : ""}
+                    ${t.attention ? `<em>${t.overdue ? "周任务逾期" : "待跟进"}</em>` : ""}
                     <dl>${owner}${plan}</dl></summary>
                 <div class="tjy-track-body">
                 ${t.reason ? `<p class="${t.attention?"tjy-track-alert":""}">${esc(t.reason)}</p>` : ""}

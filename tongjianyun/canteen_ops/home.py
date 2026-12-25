@@ -260,6 +260,7 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
                       waiting_for="等供应商送达" if in_transit else "",
                       date=d.expected_on, detail=f"{d.supplier} · {d.name}", group="stock", priority=9)
     prep_checked = False
+    planned_hold = None
     for m in meals:
         action = m.get("action") or {}
         if (action.get("kind") == "kitchen" and action.get("date") == today and m.get("planned")
@@ -267,6 +268,7 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
             prep_checked = True
             week = next((w for w in weeks if w.name == action["week"]), None)
             hold = week and meal_kitchen.planned_stock_hold(site.company, week.kitchen_warehouse, today)
+            planned_hold = hold
             if hold and hold["day_name"]:
                 home_tasks.order_task(q, None, hold)
             elif hold:
@@ -276,6 +278,16 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
                 q.add(("prep", action["week"], today), "核对今日厨房备料",
                       dict(action, view="prep", label="领用备料"), date=today, priority=16,
                       detail="按当天食谱核对领用数量，生成草稿后由库存主管审核。")
+        target = m.get("stop_confirmation") or action
+        hold = (planned_hold if target.get("kind") == "kitchen" else
+                q.kitchen_holds.get(target.get("name")) if target.get("doctype") == common.DAY else None)
+        if hold and (m.get("stop_confirmation") or action.get("label") in ("确认供餐", "开始登记")):
+            prior = hold.get("day_name")
+            link = home_tasks.form(common.DAY, prior, "核对前一日", view="close") if prior else None
+            title = m["slot"] + ("停供确认" if m.get("stop_confirmation") else "供餐登记")
+            q.add(("meal", today, m["slot"]), title, link, blocked=True, waiting_for="前置未完成",
+                  detail=hold["message"], date=today, priority=25)
+            continue
         if m.get("stop_confirmation"):
             q.add(("meal",today,m["slot"]), "确认"+m["slot"]+"停供",m["stop_confirmation"],
                   detail=m["menu"],date=today,priority=24)

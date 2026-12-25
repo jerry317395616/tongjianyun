@@ -302,6 +302,7 @@ def detail(name):
         ),
         blockers=ledger.get("blockers", []),
         ledger_available=bool(ledger),
+        evidence=ledger.get("evidence", {}),
         canteen=site,
         site=labels.get(CANTEEN, {}).get(site) or site or day.company,
         menus=ledger.get("menus", {}),

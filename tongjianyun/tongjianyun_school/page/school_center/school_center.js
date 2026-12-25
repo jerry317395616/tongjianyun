@@ -187,8 +187,16 @@
    .map((r) => button("go", r.title, r.key, r.key === ui.key ? "on" : ""))
    .join("")}</nav>`;
     }
+    function taskList(key) {
+      if (key === "late") return late();
+      if (key === "waiting") return data.waiting.filter(t => !t.blocked);
+      if (key === "blocked") return data.waiting.filter(t => t.blocked);
+      if (key === "review") return data.todos.filter(t =>
+        /审核|复核|审批/.test(t.action?.label || t.title) || /^(审核|复核|审批)/.test(t.title));
+      return data[key];
+    }
     function tasks() {
-      const ts = ui.tab === "late" ? late() : data[ui.tab];
+      const ts = taskList(ui.tab);
       return group(
         "工作任务",
         `<div class="sc-list">${
@@ -206,15 +214,17 @@
             .join("") || empty("当前没有该类任务")
         }</div>`,
         `<div class="sc-inline">${[
-          ["todos", "待我办"],
-          ["late", "逾期"],
-          ["waiting", "等待中"],
-          ["completed", "近期完成"],
+          ["todos", "待我办理"],
+          ["review", "待复核"],
+          ["waiting", "等待他人"],
+          ["blocked", "前置未完成"],
+          ["late", "已逾期"],
+          ["completed", "已完成"],
         ]
           .map(([key, title]) =>
             button(
               "queue",
-              title + " " + (key === "late" ? late() : data[key]).length,
+              title + " " + taskList(key).length,
               key,
               ui.tab === key ? "on" : "link"
             )
@@ -227,7 +237,7 @@
       const stats = [
         ["待我办理", data.todos.length, "todos"],
         ["已逾期", overdue, "late"],
-        ["等待他人", data.waiting.length, "waiting"],
+        ["前置未完成", taskList("blocked").length, "blocked"],
         ["近期完成", data.completed.length, "completed"],
       ];
       return `<div class="sc-metrics">${stats
@@ -772,7 +782,12 @@
           root.querySelector("[data-queue]").innerHTML = tasks();
           return;
         case "task": {
-          const a = (ui.tab === "late" ? late() : data[ui.tab])[k].action;
+          const a = taskList(ui.tab)[k].action;
+          if (a.doctype === "Payment Entry" && a.view === "payment-review") {
+            await frappe.require("/assets/tongjianyun/js/payment_review.js");
+            return frappe.tjyPaymentReview(a.name);
+          }
+          if (a.doctype === "Meal Kitchen Day" && a.view) frappe.tjyKitchenOpen = {...a};
           return frappe.set_route("Form", a.doctype, a.name);
         }
         case "accounts":

@@ -46,6 +46,7 @@
 			this.meal = slots[0];
 			this.stockEdits = new Map(actions.map((action) => [action, new Map()]));
 			this.counts = new Map();
+			this.leftovers = new Map();
 			this.mealEdits = new Map();
 			this.query = "";
 			this.lossReason = "";
@@ -66,6 +67,8 @@
 				if (ledger?.day_name !== this.name) throw new Error("未读取到本日流水。");
 				if (this.ledger && this.ledger.basis_hash !== ledger.basis_hash) {
 					this.counts.clear();
+					this.leftovers.clear();
+					this.stockEdits.get("耗用").clear();
 					this.carryNotes = undefined;
 				}
 				this.ledger = ledger;
@@ -91,6 +94,21 @@
 		changed(el) {
 			const s = el.dataset;
 			if (s.map === "qty") this.quantities.set(s.code, el.value);
+			if (this.stockAction === "耗用" && ["qty", "left"].includes(s.map)) {
+				const row = this.ledger.rows.find(r => r.item_code === s.code);
+				if (!row) return;
+				const left = s.map === "left", qty = el.value.trim(), cap = Number(balance(row));
+				const bad = !!el.validity?.badInput || (!!qty && (!Number.isFinite(+qty) || +qty < 0 || +qty > cap));
+				const auto = !qty || bad ? "" : String(Number((cap - Number(qty)).toFixed(9)));
+				this.leftovers.set(s.code, left ? qty : "");
+				if (left) this.quantities.set(s.code, auto);
+				const tr = el.closest?.("tr");
+				if (tr) {
+					tr.querySelector(left ? '[data-map="qty"]' : '[data-map="left"]').value = left ? auto : "";
+					tr.querySelector("[data-diff]").textContent = bad ? "超出结存，请核对" : this.usageHint(row);
+					tr.classList.toggle("ky-invalid", bad);
+				}
+			}
 			if (s.map === "count") this.counts.set(s.code, el.value);
 			if (s.key === "carry") this.carryNotes = el.value;
 			if (s.key === "loss") this.lossReason = el.value;
@@ -132,7 +150,6 @@
 		}
 		quantityFor(row) {
 			if (this.quantities.has(row.item_code)) return this.quantities.get(row.item_code);
-			if (this.stockAction === "耗用") return row.suggested_consumption_qty;
 			return this.stockAction === "领用" ? row.suggested_issue_qty : "";
 		}
 		draw() {
@@ -318,7 +335,24 @@
 			}
 			dialog.show();
 		}
+		usageHint(row) {
+			const actual = this.quantityFor(row);
+			if (actual === "") return "未填";
+			const diff = Number(actual) - Number(row.suggested_consumption_qty);
+			const remaining = Number(balance(row)) - Number(actual);
+			return "余 " + fmt(remaining) + (Math.abs(diff) < 1e-9 ? " · 与建议一致" : " · 比建议" + (diff > 0 ? "多 " : "少 ") + fmt(Math.abs(diff)));
+		}
+		usageTable(rows) {
+			return `<div class="ky-scroll"><table class="ky-use-table"><thead><tr><th>食材 / 单位</th><th>计划 / 结存</th><th>剩余实测</th><th>实际耗用</th></tr></thead><tbody>${rows.map(r => {
+				const name = r.item_name || r.item_code, code = r.item_code, unit = r.stock_uom;
+				return `<tr><th>${esc(name)}<small>${esc(__(unit))}</small></th>
+					<td>${fmt(r.planned_qty)} / ${fmt(balance(r))}<small>建议 ${fmt(r.suggested_consumption_qty)}</small></td>
+					<td>${input("left", code, unit, this.leftovers.get(code), name + "剩余实测")}</td>
+					<td>${input("qty", code, unit, this.quantityFor(r), name + "实际耗用")}<small data-diff>${this.usageHint(r)}</small></td></tr>`;
+			}).join("")}</tbody></table></div>`;
+		}
 		qtyTable(rows, editable, prep) {
+			if (editable && rows.length && this.stockAction === "耗用") return this.usageTable(rows);
 			if (!rows.length) return '<p class="ky-empty">本日没有可操作的食材。</p>';
 			return `<div class="ky-scroll"><table><thead><tr><th>食材</th><th>${prep ? "计划量" : "厨房结存"}</th>${editable ? "<th>本次数量</th>" : ""}</tr></thead><tbody>${rows.map((r) => `<tr><th>${esc(r.item_name || r.item_code)}</th><td>${fmt(prep ? r.planned_qty : balance(r))} ${esc(__(r.stock_uom))}</td>${editable ? `<td>${input("qty", r.item_code, r.stock_uom, this.quantityFor(r), r.item_name + "本次数量")}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
 		}
@@ -391,7 +425,7 @@
 				(r) => r.allowed_actions.includes(a) && (a !== "领用" || r.can_issue),
 			);
 			const hint = !pending && a === "耗用" && rows.length
-				? '<p class="ky-help">按当日剩余计划量预填，最多填至厨房结存。请按实际耗用修改，未使用的食材填 0 或留空。</p>' : "";
+				? '<p class="ky-help">先登记退料和损耗。输入实测剩余量可按结存差额计算耗用，也可直接填实耗。空白和零不送审。耗用审核后仍需核实余料。</p>' : "";
 			return `<aside class="ky-card ky-card-body"><div class="ky-between"><h3>登记${a}</h3>${btn("carry", "返回盘点")}</div>${hint}${pending ? stockLink(pending) : this.qtyTable(rows, true, false)}
 				${!pending && rows.length ? `${a === "损耗" ? `<label class="ky-label">损耗原因<textarea data-key="loss">${esc(this.lossReason)}</textarea></label>` : ""}<footer>${btn("draft", a === "耗用" ? "提交耗用审核" : "生成" + a + "草稿", true)}</footer>` : ""}</aside>`;
 		}
@@ -421,6 +455,18 @@
 				<p>${esc(blocker.instruction)}</p></div>
 				<div class="ky-weekly-actions">${nextAction}${btn("refresh", "重新核对状态")}</div></aside>`;
 		}
+		evidenceChecks() {
+			const ev = this.ledger.evidence;
+			if (!ev) return "";
+			const missing = ev.missing.map(x => x.slot + (x.unknown ? "缺成品清单" : "缺 " + x.count + " 道"));
+			const samples = ev.can_sample ? btn("samples", "核对留样") : "";
+			const findings = ev.can_find ? btn("findings", ev.finding ? "查看处理" : "查看整改记录") : "";
+			return `<div><b>餐食留样${ev.required ? " · 必核" : ""}</b>
+				<span>已供餐次 ${ev.covered} / ${ev.expected} 道</span>
+				${missing.length ? `<small>${esc(missing.join("、"))}</small>` : ""}
+				${ev.pending.length ? `<small>${esc(ev.pending.join("、"))}待确认人数</small>` : ""}${samples}</div>
+				<div><b>异常整改</b><span>${ev.open_count ? ev.open_count + " 项待销项" : "无未销项记录"}</span>${findings}</div>`;
+		}
 		review(editable) {
 			const l = this.ledger,
 				d = this.frm.doc,
@@ -444,10 +490,12 @@
 				!frappe.workflow.has_workflow(this.frm.doc);
 			return `<section class="ky-card ky-card-body"><h3>${closed ? "当日日结记录" : "日结复核"}</h3>${this.weeklyGuidance(weeklyBlocker)}<div class="ky-checks">
 				<div><b>实际供餐人数</b><span>${confirmed} / 5 餐已确认</span>${mealLinks || btn("view:meals", "查看餐次")}</div>
+				${this.evidenceChecks()}
+				<div><b>实际耗用</b><span>${l.stock_entries.some(e => e.action === "耗用" && e.docstatus === 1) ? "已登记" : l.stock_entries.some(e => e.action === "耗用" && !e.docstatus) ? "待审核" : "尚无耗用流水"}</span>${hasStockAction && stockStep === "耗用" ? btn("stock:耗用", "登记耗用") : btn("view:ledger", "查看耗用")}</div>
 				<div><b>库存单据</b><span>${l.has_drafts ? "有待处理草稿" : "已提交流水 " + l.stock_entries.filter((r) => r.docstatus === 1).length + " 笔"}</span>${btn("view:ledger", "查看流水")}</div>
 				<div><b>厨房余料</b><span>${l.carry_required ? (l.carry_confirmation_current ? "已实盘" : remaining + " 项待实盘") : "无正结存"}</span>${btn("carry", !closed && l.carry_required && !l.carry_confirmation_current && editable && !l.has_drafts && !l.stock_hold ? "登记实盘" : "查看余料")}</div></div>
 				${l.waiting_for_service && blocks.length ? `<p class="ky-close-wait" role="status">${icon("calendar")} ${esc(blocks[0])}</p>` : blocks.length ? `<ul class="ky-blockers">${blocks.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
-				${stockStep ? `<div class="ky-next-stock"><span>${esc(stockHelp)}</span>${hasStockAction ? btn("stock:" + stockStep, stockStep === "领用" ? "核对领用" : "登记耗用") : ""}</div>` : ""}
+				${stockStep ? `<div class="ky-next-stock"><span>${esc(stockHelp)}</span>${hasStockAction && stockStep === "领用" ? btn("stock:领用", "核对领用") : ""}</div>` : ""}
 				${closed ? `<p>审核人 ${esc(d.approved_by || "—")} · ${esc(d.approved_at || "")}</p><footer><small>全部应供日完成日结后，可在周食谱办理厨房周核销。</small>${btn("week", "查看周食谱")}</footer>` : editable && !weeklyBlocker ? `<footer><small>由另一位有权限的审核人员完成日结。</small>${permitted ? btn("submit", "复核并提交日结", true, !l.can_close) : ""}</footer>` : ""}</section>`;
 		}
 		async activate(el) {
@@ -458,6 +506,13 @@
 				const hold = this.ledger.stock_hold;
 				frappe.tjyKitchenOpen = {name: hold.day_name, view: hold.previous ? "close" : "ledger"};
 				return frappe.set_route("Form", "Meal Kitchen Day", hold.day_name);
+			}
+			if (a === "samples" || a === "findings") {
+				const ev = this.ledger.evidence;
+				if (this.frm.is_dirty()) return frappe.msgprint("请先保存本日修改。");
+				if (a === "findings" && ev.finding) return frappe.set_route("Form", "Tongjianyun Canteen Finding", ev.finding);
+				frappe.route_options = a === "samples" ? {meal_day: this.name, meal_date:this.frm.doc.meal_date} : {source_type:type, source:this.name};
+				return frappe.set_route("List", a === "samples" ? "Tongjianyun Food Sample" : "Tongjianyun Canteen Finding");
 			}
 			if (a === "refresh") return this.load();
 			if (a === "week") return frappe.set_route("Form", "Meal Planning Week", this.frm.doc.meal_week);
@@ -543,6 +598,11 @@
 			const eligible = this.ledger.rows.filter((r) => r.allowed_actions.includes(action));
 			for (const r of eligible) {
 				const v = this.quantityFor(r);
+				if (action === "耗用") {
+					const left = this.leftovers.get(r.item_code);
+					if (Number(v) > Number(balance(r)) || (left && (!Number.isFinite(+left) || +left < 0 || +left > Number(balance(r)))))
+						throw new Error((r.item_name || r.item_code) + "的实耗或剩余量超出厨房结存。");
+				}
 				if (!v || v === "0") continue;
 				const qty = Number(v);
 				if (!Number.isFinite(qty) || qty < 0) throw new Error("数量须为非负数。");
@@ -550,13 +610,25 @@
 			}
 			if (!items.length) throw new Error("请至少填写一种食材的实际操作量。");
 			if (action === "损耗" && !this.lossReason.trim()) throw new Error("请填写实际损耗原因。");
+			if (action === "耗用") {
+				if (this.root.find(".ky-use-table input:invalid").length) throw new Error("请核对标出的实耗和剩余量。");
+				const positive = eligible.filter(r => Number(balance(r)) > 0);
+				if (positive.length && positive.every(r => Number(this.quantityFor(r)) === Number(balance(r)))) {
+					const proceed = await new Promise(resolve => {
+						const dialog = frappe.confirm(`本次将耗尽全部 ${positive.length} 项可耗用食材的账面结存。确认已核对实测余量、退料和损耗，继续送审？`, () => resolve(true), () => resolve(false));
+						dialog?.$wrapper?.one("hidden.bs.modal", () => resolve(false));
+					});
+					if (!proceed || this.frm.doc.name !== this.name || this.stockAction !== action) return;
+				}
+			}
 			const result = await rpc(
 				"create_kitchen_stock_entry",
-				{ day_name: this.name, action, items, reason: action === "损耗" ? this.lossReason : "" },
+				{ day_name: this.name, action, items, basis: action === "耗用" ? this.ledger.basis_hash : undefined, reason: action === "损耗" ? this.lossReason : "" },
 				true,
 			);
 			if (!result?.stock_entry) throw new Error("未取得库存单草稿。");
-			this.quantities.clear();
+			this.stockEdits.get(action).clear();
+			if (action === "耗用") this.leftovers.clear();
 			if (action === "领用" || action === "耗用") {
 				this.view = action === "领用" ? "prep" : "ledger";
 				await this.load();

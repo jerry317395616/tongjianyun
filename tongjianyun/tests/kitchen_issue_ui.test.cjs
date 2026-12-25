@@ -43,7 +43,7 @@ function screen(roles = ["Stock Manager"]) {
 		}};
 	vm.runInNewContext(script, {frappe, cur_frm: frm, __: String});
 	fields["Meal Kitchen Day"].refresh(frm);
-	return {k: frm._kitchen, root, entry, ledger, calls, dialogs, dateField};
+	return {frappe, k: frm._kitchen, root, entry, ledger, calls, dialogs, dateField};
 }
 
 test("资料已齐时显示可复核日期，供餐日前保持日结按钮禁用", async () => {
@@ -87,7 +87,7 @@ test("生成领用草稿留在本页，创建人可以核对真实领用量", as
 	assert.match(dialogs[0].fields_dict.details.$wrapper.content, /与计划有差异/);
 });
 
-test("耗用预填建议量并保留实际修改，清空或填零的食材不进入草稿", async () => {
+test("耗用建议不代填，可按实测余量换算并保留实际修改，清空或填零的食材不进入草稿", async () => {
 	const {k, root, ledger, calls, entry} = screen();
 	Object.assign(entry, {name: "USE", action: "耗用", consumption_lines: {RICE: {qty: "240", before: "240", after: "0"}}});
 	ledger.rows = Object.entries({RICE: "240", EGG: "0.624", MILK: "1.8", TOFU: "0.384"}).map(
@@ -99,8 +99,9 @@ test("耗用预填建议量并保留实际修改，清空或填零的食材不�
 	await k.load();
 	const open = (action) => k.activate({dataset: {act: "stock:" + action}});
 	await open("耗用");
-	assert.match(root.content, /data-code="RICE" value="240"/);
-	assert.match(root.content, /data-code="EGG" value="0.624"/);
+	assert.match(root.content, /data-code="RICE" value=""/);
+	assert.doesNotMatch(root.content, /data-code="EGG" value="0.624"/);
+	k.changed({dataset: {map: "left", code: "RICE"}, value: "0"});
 	for (const [code, value] of [["EGG", "0.5"], ["MILK", ""], ["TOFU", "0"]])
 		k.changed({dataset: {map: "qty", code}, value});
 	await open("退料");
@@ -214,4 +215,25 @@ test("复核页按未确认餐次直达人数与停供核对，余料显式要�
 	assert.equal(k.meal, "午餐");
 	assert.ok(rendered);
 	assert.equal(k.frm.doc.meals[2].actual_confirmed, 0);
+});
+
+test("消耗量须实录，校验结存，清空所有余额需确认且提交带依据", async () => {
+	const {k, ledger, calls, frappe} = screen();
+	ledger.basis_hash = "at-open";
+	ledger.rows = [{item_code:"RICE", stock_uom:"克", allowed_actions:["耗用"], balance_qty:"240", suggested_consumption_qty:"200"}];
+	await k.load();
+	await k.activate({dataset: {act: "stock:耗用"}});
+	const left = value => k.changed({dataset: {map:"left", code:"RICE"}, value});
+	await assert.rejects(k.createDraft(), /实际操作量/);
+	left("241");
+	await assert.rejects(k.createDraft(), /超出厨房结存/);
+	left("18");
+	assert.equal(k.quantityFor(ledger.rows[0]), "222");
+	left("0");
+	frappe.confirm = (text, yes, no) => {assert.match(text, /耗尽全部 1 项/); no();};
+	await k.createDraft();
+	assert.equal(calls.length, 0);
+	frappe.confirm = (text, yes) => yes();
+	await k.createDraft();
+	assert.equal(calls[0].args.basis, "at-open");
 });

@@ -171,7 +171,7 @@ function kpiBar(groups) {
   const issues=model.controls?.issues;
   const cards=[
     ["mine","我的待办","checklist",groups.mine.length,"green"],
-    ["review","待我审核","shield",groups.review.length,"blue"],
+    ["review","待我复核","shield",groups.review.length,"blue"],
     ["late","已逾期","clock",groups.late.length,"amber"],
     issues?["issues","异常提醒","alert",null,"red"]:["alerts","业务提醒","alert",groups.alerts.length,"red"],
   ];
@@ -245,7 +245,7 @@ function taskGroups(opening) {
     (a.priority??20)-(b.priority??20) || (a.date || "9999").localeCompare(b.date || "9999"));
   const mine=sorted.filter(t=>!t.waiting);
   const done=[...(model.completed || []),...opening.completed];
-  const groups={mine,all:sorted,history:sorted.filter(t=>area(t)==="history"),waiting:sorted.filter(t=>t.waiting),done,
+  const groups={mine,all:sorted,history:sorted.filter(t=>area(t)==="history"),waiting:sorted.filter(t=>t.waiting&&!t.blocked),blocked:sorted.filter(t=>t.blocked),done,
     review:mine.filter(t=>/审核|复核|审批/.test(t.action?.label || t.title) || /^(审核|复核|审批)/.test(t.title)),
     late:mine.filter(isOverdue), alerts:sorted.filter(t=>t.alert)};
   return {groups,area:t=>opening.completed.includes(t)?"setup":area(t),areaLabels};
@@ -263,8 +263,8 @@ function queue({groups,area,areaLabels}) {
   const matches=t=>(taskArea==="all" || area(t)===taskArea) &&
     [t.title,t.detail,t.status,t.waiting_for,t.action?.label,t.action?.name,t.at].join(" ").toLowerCase().includes(taskQuery.trim().toLowerCase());
   const labels=model.class_only?{all:"全部草稿",done:"已提交"}:
-    {all:"全部",mine:"待我办",review:"待审核",waiting:"等待中",done:"已完成"};
-  if(groups.late.length || queueFilter==="late") labels.late="逾期";
+    {all:"全部",mine:"待我办理",review:"待复核",waiting:"等待他人",blocked:"前置未完成",done:"已完成"};
+  if(groups.late.length || queueFilter==="late") labels.late="已逾期";
   if(groups.alerts.length || queueFilter==="alerts") labels.alerts="业务提醒";
   if(groups.history.length && taskArea==="all") labels.history="历史排期";
   if(!labels[queueFilter]) queueFilter="all";
@@ -274,7 +274,7 @@ function queue({groups,area,areaLabels}) {
   const displayed=tasks.slice(taskPage*size,taskPage*size+size);
   const filtered=taskQuery || taskArea!=="all";
   const empty=filtered?"没有匹配的任务":queueFilter==="done"?"暂无办结记录":model.class_only?"暂无可继续填写的草稿":
-    ({all:"暂无待处理任务",mine:"暂无待你办理的事项",review:"暂无待审核事项",waiting:"暂无等待中的事项",late:"暂无逾期事项",alerts:"暂无业务提醒"})[queueFilter];
+    ({all:"暂无待处理任务",mine:"暂无待你办理的事项",review:"暂无待复核事项",waiting:"暂无等待中的事项",blocked:"暂无前置未完成的事项",late:"暂无逾期事项",alerts:"暂无业务提醒"})[queueFilter];
   return `<section class="mh-panel mh-todos" aria-label="工作任务">
     <div class="mh-panel-head"><h2>${icon("checklist")}${model.class_only?"班级任务":"工作任务"}</h2>
       ${queueFilter==="done" && !model.class_only?`<small>近 ${esc(model.history_days || 7)} 天及开园记录</small>`:""}
@@ -771,6 +771,10 @@ async function act(a) {
   }
   if(a.kind==="source-flow") return frappe.tjyMealDesk.openServiceFlow({doctype:a.doctype,name:a.name,act});
   if(a.kind==="form") {
+    if(a.doctype==="Payment Entry" && a.view==="payment-review"){
+      await frappe.require("/assets/tongjianyun/js/payment_review.js");
+      return frappe.tjyPaymentReview(a.name);
+    }
     if(a.doctype==="Meal Planning Week" && a.view==="optimize") frappe.tjy_week_task_destination={name:a.name,section:"optimize"};
     if(a.doctype==="Meal Planning Week" && a.view==="preparation") {
       frappe.tjy_week_task_destination={name:a.name,section:"preparation",item:a.item};
@@ -904,6 +908,7 @@ root.addEventListener("click",event=>{
     case "all":
     case "mine":
     case "waiting":
+    case "blocked":
     case "done":
     case "reset":
       if(el.dataset.metric || cmd==="reset" || cmd==="history") {taskArea="all";taskQuery="";}

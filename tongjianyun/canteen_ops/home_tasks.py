@@ -105,6 +105,7 @@ class WorkQueue:
         self.user = frappe.session.user
         self.roles = common.roles()
         self.rows = {}
+        self.kitchen_holds = {}
 
     def add(
         self,
@@ -121,6 +122,7 @@ class WorkQueue:
         priority=30,
         deadline=False,
         alert=False,
+        blocked=False,
     ):
         dt = (action or {}).get("doctype")
         if dt in (common.SAMPLE, common.FINDING, common.COMPANION, SAFETY, DIET_HANDOVER, OPINION):
@@ -140,8 +142,9 @@ class WorkQueue:
             date=str(date or ""),
             detail=detail,
             group=group,
-            waiting=bool(waiting),
-            waiting_for=waiting_for if waiting else "",
+            waiting=bool(waiting or blocked),
+            blocked=bool(blocked),
+            waiting_for=waiting_for if waiting or blocked else "",
             context=context,
             priority=priority,
             deadline=deadline,
@@ -462,6 +465,8 @@ def buying_tasks(q, site, weeks):
 def order_task(q, day, hold):
     date = getdate(hold["date"])
     target = hold["day_name"] or day.name
+    if day and hold["previous"] and str(day.meal_date) == str(q.today):
+        q.kitchen_holds[day.name] = hold
     q.add(
         ("close-order", target), f"核对{date.month}月{date.day}日厨房日结" if hold["previous"] else "核对后续厨房流水",
         form(common.DAY, target, "核对日结" if hold["previous"] else "查看流水", view="close" if hold["previous"] else "ledger"),
@@ -537,6 +542,10 @@ def stock_tasks(q, site, weeks):
             hold = meal_kitchen.execution_hold(origin, advance_prep=getdate(r.posting_date) < getdate(origin.meal_date))
             if hold:
                 order_task(q, origin, hold)
+                q.add((dt, r.name), "厨房" + r.custom_meal_action + "暂缓复核",
+                      form(common.DAY, day, "查看办理条件", view="prep" if issue else "ledger"),
+                      detail=f"{r.name} · {hold['message']}", date=origin.meal_date,
+                      group="stock", blocked=True, waiting_for="前置未完成", priority=15)
                 continue
         action = form(
             common.DAY,
@@ -777,6 +786,14 @@ def kitchen_tasks(q, site, weeks):
         if ledger.get("stock_hold"):
             order_task(q, day, ledger["stock_hold"])
             continue
+        evidence = ledger.get("evidence") or {}
+        if evidence.get("blockers"):
+            can_fix = can_sample and evidence.get("missing") and evidence.get("required")
+            q.add(("evidence", day.name), "核对日结留样与整改",
+                  form(common.DAY, day.name, "查看日结清单", view="close"),
+                  group="safety", detail=" ".join(evidence["blockers"]),
+                  date=day.meal_date, deadline=True, waiting=not can_fix,
+                  waiting_for="等待厨房或食安员", priority=18)
         step = ledger["pending_stock_step"]
         if step and can_record and frappe.has_permission("Stock Entry", "create"):
             issue = step == "领用"
