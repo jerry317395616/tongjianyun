@@ -476,12 +476,23 @@
             act ? meter(k, l.code, act, l.unit) : ""
           }</article>`;
         })
-        .join("") || empty("点击上方食材加入清单")
+        .join("") || empty(kind === "out" ? "选择上方申请，自动带入食材和审核数量" : "点击上方食材加入清单")
     );
   }
   function cart() {
     const stock = ["in", "out"].includes(kind);
     if (!panel.stores.length) return empty("本食堂尚未关联可用库房，请联系管理员");
+    if (kind === "out" && !draft.lines.length && !panel.issues?.some(r => r.fields.库房 === draft.store)) {
+      const guide = panel.issues?.length
+        ? "当前库房没有可补录的申请，其他库房有已审核申请，请切换库房查看。"
+        : "暂无可补录的已审核申请。请核对业务日期和出库申请。若已补录，请在出库办理中查看历史补录待核对记录，避免重复出库。";
+      return card(
+        "选择已审核出库申请",
+        pick("库房", "store", panel.stores) + hint(guide) +
+          (desk.actions.issue ? btn("查看出库申请", "open", "task", "issue") : "") +
+          (desk.actions.dispatch ? btn("查看出库办理", "open", "task", "dispatch") : "")
+      );
+    }
     return form(
       card(
         "作业信息",
