@@ -217,6 +217,28 @@ def native_date(doc, ctx):
     doc.posting_time = ctx.now.strftime("%H:%M:%S")
 
 
+def correction_requests(ctx, store, items, lines):
+    """Lock the same applications used by normal dispatch before creating a correction."""
+    requests = {}
+    for item, line in zip(items, lines, strict=True):
+        key = text(line.get("issue"), 140, True)
+        c.require(key not in requests, "不可重复选择同一申请")
+        requests[key] = (item, line)
+    docs = []
+    for key in sorted(requests):
+        item, line = requests[key]
+        doc = registers.get_record(ctx, key, "issue", True)
+        v = json.loads(doc.payload)["values"]
+        c.require(str(doc.modified) == line.get("version") and getdate(doc.day) <= ctx.day,
+                  "申请已更新或申请日期晚于补录日，请重新选择")
+        c.require(v["库房"] == store and v["食材"] == item["item_code"] and v["单位"] == item["uom"]
+                  and c.decimal(v["申请量"]) == c.decimal(item["qty"]),
+                  "补录库房、食材、单位和数量须与原申请一致")
+        docs.append(doc)
+    registers.require_unissued(ctx, docs)
+    return docs
+
+
 def movement(ctx, k, d):
     c.require(ctx.day <= ctx.today, "不得提前登记库存操作")
     store, items = cart(ctx, d, k)
@@ -242,6 +264,7 @@ def movement(ctx, k, d):
             ],
         )
     incoming = k == "in"
+    applications = [] if incoming else correction_requests(ctx, store, items, d["lines"])
     purpose = "Material Receipt" if incoming else "Material Issue"
     doc = frappe.new_doc(a.ST)
     doc.update(
@@ -249,7 +272,7 @@ def movement(ctx, k, d):
             company=ctx.co,
             stock_entry_type=purpose,
             purpose=purpose,
-            remarks=a.LABELS[k] + " · " + reason,
+            remarks=(a.LABELS[k] if incoming else "补录出库（按申请）") + " · " + reason,
         )
     )
     native_date(doc, ctx)
@@ -276,7 +299,12 @@ def movement(ctx, k, d):
     c.permission(document_stores(doc) == {store})
     with mobile_target(doc, ctx):
         doc.insert()
-    return dict(created(doc), _proof=j.attach(doc, d.get("photo")))
+    result = dict(created(doc), _proof=j.attach(doc, d.get("photo")))
+    if applications:
+        result["issues"] = [req.name for req in applications]
+        for req in applications:
+            registers.bind_issue(ctx, req, doc.name, "关联补录出库待复核")
+    return result
 
 
 def opening_balance(company):
@@ -501,7 +529,7 @@ def guard(doc, method=None):
             reference=doc.name,
             kind=["in", ["in", "out", "request", "return"]],
         ),
-        ["actor", "payload"],
+        ["actor", "payload", "company", "canteen"],
         as_dict=True,
         order_by="creation asc",
     )
@@ -516,6 +544,13 @@ def guard(doc, method=None):
         if doc.doctype == a.ST and doc.purpose == "Material Receipt":
             c.require(doc.flags.get("tjy_verified_receipt"), "请在移动作业中逐项核验批次、日期和票证后提交。")
         if doc.doctype == a.ST and doc.purpose == "Material Issue":
+            issues = json.loads(row.payload)["result"].get("issues")
+            if issues is not None:
+                bound = frappe.get_all(a.school.ENTRY, filters=dict(company=row.company, canteen=row.canteen,
+                    name=["in", issues], kind="issue", state="已审核"), pluck="payload")
+                c.require(len(bound) == len(issues) == len(doc.items)
+                          and all(json.loads(v).get("entry") == doc.name for v in bound),
+                          "原申请关联已变化，请停止复核并核对出库单")
             check_free_issue(doc)
 
 

@@ -243,7 +243,9 @@ def test_documents(kitchen):
     doc.items[0].qty += 1
     assert not stock.is_mobile_request(doc)
     assert not stock.is_mobile_request(frappe.copy_doc(doc))
-    for k in ("in", "out", "count"):
+    with pytest.raises(frappe.ValidationError):
+        send("out", **inputs, photo=picture())
+    for k in ("in", "count"):
         result = send(k, **inputs, photo=picture())
         assert panel(k)["rows"][0]["id"] == result["id"]
         assert api.image(co, site, k, result["id"])

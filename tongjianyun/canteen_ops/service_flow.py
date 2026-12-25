@@ -818,11 +818,67 @@ def prepare_week(canteen, week, term_project, amended_from=None):
                            "service_mode": site.service_mode, "workflow_state": "准备中"}).insert().name
 
 
+def _stock_snapshot(doc, site, week, shortages=None):
+    from tongjianyun.canteen_ops.weekly_service_stock import readiness
+
+    days = frappe.get_all(c.DAY, filters={"company": site.company, "meal_week": week.name, "docstatus": ("<", 2)},
+                          fields=["name", "meal_date", "docstatus"])
+    planned = effective_dates(week)
+    dates = online_dates(week, planned, service=doc)
+    if planned and not dates:
+        status, note = "全周已备齐", "线上执行期间没有需备料的供餐日。"
+    elif not dates and confirmed_suspension_dates(week):
+        status, note = "全周已备齐", "已审核食谱全部停餐，无备料需求。"
+    else:
+        status, note = readiness(week, site, dates, days, shortages=shortages, lock=False)
+    return status, note
+
+
+def queue_stock_refresh(doc, method=None):
+    """Read committed bins and lot movements, including returns and cancellations."""
+    if doc.doctype == c.DAY:
+        stores = [doc.get("kitchen_warehouse")]
+    else:
+        stores = [r.get(k) for r in doc.get("items") or []
+                  for k in ("warehouse", "s_warehouse", "t_warehouse", "rejected_warehouse")]
+    stores = sorted(set(filter(None, stores)))
+    if stores and doc.get("company"):
+        frappe.enqueue("tongjianyun.canteen_ops.service_flow.refresh_stock_evidence",
+                       queue="default", enqueue_after_commit=True, company=doc.company, stores=stores)
+
+
+def refresh_stock_evidence(company, stores):
+    """Update derived evidence only. Workflow actions still require a human and a locked recheck."""
+    if not stores or not frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": SERVICE, "is_active": 1}):
+        return
+    sites = frappe.get_all(c.CANTEEN, filters={"company": company, "disabled": 0},
+        or_filters={"raw_warehouse": ["in", stores], "kitchen_warehouse": ["in", stores]},
+        pluck="name")
+    if not sites:
+        return
+    filters = dict(company=company, canteen=["in", sites], docstatus=0, workflow_state=["in", sorted(_STOCK_STAGES)])
+    for name in frappe.get_all(SERVICE, filters=filters, pluck="name", order_by="name asc"):
+        doc = frappe.get_doc(SERVICE, name, for_update=True)
+        if (doc.company != company or doc.canteen not in sites or doc.docstatus
+                or doc.workflow_state not in _STOCK_STAGES or doc.service_mode not in _IN_HOUSE):
+            continue
+        site = frappe.get_doc(c.CANTEEN, doc.canteen)
+        monday = getdate(doc.week_start)
+        match, _ = WeekMenus(company, [monday]).match(site.name, monday)
+        if not match or match.docstatus != 1:
+            continue
+        week = frappe.get_doc(c.WEEK, match.name)
+        if week.company != company or site.company != company or site.service_mode != doc.service_mode:
+            continue
+        status, note = _stock_snapshot(doc, site, week)
+        if (status, note) != (doc.stock_route, doc.evidence_note):
+            frappe.db.set_value(SERVICE, name, {"stock_route": status, "evidence_note": note})
+            frappe.clear_document_cache(SERVICE, name)
+
+
 @frappe.whitelist()
 def stock_shortages(name):
     """Show this canteen's weekly allocation without reserving or posting any stock."""
-    from tongjianyun.canteen_ops.weekly_service_stock import readiness
-
     doc = c.linked(SERVICE, name)
     site = site_for_user(doc.canteen)
     c.require(doc.company == site.company and doc.docstatus == 0 and site.service_mode != "园外供餐"
@@ -831,17 +887,8 @@ def stock_shortages(name):
     match, _ = WeekMenus(site.company, [monday]).match(site.name, monday)
     c.require(match and match.docstatus == 1, "请先核对已提交的本周食谱。")
     week = c.linked(c.WEEK, match.name)
-    days = frappe.get_all(c.DAY, filters={"company": site.company, "meal_week": week.name, "docstatus": ("<", 2)},
-                          fields=["name", "meal_date", "docstatus"])
-    planned = effective_dates(week)
-    dates = online_dates(week, planned, service=doc)
     shortages = []
-    if planned and not dates:
-        status, note = "全周已备齐", "线上执行期间没有需备料的供餐日。"
-    elif not dates and confirmed_suspension_dates(week):
-        status, note = "全周已备齐", "已审核食谱全部停餐，无备料需求。"
-    else:
-        status, note = readiness(week, site, dates, days, shortages=shortages, lock=False)
+    status, note = _stock_snapshot(doc, site, week, shortages)
     codes = {row["item_code"] for row in shortages}
     labels = dict(frappe.get_all("Item", filters={"name": ("in", sorted(codes))},
                                  fields=["name", "item_name"], as_list=True)) if codes else {}

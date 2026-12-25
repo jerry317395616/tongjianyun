@@ -188,8 +188,7 @@
    .join("")}</nav>`;
     }
     function tasks() {
-      const today = opt.today,
-        ts = ui.tab === "late" ? late() : data[ui.tab];
+      const ts = ui.tab === "late" ? late() : data[ui.tab];
       return group(
         "工作任务",
         `<div class="sc-list">${
@@ -197,7 +196,7 @@
             .map(
               (t, i) =>
                 `<article><div><strong>${esc(t.title)}</strong><small>${esc(t.detail)}</small></div><span class="${
-                  t.date && t.date < today && ui.tab === "todos" ? "warn" : ""
+                  isOverdue(t) && ui.tab !== "completed" ? "warn" : ""
                 }">${esc(t.date?.slice(5) || "")}</span>${
                   t.action?.kind === "form" && t.action.name && t.action.doctype
                     ? button("task", t.action.label || "查看", i, "link")
@@ -224,7 +223,7 @@
       );
     }
     function home() {
-      const overdue = data.todos.filter((t) => !t.waiting && t.deadline && t.date && t.date < opt.today).length;
+      const overdue = late().length;
       const stats = [
         ["待我办理", data.todos.length, "todos"],
         ["已逾期", overdue, "late"],
@@ -358,7 +357,7 @@
           row.day,
           ...spec.fields.map((f) => result.options[f.type]?.[row.values[f.label]] || row.values[f.label]),
           ...business.map((k) => row.values[k]),
-          row.state,
+          row.stock_status || row.state,
           row.owner,
           row.version.slice(0, 19),
           ...(spec.image ? [row.image ? "已上传" : "—"] : []),
@@ -510,12 +509,19 @@
         actions.push(button("change", "退回", i), button("change", "审核通过", i, "primary"));
       if (row.image) actions.push(button("photo", "查看图片", i), button("proof", "带图打印", i));
       if (k === "contacts") actions.push(`<a href="sms:${esc(row.values["联系手机"])}">打开短信应用</a>`);
-      if (spec.stock && row.state === "已审核")
-        actions.push(button("stock", row.stock ? "查看出库单" : "生成出库草稿", i, "primary"));
+      if (spec.stock && row.state === "已审核") {
+        if (row.candidate) {
+          actions.push(button("inspect-issue", "查看补录单", i), button("match-issue", "核对并关联", i, "primary"));
+        } else if (row.stock_status !== "待核对补录") {
+          actions.push(button("stock", row.stock ? "查看出库单" : "生成出库草稿", i, "primary"));
+        }
+      }
       if (k === "review") actions.push(button("order", "查看订单", i));
       if (k === "binding" && row.state === "已审核") actions.push(native(["本校供货价"]));
       modal(
         spec.label,
+        (row.stock_status === "待核对补录"
+          ? "<p>发现匹配的历史补录" + esc(row.candidate || "") + "，已暂停再次出库。请由库管核对原单、数量和用途。</p>" : "") +
         `<div class="sc-fields">${details}</div><div data-photo></div><h3>操作记录</h3>${row.history
           .map((h) => `<p>${esc([h.at, h.actor, h.action, h.note].join(" · "))}</p>`)
           .join("")}`,
@@ -775,6 +781,19 @@
         case "list":
           frappe.route_options = { company: ui.company };
           return frappe.set_route("List", k);
+        case "inspect-issue":
+          return frappe.set_route("Form", "Stock Entry", entries.rows[k].candidate);
+        case "match-issue": {
+          const current = entries.rows[k], id = serial;
+          if (!window.confirm("已核对补录单 " + current.candidate + " 与原申请 " + current.key +
+              " 的食材、数量及用途一致？关联后不会再次扣减库存。")) return;
+          await call("registers.reconcile_issue", { ...scope(), key: current.key,
+            version: current.version, entry: current.candidate }, true);
+          if (id !== serial) return;
+          close();
+          frappe.show_alert("已关联原出库单，库存未变动");
+          return panel();
+        }
         case "stock": {
           const current = entries.rows[k],
             id = serial;
@@ -862,8 +881,12 @@
           return output("导出");
       }
     }
+    function isOverdue(t) {
+      const today = data.now?.slice(0, 10) || opt.today;
+      return Boolean(!t.waiting && t.deadline && t.date && t.date < today);
+    }
     function late() {
-      return data.todos.filter((t) => !t.waiting && t.deadline && t.date && t.date < opt.today);
+      return data.todos.filter(isOverdue);
     }
     root.addEventListener("submit", (e) => e.preventDefault());
     root.addEventListener("click", async (e) => {

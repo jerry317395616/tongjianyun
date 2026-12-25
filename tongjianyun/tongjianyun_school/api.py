@@ -117,7 +117,7 @@ def queue(model, key):
             {
                 **{
                     k: row.get(k)
-                    for k in ("title", "detail", "date", "group", "alert", "status")
+                    for k in ("title", "detail", "date", "group", "alert", "status", "deadline", "waiting")
                 },
                 "action": {
                     k: action.get(k) for k in ("kind", "doctype", "name", "label")

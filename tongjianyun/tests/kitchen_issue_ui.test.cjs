@@ -192,3 +192,26 @@ test("调整实际加工日期后，必须使用新日期的核对结果", async
 	assert.equal(calls.at(-1).args.consumption_date, dateField.value);
 	assert.equal(calls.at(-1).args.review_token, "new-date");
 });
+
+test("复核页按未确认餐次直达人数与停供核对，余料显式要求实盘", async () => {
+	const {k, root, ledger} = screen();
+	k.view = "close";
+	k.frm.doc.meals = ["早餐","早点","午餐","午点","晚餐"].map((meal_type,i) =>
+		({meal_type,actual_confirmed:i===0?1:0}));
+	ledger.menus = {晚餐:{suspended:true}};
+	ledger.carry_required = true;
+	ledger.rows[0].carry_out_qty = 1;
+	await k.load();
+	assert.match(root.content, /午餐 · 核对人数/);
+	assert.match(root.content, /晚餐 · 核对停供/);
+	assert.doesNotMatch(root.content, /早餐 · 核对人数/);
+	assert.match(root.content, /1 项待实盘/);
+	assert.match(root.content, /data-act="carry"/);
+	let rendered = false;
+	k.draw = () => { rendered = true; };
+	await k.activate({dataset:{act:"meal:午餐"}});
+	assert.equal(k.view, "meals");
+	assert.equal(k.meal, "午餐");
+	assert.ok(rendered);
+	assert.equal(k.frm.doc.meals[2].actual_confirmed, 0);
+});

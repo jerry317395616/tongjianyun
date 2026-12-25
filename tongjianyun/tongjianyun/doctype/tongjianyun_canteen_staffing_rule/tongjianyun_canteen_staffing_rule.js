@@ -198,9 +198,25 @@
 		if (!editable(frm) || doc.shift_type) return;
 		const {message} = await frappe.call({method:"frappe.desk.search.search_link",
 			args:{doctype:"Shift Type", txt:"", reference_doctype:type, page_length:1}});
-		if (frm.doc !== doc || doc.shift_type || message?.length) return;
-		hint.text(frappe.model.can_create("Shift Type") ? "尚无可选班次。点击班次输入框可新建班次。" :
-			"尚无可选班次，请联系人事管理员建立班次。").show();
+		if (frm.doc !== doc || doc.shift_type) return;
+		if (message?.length) {
+			if (message.length === 1 && message[0].value) {
+				hint.empty().append(action("选择班次 · " + message[0].value, () => frm.set_value("shift_type", message[0].value))
+					.addClass("btn btn-xs btn-default")).show();
+			}
+			return;
+		}
+		const allowed = frappe.model.can_create("Shift Type");
+		hint.empty().text(allowed ? "暂无可选班次。" : "暂无可选班次，请人事管理员建立班次或核对可见范围。").show();
+		if (allowed) {
+			hint.append(action("新建班次", () => {
+				frappe.ui.form.make_quick_entry("Shift Type", (shift) => {
+					if (frm.doc === doc && !doc.shift_type && shift?.name) frm.set_value("shift_type", shift.name);
+				});
+			}).addClass("btn btn-xs btn-default"));
+		}
+		hint.append(action("重新检查", () => showShiftHint(frm)).addClass("btn btn-xs btn-default"));
+		hint.append($("<div>").text("建立班次 → 保存并启用岗位 → 提交人员排班 → 核对健康证"));
 	}
 
 

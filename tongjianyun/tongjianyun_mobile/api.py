@@ -55,20 +55,15 @@ def pending(ctx):
             "待我整改",
         )
     if "dispatch" in ctx.actions or "issue" in ctx.actions:
-        tasks = frappe.get_all(
-            a.school.ENTRY,
-            filters=dict(ctx.filters, kind="issue", state=["in", ["已审核", "待审核"]]),
-            fields=["payload", "person", "state", "day"],
-        )
-        add(
-            "dispatch",
-            sum(
-                t.state == "已审核" and not json.loads(t.payload).get("entry")
-                for t in tasks
-            ),
-            "已审核待领用",
-        )
-        if ctx.manager:
+        if "dispatch" in ctx.actions:
+            queue = entries(ctx, "dispatch")
+            held = sum(not row["actions"] for row in queue)
+            add("dispatch", len(queue) - held, "已审核待领用")
+            add("dispatch", held, "历史补录待核对")
+        if ctx.manager and "issue" in ctx.actions:
+            tasks = frappe.get_all(a.school.ENTRY,
+                filters=dict(ctx.filters, kind="issue", state="待审核", day=ctx.day),
+                fields=["person", "state", "day"])
             add(
                 "issue",
                 sum(
@@ -230,6 +225,8 @@ def journal_rows(ctx, k):
                 ],
             )
             out["fields"]["说明"] = doc.title if k == "request" else doc.remarks
+            if k == "out" and result.get("issues"):
+                out["fields"]["原出库申请"] = "、".join(result["issues"])
             if k == "request":
                 out["fields"]["需用日期"] = str(doc.schedule_date)
             if (
@@ -297,11 +294,12 @@ def entries(ctx, k):
         return [
             dict(
                 id=v["key"],
-                title="领用 · " + v["day"],
+                title="领用 · " + v["day"], day=v["day"],
                 version=v["version"],
-                state=v["state"],
-                fields=v["values"],
-                actions=["确认出库"],
+                state=v["stock_status"] or v["state"],
+                fields=(dict(v["values"], 提示="请在学校管理中心 → 库存管理 → 出库申请核对历史补录")
+                        if v["stock_status"] else v["values"]),
+                actions=[] if v["stock_status"] else ["确认出库"],
             )
             for v in registers.records(ctx, "issue", q)
             if v["state"] == "已审核"
@@ -329,7 +327,7 @@ def entries(ctx, k):
                 id=v["key"],
                 title=ctx.actions[k],
                 fields=v["values"],
-                state="已生成出库单" if v["stock"] else v["state"],
+                state=v["stock_status"] or v["state"],
                 version=v["version"],
                 photo=v["image"],
                 actions=actions,
@@ -401,11 +399,12 @@ def records(ctx, k):
             photo=bool(doc.get("photo") or doc.get("evidence")),
         )
         if k == "sample":
+            due = not doc.disposed_at and doc.dispose_after and doc.dispose_after <= ctx.now
             out.update(
                 title=doc.external_dish
                 or frappe.db.get_value("BOM", doc.dish, "item_name")
                 or doc.dish,
-                state="已处置" if doc.disposed_at else "留样中",
+                state="已处置" if doc.disposed_at else "待处置" if due else "留样中",
                 fields={
                     "餐次": doc.meal_type,
                     "重量": str(doc.weight) + " g",
@@ -415,12 +414,7 @@ def records(ctx, k):
                     "留样人": doc.operator,
                 },
             )
-            if (
-                not doc.disposed_at
-                and doc.dispose_after
-                and doc.dispose_after <= ctx.now
-                and doc.has_permission("write")
-            ):
+            if due and doc.has_permission("write"):
                 out["actions"] = ["到期处置"]
         elif k == "visit":
             out.update(
@@ -497,6 +491,10 @@ def view(ctx, k, key=""):
                                 if account else "本校尚无库存流水。可先登记实盘，请财务确认期初临时开账科目后再调整。")
     if k in ("request", *a.MOVES):
         result["rows"] = journal_rows(ctx, k)
+        if k == "out":
+            result["issues"] = [row for row in entries(ctx, "dispatch")
+                                if row["actions"] and row["fields"]["食材"] in result["foods"]
+                                and row["day"] <= str(ctx.day)]
         if k == "in" and any(row.get("actions") for row in result["rows"]):
             from .supplement import vendors
             result["vendors"] = vendors(ctx)

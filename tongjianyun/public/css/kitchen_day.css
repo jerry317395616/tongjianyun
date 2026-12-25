@@ -601,3 +601,11 @@
 }
 .ky-next-stock .ky-btn { flex-shrink: 0; }
 .ky-issue-drawer td.ky-lot-warning { text-align: left; color: #80511b; background: #fcf0d7; }
+
+.ky-checks .ky-pending {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-left: auto;
+}
+.ky-checks .ky-pending .ky-btn { margin: 0; }

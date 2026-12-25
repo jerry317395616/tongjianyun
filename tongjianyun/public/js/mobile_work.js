@@ -412,6 +412,17 @@
     return JSON.stringify(row).toLowerCase().includes(s.trim().toLowerCase());
   }
   function foods(s) {
+    if (kind === "out") {
+      const rows = (panel.issues || []).filter(r => r.fields.库房 === draft.store);
+      if (!rows.length) return empty("当前库房没有待领用的已审核申请。请核对业务日期、库房和出库申请。");
+      return rows.filter(r => matches([r.id, r.fields, panel.foods[r.fields.食材]?.name], s))
+        .map(r => {
+          const f = r.fields;
+          const name = panel.foods[f.食材]?.name || f.食材;
+          return btn("<strong>" + e(name) + "<small>" + e(r.day + " · " + r.id + " · " + f.用途) +
+            "</small></strong><span>" + e(f.申请量 + " " + f.单位) + "</span><b>＋</b>", "add-issue", "task", r.id);
+        }).join("") || empty("未找到对应的出库申请");
+    }
     const fav = favorites(),
       codes = Object.keys(panel.foods).filter((k) => matches([k, panel.foods[k].name], s));
     const query = s.trim().toLowerCase();
@@ -452,6 +463,7 @@
             b = balance(l.code),
             act = { in: "入库", out: "出库", count: "盘点" }[kind];
           return `<article><h3>${e(food?.name || l.code)}${btn("移除", "drop", "link", i)}</h3>
+ ${kind === "out" ? hint(l.issue ? "原申请 " + l.issue + " · 须按审核数量补录" : "旧草稿未关联原申请，请移除此行后从已审核申请重新选择。") : ""}
  <small>单位 · ${e(l.unit)}</small><div class="stepper">${btn("−", "less", "", i)}${input(
             "数量（" + l.unit + "）",
             k + ".qty",
@@ -478,7 +490,7 @@
           input(stock ? "补录原因" : "用途或说明", "reason")
       ) +
         card(
-          "选择食材",
+          kind === "out" ? "选择已审核出库申请" : "选择食材",
           '<input type="search" id="mw-search" placeholder="搜索食材名称或编码" aria-label="搜索食材"><div id="choices">' +
             foods("") +
             "</div>"
@@ -1269,6 +1281,16 @@
       chooseKind(data.kind);
       return load(data.kind, data.key || "", scope(data.company, data.canteen, data.day), data);
     }
+    if (act === "add-issue" && kind === "out") {
+      const source = panel.issues.find(x => x.id === id && x.fields.库房 === draft.store);
+      if (!source) fail("申请已更新，请刷新");
+      const f = source.fields;
+      if (draft.lines.some(x => x.code === f.食材)) fail("同种食材的不同申请请分单补录");
+      draft.lines.push({code:f.食材, qty:f.申请量, unit:f.单位, issue:id, version:source.version});
+      dirty = true;
+      redraw();
+      return;
+    }
     if (act === "add") {
       add(id);
       redraw();
@@ -1393,6 +1415,15 @@
     if (kind === "accept" && !key) draft.op = "scan";
     locked(async () => {
       if (panel?.defer && !draft.op) fail(panel.notice);
+      if (kind === "out" && !draft.op) {
+        if (!draft.lines.length) fail("请先选择已审核出库申请");
+        for (const l of draft.lines) {
+          const r = panel.issues.find(x => x.id === l.issue && x.version === l.version);
+          if (!r || r.fields.库房 !== draft.store || r.fields.食材 !== l.code)
+            fail("请移除失效的食材行，重新选择当前库房的已审核申请");
+          if (Number(l.qty) !== Number(r.fields.申请量)) fail("补录数量须与原申请一致");
+        }
+      }
       if (carts.includes(kind) && !draft.op && !draft.lines.length) fail("请先添加食材");
       if (!draft.op && ["in", "out", "sample", "mealphoto", "visit", "training"].includes(kind) && !draft.photo)
         fail("请上传现场照片");

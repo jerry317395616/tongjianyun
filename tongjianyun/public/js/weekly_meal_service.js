@@ -49,7 +49,7 @@
             $("<h5>").text(day + " · " + rows.length + " 种食材待补料").appendTo(body);
             const hint = day < data.today
                 ? "这个供餐日已过。请核对当时的验收、领用和实际供餐记录；仍需采购的后续日期可在采购需求预览中办理。"
-                : "采购经办员核对尚未申请的需求，验收员登记实际到货。收货后回到周单，点击「刷新办理依据」。";
+                : "采购经办员核对尚未申请的需求，验收员登记实际到货。入库后系统自动重算，若仍显示旧结果可点击「刷新办理依据」。";
             $("<p>", {class: "text-muted", text: hint}).appendTo(body);
             const table = $("<table>", {class: "table table-sm", "aria-label": "备料缺口"}).appendTo(
                 $("<div>", {class: "table-responsive"}).appendTo(body));

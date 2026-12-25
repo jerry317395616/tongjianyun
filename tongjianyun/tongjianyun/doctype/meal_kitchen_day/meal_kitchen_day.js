@@ -426,6 +426,10 @@
 				d = this.frm.doc,
 				closed = d.docstatus === 1;
 			const confirmed = (d.meals || []).filter((r) => r.actual_confirmed).length;
+			const pending = slots.filter(slot => (d.meals || []).some(r => r.meal_type === slot && !r.actual_confirmed));
+			const mealLinks = !closed && pending.length ? '<nav class="ky-pending" aria-label="待确认餐次">' +
+				pending.map(slot => btn("meal:" + slot, slot + (l.menus?.[slot]?.suspended ? " · 核对停供" : " · 核对人数"))).join("") + "</nav>" : "";
+			const remaining = (l.rows || []).filter(r => Number(balance(r)) > 0).length;
 			const weeklyBlocker = d.docstatus === 0 && l.weekly_blocker;
 			const blocks = (d.docstatus ? [] : l.blockers || []).filter((note) => note !== weeklyBlocker?.message && note !== l.stock_hold?.message);
 			const stockStep = !d.docstatus && l.pending_stock_step;
@@ -439,9 +443,9 @@
 				(!l.carry_confirmation_current || l.carry_reviewer !== frappe.session.user) &&
 				!frappe.workflow.has_workflow(this.frm.doc);
 			return `<section class="ky-card ky-card-body"><h3>${closed ? "当日日结记录" : "日结复核"}</h3>${this.weeklyGuidance(weeklyBlocker)}<div class="ky-checks">
-				<div><b>实际供餐人数</b><span>${confirmed} / 5 餐已确认</span>${btn("view:meals", "查看餐次")}</div>
+				<div><b>实际供餐人数</b><span>${confirmed} / 5 餐已确认</span>${mealLinks || btn("view:meals", "查看餐次")}</div>
 				<div><b>库存单据</b><span>${l.has_drafts ? "有待处理草稿" : "已提交流水 " + l.stock_entries.filter((r) => r.docstatus === 1).length + " 笔"}</span>${btn("view:ledger", "查看流水")}</div>
-				<div><b>厨房余料</b><span>${l.carry_required ? (l.carry_confirmation_current ? "已实盘" : "待实盘") : "无正结存"}</span>${btn("view:ledger", "查看余料")}</div></div>
+				<div><b>厨房余料</b><span>${l.carry_required ? (l.carry_confirmation_current ? "已实盘" : remaining + " 项待实盘") : "无正结存"}</span>${btn("carry", !closed && l.carry_required && !l.carry_confirmation_current && editable && !l.has_drafts && !l.stock_hold ? "登记实盘" : "查看余料")}</div></div>
 				${l.waiting_for_service && blocks.length ? `<p class="ky-close-wait" role="status">${icon("calendar")} ${esc(blocks[0])}</p>` : blocks.length ? `<ul class="ky-blockers">${blocks.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
 				${stockStep ? `<div class="ky-next-stock"><span>${esc(stockHelp)}</span>${hasStockAction ? btn("stock:" + stockStep, stockStep === "领用" ? "核对领用" : "登记耗用") : ""}</div>` : ""}
 				${closed ? `<p>审核人 ${esc(d.approved_by || "—")} · ${esc(d.approved_at || "")}</p><footer><small>全部应供日完成日结后，可在周食谱办理厨房周核销。</small>${btn("week", "查看周食谱")}</footer>` : editable && !weeklyBlocker ? `<footer><small>由另一位有权限的审核人员完成日结。</small>${permitted ? btn("submit", "复核并提交日结", true, !l.can_close) : ""}</footer>` : ""}</section>`;
@@ -483,7 +487,12 @@
 					this.view = a === "stock" && key === "领用" ? "prep" : "ledger";
 					this.action = a === "carry" ? null : key;
 				}
-				return this.draw();
+				this.draw();
+				if (a === "carry") {
+					const target = this.root.find(".ky-count input, .ky-count").first()[0];
+					target?.scrollIntoView({block: "center"});
+				}
+				return;
 			}
 			if (!writable(this.frm)) return;
 			const row = this.mealRow();

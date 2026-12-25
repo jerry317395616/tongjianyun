@@ -128,3 +128,19 @@ test("组织与人员收起低频操作，保留学校选择与用户管理", as
   assert.match(root.innerHTML, /so-more" hidden/);
   assert.doesNotMatch(root.innerHTML, /业务日期|选择食堂|<nav/);
 });
+
+test("学校逾期数字与任务日期只计算已过截止日且轮到本人处理的记录", async () => {
+  const {root} = await mount("home", {
+    areas:[{key:"home",title:"学校工作台",links:[]}],registers:{},reports:{},safety:[],nodes:[],
+    days:[],waiting:[],completed:[],now:"2026-12-19 00:05:00",
+    todos:[
+      {title:"昨日待日结",date:"2026-12-18",deadline:true,waiting:false},
+      {title:"等复核",date:"2026-12-17",deadline:true,waiting:true},
+      {title:"本周备料",date:"2026-12-15",deadline:false},
+      {title:"今日待办",date:"2026-12-19",deadline:true}
+    ]
+  });
+  assert.match(root.innerHTML, /已逾期<\/span><b>1<\/b>/);
+  assert.match(root.innerHTML, /逾期 1/);
+  assert.equal((root.innerHTML.match(/class="warn">12-/g)||[]).length,1);
+});

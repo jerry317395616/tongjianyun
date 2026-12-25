@@ -314,13 +314,14 @@ async function loadWeekProgress(board) {
 function calendar() {
   if(!model.days?.length || model.class_only) return "";
   const folded=weekFolded ?? (globalThis.innerHeight<890);
+  const summary=folded ? "展开" : "收起";
   const tiles=model.days.map((d,i)=>`<button type="button" data-date="${esc(d.date)}" aria-haspopup="dialog" class="mh-day ${d.date===model.date?"mh-selected":""}"
     aria-label="${esc(d.date+" "+dayLabels[i]+" "+d.status)}"><span>${dayLabels[i]} <b>${d.date.slice(5).replace("-","/")}</b>
     ${d.date===model.today?'<i class="mh-now">今</i>':""}</span>${pill(d.status)}</button>`).join("");
   return `<section class="mh-panel mh-week"><div class="mh-panel-head"><h2>${icon("calendar")}供餐日历</h2>
     <small>${dateLabel(model.days[0].date)} – ${dateLabel(model.days.at(-1).date)}</small>
     <div class="mh-week-actions">
-      <button type="button" data-cmd="fold" aria-label="展开或收起供餐日历" aria-expanded="${!folded}">${icon("down")}</button></div></div>
+      <button type="button" data-cmd="fold" aria-label="展开或收起供餐日历" aria-expanded="${!folded}"><span>${summary}</span>${icon("down")}</button></div></div>
     <div class="mh-days">${tiles}</div></section>`;
 }
 
@@ -863,6 +864,7 @@ root.addEventListener("click",event=>{
     case "fold":
       weekFolded=el.getAttribute("aria-expanded")==="true";
       el.setAttribute("aria-expanded",String(!weekFolded));
+      el.querySelector("span").textContent=weekFolded?"展开":"收起";
       fit();
       return;
     case "flow": return frappe.tjyMealDesk.openServiceFlow({canteen:model.canteen,week:model.date,act});
