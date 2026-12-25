@@ -45,3 +45,11 @@ test("粘贴补档按唯一姓名和部门匹配，不覆盖、不替人确认",
     assert.equal(d.confirmed,false);
     assert.equal(fill(line).filled,0);
 });
+
+test("按已确认的任教关系预填有效班级，保留人工确认",()=>{
+    const d=draft(data,{...row,class_hints:["a","b","已停用"]});
+    assert.deepEqual(Array.from(d.classes),["a","b"]);
+    assert.equal(d.confirmed,false);
+    const other=draft(data,{...row,role:"库管",class_hints:["a"]});
+    assert.equal(other.classes.length,0);
+});

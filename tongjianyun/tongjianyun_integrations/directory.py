@@ -19,7 +19,7 @@ RUN = "Tjy DingTalk Run"
 JOB = "tongjianyun.tongjianyun_integrations.directory.run_pull"
 FIELDS = "name company app_key root_id root_title revision schedule daily_hour checked_at synced_at attempted_at active_run".split()
 POLICIES = {"manual": "手动", "hourly": "每小时", "daily": "每日"}
-PANELS = {"organization", "people", "matching", "policy", "history"}
+PANELS = {"organization", "people", "matching", "classes", "policy", "history"}
 
 
 def _json(value):
@@ -198,6 +198,7 @@ def disconnect(company, revision, confirm):
         bindings=None,
         department_links=None,
         provisioning=None,
+        school_links=None,
         active_run=None,
         synced_at=None,
         attempted_at=None,

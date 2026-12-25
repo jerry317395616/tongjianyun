@@ -1,5 +1,6 @@
 """Maintain school meal rosters through the native Student form."""
 
+from contextlib import contextmanager
 from contextvars import ContextVar
 
 import frappe
@@ -12,6 +13,18 @@ from tongjianyun.meal_population import STUDENT_BATCH_CUSTOM_FIELD, STUDENT_BATC
 
 _leave_context = ContextVar("tjy_batch_leave", default=None)
 ROSTER_ONLY = "custom_tjy_meal_roster_only"
+
+
+_import_company = ContextVar("tjy_import_company", default=None)
+
+
+@contextmanager
+def roster_import(company):
+    token = _import_company.set(company)
+    try:
+        yield
+    finally:
+        _import_company.reset(token)
 
 
 def install_fields():
@@ -31,7 +44,7 @@ class MealRosterStudent:
         if self.meta.has_field(ROSTER_ONLY):
             previous = self.get_doc_before_save()
             roster_only = bool(previous and cint(previous.get(ROSTER_ONLY)))
-            if manages_roster() and (roster_only or (self.is_new() and not self.student_applicant)):
+            if (_import_company.get() or manages_roster()) and (roster_only or (self.is_new() and not self.student_applicant)):
                 batch = self.get(STUDENT_BATCH_FIELD)
                 common.require(batch, "请先选择本园的在读班级，再保存学生档案。")
                 old_batch = previous and previous.get(STUDENT_BATCH_FIELD)
@@ -47,6 +60,10 @@ class MealRosterStudent:
 
     def _check_roster_school(self, batch):
         school = frappe.db.get_value("Student Batch Name", batch, "company")
+        if _import_company.get():
+            common.permission(school == _import_company.get())
+            if frappe.session.user == "Administrator":
+                return
         common.permission(bool(school) and can_manage(school), "请选择本账号管理园所的在读班级。")
 
     def validate_user(self):
@@ -54,7 +71,7 @@ class MealRosterStudent:
             return super().validate_user()
 
     def set_missing_customer_details(self):
-        if not cint(self.get(ROSTER_ONLY)) or (self.customer and not manages_roster()):
+        if not cint(self.get(ROSTER_ONLY)) or (self.customer and not manages_roster() and not _import_company.get()):
             return super().set_missing_customer_details()
 
     def _get_missing_mandatory_fields(self):

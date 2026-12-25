@@ -17,7 +17,7 @@ test("集成中心独立入口与授权菜单一致，二级检查不重复展�
   const page = JSON.parse(read(prefix + ".json"));
   assert.equal(page.module, shell.module);
   assert.deepEqual(page.roles.map(r => r.role), ["童健云管理员", "园务负责人", "园务经办员"]);
-  assert.deepEqual(shell.items.map(x => [x.link_to, x.route || ""]), ["", "dingtalk", "organization", "people", "matching", "policy", "history"].map(route => [key, route]));
+  assert.deepEqual(shell.items.map(x => [x.link_to, x.route || ""]), ["", "dingtalk", "organization", "people", "matching", "classes", "policy", "history"].map(route => [key, route]));
   const env = {frappe: {}, module: {exports: {}}};
   vm.runInNewContext(read("../public/js/suite_navigation.js"), env);
   const links = sidebar => env.module.exports.catalog({"第三方集成中心": sidebar}, () => "/desk/integration-center")

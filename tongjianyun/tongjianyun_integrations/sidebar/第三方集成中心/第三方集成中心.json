@@ -49,6 +49,15 @@
   },
   {
    "type": "Link",
+   "label": "班级同步",
+   "link_type": "Page",
+   "link_to": "integration-center",
+   "icon": "graduation-cap",
+   "is_default_module": 1,
+   "route": "classes"
+  },
+  {
+   "type": "Link",
    "label": "同步策略",
    "link_type": "Page",
    "link_to": "integration-center",

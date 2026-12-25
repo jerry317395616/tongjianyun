@@ -35,6 +35,7 @@
         const row={key:r.key,action:r.action,employee:r.employee,version:r.version,username:r.username,
             role:r.role,dept:r.dept,confirmed:false,user:r.choices.length===1?r.choices[0]:""};
         for(const k of scopeKeys)row[k]=scopes(data,row.role).includes(k) && Object.keys(data[k]).length===1?Object.keys(data[k]):[];
+        if(row.role===data.teacher && r.class_hints?.length)row.classes=r.class_hints.filter(k=>Object.hasOwn(data.classes,k));
         return row;
     }
     function request(data,row) {
@@ -76,7 +77,7 @@
         return {filled:used.size,skipped};
     }
     if(typeof module!=="undefined" && module.exports)module.exports={filtered,draft,request,scopes,fillProfiles};
-    frappe.tjyProvisionPeople = async (company,{department="",refresh}={}) => {
+    frappe.tjyProvisionPeople = async (company,{department="",batch="",refresh}={}) => {
         if(document.querySelector("dialog.tjy-open[open]"))return;
         const box=document.createElement("dialog");
         box.className="tjy-open";
@@ -109,10 +110,11 @@
             } finally {busy=false;main.inert=false;foot.inert=false;box.removeAttribute("aria-busy");}
         }
         const unitNames=r=>r.units.map(k=>units[k]?.name).filter(Boolean).join("、");
-        const current=()=>filtered(data.people,status,query,unit,department,units);
+        const roster=()=>batch?data.people.filter(r=>r.class_hints?.includes(batch)):data.people;
+        const current=()=>filtered(roster(),status,query,unit,department,units);
         const editable=r=>editActions.includes(r.action);
         const visible=()=>current().slice(page*PAGE,(page+1)*PAGE);
-        const counter=(key)=>key==="all"?data.people.length:data.people.filter(r=>r.state===key).length;
+        const counter=(key)=>key==="all"?roster().length:roster().filter(r=>r.state===key).length;
         const tabs=()=>Object.entries(states).map(([k,v])=>button("status",v+" "+counter(k),k,k===status?"selected":"")).join("");
         const check=(name,op,k,checked)=>`<input type="checkbox" data-op="${op}" data-key="${esc(k)}" aria-label="${esc(name)}" ${checked?"checked":""}>`;
         const info=r=>`<b>${esc(r.name)}</b><small>${esc(r.title||"未填职务")}</small>`;
@@ -145,6 +147,7 @@
                 ${data.units.map(d=>`<div style="padding-left:${Math.min(4,Number(d.depth)||0)*10}px">
                     ${button("unit",d.name+" ("+d.count+")",String(d.id),unit===String(d.id)?"selected":"")}</div>`).join("")}</aside>
                 <section><div class="qp-filter"><input type="search" placeholder="搜索姓名、部门、职务或用户名" aria-label="搜索人员" value="${esc(query)}">
+                ${batch?button("unit","任教班级 · "+batch+" ×"):""}
                 ${department?button("unit","本校部门 · "+(data.departments[department]||department)+" ×"):""}
                 <small>${data.busy?"正在同步，请稍后刷新。":"岗位仅供参考，确认后才会开通。每批最多 50 人。"}</small></div>
                 <div class="qp-grid"></div></section></div>`;
@@ -277,7 +280,7 @@
             if(op==="back")return list();
             if(op==="prev"||op==="next"){page+=op==="next"?1:-1;return table();}
             if(op==="unit"||op==="status"){
-                if(op==="unit"){department="";unit=key;}else status=key;
+                if(op==="unit"){batch="";department="";unit=key;}else status=key;
                 page=0;picked.clear();return list();
             }
             if(op==="help"){
@@ -379,6 +382,8 @@
             }
             if(k==="user")d.confirmed=false;
             if(k==="role"){
+                const hints=rows.get(d.key).class_hints;
+                if(d.role===data.teacher && hints?.length && !d.classes.length)d.classes=[...hints];
                 for(const s of scopes(data,d.role))if(!d[s].length && Object.keys(data[s]).length===1)d[s]=Object.keys(data[s]);
                 return edit();
             }

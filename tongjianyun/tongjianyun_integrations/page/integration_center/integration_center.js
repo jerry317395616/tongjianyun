@@ -70,7 +70,7 @@
   }
 
 
-  const panels = {home:"集成总览", dingtalk:"钉钉接入", organization:"组织同步", people:"人员同步", matching:"人员匹配", policy:"同步策略", history:"同步日志"};
+  const panels = {home:"集成总览", dingtalk:"钉钉接入", organization:"组织同步", people:"人员同步", matching:"人员匹配", classes:"班级同步", policy:"同步策略", history:"同步日志"};
   const modes = {manual:"仅手动同步", hourly:"每小时同步", daily:"每日同步"};
   const action = (name, text, primary=false, disabled=false) =>
     `<button type="button" data-do="${name}" class="${primary ? "ti-main" : ""}" ${disabled ? "disabled" : ""}>${text}</button>`;
@@ -93,7 +93,7 @@
       <p>${d.synced_at ? "上次同步成功　"+time(d.synced_at) : "先核对园所与应用范围，再同步通讯录并确认人员关联。"}</p></div>
       ${d.manager && d.configured ? sync(d) : go("dingtalk",d.manager?"配置钉钉":"查看本园检查",true)}</section>
       ${last(d)}
-      ${d.manager && d.configured ? `<nav class="ti-actions">${go("dingtalk","接入配置")}${go("organization","组织架构")}${go("people","人员名单")}${go("matching","确认人员关联")}${d.synced_at?action("provision","人员快速开通",true,d.busy):""}${go("policy","同步策略")}${go("history","同步日志")}</nav>` : ""}`;
+      ${d.manager && d.configured ? `<nav class="ti-actions">${go("dingtalk","接入配置")}${go("organization","组织架构")}${go("people","人员名单")}${go("classes","班级同步")}${go("matching","确认人员关联")}${d.synced_at?action("provision","人员快速开通",true,d.busy):""}${go("policy","同步策略")}${go("history","同步日志")}</nav>` : ""}`;
   }
 
   function connection(data,d) {
@@ -107,11 +107,11 @@
         <label>AppSecret<input type="password" name="app_secret" maxlength="256" autocomplete="new-password" placeholder="${saved ? "已加密保存，留空沿用" : "仅在本页输入应用密钥"}"></label>
         <label>根部门 ID<input type="text" name="root" inputmode="numeric" maxlength="19" value="${esc(d.root || "1")}" ${saved ? "disabled" : ""}></label>
       </div>
-      <p>根部门默认为 1，仅同步内部通讯录，自动排除家校通讯录。只同步指定园区时请填写该部门编号。更换应用或根部门前需解除原连接。</p>
+      <p>根部门默认为 1，组织同步只读取内部通讯录，家校通讯录请在「班级同步」单独预览。只同步指定园区时请填写该部门编号。更换应用或根部门前需解除原连接。</p>
       ${saved ? `<div class="ti-latest">已验证部门　<b>${esc(d.title)}</b><small>${time(d.checked)}</small></div>` : ""}
       ${last(d)}
       <div class="ti-actions">${action("connect",saved ? "重新验证并保存" : "验证并保存", !saved, d.busy)}
-        ${saved ? sync(d) + go("matching","人员匹配") + go("policy","同步策略") : ""}${go("history","同步日志")}</div>
+        ${saved ? sync(d) + go("matching","人员匹配") + go("classes","班级同步") + go("policy","同步策略") : ""}${go("history","同步日志")}</div>
       ${saved ? `<details><summary>解除本园连接</summary><p>将停止同步，清除本园应用凭据、通讯录及关联，保留操作日志和全部原有业务档案。</p>
         <div class="ti-actions"><input name="confirm" autocomplete="off" aria-label="园所全称" placeholder="输入园所全称确认">${action("disconnect","解除连接")}</div></details>` : ""}
       ${note("验证时只检查读取权限。首次同步需手动发起，不会开通钉钉登录、创建账号或修改考勤。")}</section>
@@ -143,6 +143,7 @@
     if (!d.manager) return checks(data);
     if (panel==="history") return historyPanel(d);
     if (!d.configured) return `<section class="ti-empty">请先验证本园钉钉应用${go("dingtalk","配置钉钉",true)}</section>`;
+    if (panel==="classes") return '<div class="ti-classes" aria-live="polite">正在读取班级设置…</div>';
     if (panel==="policy") return policyPanel(d);
     const org = panel==="organization", match = panel==="matching";
     const people = d.people || [], pending=people.filter(p=>!p.bound || p.review).length;
@@ -235,6 +236,12 @@
         root.innerHTML=render(data,panel);
         if (search && el("search")) el("search").value=search;
         if (filter && el("filter")) el("filter").value=filter;
+        if (panel==="classes" && data.directory?.manager && data.directory.configured) {
+          await frappe.require(["/assets/tongjianyun/css/school_sync.css?v=1.css",
+                                "/assets/tongjianyun/js/school_sync.js?v=1.js"]);
+          if (id!==serial) return;
+          frappe.tjySchoolSync(root.querySelector(".ti-classes"),company,data.directory,()=>refresh(true));
+        }
         drawRows();
         if (data.directory?.busy) timer=setTimeout(()=>refresh(true),5000);
       } catch {

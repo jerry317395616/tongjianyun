@@ -100,7 +100,9 @@ def _user_data(ctx):
         if phone:
             ctx.by_phone[phone].add(uid)
     ctx.used = {link["employee"] for link in ctx.bindings.values()}
+    from .school_sync import class_suggestions
     ctx.options = accounts._options(ctx.company)
+    ctx.class_hints = class_suggestions(ctx.row, ctx.snap, ctx.options["classes"])
     ctx.depts = {k: org._display(v) for k, v in org._departments(ctx.company).items() if not v.disabled}
     ctx.genders = frappe.get_all("Gender", pluck="name", order_by="name")
     ctx.names = Counter(p["name"] for p in ctx.snap.get("people", {}).values())
@@ -176,6 +178,11 @@ def _entry(ctx, item, assigned):
         depts.add(emp.department)
     state, note = _state(ctx, item, emp)
     role, hint = _recommend(item["title"], units, ctx.rules)
+    class_hints = (ctx.class_hints or {}).get(ctx.ids.get(item["key"]), [])
+    if class_hints and hint == "请选择岗位":
+        role, hint = roles.TEACHER, "家校任教关系"
+    if class_hints:
+        hint += " · " + "、".join(class_hints)
     current = ctx.members.get(emp.user_id) if emp else None
     own = bool(emp and emp.user_id)
     candidates = sorted(_candidates(ctx, item["name"], emp)) if not own else []
@@ -194,7 +201,7 @@ def _entry(ctx, item, assigned):
         action = "skip"
     return dict(key=item["key"], name=item["name"], title=item["title"], units=list(units), depts=sorted(depts),
                 duplicate=ctx.names[item["name"]] > 1,
-                state=state, reason=note, action=action, role=role, hint=hint, choices=possible,
+                state=state, reason=note, action=action, role=role, hint=hint, choices=possible, class_hints=class_hints,
                 bound=bool(item.get("bound")), employee=emp.name if emp else "", version=str(emp.modified) if emp else "",
                 work_email=bool(emp and emp.company_email),
                 dept=emp.department if emp else next(iter(depts)) if len(depts) == 1 else "",
