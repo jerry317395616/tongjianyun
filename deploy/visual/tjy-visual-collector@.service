@@ -1,0 +1,30 @@
+[Unit]
+Description=Tongjianyun visual verification sampler %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=tjy-visual
+Group=tjy-visual
+WorkingDirectory=/opt/tjy-visual
+EnvironmentFile=/etc/tjy-visual/%i.conf
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/tjy-visual/.venv/bin/python /opt/tjy-visual/deploy/visual/collector.py
+Restart=on-failure
+RestartSec=30
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

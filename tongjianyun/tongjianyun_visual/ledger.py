@@ -159,7 +159,7 @@ def _staff(ctx, cfg, doc, first, last, now, log, items, detail):
         )
         _apply(
             row,
-            [e.name, e.modified, e.state, emp, e.direction, e.captured, e.data, cfg["min_score"]],
+            [e.name, e.state, emp, e.direction, e.captured, e.data, cfg["min_score"]],
             log[id_],
         )
         if row["action"] == TRACK:
@@ -337,7 +337,7 @@ def _meals(ctx, cfg, doc, groups, first, last, now, log, items, detail):
         _apply(
             row,
             [
-                [[e.name, e.modified, e.state, e.data] for e in slots[key]],
+                [[e.name, e.state, e.data, e.camera, e.captured] for e in slots[key]],
                 [[d.name, d.attendance, d.modified] for d in data],
                 cfg["samples"],
                 cfg["spread"],

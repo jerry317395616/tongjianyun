@@ -91,6 +91,18 @@ def rect(box):
     return [x, y, w, h]
 
 
+def visible_area(area, masks):
+    """Check the union, including overlapping privacy masks. A covered view is not an empty room."""
+    x, y, w, h = area
+    hidden = [0] * 100
+    for left, top, width, height in masks:
+        mask = ((1 << width) - 1) << left
+        for index in range(top, top + height):
+            hidden[index] |= mask
+    crop = ((1 << w) - 1) << x
+    return sum((crop & ~line).bit_count() for line in hidden[y : y + h]) / (w * h)
+
+
 def policy(raw, points, groups):
     check(isinstance(raw, dict) and set(raw) == set(defaults()), "配置不完整，请刷新。")
     out = defaults()
@@ -142,6 +154,7 @@ def policy(raw, points, groups):
         check(isinstance(boxes, list) and len(boxes) <= 12, "最多设置 12 个遮挡区。")
         p = dict(scene=kind, enabled=enabled, area=rect(plan.get("area")), masks=[rect(i) for i in boxes])
         check(min(p["area"][2:]) >= 8, "检测区域过小。")
+        check(visible_area(p["area"], p["masks"]) >= 0.2, "遮挡后至少保留检测区域的 20%。")
         if kind == MEAL:
             check(plan.get("batch") in groups, "请关联本校有效班级。")
             p["batch"] = plan["batch"]

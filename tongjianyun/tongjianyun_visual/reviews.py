@@ -103,6 +103,7 @@ def date_in_scope(day):
 
 @frappe.whitelist(methods=["POST"])
 def review(site, scene, day, subject, stamp, action, note, data=None):
+    a.directory._locked()
     ctx = a.context(site)
     row = l.lookup(ctx, scene, date_in_scope(day), subject, True)
     a.c.require(row["stamp"] == stamp, r.STALE)
@@ -147,6 +148,7 @@ def detail(site, scene, day, subject):
 def resample(site, day, subject, stamp):
     from .capture import request
 
+    a.directory._locked()
     ctx = a.context(site, "meals")
     date = date_in_scope(day)
     row = l.lookup(ctx, r.MEAL, date, subject, True)

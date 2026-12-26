@@ -270,6 +270,7 @@ def persist(ctx, doc, cfg, approval, action):
 
 @frappe.whitelist(methods=["POST"])
 def save(site, revision, config, consent=""):
+    directory._locked()
     ctx = context(site, "privacy")
     doc, old = policy(ctx, True)
     c.require((doc.revision if doc else "") == revision, r.STALE)
@@ -289,10 +290,14 @@ def save(site, revision, config, consent=""):
             "请先完成影响评估、用途核对、授权与相应的保护措施。",
         )
         if cfg["staff"]:
+            from .vision import MAX_REFS
+
             eligible = employees(ctx)
             c.require(
-                any(k in eligible and item["until"] >= str(getdate()) for k, item in cfg["roster"].items()),
-                "请先在考勤规则中登记授权且有效的教职工。",
+                1
+                <= sum(k in eligible and item["until"] >= str(getdate()) for k, item in cfg["roster"].items())
+                <= MAX_REFS,
+                f"请在考勤规则中登记 1 至 {MAX_REFS} 名授权有效的教职工。",
             )
         approval = dict(proof=proof, until=str(expiry), operator=ctx.user, at=str(now_datetime()))
     else:
@@ -303,6 +308,7 @@ def save(site, revision, config, consent=""):
 
 @frappe.whitelist(methods=["POST"])
 def authorize(site, revision, employee, proof="", until="", withdraw=0, confirm=""):
+    directory._locked()
     ctx = context(site, "rules")
     doc, cfg = policy(ctx, True)
     c.require((doc.revision if doc else "") == revision, r.STALE)
@@ -335,6 +341,7 @@ def authorize(site, revision, employee, proof="", until="", withdraw=0, confirm=
 
 @frappe.whitelist(methods=["POST"])
 def disable(site, revision):
+    directory._locked()
     ctx = context(site, "privacy")
     doc, cfg = policy(ctx, True)
     c.require(doc and doc.revision == revision, r.STALE)
