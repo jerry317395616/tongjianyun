@@ -6,6 +6,7 @@ import io
 import json
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import frappe
@@ -193,13 +194,7 @@ def _save_alarm(p, key, fingerprint, when, title, risk, confidence, content):
         )
     )
     doc.insert(ignore_permissions=True)
-    photo = save_file(
-        "alarm-" + frappe.generate_hash(length=20) + ".jpg",
-        content,
-        DT,
-        doc.name,
-        is_private=1,
-    )
+    photo = save_evidence("alarm", content, DT, doc.name)
     c.require(
         photo.is_private
         and photo.attached_to_doctype == DT
@@ -210,6 +205,28 @@ def _save_alarm(p, key, fingerprint, when, title, risk, confidence, content):
     doc.db_set("snapshot_id", photo.name)
     frappe.publish_realtime("tjy_cockpit_refresh", {}, after_commit=True)
     return dict(id=doc.name, duplicate=False)
+
+
+def save_evidence(prefix, content, owner, reference):
+    """Legacy save_file may write before the transaction commits. Never remove a reused blob."""
+    c.require(prefix in ("alarm", "patrol-fix"), "请核对证据类型。")
+    name = prefix + "-" + frappe.generate_hash(length=20) + ".jpg"
+    file_url = "/private/files/" + name
+    folder = Path(frappe.get_site_path("private", "files")).resolve()
+    path = folder / name
+    if not path.exists():
+        expected = _digest(content)
+
+        def discard_if_unreferenced():
+            # Includes a rollback to the patrol_result savepoint followed by a full commit.
+            if (path.is_file() and not path.is_symlink() and path.resolve().parent == folder
+                    and not frappe.db.exists("File", {"file_url": file_url})
+                    and _digest(path.read_bytes()) == expected):
+                path.unlink(missing_ok=True)
+
+        frappe.db.after_rollback.add(discard_if_unreferenced)
+        frappe.db.after_commit.add(discard_if_unreferenced)
+    return save_file(name, content, owner, reference, is_private=1)
 
 
 def picture(doc, kind, finding=None):

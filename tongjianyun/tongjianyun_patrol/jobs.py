@@ -276,7 +276,17 @@ def _offline(doc, cfg, now):
 
 def tick():
     """Native Frappe minute job. The collector controls sub-minute cadence, even without a browser."""
-    now = now_datetime()
+    lock = frappe.cache.lock(f"tjy-patrol-tick:{frappe.local.site}", timeout=300, blocking_timeout=0)
+    if lock.acquire(blocking=False):
+        try:
+            _process(now_datetime())
+            frappe.cache.set_value("tjy_patrol_heartbeat", str(now_datetime())[:19], expires_in_sec=210)
+        finally:
+            if lock.owned():
+                lock.release()
+
+
+def _process(now):
     _maintenance(now)
     frappe.db.commit()
     for co in frappe.get_all(a.POLICY, filters=dict(enabled=1), pluck="company", limit_page_length=0):
@@ -289,6 +299,4 @@ def tick():
             frappe.db.commit()
         except Exception:
             frappe.db.rollback()
-            frappe.log_error(
-                title="智能巡检调度异常", message="请核对巡检策略及台账。学校标识 " + a.key(co)[:12]
-            )
+            frappe.logger("tjy_patrol").error("Patrol service failed for school %s", a.key(co)[:12])

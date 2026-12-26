@@ -159,6 +159,8 @@
  ${can.manage ? go("cameras", "接入摄像头", "", "plus") : ""}</div></div>`;
     let info = "";
     if (!d.ready) info = "DeepSeek 服务未配置，请联系系统管理员。";
+    else if (d.enabled && !d.heartbeat && can.manage)
+      info = "后台处理未报告心跳。请检查巡检服务、超时处置和临时图片清理。";
     else if (!d.enabled) info = "云端巡检尚未授权，系统不会自动上传画面。";
     else if (d.usage && ["daily", "monthly"].some((k) => d.usage[k] >= d.usage.limits[k] * 0.8))
       info = "巡检用量已达到预算的 80%，请检查剩余额度。";
@@ -412,6 +414,7 @@
       "学校授权与预算",
       `<form data-form="policy" class="pa-body">
  <div class="pa-line">${tag(d.ready ? "DeepSeek 已配置" : "DeepSeek 待配置", d.ready ? "green" : "amber")}${tick("enabled", "启用本校云端巡检", d.enabled)}</div>
+ ${small(d.heartbeat ? "巡检后台最近运行　" + d.heartbeat : "暂未收到巡检后台心跳，请先检查调度。")}
  ${explain("学校授权后，仅启用的点位按策略发送检查区域画面与规则至 DeepSeek。画面可能含人员，开启前请核对授权并遮挡无关区域。关闭后停止新调用，已发出的请求无法撤回。")}
  <div class="pa-fields">${field("每日上限（元）", num("daily", c.daily, 1, 100000))}${field("每月上限（元）", num("monthly", c.monthly, 1, 1000000))}
  ${field("临时画面保留天数", num("keep_days", c.keep_days, 1, 30))}${field("同类预警合并间隔（分钟，0 关闭）", num("repeat_minutes", c.repeat_minutes, 0, 180))}</div>
@@ -451,6 +454,7 @@
   <label class="pa-upload">${icon("image")}<strong>选择 1 至 3 张检查图片</strong>
   ${small("JPEG、PNG、WebP · 每张不超过 2 MB")}
   <input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required></label>
+  <div class="pa-actions">${btn("demo", "载入合成厨房图", "", "", false, "image")}${small("无需摄像头。示意图仅用于检查流程，不能用于衡量现场准确率。")}</div>
   <div class="pa-previews"></div>
   ${tick("consent", "确认已获得授权，仅本次将所选图片交给 DeepSeek 分析并计入本校用量。")}
   ${small("请先移除无关人员及隐私信息。试测不生成预警或整改任务，图片临时保留 1 天。")}
@@ -519,7 +523,21 @@
  ${field("巡检间隔（秒）", num("interval", plan.interval, 10, 3600))}${field("静止画面最长间隔（周期数）", num("quiet", plan.quiet, 1, 12))}
  </div>${tick("motion", "画面变化时加拍", plan.motion)}
  <div class="pa-fields">${field("像素变化比例（%）", num("change", plan.change, 1, 100))}${field("变化触发最短间隔（秒）", num("motion_gap", plan.motion_gap, 10, 3600))}</div>
- <b>画面保护</b>${small("坐标以画面左上角为原点。依次填写左、上、右、下的百分比。采集端会先遮挡再传输。")}
+ <b>画面保护</b>
+ ${small("在图中拖动鼠标或手指划定范围。默认使用合成示意图，可选本机截图作参照，参照图仅在浏览器中显示。")}
+ <div class="pa-actions">${select(
+   "draw",
+   [
+     ["crop", "划定检查范围"],
+     ["mask", "添加遮挡"],
+   ],
+   "crop",
+   "画面标注",
+ )}
+ <button type="button" data-undo>撤销遮挡</button><button type="button" data-all>全画面检查</button></div>
+ <label class="pa-check">本机参照图<input type="file" name="guide" accept="image/jpeg,image/png,image/webp"></label>
+ <div class="pa-crop"><img alt="检查区域参照图" draggable="false" src="/assets/tongjianyun/images/patrol-training.svg?v=20261227.1"><div class="pa-overlay"></div></div>
+ <small role="status" class="pa-coords"></small>${small("坐标以画面左上角为原点。依次填写左、上、右、下的百分比。采集端会先遮挡再传输。")}
  ${field("检查范围", input("crop", plan.crop.join(","), "text", "required"))}
  ${field("遮挡区域（每行一组，最多 8 组）", area("masks", plan.masks.map((x) => x.join(",")).join("\n")))}
  <b>适用规则</b>${small("不勾选时自动使用所有已启用且适用该区域的规则。")}
@@ -667,6 +685,113 @@
           }),
       ),
     );
+  }
+  function mountRegions(form) {
+    const box = form.querySelector(".pa-crop"),
+      image = box.querySelector("img"),
+      overlay = box.querySelector(".pa-overlay");
+    const prompt = form.querySelector(".pa-coords"),
+      { masks, crop, guide, draw } = form.elements;
+    function region(coords, cls) {
+      const [left, top, right, bottom] = coords;
+      const el = document.createElement("span");
+      el.className = "pa-" + cls;
+      Object.assign(el.style, {
+        left: left + "%",
+        top: top + "%",
+        width: right - left + "%",
+        height: bottom - top + "%",
+      });
+      overlay.append(el);
+    }
+    function paint(temp) {
+      overlay.replaceChildren();
+      try {
+        const areas = parseRects(crop.value),
+          hidden = parseRects(masks.value);
+        if (areas.length !== 1 || hidden.length > 8) throw Error("请划定一个检查范围，最多八个遮挡区。");
+        region(areas[0], "region");
+        for (const rect of hidden) region(rect, "mask");
+        if (temp) region(temp, "draft");
+        prompt.textContent = temp
+          ? "当前选择　" + temp.join(", ")
+          : "绿色框内为检查区域，已遮挡 " + hidden.length + " 处。";
+      } catch (err) {
+        prompt.textContent = err.message;
+      }
+    }
+    form.querySelector("[data-all]").onclick = () => {
+      crop.value = "0,0,100,100";
+      paint();
+    };
+    form.querySelector("[data-undo]").onclick = () => {
+      masks.value = masks.value
+        .trim()
+        .split(/\n|;|；/)
+        .slice(0, -1)
+        .join("\n");
+      paint();
+    };
+    guide.onchange = async () => {
+      try {
+        const src = guide.files.length
+          ? (await fileData(guide, 1))[0]
+          : "/assets/tongjianyun/images/patrol-training.svg?v=20261227.1";
+        image.src = src;
+        await image.decode();
+        paint();
+      } catch {
+        prompt.textContent = "请选用不超过 2 MB 的有效截图。";
+      }
+    };
+    let start = null;
+    function coord(e) {
+      const rect = box.getBoundingClientRect();
+      return [
+        Math.min(100, Math.max(0, (100 * (e.clientX - rect.left)) / rect.width)),
+        Math.min(100, Math.max(0, (100 * (e.clientY - rect.top)) / rect.height)),
+      ];
+    }
+    function selection(e) {
+      const end = coord(e);
+      return [
+        Math.floor(Math.min(start[0], end[0])),
+        Math.floor(Math.min(start[1], end[1])),
+        Math.ceil(Math.max(start[0], end[0])),
+        Math.ceil(Math.max(start[1], end[1])),
+      ];
+    }
+    box.onpointerdown = (e) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      e.preventDefault();
+      start = coord(e);
+      box.setPointerCapture(e.pointerId);
+    };
+    box.onpointermove = (e) => {
+      if (start && e.isPrimary) paint(selection(e));
+    };
+    box.onpointercancel = () => {
+      start = null;
+      paint();
+    };
+    box.onpointerup = (e) => {
+      if (!start || !e.isPrimary) return;
+      const rect = selection(e);
+      start = null;
+      if (rect[2] - rect[0] < 2 || rect[3] - rect[1] < 2) {
+        paint();
+        return;
+      }
+      if (draw.value === "crop") crop.value = rect.join(",");
+      else if (masks.value.trim().split(/\n|;|；/).length >= 8) {
+        paint();
+        prompt.textContent = "最多添加八处遮挡。";
+        return;
+      } else masks.value = [masks.value.trim(), rect.join(",")].filter(Boolean).join("\n");
+      paint();
+    };
+    crop.oninput = masks.oninput = () => paint();
+    paint();
   }
   if (typeof module !== "undefined" && module.exports)
     module.exports = { tab, percent, money, parseRects, esc, render, taskContent, alarmContent, editPlan };
@@ -991,6 +1116,25 @@
       const id = await call("reports.generate", { site: ctx.id, kind, start, end, question });
       return openTask(id);
     }
+    async function loadIllustration(form) {
+      const img = new Image();
+      img.src = "/assets/tongjianyun/images/patrol-training.svg?v=20261227.1";
+      try {
+        await img.decode();
+      } catch {
+        throw Error("合成图载入失败，请刷新后再试。");
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      canvas.getContext("2d").drawImage(img, 0, 0);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob || !form.isConnected) return;
+      const items = new DataTransfer();
+      items.items.add(new File([blob], "合成厨房试测.png", { type: "image/png" }));
+      form.elements.images.files = items.files;
+      form.elements.images.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     async function operate(act, val) {
       if (act === "close") {
         close();
@@ -1066,14 +1210,16 @@
       const s = d.settings;
       if (act === "camera")
         return show(val ? "编辑摄像头" : "新增摄像头", editCamera(s.cameras.find((c) => c.id === val)));
-      if (act === "plan")
-        return show(
+      if (act === "plan") {
+        show(
           "点位巡检策略",
           editPlan(
             s.cameras.find((c) => c.id === val),
             s,
           ),
         );
+        return mountRegions(dialog.querySelector('form[data-form="plan"]'));
+      }
       if (act === "rule")
         return show(val ? "编辑检查规则" : "新增检查规则", editRule(s.config.rules.find((x) => x.id === val)));
       if (act === "trial")
@@ -1244,7 +1390,12 @@
     for (const el of [root, dialog]) {
       el.addEventListener("click", (e) => {
         const button = e.target.closest("[data-op]");
-        if (button && !button.disabled) safe(() => operate(button.dataset.op, button.dataset.val));
+        if (button && !button.disabled)
+          safe(() =>
+            button.dataset.op === "demo"
+              ? loadIllustration(button.form)
+              : operate(button.dataset.op, button.dataset.val),
+          );
         if (e.target.matches(".pa-images img[src]")) e.target.classList.toggle("pa-zoom");
       });
       el.addEventListener("submit", (e) => {
@@ -1258,8 +1409,11 @@
           await refresh();
         }
         if (e.target.name === "images") {
+          const agreement = e.target.form.elements.consent;
+          if (agreement) agreement.checked = false;
           const preview = e.target.form.querySelector(".pa-previews");
           preview.replaceChildren();
+          if (!e.target.files.length) return;
           try {
             const imgs = await fileData(e.target, e.target.multiple ? 3 : 1);
             for (const src of imgs) {

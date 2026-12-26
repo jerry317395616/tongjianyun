@@ -65,6 +65,7 @@ def run():
             patch.object(provider, "send") as send,
             patch.object(frappe, "publish_realtime"),
             patch.object(frappe, "enqueue"),
+            patch.object(frappe, "sendmail"),
             patch.object(budget, "notify") as notify,
         ):
             _exercise(result, send)
@@ -207,6 +208,45 @@ def _exercise(result, send):
         item = alerts.detail(site, links["rodent"])
         assert alerts.handle(site, links["rodent"], item["version"], "确认") == "待下发"
         result.append("false_alarm_and_confirmation")
+        # Exercise native school-side separation with an existing eligible test account when present.
+        from tongjianyun.business_roles import SAFETY
+
+        item = alerts.detail(site, links["rodent"])
+        assignee = next(
+            (u["value"] for u in item["candidates"] if SAFETY in frappe.get_roles(u["value"])), None
+        )
+        if assignee:
+            alarm = links["rodent"]
+            assert (
+                alerts.handle(
+                    site, alarm, item["version"], "下发整改", assignee=assignee, due=str(getdate())
+                )
+                == "待整改"
+            )
+            try:
+                frappe.set_user(assignee)
+                assert "usage" not in api.board(site)
+                _no_access(api.board, site, "policy")
+                _no_access(api.detail, site, id0)
+                assigned = alerts.detail(site, alarm)
+                assert assigned["can_submit"]
+                assert (
+                    alerts.submit(
+                        site, alarm, assigned["version"], "合成素材整改演练", shape("blue", nonce)
+                    )
+                    == "待复核"
+                )
+                submitted = alerts.detail(site, alarm)
+                _no_access(alerts.handle, site, alarm, submitted["version"], "通过", "不能自行复核")
+            finally:
+                frappe.set_user("Administrator")
+            review = alerts.detail(site, alarm)
+            assert set(review["actions"]) == {"通过", "退回"}
+            compare = alerts.compare(site, alarm, review["version"], capture.TEST_CONSENT)
+            assert analyze(compare)["state"] == "已完成"
+            assert alerts.detail(site, alarm)["status"] == "待复核"
+            assert alerts.handle(site, alarm, review["version"], "通过", "合成图卡复核") == "已闭环"
+            result.append("assignment_evidence_separate_review")
 
         id2 = capture.upload(point, packet("motion-" + nonce, "变化", [12]))["id"]
         send.return_value = ((200, 10, 20), '{"checks":[]}')

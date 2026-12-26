@@ -137,6 +137,7 @@ def board(site="", view="", start="", end="", camera="", status="", kind="", sea
         now=str(now)[:19],
         enabled=enabled,
         ready=provider.ready(),
+        heartbeat=frappe.cache.get_value("tjy_patrol_heartbeat") or "",
         rows=[],
         total=0,
         tabs=sorted(a.visible_routes(sites)),

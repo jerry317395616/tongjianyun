@@ -187,8 +187,6 @@ def handle(site, alarm, version, action, note="", assignee="", due=""):
 @frappe.whitelist(methods=["POST"])
 def submit(site, alarm, version, note, image):
     """Same school finding and checks as the native finding form. No automatic completion."""
-    from frappe.utils.file_manager import save_file
-
     ctx, doc, f, _ = _get(site, alarm, "images", True)
     c.permission(
         f
@@ -202,9 +200,7 @@ def submit(site, alarm, version, note, image):
     except ValueError as err:
         frappe.throw(str(err))
     raw = media.sanitize(media.decode(image))
-    file = save_file(
-        "patrol-fix-" + frappe.generate_hash(length=20) + ".jpg", raw, c.FINDING, f.name, is_private=1
-    )
+    file = incoming.save_evidence("patrol-fix", raw, c.FINDING, f.name)
     c.require(
         file.is_private and file.attached_to_doctype == c.FINDING and file.attached_to_name == f.name,
         "整改图片绑定失败。",

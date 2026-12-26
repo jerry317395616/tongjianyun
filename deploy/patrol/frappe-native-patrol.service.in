@@ -1,0 +1,20 @@
+[Unit]
+Description=Tongjianyun kitchen patrol processing for @SITE@
+After=network-online.target mariadb.service frappe-native-redis-cache.service frappe-native-redis-queue.service
+PartOf=frappe-native.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@BENCH@/sites
+ExecStart=@BENCH@/env/bin/python -m tongjianyun.tongjianyun_patrol.runtime @SITE@
+Restart=on-failure
+RestartSec=10s
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+[Install]
+WantedBy=frappe-native.target
