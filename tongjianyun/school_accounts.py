@@ -2,7 +2,7 @@
 import hashlib
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextvars import ContextVar
 
 import frappe
@@ -166,6 +166,7 @@ def workspace(company: str):
     from tongjianyun.tongjianyun_integrations.provisioning import available
     people = _members(company)
     return dict(company=company, can_provision=available(company), login=login.methods(), users=[_public(row) for row in people.values()],
+                pending_teachers=sorted(_local_pending(company, people)),
                 roles=[dict(id=role, label=r.LABELS.get(role, role), duty=r.DUTIES[role])
                        for role in (*p.MANAGED, *r.PORTAL_ROLES)],
                 options=_options(company), parties=_parties(company), matrix=p.matrix(),
@@ -445,6 +446,200 @@ def batch(company: str, changes):
         p.require(not user or (isinstance(user, str) and user not in processed), f"第 {i} 行存在重复账号。")
         processed.append(_persist(company, change.get("data"), user=user, version=change.get("version")))
     return len(processed)
+
+
+def suggest_username(name, assigned):
+    """Reserve a login name across a single preview, including homophones."""
+    username = login.suggest(name)
+    if username in assigned:
+        base = login.base_name(name)
+        for i in range(2, 10000):
+            suffix = f"{i:02d}"
+            username = base[:32-len(suffix)] + suffix
+            if username not in assigned and login.available(username):
+                break
+        else:
+            frappe.throw("请另选用户名。")
+    assigned.add(username)
+    return username
+
+
+def _school_identities(company):
+    # Include disabled and multi-school accounts even though they are not editable here.
+    ids = frappe.get_all("User Permission", filters={"allow": "Company", "for_value": company}, pluck="user")
+    existing = _records("User", {"name": ["in", ids]}, ["full_name", "first_name"]) if ids else []
+    names = {value.strip().casefold() for row in existing for value in (row.full_name, row.first_name) if value}
+    for emp in _records("Employee", {"company": company, "status": "Active"}, ["employee_name"]):
+        if emp.employee_name:
+            names.add(emp.employee_name.strip().casefold())
+    return names
+
+
+def _teacher_rows(company, records, confirmed):
+    p.require(isinstance(records, list) and 1 <= len(records) <= 50, "请每次处理 1 至 50 名教师。")
+    opts = _options(company)["classes"]
+    existing = _school_identities(company)
+    rows = []
+    for entry in records:
+        p.require(isinstance(entry, dict) and set(entry) <= {"name", "username", "classes"}
+                  and all(isinstance(entry.get(k, ""), str) for k in ("name", "username")), "请核对教师导入列。")
+        rows.append(dict(name=entry.get("name", "").strip(), classes=p.names(entry.get("classes", [])),
+                         username=login.normalize(entry.get("username"))))
+    names = Counter(row["name"].casefold() for row in rows)
+    logins = Counter(row["username"] for row in rows if row["username"])
+    assigned = set(logins)
+    for row in rows:
+        name, username = row["name"], row["username"]
+        if not 1 <= len(name) <= 60 or re.search(r"[<>\r\n]", name):
+            row["error"] = "请填写有效姓名"
+        elif names[name.casefold()] > 1:
+            row["error"] = "名单内同名，请核对。同一教师任教多班请合并为一行"
+        elif name.casefold() in existing:
+            row["error"] = "本园有同名账号或档案，请在用户管理中单独核对"
+        elif not row["classes"]:
+            row["error"] = "请选择任教班级"
+        elif not set(row["classes"]) <= opts.keys():
+            row["error"] = "请核对本园当前有效班级"
+        elif username and (logins[username] > 1 or not login.available(username)):
+            row["error"] = "用户名重复或不可用"
+        elif not username:
+            p.require(not confirmed, "请先核对生成的用户名。")
+            row["username"] = suggest_username(name, assigned)
+    return rows
+
+
+@frappe.whitelist(methods=["POST"])
+def teacher_accounts(company: str, records, confirmed: int = 0):
+    """Preview first. Revalidate only the confirmed rows under the school lock."""
+    p.require(confirmed in (0, 1), "请重新核对名单。")
+    p.authorize(company, lock=bool(confirmed))
+    p.check_roles([r.TEACHER])
+    methods = login.methods()
+    p.require(methods["username"] and methods["password"], "本站未开启用户名密码登录，请通过「新建用户」使用其他登录方式。")
+    p.require(int(frappe.get_system_settings("reset_password_link_expiry_duration") or 0) > 0,
+              "请先为站点设置密码重置链接有效期。")
+    rows = _teacher_rows(company, frappe.parse_json(records), confirmed)
+    if not confirmed:
+        return rows
+    p.require(not any(row.get("error") for row in rows), "人员或班级信息有变化，请重新检查。")
+    return [_new_teacher(company, row) for row in rows]
+
+
+def _new_teacher(company, row):
+    result = create_account(company, dict(row, roles=[r.TEACHER]), delivery="setup")
+    user = frappe.db.get_value("User", {"username": result["username"]}, "name", for_update=True)
+    p.require(user and login.internal(user), "未能核对新建的教师账号。")
+    p.audit(company, user, "开通本园教师", "已核实本人身份与任教班级，待补员工档案。")
+    return result
+
+
+def _local_pending(company, people):
+    # DingTalk identities must finish through their directory binding, not this local flow.
+    eligible = [user for user, member in people.items()
+                if login.internal(user) and member.roles == [r.TEACHER] and member.enabled and member.classes
+                and not (member.employee or member.locked or member.departed or member.portal)
+                and all(g.allow in ("Company", BATCH) for g in member.limits)]
+    if not eligible:
+        return set()
+    events = frappe.get_all(p.LOG, filters={"company": company, "target_account": ["in", eligible],
+                            "operation": ["in", ["开通本园教师", "关联员工档案"]]}, fields=["target_account", "operation"])
+    return ({e.target_account for e in events if e.operation == "开通本园教师"}
+            - {e.target_account for e in events if e.operation == "关联员工档案"})
+
+
+@frappe.whitelist(methods=["POST"])
+def teacher_profile(company: str, user: str, version: str, data=None):
+    """Complete a verified local teacher's profile without changing their login or grants."""
+    from tongjianyun.tongjianyun_integrations.provisioning import _attach
+    from tongjianyun.tongjianyun_school import organization as org
+
+    p.authorize(company, lock=True)
+    caps = org._context(company)
+    p.require(caps.staff and caps.hire, denied=True)
+    _, member = _target(company, user, version)
+    p.require(user in _local_pending(company, {user: member}) and member.first_name
+              and set(member.classes) <= _options(company)["classes"].keys()
+              and not frappe.db.exists("Employee", {"user_id": user}), "请核对本园待补档教师及当前班级。")
+    matches = _records("Employee", {"company": company, "status": "Active", "employee_name": member.first_name},
+                       ["name", "user_id", "department", "company_email", "modified"])
+    candidates = {m.name: dict(version=str(m.modified), department=m.department) for m in matches
+                  if caps.transfer and not m.user_id and not m.company_email}
+    p.require(not matches or candidates, "本园已有同名员工，请先核对档案、账号关联及人事维护权限。")
+    if data is None:
+        return dict(candidates=candidates, today=today(), genders=frappe.get_all("Gender", pluck="name", order_by="name"),
+                    departments={k: org._display(v) for k, v in org._departments(company).items() if not v.disabled})
+    data = frappe.parse_json(data)
+    p.require(isinstance(data, dict) and data.get("confirmed") is True, "请先核实本人身份与档案。")
+    if matches:
+        employee = data.get("employee")
+        stamp = data.get("stamp")
+        p.require(set(data) == {"employee", "stamp", "confirmed"} and isinstance(employee, str)
+                  and employee in candidates and candidates[employee]["version"] == stamp, "员工档案已变化，请重新核对。")
+    else:
+        p.require(set(data) == {"dept", "gender", "birth", "joined", "confirmed"}, "请核对员工档案内容。")
+        employee = org.staffing(company, dict(action="hire", name=member.first_name, dept=data["dept"],
+                                              gender=data["gender"], birth=data["birth"], joined=data["joined"]))
+        stamp = str(frappe.db.get_value("Employee", employee, "modified"))
+    _attach(company, employee, user, stamp)
+    return employee
+
+
+TEACHER_HEADER = ("姓名", "任教班级", "用户名（选填）")
+
+
+@frappe.whitelist(methods=["POST"])
+def teacher_sheet(company: str, content: str = ""):
+    """Download or read a small workbook without saving personal data as a File."""
+    import base64
+    import io
+    import zipfile
+
+    from openpyxl import Workbook, load_workbook
+
+    p.authorize(company)
+    p.check_roles([r.TEACHER])
+    if not content:
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "教师开通"
+        sheet.append(TEACHER_HEADER)
+        sheet.freeze_panes = "A2"
+        for column, width in zip("ABC", (20, 50, 26)):
+            sheet.column_dimensions[column].width = width
+        guide = book.create_sheet("本园班级")
+        guide.column_dimensions["A"].width = 78
+        guide.append(["请将本园班级复制到「教师开通」表。每位教师一行，多班用顿号分隔。"])
+        for name in _options(company)["classes"]:
+            guide.append([name])
+            guide.cell(guide.max_row, 1).data_type = "s"
+        output = io.BytesIO()
+        book.save(output)
+        return base64.b64encode(output.getvalue()).decode("ascii")
+    p.require(isinstance(content, str) and len(content) <= 699052, "请使用不超过 512 KB 的模板。")
+    try:
+        stream = io.BytesIO(base64.b64decode(content, validate=True))
+        with zipfile.ZipFile(stream) as archive:
+            p.require(len(archive.infolist()) <= 60 and sum(i.file_size for i in archive.infolist()) <= 4000000
+                      and not any("vbaproject" in n.lower() or "externallinks" in n.lower() for n in archive.namelist()),
+                      "请使用原始模板，不支持宏和外部链接。")
+        book = load_workbook(stream, read_only=True, data_only=False, keep_links=False)
+        try:
+            p.require("教师开通" in book.sheetnames, "请保留模板中的「教师开通」工作表。")
+            sheet = book["教师开通"]
+            sheet.reset_dimensions()
+            rows = []
+            for idx, cells in enumerate(sheet.iter_rows(), 1):
+                p.require(idx <= 51 and len(cells) <= 3, "请按三列模板填写，最多 50 人。")
+                p.require(not any(c.data_type in ("f", "e") for c in cells), f"第 {idx} 行有公式或错误，请粘贴为数值。")
+                rows.append([str(c.value).strip() if c.value is not None else "" for c in cells])
+        finally:
+            book.close()
+    except frappe.ValidationError:
+        raise
+    except Exception:
+        frappe.throw("无法读取文件，请使用未加密的 .xlsx 模板。")
+    p.require(rows and tuple(rows[0]) == TEACHER_HEADER, "请保留教师开通模板中的表头。")
+    return [row for row in rows[1:] if any(row)]
 
 
 @frappe.whitelist(methods=["POST"])

@@ -1,6 +1,6 @@
 dialog.tjy-open {
     --green:#236e4c; --line:#dce7df; --soft:#edf7f0; --dim:#5c7167;
-    width:min(1220px,96vw); max-width:96vw; height:min(845px,94dvh); max-height:94dvh;
+    width:96vw; max-width:1580px; height:94dvh; max-height:94dvh;
     margin:auto; padding:0; border:1px solid var(--line); border-radius:15px;
     background:#fff; color:#1c3329; font-size:14px; overflow:hidden;
     box-shadow:0 18px 48px #062c2026;
@@ -40,7 +40,7 @@ dialog.tjy-open {
 .tjy-open aside button {display:block;width:100%;background:transparent;white-space:normal;overflow-wrap:anywhere}
 .tjy-open .qp-filter {padding:10px 16px}
 .tjy-open .qp-filter input {width:265px}
-.tjy-open :is(.qp-grid,.qp-cards,.qp-sheet) {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.tjy-open :is(.qp-grid,.qp-sheet) {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .tjy-open table {width:100%;border-collapse:separate;border-spacing:0;font-size:13px;line-height:1.6}
 .tjy-open .qp-grid table {min-width:810px}
 .tjy-open :is(th,td) {padding:10px 12px;text-align:left;border-bottom:1px solid #edf1ee;overflow-wrap:anywhere;max-width:210px}
@@ -53,8 +53,25 @@ dialog.tjy-open {
 .tjy-open .qp-empty {text-align:center;padding:8vh 16px;color:var(--dim)}
 .tjy-open .qp-sheet {padding:18px 24px}
 .tjy-open .qp-sheet table {margin-top:18px}
-.tjy-open .qp-cards {background:#f6f9f7;padding:14px 18px}
-.tjy-open article {padding:16px 20px;border:1px solid var(--line);border-radius:11px;margin:0 0 13px;background:white}
+.tjy-open :is(.qp-state.deferred,.qp-hint) {color:#74500b;background:#fff7e6}
+.tjy-open .qp-hint {padding:8px 20px;line-height:1.65}
+.tjy-open .qp-review :is(td,th):first-child:not(.qp-detail) {width:44px}
+.tjy-open .qp-review :is(td,th):last-child:not(.qp-detail) {width:86px}
+.tjy-open .qp-review th:first-child {cursor:help}
+.tjy-open .qp-detail {background:#f2f8f4;padding:0 12px 10px;max-width:none}
+.tjy-open article {padding:14px 20px;border:1px solid var(--line);border-radius:9px;background:white;scroll-margin-top:54px}
+.tjy-open .qp-classes {display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;max-height:150px;overflow:auto;padding:6px 0}
+.tjy-open .qp-classes b {width:100%}
+.tjy-open .qp-classes small {display:inline;font-weight:400}
+.tjy-open .qp-classes label {padding:6px 9px;background:#f5f8f6;border-radius:6px;cursor:pointer}
+.tjy-open .qp-classes label:has(:checked) {background:#e0f4e6;color:#155f3c}
+.tjy-open .qp-person .primary {margin-left:auto}
+.tjy-open .qp-confirm {padding:8px 0;cursor:pointer}
+.tjy-open .qp-fields :is(.qp-blank,select:has(option:checked[value=""])) {border-color:#dcad6d}
+.tjy-open .qp-grid input[type=checkbox],.tjy-open .qp-confirm input[type=checkbox] {padding:0;margin:0;min-width:16px;min-height:16px;cursor:pointer}
+.tjy-open .qp-review .qp-detail :is(label,small) {overflow-wrap:normal}
+.tjy-open .qp-tabs {flex:1}
+.tjy-open .qp-review :is(td,th) {padding-block:8px}
 .tjy-open .qp-person strong {color:var(--green);font-size:13px}
 .tjy-open .qp-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr));gap:12px;margin:12px 0}
 .tjy-open label {color:#364e43;font-size:13px;margin:0}
@@ -70,6 +87,12 @@ dialog.tjy-open {
     .tjy-open aside strong, .tjy-open header small {display:none}
     .tjy-open :is(header,footer,.qp-tools,.qp-filter,nav) {padding:6px;gap:4px}
     .tjy-open nav {flex-wrap:nowrap;overflow:auto}
+    .tjy-open .qp-tabs {min-width:100%}
+    .tjy-open .qp-review table {min-width:740px}
+    .tjy-open .qp-detail article {position:sticky;left:8px;width:calc(100vw - 32px);max-height:48dvh;overflow:auto}
+    .tjy-open .qp-hint {padding:5px 9px}
+    .tjy-open .qp-grid.qp-review {min-height:130px}
+    .tjy-open .qp-edit {overflow:auto}
     .tjy-open button {font-size:13px;padding:5px 7px}
     .tjy-open footer span {width:100%}
 }

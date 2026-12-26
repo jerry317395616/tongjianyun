@@ -118,3 +118,101 @@ class ProvisioningTests(TestCase):
             with self.assertRaises(frappe.PermissionError):
                 q._context("园")
             read.assert_not_called()
+
+    def test_teacher_account_without_fabricating_hr_or_loosening_scope(self):
+        options = dict(later=True, gender="", joined="", birth="", dept="")
+        with (patch.object(q.org, "staffing") as hire, patch.object(q, "_attach") as attach,
+              patch.object(q.accounts, "create_account", return_value={"username": "lilaoshi"}) as create,
+              patch.object(q.dd, "_write") as write, patch.object(q.dd, "_audit"), patch.object(q.policy, "audit")):
+            for case in [{"role": q.roles.OFFICE}, {"classes": []}, {"classes": ["other"]},
+                         {"dept": "other"}, {"confirmed": False}, {"sites": ["S"]}]:
+                with self.assertRaises(q.Incomplete):
+                    self.prepare(**(options | case))
+            self.ctx.names["李老师"] = 2
+            with self.assertRaises(q.Incomplete):
+                self.prepare(**options)
+            self.ctx.names["李老师"] = 1
+            result = q.apply("园", "r", [self.change | options])
+            self.assertTrue(result[0]["deferred"])
+            self.assertEqual(self.ctx.pref["deferred"]["uid"], dict(user="v", name="李老师", dept=""))
+            self.assertFalse(self.ctx.bindings)
+            self.assertEqual(create.call_args.args[1]["classes"], ["B"])
+            self.assertNotIn("birth", create.call_args.args[1])
+            hire.assert_not_called()
+            attach.assert_not_called()
+            write.assert_called_once()
+            with self.assertRaises(q.Incomplete):
+                self.prepare(**options)
+
+    def test_complete_pending_only_for_original_active_teacher(self):
+        self.ctx.pref["deferred"] = {"uid": dict(user="old", name="李老师", dept="D")}
+        original = frappe._dict(enabled=1, roles=[q.roles.TEACHER], first_name="李老师", classes=["B"],
+                                limits=[], username="lilaoshi", version="v")
+        self.ctx.members = {"old": original, "new": original.copy()}
+        self.ctx.by_name = {"李老师": {"old", "new"}}
+        with (patch.object(frappe.db, "exists", return_value=False), patch.object(q.dd, "_write"),
+              patch.object(q.dd, "_audit"), patch.object(q.policy, "audit"), patch.object(q, "_attach") as attach,
+              patch.object(q.accounts, "_target", return_value=(None, original)),
+              patch.object(q.org, "staffing", return_value="E"), patch.object(q.accounts, "create_account") as create):
+            self.assertEqual(q._state(self.ctx, self.entry, None)[0], "deferred")
+            with self.assertRaises(q.Incomplete):
+                self.prepare(action="link", user="new", user_version="v")
+            original.classes = ["disabled"]
+            with self.assertRaises(q.Incomplete):
+                self.prepare(action="link", user="old", user_version="v")
+            original.classes = ["B"]
+            q.apply("园","r",[self.change | dict(action="link", user="old", user_version="v")])
+            create.assert_not_called()
+            attach.assert_called_once_with("园", "E", "old", "v")
+            self.assertFalse(self.ctx.pref["deferred"])
+            self.assertEqual(self.ctx.bindings["uid"]["employee"], "E")
+
+    def test_explicit_school_verification_and_enrichment_are_separate_from_creation(self):
+        self.ctx.row.root_title = "来源校"
+        self.ctx.row.root_id = "1"
+        with (patch.object(q.dd.dingtalk, "Client") as client, patch.object(q.dd, "_credentials"),
+              patch.object(q.dd, "_row", return_value=self.ctx.row),
+              patch("tongjianyun.tongjianyun_integrations.teacher_fields.read_fields") as read,
+              patch.object(q.dd, "_write") as write):
+            for call in [lambda: q.preview("园", "r", [self.change]), lambda: q.apply("园", "r", [self.change]),
+                         lambda: q.read_profiles("园","r",["a"]), lambda: q.read_profiles("园","r",["bad"],"园")]:
+                with self.assertRaises(frappe.ValidationError):
+                    call()
+            client.assert_not_called()
+            client.return_value._root.return_value = "来源校"
+            read.return_value = dict(directory="ok", roster="denied", values={
+                "uid": {"joined":"2020-10-01","mobile":"not-public"}, "other":{"gender":"Female"}})
+            res = q.read_profiles("园","r",["a"],"园")
+            self.assertEqual(res["profiles"], {"a":{"source":"钉钉","values":{"joined":"2020-10-01"}}})
+            self.assertEqual(res["roster"], "denied")
+            self.ctx.caps.hire = False
+            with self.assertRaises(frappe.PermissionError):
+                q.read_profiles("园","r",["a"],"园")
+            write.assert_not_called()
+
+    def test_progress_does_not_store_confirmation_or_secret(self):
+        with patch.object(q, "_store") as save:
+            self.assertEqual(q.progress("园","r",changes=[self.change | {"password":"test","user":"ignore"}]),1)
+            record = save.call_args.args[1]["a"]
+            self.assertEqual(record["classes"], ["B"])
+            self.assertFalse(set(record) & {"password","user","confirmed"})
+            self.ctx.caps.hire = False
+            with self.assertRaises(frappe.PermissionError):
+                q.progress("园","r",changes=[self.change])
+
+    def test_adviser_suggestion_is_limited_to_the_matched_current_school_year(self):
+        from tongjianyun.tongjianyun_integrations import school_sync
+
+        def group(target, name="李老师", adviser=True):
+            return dict(target=target, teachers={"uid": dict(name=name, adviser=adviser)})
+
+        years = {"2026-09-01": dict(end="2027-07-31", links={
+            "1": group("B"), "2": group("B"), "3": group("C", adviser=False),
+            "4": group("D", name="另一个人"), "5": group("停用班"),
+        }), "2025-09-01": dict(end="2026-07-31", links={"6": group("D")})}
+        with (patch.object(school_sync, "_config", return_value=dict(years=years)),
+              patch.object(school_sync, "today", return_value="2026-12-26")):
+            hints, advisers = school_sync.class_suggestions(self.ctx.row, self.ctx.snap, {"B", "C", "D"},
+                                                            with_advisers=True)
+            self.assertEqual(hints, {"uid":["B","C"]})
+            self.assertEqual(advisers, {"uid":["B"]})

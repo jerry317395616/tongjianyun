@@ -22,7 +22,8 @@ web_include_js = [
 ]
 get_website_user_home_page = "tongjianyun.meal_supplier_portal.website_home"
 page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
-app_include_js = ["/assets/tongjianyun/js/provision_loader.js?v=20261225.classes.js",
+app_include_js = ["/assets/tongjianyun/js/teacher_self.js?v=20261226.teachers.js",
+                  "/assets/tongjianyun/js/provision_loader.js?v=20261226.teachers.js",
                   "/assets/tongjianyun/js/kitchen_context.js?v=20261225.1.js",
                   "/assets/tongjianyun/js/suite_navigation.js?v=20261224.org.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261225.handoff.js",
@@ -424,7 +425,7 @@ for _source, _events in {
 
 # School-level restrictions complement the native grant and all existing document checks.
 _menu_guard = "tongjianyun.tongjianyun_supervision.menu_access."
-extend_bootinfo = [_menu_guard + "boot"]
+extend_bootinfo = [_menu_guard + "boot", "tongjianyun.tongjianyun_integrations.teacher_self.boot"]
 auth_hooks = [_menu_guard + "guard_rpc", "tongjianyun.tongjianyun_supervision.staff.guard_request"]
 on_login = ["tongjianyun.tongjianyun_supervision.staff.guard_login"]
 extend_doctype_class = _combine_hooks(extend_doctype_class, {

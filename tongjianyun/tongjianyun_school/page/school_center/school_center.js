@@ -835,7 +835,7 @@
           return frappe.set_route("Form", a.doctype, a.name);
         }
         case "accounts":
-          await frappe.require("/assets/tongjianyun/js/regional_accounts.js?v=20261225.open.js");
+          await frappe.require("/assets/tongjianyun/js/regional_accounts.js?v=20261226.teachers.js");
           return frappe.tjySchoolAccounts(ui.company, k, () => refresh(true));
         case "list":
           frappe.route_options = { company: ui.company };

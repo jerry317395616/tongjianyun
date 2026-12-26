@@ -1,6 +1,7 @@
 """Explicit, school-scoped onboarding from an already synchronized directory."""
 
 import json
+import re
 from collections import Counter, defaultdict
 
 import frappe
@@ -14,6 +15,7 @@ from tongjianyun.tongjianyun_school import organization as org
 
 from . import directory as dd
 from . import matching
+from .class_matching import digest
 
 # Proposals only. Never infer administrative, portal or supervisory rights.
 HINTS = {
@@ -102,7 +104,7 @@ def _user_data(ctx):
     ctx.used = {link["employee"] for link in ctx.bindings.values()}
     from .school_sync import class_suggestions
     ctx.options = accounts._options(ctx.company)
-    ctx.class_hints = class_suggestions(ctx.row, ctx.snap, ctx.options["classes"])
+    ctx.class_hints, ctx.advisers = class_suggestions(ctx.row, ctx.snap, ctx.options["classes"], with_advisers=True)
     ctx.depts = {k: org._display(v) for k, v in org._departments(ctx.company).items() if not v.disabled}
     ctx.genders = frappe.get_all("Gender", pluck="name", order_by="name")
     ctx.names = Counter(p["name"] for p in ctx.snap.get("people", {}).values())
@@ -122,6 +124,28 @@ def _can_link(member):
                 and not any(g.allow == "Employee" for g in member.limits))
 
 
+def _deferred(ctx, item):
+    """A pending link identifies a single local account, never a reason to grant new roles."""
+    return ctx.pref.get("deferred", {}).get(ctx.ids.get(item["key"]))
+
+
+def _pending_member(ctx, item):
+    waiting = _deferred(ctx, item)
+    if not waiting or waiting["name"] != item["name"]:
+        return None
+    member = ctx.members.get(waiting["user"])
+    if member and _can_link(member) and member.roles == [roles.TEACHER] and member.classes and (
+        set(member.classes) <= ctx.options["classes"].keys() and member.first_name == item["name"]
+    ):
+        return member
+
+
+def _check_school(ctx, receiving):
+    source = ctx.row.root_title
+    policy.require(not source or source == ctx.company or receiving == ctx.company,
+                   "钉钉来源与接收学校名称不同，请先核实授权并输入接收学校全称。")
+
+
 def _state(ctx, item, emp):
     if item.get("absent"):
         return "review", "本次未返回，请核对离职或同步范围"
@@ -129,6 +153,10 @@ def _state(ctx, item, emp):
         return "review", "档案关联需复核"
     if emp and emp.employee_name != item["name"]:
         return "review", "人员姓名与档案不一致"
+    if _deferred(ctx, item) and not (emp and emp.user_id):
+        if not _pending_member(ctx, item):
+            return "review", "原开通账号或任教范围已变化，请核对"
+        return "deferred", "已开通 · 本人已提交资料" if _deferred(ctx, item).get("submission") else "已开通 · 待补档"
     if emp and emp.user_id:
         member = ctx.members.get(emp.user_id)
         if member and not member.enabled:
@@ -157,17 +185,7 @@ def _employee(ctx, item):
     return ctx.employees.get(item.get("bound") or item.get("suggestion"))
 
 
-def _username(name, assigned):
-    username = login.suggest(name)
-    if username in assigned:
-        base = login.base_name(name)
-        for i in range(2, 10000):
-            suffix = f"{i:02d}"
-            username = base[:32-len(suffix)] + suffix
-            if username not in assigned and login.available(username):
-                break
-    assigned.add(username)
-    return username
+_username = accounts.suggest_username
 
 
 def _entry(ctx, item, assigned):
@@ -179,6 +197,7 @@ def _entry(ctx, item, assigned):
     state, note = _state(ctx, item, emp)
     role, hint = _recommend(item["title"], units, ctx.rules)
     class_hints = (ctx.class_hints or {}).get(ctx.ids.get(item["key"]), [])
+    advisers = (ctx.advisers or {}).get(ctx.ids.get(item["key"]), [])
     if class_hints and hint == "请选择岗位":
         role, hint = roles.TEACHER, "家校任教关系"
     if class_hints:
@@ -187,10 +206,19 @@ def _entry(ctx, item, assigned):
     own = bool(emp and emp.user_id)
     candidates = sorted(_candidates(ctx, item["name"], emp)) if not own else []
     possible = [k for k in candidates if _can_link(ctx.members[k])]
+    waiting = _deferred(ctx, item)
     conflict = item.get("absent") or item.get("review") or item.get("reason") in {
         "档案信息冲突", "原考勤 ID 不同", "档案已关联", "手机号重复"}
     if conflict or (emp and emp.employee_name != item["name"]):
         action = "review"
+    elif waiting and not own:
+        current = _pending_member(ctx, item)
+        action = "link" if current else "review"
+        possible = [waiting["user"]] if current else []
+        if current:
+            role = roles.TEACHER
+        if not depts and waiting.get("dept") in ctx.depts:
+            depts.add(waiting["dept"])
     elif own:
         action = "bound" if item.get("bound") else "bind"
     elif candidates:
@@ -200,6 +228,8 @@ def _entry(ctx, item, assigned):
     if state == "skip":
         action = "skip"
     return dict(key=item["key"], name=item["name"], title=item["title"], units=list(units), depts=sorted(depts),
+                deferred=bool(waiting and not own), submitted=bool(waiting and waiting.get("submission")),
+                assigned_classes=current.classes if current else [], advisers=advisers,
                 duplicate=ctx.names[item["name"]] > 1,
                 state=state, reason=note, action=action, role=role, hint=hint, choices=possible, class_hints=class_hints,
                 bound=bool(item.get("bound")), employee=emp.name if emp else "", version=str(emp.modified) if emp else "",
@@ -226,6 +256,8 @@ def workspace(company):
     assigned = set()
     rows = [_entry(ctx, item, assigned) for item in ctx.directory.values()]
     return dict(company=company, synced=True, source=ctx.row.root_title, synced_at=str(ctx.row.synced_at)[:19],
+                verify_school=bool(ctx.row.root_title and ctx.row.root_title != company),
+                agent_id=ctx.pref.get("agent_id", ""), saved_count=len(_saved(ctx)),
                 busy=bool(ctx.row.active_run), revision=ctx.row.revision, people=rows,
                 units=list(ctx.units.values()), rules=ctx.rules, departments=ctx.depts, hire=ctx.caps.hire,
                 employees={k: dict(label=v.employee_name, dept=v.department, version=str(v.modified),
@@ -241,10 +273,16 @@ def workspace(company):
 
 
 @frappe.whitelist(methods=["POST"])
-def preferences(company, revision, action, keys=None, unit="", role=""):
+def preferences(company, revision, action, keys=None, unit="", role="", agent_id=""):
     ctx = _context(company, revision)
     policy.require(ctx and revision, "请先同步通讯录。")
-    if action == "rule":
+    if action == "agent":
+        policy.require(ctx.caps.hire and isinstance(agent_id, str)
+                       and (not agent_id or re.fullmatch(r"[1-9][0-9]{0,18}", agent_id)),
+                       "请填写钉钉应用的数字 AgentId，留空则自动适配。")
+        ctx.pref["agent_id"] = agent_id
+        operation, detail = "设置花名册读取", "启用" if agent_id else "自动适配"
+    elif action == "rule":
         policy.require(isinstance(unit, str) and unit in ctx.units and unit != ctx.row.root_id,
                        "请选择一个有效子部门。")
         rules = ctx.pref.setdefault("rules", {})
@@ -264,6 +302,7 @@ def preferences(company, revision, action, keys=None, unit="", role=""):
             policy.require(key in ctx.ids, "通讯录已变化。")
             uid, person = ctx.ids[key], ctx.directory[key]
             if action == "skip":
+                policy.require(not _deferred(ctx, person), "已开通的教师不能标记为无需账号。")
                 employee = person.get("bound") or person.get("suggestion")
                 policy.require(not employee or not frappe.db.get_value("Employee", employee, "user_id"),
                                "员工已有账号，不能标记为无需账号。")
@@ -276,6 +315,117 @@ def preferences(company, revision, action, keys=None, unit="", role=""):
     policy.audit(company, frappe.session.user, operation, detail)
     dd._audit(company, operation, "成功", "已更新本园开通设置，未调整现有登录和权限。")
     return True
+
+
+def _checked(company, revision, receiving):
+    ctx = _load(company)
+    policy.require(ctx and revision == ctx.row.revision and not ctx.row.active_run, "通讯录已变化或正在同步，请刷新。")
+    _check_school(ctx, receiving)
+    return ctx
+
+
+@frappe.whitelist(methods=["POST"])
+def read_profiles(company, revision, keys, receiving="", external=1):
+    """Enrich a selected batch on demand. No HR data is added to the directory snapshot."""
+    from . import dingtalk, teacher_fields, teacher_self
+
+    ctx = _checked(company, revision, receiving)
+    policy.require(ctx.caps.hire, denied=True)
+    selected = policy.names(frappe.parse_json(keys), 50)
+    policy.require(selected and all(k in ctx.ids for k in selected), "请重新选择本园人员。")
+    targets, profiles = {}, {}
+    for key in selected:
+        item = ctx.directory[key]
+        if _employee(ctx, item) or item.get("review") or item.get("absent"):
+            continue
+        waiting = _deferred(ctx, item)
+        if waiting:
+            if not _pending_member(ctx, item):
+                continue
+            own = teacher_self.submitted(waiting)
+            if own:
+                profiles[key] = dict(values=own, source="本人填报")
+                continue
+        targets[ctx.ids[key]] = key
+    result = dict(profiles=profiles, roster="unused", directory="unused")
+    if targets and str(external) == "1":
+        try:
+            client = dingtalk.Client(ctx.row.app_key, dd._credentials(ctx.row), ctx.row.root_id)
+            policy.require(client._root() == ctx.row.root_title, "钉钉来源已变化，请先重新验证学校。")
+            departments = {uid: ctx.directory[k]["departments"] for uid, k in targets.items()}
+            values = teacher_fields.read_fields(client, list(targets), agent_id=ctx.pref.get("agent_id", ""),
+                                                departments=departments,
+                                                names={uid: ctx.directory[k]["name"] for uid, k in targets.items()})
+        except dingtalk.DirectoryError:
+            return dict(result, roster="error", directory="error")
+        dd._check_revision(dd._row(company), revision)
+        result.update(roster=values["roster"], directory=values["directory"])
+        for uid, record in values["values"].items():
+            if uid not in targets:
+                continue
+            fields = {k: v for k, v in record.items() if k in ("gender", "birth", "joined", "email") and v}
+            if fields.get("gender") not in ctx.genders:
+                fields.pop("gender", None)
+            if fields:
+                profiles[targets[uid]] = dict(values=fields, source="钉钉")
+    return result
+
+
+def _cache_key(ctx):
+    return "tjy-teacher-draft:" + digest([frappe.session.user, ctx.company, ctx.row.name, str(ctx.row.synced_at)])
+
+
+def _saved(ctx):
+    from frappe.utils.password import decrypt
+
+    value = frappe.cache.get_value(_cache_key(ctx))
+    if not value:
+        return {}
+    try:
+        records = json.loads(decrypt(value))
+    except (ValueError, TypeError, frappe.ValidationError):
+        return {}
+    return {key: r for key, r in records.items() if key in ctx.ids and not ctx.directory[key].get("review")
+            and r.get("action") == ("link" if _deferred(ctx, ctx.directory[key]) else "create")
+            and not _employee(ctx, ctx.directory[key]) and (ctx.caps.hire or not any(
+                r.get(k) for k in ("gender", "birth", "joined")))}
+
+
+def _store(ctx, records):
+    from frappe.utils.password import encrypt
+
+    if records:
+        frappe.cache.set_value(_cache_key(ctx), encrypt(dd._json(records)), expires_in_sec=86400)
+
+
+@frappe.whitelist(methods=["POST"])
+def progress(company, revision, receiving="", changes=None):
+    """A temporary, private draft never restores activation, identity confirmation or an account choice."""
+    ctx = _checked(company, revision, receiving)
+    if changes is None:
+        return _saved(ctx)
+    changes = frappe.parse_json(changes)
+    policy.require(isinstance(changes, list) and len(changes) <= 50, "每批最多保存 50 人。")
+    records = {}
+    for row in changes:
+        policy.require(isinstance(row, dict) and isinstance(row.get("key"), str) and row["key"] in ctx.ids,
+                       "名单已变化，请重新选择。")
+        key = row["key"]
+        item = ctx.directory[key]
+        if _employee(ctx, item) or item.get("review") or row.get("employee") or (
+            row.get("action") != ("link" if _deferred(ctx, item) else "create")
+        ):
+            continue
+        record = {k: row[k] for k in ("action", "dept", "gender", "birth", "joined", "email", "username", "role")
+                  if isinstance(row.get(k), str) and len(row[k]) <= 140}
+        policy.require(ctx.caps.hire or not any(record.get(k) for k in ("gender", "birth", "joined")), denied=True)
+        for scope in SCOPES:
+            record[scope] = [v for v in policy.names(row.get(scope, [])) if v in ctx.options[scope]]
+        if row.get("later") is True:
+            record["later"] = True
+        records[key] = record
+    _store(ctx, records)
+    return len(records)
 
 
 class Incomplete(ValueError):
@@ -303,15 +453,30 @@ def _prepare(ctx, item, change, delivery):
           "请核对本人身份及档案后勾选确认")
     emp = ctx.employees.get(employee)
     name = item["name"]
+    later = change.get("later") is True
+    waiting = _deferred(ctx, item)
+    if waiting:
+        _need((action == "link" and change.get("user") == waiting["user"] and _pending_member(ctx, item))
+              or (action == "bind" and emp and emp.user_id == waiting["user"]),
+              "请核对先前开通的教师账号与本人身份")
+    if later:
+        _need(not employee and action == "create" and change.get("role") == roles.TEACHER
+              and not change.get("sites") and not change.get("warehouses"), "仅新班级教师账号可稍后补档")
+        _need(not change.get("dept") or (isinstance(change.get("dept"), str) and change["dept"] in ctx.depts),
+              "请选择本校部门")
     result = dict(key=key, name=name, action=action, employee=employee, attach=not item.get("bound"))
+    if not employee:
+        _need(ctx.names[name] == 1 and not any(e.employee_name == name for e in ctx.employees.values()),
+              "存在同名人员，请先在人员匹配中核实身份")
     if employee:
         _need(emp and (employee not in ctx.used or employee == item.get("bound"))
               and str(emp.modified) == change.get("version"), "档案已变化，请刷新")
         _need(emp.employee_name == name, "员工姓名不符，请先核对")
         _need(ctx.local[employee]["did"] in ("", uid), "考勤 ID 不同")
+    elif later:
+        result.update(later=True, dept=change.get("dept") or "", attach=False)
     else:
         _need(ctx.caps.hire, "请先由人事人员建立档案")
-        _need(not any(e.employee_name == name for e in ctx.employees.values()), "有同名档案，请先在人员匹配中核实关联")
         _need(isinstance(change.get("dept"), str) and change["dept"] in ctx.depts and change.get("gender") in ctx.genders, "请选择本校部门和性别")
         try:
             birth, joined = change.get("birth"), change.get("joined")
@@ -397,9 +562,8 @@ def _plans(ctx, changes, delivery):
 
 
 @frappe.whitelist(methods=["POST"])
-def preview(company, revision, changes, delivery="setup"):
-    ctx = _load(company)
-    policy.require(ctx and revision == ctx.row.revision and not ctx.row.active_run, "通讯录已变化或正在同步，请刷新。")
+def preview(company, revision, changes, delivery="setup", receiving=""):
+    ctx = _checked(company, revision, receiving)
     plans, errors = _plans(ctx, changes, delivery)
     return dict(ready=[row["key"] for row in plans], errors=errors)
 
@@ -420,22 +584,24 @@ def _attach(company, employee, user, version):
     frappe.clear_document_cache("Employee", employee)
     emp.reset_employee_emails_cache()
     frappe.clear_cache(user=user)
-    policy.audit(company, user, "关联员工档案", employee + " · 由钉钉人员名单确认，保留账号原有权限。")
+    policy.audit(company, user, "关联员工档案", employee + " · 经核对确认，保留账号原有权限。")
 
 
 @frappe.whitelist(methods=["POST"])
-def apply(company, revision, changes, delivery="setup"):
+def apply(company, revision, changes, delivery="setup", receiving=""):
     ctx = _load(company, revision)
     policy.require(ctx and revision, "请先完成同步。")
+    _check_school(ctx, receiving)
     plans, errors = _plans(ctx, changes, delivery)
     policy.require(not errors, "人员或权限信息发生变化，请重新检查。" + (errors[0]["reason"] if errors else ""))
     results = []
     for plan in plans:
         employee = plan["employee"]
-        if not employee:
+        uid = ctx.ids[plan["key"]]
+        if "hire" in plan:
             employee = org.staffing(company, plan["hire"])
             ctx.local[employee] = dict(did="", version=str(frappe.db.get_value("Employee", employee, "modified")))
-        version = ctx.local[employee]["version"]
+        version = ctx.local[employee]["version"] if employee else None
         if plan["attach"]:
             matching.change(ctx.snap, ctx.bindings, ctx.local, plan["key"], employee, version)
         result = dict(name=plan["name"], action=plan["action"], employee=employee)
@@ -443,7 +609,11 @@ def apply(company, revision, changes, delivery="setup"):
             result.update(accounts.create_account(company, plan["account"], delivery))
             user = frappe.db.get_value("User", {"username": result["username"]}, "name", for_update=True)
             policy.require(user, "无法确认新建账号。")
-            _attach(company, employee, user, version)
+            if plan.get("later"):
+                ctx.pref.setdefault("deferred", {})[uid] = dict(user=user, name=plan["name"], dept=plan["dept"])
+                result["deferred"] = True
+            else:
+                _attach(company, employee, user, version)
         elif plan["action"] == "link":
             user = plan["user"]
             _, member = accounts._target(company, user, plan["user_version"])
@@ -454,9 +624,11 @@ def apply(company, revision, changes, delivery="setup"):
             emp = frappe.get_doc("Employee", employee, for_update=True)
             policy.require(emp.user_id and emp.company == company and str(emp.modified) == version,
                            "原有员工档案已变化。")
-        policy.audit(company, frappe.session.user, "确认钉钉人员", employee + " · " + plan["name"])
+        if employee:
+            ctx.pref.get("deferred", {}).pop(uid, None)
+        policy.audit(company, frappe.session.user, "确认钉钉人员", (employee or "教师待补档") + " · " + plan["name"])
         results.append(result)
-    dd._write(ctx.row, bindings=dd._json(ctx.bindings))
+    dd._write(ctx.row, bindings=dd._json(ctx.bindings), provisioning=dd._json(ctx.pref))
     dd._audit(company, "人员快速开通", "成功",
               f"确认 {len(results)} 人，新建账号 {sum(r['action'] == 'create' for r in results)} 个，其余保留原账号。")
     return results
@@ -474,9 +646,9 @@ def reminder(company):
     for person in ctx.directory.values():
         state, _ = _state(ctx, person, _employee(ctx, person))
         counts[state] += 1
-    pending, review = counts["pending"], counts["review"]
-    if pending or review:
-        return dict(title=f"人员账号待处理 · {pending + review} 人", group="setup", priority=18,
-                    detail=f"{company} · 待开通 {pending} 人，待核对 {review} 人",
+    pending, review, deferred = counts["pending"], counts["review"], counts["deferred"]
+    if pending or review or deferred:
+        return dict(title=f"人员账号待处理 · {pending + review + deferred} 人", group="setup", priority=18,
+                    detail=f"{company} · 待开通 {pending} 人，待核对 {review} 人，已开通待补档 {deferred} 人",
                     action=dict(kind="provision", company=company, label="立即处理"),
                     date="", waiting=False, blocked=False, waiting_for="", deadline=False, alert=False, context=None)

@@ -54,7 +54,7 @@ def _config(row, lock=False):
     return json.loads(value or "{}")
 
 
-def class_suggestions(row, snap, active):
+def class_suggestions(row, snap, active, *, with_advisers=False):
     values = _config(row)
     current = {
         (start, key): item
@@ -62,7 +62,17 @@ def class_suggestions(row, snap, active):
         if start <= today() <= group["end"]
         for key, item in group["links"].items()
     }
-    return suggestions(current, snap.get("people", {}), active)
+    people = snap.get("people", {})
+    hints = suggestions(current, people, active)
+    if not with_advisers:
+        return hints
+    advisers = defaultdict(set)
+    for entry in current.values():
+        if entry["target"] in active:
+            for uid, teacher in assignments(entry["teachers"], people).items():
+                if teacher.get("adviser") is True:
+                    advisers[uid].add(entry["target"])
+    return hints, {uid: sorted(classes) for uid, classes in advisers.items()}
 
 
 def _context(company, revision, mode, year="", group="", lock=False):

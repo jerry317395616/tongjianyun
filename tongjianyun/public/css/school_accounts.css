@@ -66,6 +66,23 @@ dialog.tjy-acct {
 .tjy-acct section {padding:16px;overflow-wrap:anywhere}
 .tjy-acct section p {min-height:48px}
 .tjy-acct aside:not([hidden]) {position:absolute;inset:0 0 0 auto;display:flex;flex-direction:column;width:min(100%,540px);background:white;z-index:4;box-shadow:-9px 0 30px #082d231a,0 0 0 150vw #18342c38}
+.tjy-acct aside.ac-wide:not([hidden]) {width:min(100%,1020px)}
+.tjy-acct .ac-wide .ac-import {margin:14px 0 8px}
+.tjy-acct .ac-wide #ac-teacher-file {display:none}
+.tjy-acct .ac-wide .ac-import small {margin-left:auto}
+.tjy-acct .ac-wide .ac-scroll {margin-top:12px;max-height:calc(min(860px,94dvh) - 270px)}
+.tjy-acct .ac-wide table {min-width:640px}
+.tjy-acct .ac-wide td,.tjy-acct .ac-wide th {padding:9px 8px}
+.tjy-acct .ac-wide #ac-teachers {min-width:760px}
+.tjy-acct #ac-teachers td:nth-child(2) {width:17%}
+.tjy-acct #ac-teachers td:nth-child(3) {width:32%}
+.tjy-acct #ac-teachers td:nth-child(4) {width:21%}
+.tjy-acct #ac-teachers td:nth-child(6) {width:60px}
+.tjy-acct #ac-teachers input:not([type=checkbox]) {margin:0;padding:6px 8px}
+.tjy-acct #ac-teachers details {max-height:200px;overflow:auto;border:1px solid var(--ac-line);border-radius:8px;background:#fff}
+.tjy-acct #ac-teachers summary {padding:8px;margin:0}
+.tjy-acct #ac-teachers label {padding:3px 8px}
+.tjy-acct .ac-wide footer label {margin-right:auto}
 .tjy-acct .ac-edit {overflow:auto;flex:auto;padding:10px 22px 20px}
 .tjy-acct label,.tjy-acct summary {display:block;font-size:13px;color:var(--ac-text);margin:6px 0;cursor:pointer}
 .tjy-acct summary {display:list-item}

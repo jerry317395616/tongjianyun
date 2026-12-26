@@ -194,7 +194,7 @@
         }
         async function accounts(company){
             $("dialog").close();
-            await frappe.require("/assets/tongjianyun/js/regional_accounts.js?v=20261225.open.js");
+            await frappe.require("/assets/tongjianyun/js/regional_accounts.js?v=20261226.teachers.js");
             return frappe.tjySchoolAccounts(company,"users",load);
         }
         function campusForm(row,id){

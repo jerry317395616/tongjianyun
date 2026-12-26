@@ -443,7 +443,7 @@ async function showHealth() {
 async function showAccounts(view="users") {
   if(!model.can_manage_accounts)return;
   const scope={company:model.company,canteen:model.canteen,service_date:model.date};
-  await frappe.require(["/assets/tongjianyun/css/school_accounts.css?v=20261214.portal.css","/assets/tongjianyun/js/school_accounts.js?v=20261225.open.js"]);
+  await frappe.require(["/assets/tongjianyun/css/school_accounts.css?v=20261226.teachers.css","/assets/tongjianyun/js/school_accounts.js?v=20261226.teachers.js"]);
   return frappe.tjyAccounts({company:scope.company,view,review:showRoles,refresh:()=>load(scope,true)});
 }
 async function showRoles() {

@@ -14,8 +14,14 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         method:"tongjianyun."+ (method==="save_template"?"account_policy":["preview","employee_contact"].includes(method)?"account_login":"school_accounts")+"."+method,
         args:{company,...args},type, silent:true
     })).message;
-    if(document.querySelector(".tjy-acct[open]"))return;
+    const existing=document.querySelector(".tjy-acct[open]");
+    if(existing){
+        if(view==="teachers"&&existing.dataset.company===company&&existing.querySelector("aside")?.hidden)
+            existing.querySelector('[data-move="teachers"]')?.click();
+        return;
+    }
     box.className="tjy-acct";
+    box.dataset.company=company;
     box.setAttribute("aria-label","本园系统管理");
     box.innerHTML=`<header><strong>系统管理</strong><span>${esc(company)}</span>${btn("close","关闭")}</header>
         <nav></nav><div class="ac-message" role="status" aria-live="polite"></div><main></main><aside hidden></aside>`;
@@ -57,7 +63,8 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
     };
     const scopeLabel=u=>[...u.classes,...u.sites.map(v=>data.options.sites[v]||v),...u.warehouses].join("、")||
         (u.portal?"门户关联":"本园");
-    const warning=u=>Boolean(u.enabled&&(u.conflicts.length||u.departed||!u.roles.length||
+    const pendingTeacher=u=>data.pending_teachers?.includes(u.name);
+    const warning=u=>Boolean(u.enabled&&(u.conflicts.length||u.departed||pendingTeacher(u)||!u.roles.length||
         (u.roles.includes("班级教师")&&!u.classes.length)||(u.roles.includes("库存主管")&&!u.warehouses.length)));
     const available=u=>u.enabled&&!u.portal&&!u.locked&&!u.departed;
     const visible=u=>(!role||u.roles.includes(role))&&(!search||[u.full_name,u.username,u.phone,u.email].join(" ").toLowerCase().includes(search))&&
@@ -69,8 +76,8 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
           <td><input type="checkbox" aria-label="选择${esc(u.full_name)}" data-user="${esc(u.name)}" ${chosen.has(u.name)?"checked":""} ${available(u)?"":"disabled"}></td>
           <td><strong>${esc(u.full_name)}</strong></td><td>${esc(u.username||u.email||"未设置")}</td><td>${esc(masked(u.phone))}</td>
           <td>${u.roles.map(r=>`<em>${esc(roleName(r))}</em>`).join("")||"待分配"}</td>
-          <td>${esc(scopeLabel(u))}</td><td><span class="${!u.enabled?"":warning(u)?"ac-attn":"ac-ok"}">${!u.enabled?"已停用":u.departed?"待交接":warning(u)?"待完善":"已启用"}</span></td>
-          <td>${btn("edit",u.locked?"查看":"管理","ac-link",u.name)}</td></tr>`).join("");
+          <td>${esc(scopeLabel(u))}</td><td><span class="${!u.enabled?"":warning(u)?"ac-attn":"ac-ok"}">${!u.enabled?"已停用":u.departed?"待交接":pendingTeacher(u)?"已启用 · 待补档":warning(u)?"待完善":"已启用"}</span></td>
+          <td>${pendingTeacher(u)?btn("teacher-profile","补档","",u.name):""}${btn("edit",u.locked?"查看":"管理","ac-link",u.name)}</td></tr>`).join("");
         $("#ac-list").innerHTML=`<table><thead><tr><th><input type="checkbox" aria-label="全选可操作账号" data-all ${chooseable.length&&chooseable.every(u=>chosen.has(u.name))?"checked":""}></th>
           <th>姓名</th><th>用户名</th><th>手机号码</th><th>岗位</th><th>数据范围</th><th>状态</th><th>操作</th></tr></thead>
           <tbody>${rows}</tbody></table>${rows?"":'<p>没有符合条件的单园账号</p>'}`;
@@ -82,7 +89,7 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         const counts=[["","全部用户",list.length],["active","已启用",list.filter(u=>u.enabled).length],
             ["gap","待完善",list.filter(warning).length],["off","已停用",list.filter(u=>!u.enabled).length]];
         const filterMap=Object.fromEntries([...new Set(list.flatMap(u=>u.roles))].map(k=>[k,roleName(k)]));
-        $("main").innerHTML=`<div class="ac-top"><h2>用户管理</h2>${data.can_provision?btn("provision","从钉钉开通"):""}${btn("import","批量导入")}${btn("new","＋ 新建用户","ac-primary")}</div>
+        $("main").innerHTML=`<div class="ac-top"><h2>用户管理</h2>${data.can_provision?btn("provision","从钉钉开通"):""}${btn("teachers","开通教师")}${btn("import","批量导入")}${btn("new","＋ 新建用户","ac-primary")}</div>
           <div class="ac-counts">${counts.map(([k,t,n])=>btn("filter",t+"   "+n,status===k?"ac-selected":"",k)).join("")}</div>
           <div class="ac-tools"><input type="search" id="ac-search" aria-label="搜索账号" placeholder="搜索姓名、用户名、手机或邮箱" value="${esc(search)}">
           <select aria-label="岗位筛选" id="ac-roles"><option value="">全部岗位</option>${opts(filterMap,role)}</select>
@@ -147,10 +154,11 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         pane.hidden=false;
         pane.innerHTML=`<header><strong>${esc(title)}</strong>${btn("back","返回")}</header><div class="ac-edit">${html}</div><footer>${buttons}</footer>`;
         $("main").inert=true;$("nav").inert=true;
-        $('.ac-edit input:not([disabled],[type="radio"])')?.focus();
+        $('.ac-edit input:not([hidden],[disabled],[type="radio"])')?.focus();
     }
     function back(){
         clearTimeout(edit?.timer);
+        $("aside").classList.remove("ac-wide");
         $("aside").hidden=true;$("aside").innerHTML="";$("main").inert=false;$("nav").inert=false;edit=null;message();
     }
     const identity=()=>$('input[name="ac-kind"]:checked')?.value || "";
@@ -258,7 +266,8 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         $("#ac-secret").value=setup?location.origin+result.path:result.password;
     }
     function dismiss(){
-        const update=edit?.kind==="delivery";
+        if(edit?.kind==="teacher-preview")return teacherEditor(edit.rows);
+        const update=edit?.kind==="delivery"||(edit?.kind?.startsWith("teacher")&&changed);
         back();
         if(update)return reload();
     }
@@ -303,6 +312,133 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
           buttons+btn("save",preset?"保存模板":bulk?"确认增加岗位":user?"保存修改":"保存并启用","ac-primary"));
         refreshRoles(source);
         if(bulk)$("#ac-rights").hidden=true;
+    }
+    const teacherRows=()=>all("#ac-teachers tbody tr").map(tr=>({
+        name:tr.querySelector("[data-name]").value.trim(),username:tr.querySelector("[data-login]").value.trim(),
+        classes:Array.from(tr.querySelectorAll("[data-class]:checked"),el=>el.value)
+    }));
+    const started=row=>row.name||row.username||row.classes.length;
+    function teacherEditor(rows=[]){
+        if(!rows.length)rows=[{name:"",username:"",classes:[]}];
+        const valid=data.options.classes;
+        const ready=Object.keys(valid).length&&data.login.username&&data.login.password;
+        const body=rows.map(({name,username,classes,error},i)=>{
+            const extra=classes.filter(c=>!Object.hasOwn(valid,c));
+            return `<tr><td>${i+1}</td>
+                <td><input data-name maxlength="60" aria-label="第${i+1}行姓名" placeholder="姓名" value="${esc(name)}"></td>
+                <td><details><summary>${esc(classes.join("、")||"请选择班级，可多选")}</summary>
+                    ${[...extra,...Object.keys(valid)].map(key=>`<label><input type="checkbox" data-class value="${esc(key)}" ${classes.includes(key)?"checked":""}>${esc(Object.hasOwn(valid,key)?valid[key]:key+"（请取消无效班级）")}</label>`).join("")}
+                </details></td>
+                <td><input data-login maxlength="32" aria-label="第${i+1}行用户名" placeholder="按姓名生成" value="${esc(username)}"></td>
+                <td class="ac-attn">${esc(error)}</td><td>${btn("teacher-remove","删除","ac-link",i)}</td></tr>`;
+        }).join("");
+        edit={kind:"teachers"};
+        $("aside").classList.add("ac-wide");
+        open("开通教师 · "+company,`<p>仅开通「班级教师」岗位，按所选班级授权。可稍后完善人事资料，已有员工请在「新建用户」中关联。</p>
+          ${!ready?`<p class="ac-attn">${!Object.keys(valid).length?"请先维护本园当前有效的班级。":"未启用用户名密码登录，请使用「新建用户」。"}</p>`:""}
+          <div class="ac-tools ac-import">${btn("teacher-template","下载 Excel 模板")}${btn("teacher-file","导入 Excel")}
+            <input id="ac-teacher-file" type="file" hidden accept=".xlsx">
+            ${btn("teacher-add","＋ 添加一行","","",rows.length>=50)}<small>${rows.length} / 50 人</small>
+          </div>
+          <details><summary>从表格粘贴</summary><small>按姓名、任教班级、用户名（选填）三列粘贴。一人一行，多班用顿号分隔。</small>
+            <textarea id="ac-teacher-paste" rows="3" aria-label="粘贴教师名单"></textarea>${btn("teacher-paste","追加到名单")}</details>
+          <div class="ac-scroll"><table id="ac-teachers"><thead><tr><th>#</th><th>姓名 *</th><th>任教班级 *</th><th>用户名</th><th>待核对</th><th></th></tr></thead>
+          <tbody>${body}</tbody></table></div>`,
+          btn("teacher-preview","检查并预览","ac-primary","",!ready));
+    }
+    function appendTeachers(lines){
+        const rows=teacherRows().filter(started),before=rows.length;
+        for(const line of lines){
+            if(!line.some(x=>x.trim()))continue;
+            if(line.length>3)throw Error("请按姓名、任教班级、用户名三列填写。");
+            const [name,groups="",username=""]=line.map(x=>x.trim());
+            if(name==="姓名"&&groups==="任教班级")continue;
+            rows.push({name,username,classes:[...new Set(groups.split("、").map(x=>x.trim()).filter(Boolean))]});
+        }
+        if(before===rows.length)throw Error("请先填写需要开通的教师。");
+        if(rows.length>50)throw Error("每次最多处理 50 人，原名单已保留。");
+        teacherEditor(rows);
+    }
+    async function teacherFile(file){
+        if(!file)return;
+        if(!/\.xlsx$/i.test(file.name)||!file.size||file.size>512*1024)throw Error("请上传 512 KB 以内的 .xlsx 模板。");
+        const content=await new Promise((resolve,reject)=>{
+            const reader=new FileReader();
+            reader.onerror=()=>reject(Error("文件读取失败，请重新选择。"));
+            reader.onload=()=>resolve(reader.result.split(",")[1]);
+            reader.readAsDataURL(file);
+        });
+        appendTeachers(await rpc("teacher_sheet",{content}));
+    }
+    async function teacherPreview(){
+        const records=teacherRows().filter(started);
+        if(!records.length)throw Error("请先填写教师姓名和任教班级。");
+        const rows=await rpc("teacher_accounts",{records});
+        if(JSON.stringify(records)!==JSON.stringify(teacherRows().filter(started)))throw Error("名单已修改，请重新检查。");
+        const count=rows.filter(row=>!row.error).length;
+        if(!count){teacherEditor(rows);throw Error("请先处理名单中的待核对项。");}
+        edit={kind:"teacher-preview",rows};
+        open("核对教师 · "+company,`<p>可开通 ${count} 人，待核对 ${rows.length-count} 人。仅为勾选人员开通班级教师账号，不发送邮件。</p>
+          <div class="ac-scroll"><table><thead><tr><th><input type="checkbox" id="ac-check-teachers" checked aria-label="全选可开通教师"></th>
+          <th>姓名</th><th>任教班级</th><th>用户名</th><th>检查结果</th></tr></thead><tbody>
+          ${rows.map((row,i)=>`<tr><td><input type="checkbox" data-teacher="${i}" ${row.error?"disabled":"checked"} aria-label="选择${esc(row.name)}"></td>
+            <td>${esc(row.name)}</td><td>${esc(row.classes.join("、"))}</td><td>${esc(row.username)}</td>
+            <td class="${row.error?"ac-attn":"ac-ok"}">${esc(row.error||"可开通")}</td></tr>`).join("")}</tbody></table></div>`,
+          `<label><input type="checkbox" id="ac-teachers-verified">已核实所选教师身份与班级</label>`+
+          btn("teacher-edit","返回修改")+btn("teacher-create","确认开通 "+count+" 人","ac-primary","",true));
+    }
+    async function teacherCreate(){
+        const selected=new Set(all("[data-teacher]:checked:not(:disabled)").map(el=>Number(el.dataset.teacher)));
+        if(!selected.size||!$("#ac-teachers-verified").checked)throw Error("请核实所选教师身份与任教班级。");
+        const records=edit.rows.filter((row,i)=>selected.has(i));
+        const remaining=edit.rows.filter((row,i)=>!selected.has(i));
+        const pane=$("aside");
+        pane.inert=true;
+        let results;
+        try{results=await rpc("teacher_accounts",{records,confirmed:1});}
+        finally{pane.inert=false;}
+        changed=true;
+        edit={kind:"teacher-delivery",rows:remaining,results};
+        const ttl=results[0].seconds;
+        open("已开通 "+results.length+" 名教师",`<p>请逐一核对本人身份并交付设置链接。链接在 ${esc(ttl%60?ttl+" 秒":ttl/60+" 分钟")}内有效，关闭后无法再次查看。</p>
+            <div class="ac-scroll"><table><thead><tr><th>姓名</th><th>班级</th><th>用户名</th><th>一次性激活链接</th></tr></thead><tbody>
+            ${results.map((row,i)=>`<tr><td>${esc(records[i].name)}</td><td>${esc(records[i].classes.join("、"))}</td><td>${esc(row.username)}</td>
+            <td>${btn("teacher-link","复制链接","",i)}</td></tr>`).join("")}</tbody></table></div>`,
+            (remaining.length?btn("teacher-edit","继续处理 "+remaining.length+" 人"):"")+btn("back","完成","ac-primary"));
+    }
+    async function teacherProfile(user){
+        const profile=await rpc("teacher_profile",{user:user.name,version:user.version});
+        const choices=Object.fromEntries(Object.entries(profile.candidates).map(([id,item])=>[id,id+" · "+(item.department||"未分配部门")]));
+        const genders=Object.fromEntries(profile.genders.map(g=>[g,({Male:"男",Female:"女",Other:"其他"})[g]||g]));
+        const found=Object.keys(choices).length>0;
+        edit={kind:"teacher-profile",source:user,profile};
+        open("教师补档 · "+company,`<h4>${esc(user.first_name)} · ${esc(user.username)}</h4>
+          <p>${esc(user.classes.join("、"))}</p><small>补档仅关联本园员工，不更改登录方式、岗位或任教范围。</small>
+          ${found?`<label>本园已有同名员工，请核实后关联 *
+              <select id="ac-teacher-employee"><option value="">请选择</option>${opts(choices)}</select></label>`:`
+            <label>本校部门 *<select id="ac-teacher-dept"><option value="">请选择</option>${opts(profile.departments)}</select></label>
+            <label>性别 *<select id="ac-teacher-gender"><option value="">请选择</option>${opts(genders)}</select></label>
+            <div class="ac-split"><label>出生日期 *<input id="ac-teacher-birth" type="date" max="${esc(profile.today)}"></label>
+            <label>入职日期 *<input id="ac-teacher-joined" type="date" max="${esc(profile.today)}"></label></div>`}
+          <label><input id="ac-profile-ok" type="checkbox">已核实本人身份及员工档案</label>`,
+          btn("teacher-profile-save",found?"确认关联":"建档并关联","ac-primary"));
+    }
+    async function saveTeacherProfile(){
+        const {source,profile}=edit;
+        if(!$("#ac-profile-ok").checked)throw Error("请核实本人身份及员工档案。");
+        const fields={confirmed:true},employee=$("#ac-teacher-employee");
+        if(employee){
+            if(!employee.value)throw Error("请选择本园在岗员工。");
+            fields.employee=employee.value;fields.stamp=profile.candidates[employee.value].version;
+        }else{
+            for(const key of ["dept","gender","birth","joined"]){
+                const el=$("#ac-teacher-"+key);
+                if(!el.value||!el.checkValidity()){el.focus();throw Error("请填写完整、有效的入职资料。");}
+                fields[key]=el.value;
+            }
+            if(fields.birth>=fields.joined)throw Error("出生日期需早于入职日期。");
+        }
+        await rpc("teacher_profile",{user:source.name,version:source.version,data:fields});
     }
     function importSheet(){
         open("批量导入",`<p>从表格复制数据，每行一个账号。按姓名、邮箱、手机、岗位、食堂、班级、仓库、用户名的顺序粘贴，列间用制表符分隔，多个值用「、」分隔。</p>
@@ -388,7 +524,9 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
     async function reload(){
         data=await rpc("workspace",{},"GET");
         roles=Object.fromEntries(data.roles.map(r=>[r.id,r.label]));
-        chosen.clear();await draw(current||view);
+        const teachers=!current&&view==="teachers";
+        chosen.clear();await draw(teachers?"users":current||view);
+        if(teachers)teacherEditor();
     }
     box.addEventListener("input",e=>{
         if(e.target.id==="ac-name"&&!edit.manual)suggest(false);
@@ -397,6 +535,29 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
     });
     box.addEventListener("change",e=>{
         const el=e.target;
+        if(edit?.kind==="teacher-profile"&&el.id!=="ac-profile-ok")$("#ac-profile-ok").checked=false;
+        if(el.id==="ac-teacher-file"){
+            const file=el.files?.[0];
+            el.value="";
+            return guard(()=>teacherFile(file));
+        }
+        if(el.hasAttribute("data-class")){
+            const area=el.closest("details");
+            area.querySelector("summary").textContent=Array.from(area.querySelectorAll(":checked"),x=>x.value).join("、")||"请选择班级，可多选";
+        }
+        if(el.hasAttribute("data-teacher")||el.id==="ac-check-teachers"||el.id==="ac-teachers-verified"){
+            const valid=all("[data-teacher]:not(:disabled)");
+            if(el.id==="ac-check-teachers")valid.forEach(item=>item.checked=el.checked);
+            const count=valid.filter(x=>x.checked).length;
+            $("#ac-check-teachers").checked=count===valid.length;
+            $("#ac-check-teachers").indeterminate=count>0&&count<valid.length;
+            const verify=$("#ac-teachers-verified");
+            if(el!==verify)verify.checked=false;
+            const confirm=$('[data-move="teacher-create"]');
+            confirm.textContent="确认开通 "+count+" 人";
+            confirm.disabled=!count||!verify.checked;
+            return;
+        }
         if(el.id==="ac-username"&&el.value!==edit.source.username)el.value=el.value.trim().toLowerCase();
         if(el.name==="ac-kind")chooseIdentity(el.value);
         if(el.id==="ac-party"){el.removeAttribute("aria-invalid");message();}
@@ -450,6 +611,34 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
             case "next": offset+=30;return history();
             case "provision": return frappe.tjyOpenProvisioning(company,{refresh:()=>{changed=true;return reload();}});
             case "new": return editor("new");
+            case "teachers": return teacherEditor();
+            case "teacher-profile": return teacherProfile(u);
+            case "teacher-profile-save": await saveTeacherProfile();break;
+            case "teacher-file": return $("#ac-teacher-file").click();
+            case "teacher-template":{
+                const link=document.createElement("a");
+                link.href="data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,"+await rpc("teacher_sheet");
+                link.download="教师开通模板.xlsx";link.click();return;
+            }
+            case "teacher-paste": return appendTeachers($("#ac-teacher-paste").value.split(/\r?\n/).map(line=>line.split("\t")));
+            case "teacher-add":{
+                const rows=teacherRows();
+                rows.push({name:"",username:"",classes:[]});
+                teacherEditor(rows);all("[data-name]").at(-1).focus();return;
+            }
+            case "teacher-remove": return teacherEditor(teacherRows().filter((_,i)=>i!==Number(value)));
+            case "teacher-preview": return teacherPreview();
+            case "teacher-edit": return teacherEditor(edit.rows);
+            case "teacher-create": return teacherCreate();
+            case "teacher-link":{
+                const path=location.origin+edit.results[Number(value)].path;
+                try{await navigator.clipboard.writeText(path);b.textContent="已复制";}catch{
+                    const input=document.createElement("input");
+                    input.readOnly=true;input.value=path;input.setAttribute("aria-label","一次性链接，请手动复制");
+                    b.replaceWith(input);input.select();
+                }
+                return;
+            }
             case "edit": return editor("edit",u);
             case "bulk": return editor("bulk");
             case "import": return importSheet();
@@ -494,7 +683,7 @@ frappe.tjyAccounts = async ({company, view, review, refresh}) => {
         changed=true;await reload();message("已保存，账号与岗位列表已更新。");
     }));
     box.addEventListener("cancel",e=>{if(busy||!$("aside").hidden){e.preventDefault();if(!busy)guard(dismiss);}});
-    box.onclose=()=>{box.remove();if(changed)refresh();};
+    box.onclose=()=>{box.remove();if(changed)refresh?.();};
     $("main").textContent="正在读取本园用户和岗位…";
     await guard(reload);
 };
