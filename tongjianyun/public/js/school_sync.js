@@ -52,8 +52,9 @@
         return Object.fromEntries(rows.map(r=>[r.key,suggested(r,style)]).filter(([,v])=>v));
     }
     if(typeof module!=="undefined")module.exports={choices,suggested,conflicts,options,filtered,retained,quickPlan};
-    frappe.tjySchoolSync=(host,company,d,refresh)=>{
-        let mode="classes", year="", revision=d.revision, home, data, selected={}, scope=[], busy=false;
+    frappe.tjySchoolSync=(host,company,d,refresh,entry={})=>{
+        let mode=Object.hasOwn(names,entry.mode)?entry.mode:"classes";
+        let year=entry.year||"", revision=d.revision, home, data, selected={}, scope=entry.keys||[], busy=false;
         let style="standard", message="", failed=false, classTop=0, classFilters, auto=false;
         const emptyFilter=()=>({search:"",grade:"",status:""});
         let filter=emptyFilter();
@@ -110,9 +111,22 @@
                     const overview=await api("overview");
                     if(!active())return;
                     year=overview.year;
-                    home=data=overview;
-                    info(overview.cached?"已显示上次结果，正在核对钉钉最新数据…":"正在读取钉钉班级与教师…");
-                    render(scroll);
+                    entry.onYear?.(year);
+                    home=overview;
+                    if(!classes()){
+                        data=null;
+                        scope=scope.filter(key=>groups().some(g=>g.key===key));
+                        info("");
+                        render();
+                        if(!scope.length)return;
+                        auto=false;
+                        setBusy(true);
+                        info("正在读取所选班级数据…");
+                    }else{
+                        data=overview;
+                        info(overview.cached?"已显示上次结果，正在核对钉钉最新数据…":"正在读取钉钉班级与教师…");
+                        render(scroll);
+                    }
                 }else info(saving?"正在核对最新数据并保存…":"正在读取钉钉数据…");
                 const result=await api(saving?"apply":"preview",{...args(),
                     ...(saving?{stamp:data.stamp,selections:JSON.stringify(changes),confirm:company}:{})});
@@ -160,7 +174,7 @@
             const total=home.rows?.filter(r=>!r.missing).length;
             const totals={classes:total==null?links+" 已关联":links+" / "+total,students:p.students+" 人",
                 families:p.families+" 条",staff:p.enabled+" / "+p.teachers};
-            return Object.entries({...names,staff:"教师账号"}).map(([k,name],i)=>
+            return Object.entries(d.can_provision===false?names:{...names,staff:"教师账号"}).map(([k,name],i)=>
                 `<button type="button" class="sc-step ${mode===k?"on":""}" data-sync="mode" data-key="${k}" ${k==="staff"&&!d.synced_at?"disabled":""}>
                 <span>${i+1}</span>${name}<b>${esc(totals[k])}</b></button>`).join("");
         }
@@ -183,7 +197,7 @@
               <input type="search" placeholder="${classes()?"查找班级、教师":"搜索姓名或班级"}" data-field="search" aria-label="搜索" value="${esc(filter.search)}">
               <div class="sc-filters"></div><div class="sc-actions">
               ${classes()?field("style","新增班级命名",[["standard","标准班名"],["original","保留钉钉原名"]],style)
-                +(n?btn("rename","统一名称 · "+n):"")+btn("quick","一键同步","ti-main"):
+                +(n?btn("rename","统一名称 · "+n):"")+btn("quick","批量关联班级","ti-main"):
                 btn("bulk",mode==="students"?"勾选待新增":"勾选可关联")}
               </div></div><div class="sc-scroll"></div>`:""}${footer}`;
             if(hasRows){
@@ -249,7 +263,7 @@
             const hint=dup?"同一班级或档案只能关联一次。":n>200?"请每次选择不超过 200 项。":!n&&classes()?"一键同步只处理推荐关联和待新增。":"";
             el(".sc-foot").innerHTML=`<strong>已选 ${n} 项</strong><small>共 ${list.length} 项</small>
                 ${n?btn("clear","取消选择","sc-link"):""}<small>${hint}</small><span></span>
-                ${n?btn("save","确认同步 "+n+" 项","ti-main","",dup||n>200):btn("mode",nextText,"",next,next==="staff"?!d.synced_at:!groups().length)}`;
+                ${n?btn("save","确认同步 "+n+" 项","ti-main","",dup||n>200):btn("mode",nextText,"",next,next==="staff"?(!d.synced_at||d.can_provision===false):!groups().length)}`;
             const rename=el('[data-sync="rename"]');
             if(rename){
                 const total=list.filter(r=>r.rename).length;
@@ -308,7 +322,7 @@
             const canRead=approved(r)&&r.status!=="名称或年级变更";
             const box=drawer(r.name+" · 班级详情",`<small>${esc(r.path)}</small>
                 <p>童健云班级　<b>${esc(r.old||"尚未关联")}</b></p>
-                <div class="sc-scope"><b>任教人员 · ${r.teachers.length} 人</b>${canRead&&d.synced_at&&r.teachers.some(t=>t.matched)?btn("open","人员快速开通","",r.key):""}</div>
+                <div class="sc-scope"><b>任教人员 · ${r.teachers.length} 人</b>${canRead&&d.can_provision!==false&&d.synced_at&&r.teachers.some(t=>t.matched)?btn("open","人员快速开通","",r.key):""}</div>
                 ${r.teachers.map(t=>`<div class="sc-person"><b>${esc(t.name)}</b>${t.adviser?"班主任":"任课教师"}<small>${t.matched?"已匹配内部人员":"待核对"}</small></div>`).join("")||"<p>未读取到任教人员。</p>"}
                 ${r.previous.length?`<p>请核对原教师权限 · ${esc(r.previous.join("、"))}</p>`:""}
                 ${!canRead?"<p>请先确认本班关联，再读取学生名册。</p>":
@@ -325,7 +339,8 @@
         }
         function switchTo(next,keys=[]){
             discard(()=>{
-                if(next==="staff")return frappe.tjyOpenProvisioning(company,{refresh});
+                if(next==="staff")return d.can_provision!==false&&frappe.tjyOpenProvisioning(company,{refresh});
+                if(entry.navigate && mode!==next)return entry.navigate(next,keys);
                 switchMode(next,keys);
                 if(!classes()&&!keys.length&&groups().length)chooseGroups();
             });
@@ -383,7 +398,7 @@
             if(op==="detach")return confirmChanges({[key]:"detach"});
             if(op==="teachers"||op==="details")return details(row,op==="teachers");
             if(box)box.close();
-            if(op==="open")return discard(()=>frappe.tjyOpenProvisioning(company,{batch:row.target,refresh}));
+            if(op==="open"&&d.can_provision!==false)return discard(()=>frappe.tjyOpenProvisioning(company,{batch:row.target,refresh}));
             if(op==="roster"||op==="parents")return switchTo(op==="roster"?"students":"families",[key]);
         });
         host.addEventListener("input",e=>{
@@ -397,7 +412,7 @@
                 if(busy)return;
                 return discard(()=>{
                     year=v;home=data=null;scope=[];classFilters=null;classTop=0;
-                    filter=emptyFilter();mode="classes";selected={};host.textContent="正在切换学年…";load("overview");
+                    filter=emptyFilter();selected={};host.textContent="正在切换学年…";load("overview");
                 });
             }
             if(prop==="style"){
@@ -426,5 +441,6 @@
             draw();
         });
         load("overview");
+        return {discard};
     };
 })();

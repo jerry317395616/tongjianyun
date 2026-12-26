@@ -24,11 +24,20 @@ BATCH = batches.DOCTYPE
 def _guard(company, mode):
     dd._guard(company)
     require(isinstance(mode, str) and mode in MODES, "请选择家校同步范围。")
+    permission(_can_read(company, mode))
+
+
+def _can_read(company, mode):
+    """Check the additional school records gate after directory admin authorization."""
     blocked = menu_access.restrictions()[0]
     for dt in [BATCH] if mode == "classes" else [BATCH, "Student"]:
-        permission(company not in blocked.get("DocType:" + dt, ()) and frappe.has_permission(dt, "read"))
-    if mode == "families":
-        permission(company not in blocked.get("DocType:Guardian", ()))
+        if company in blocked.get("DocType:" + dt, ()) or not frappe.has_permission(dt, "read"):
+            return False
+    return mode in MODES and (
+        mode != "families" or all(
+            company not in blocked.get("DocType:" + dt, ()) for dt in ("Guardian", "Student Guardian")
+        )
+    )
 
 
 def _years(company):
@@ -166,7 +175,7 @@ def _progress(ctx):
             )
         students = len(enrolled)
         parents = set(ctx.config.get("guardians", {}).values())
-        if parents and enrolled and ctx.company not in blocked.get("DocType:Guardian", ()):
+        if parents and enrolled and _can_read(ctx.company, "families"):
             families = frappe.db.count(
                 "Student Guardian",
                 dict(

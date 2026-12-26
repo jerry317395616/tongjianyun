@@ -4,6 +4,7 @@ import json
 import re
 import secrets
 from datetime import timedelta
+from time import monotonic
 
 import frappe
 from frappe.utils import get_datetime, now_datetime
@@ -17,6 +18,7 @@ from . import access, dingtalk, matching
 LINK = "Tjy DingTalk Link"
 RUN = "Tjy DingTalk Run"
 JOB = "tongjianyun.tongjianyun_integrations.directory.run_pull"
+WORKFLOW = "一键同步"
 FIELDS = "name company app_key root_id root_title revision schedule daily_hour checked_at synced_at attempted_at active_run".split()
 POLICIES = {"manual": "手动", "hourly": "每小时", "daily": "每日"}
 PANELS = {"organization", "people", "matching", "classes", "policy", "history"}
@@ -55,8 +57,13 @@ def _finish(run, state, note):
     frappe.db.set_value(RUN, run, dict(state=state, note=note, finished_at=now_datetime()))
 
 
-def _write(row, **values):
+def _write(row, *, workflow=None, **values):
     values["revision"] = secrets.token_hex(12)
+    if workflow is not None:
+        # Bind counts to the exact directory version published in this transaction.
+        snap = json.loads(values["snapshot"])
+        snap["workflow"] = dict(workflow, revision=values["revision"])
+        values["snapshot"] = _json(snap)
     frappe.db.set_value(LINK, row.name, values)
     row.update(values)
 
@@ -303,27 +310,56 @@ def run_pull(company, run):
     row = _row(company, lock=True)
     if not row or row.active_run != run or frappe.db.get_value(RUN, run, "state") != "排队中":
         return
+    workflow = frappe.db.get_value(RUN, run, "action") == WORKFLOW
     admin, schools = access.scope()
-    if not admin or company not in schools or _stale(row, now_datetime()):
+    wrong_user = workflow and frappe.db.get_value(RUN, run, "owner") != frappe.session.user
+    if wrong_user or not admin or company not in schools or _stale(row, now_datetime()):
         _finish(run, "已取消", "授权已变化或任务超时，请重新发起。")
         _write(row, active_run=None)
         return
     frappe.db.set_value(RUN, run, {"state": "同步中", "note": "正在读取授权范围内的部门和人员。"})
     frappe.db.commit()
+    deadline = monotonic() + 530  # Leave time to publish before the 600-second worker timeout.
     error = None
+    report = None
     try:
         payload, departments, people = _pull(row)
     except dingtalk.DirectoryError as exc:
         error = str(exc)
     except Exception:
-        frappe.db.rollback()
         error = "同步失败，请核对应用权限、网络和本园员工档案后重试。"
-    current = _row(company, lock=True)
+    if workflow and not error:
+        from . import sync_workflow
+
+        # The school context must see any disconnect during the first pull.
+        frappe.db.rollback()
+        report = sync_workflow.inspect_school(row, json.loads(payload), deadline)
+    # Finish the read transaction before rechecking the active job and publishing.
+    frappe.db.rollback()
+    current = _row(company, lock=True, full=not workflow and not error and bool(row.synced_at))
     if not current or current.active_run != run:
+        return
+    admin, schools = access.scope()
+    if (
+        not admin or company not in schools
+        or _stale(current, now_datetime()) or current.revision != row.revision
+    ):
+        _finish(run, "已取消", "授权或配置已变化，或任务超时，请重新发起。")
+        _write(current, active_run=None)
         return
     if error:
         _finish(run, "失败", error)
         _write(current, active_run=None)
         return
-    _write(current, active_run=None, snapshot=payload, synced_at=now_datetime())
-    _finish(run, "成功", f"已更新 {departments} 个部门、{people} 名人员，未自动关联或更改账号。")
+    note = f"已更新 {departments} 个部门、{people} 名人员，未自动关联或更改账号。"
+    if report is not None:
+        _write(current, active_run=None, snapshot=payload, synced_at=now_datetime(), workflow=report)
+        _finish(run, report["state"], note + sync_workflow.log_note(report))
+    else:
+        # Directory-only jobs must not fetch school data or silently erase the
+        # previous check. Its old revision marks it as historical in the UI.
+        previous = json.loads(current.snapshot or "{}").get("workflow")
+        if previous:
+            payload = _json(dict(json.loads(payload), workflow=previous))
+        _write(current, active_run=None, snapshot=payload, synced_at=now_datetime())
+        _finish(run, "成功", note)

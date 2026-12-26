@@ -5,7 +5,7 @@
  "items": [
   {
    "type": "Link",
-   "label": "集成总览",
+   "label": "集成工作台",
    "link_type": "Page",
    "link_to": "integration-center",
    "icon": "layout-dashboard",
@@ -13,16 +13,7 @@
   },
   {
    "type": "Link",
-   "label": "钉钉接入",
-   "link_type": "Page",
-   "link_to": "integration-center",
-   "icon": "plug",
-   "is_default_module": 1,
-   "route": "dingtalk"
-  },
-  {
-   "type": "Link",
-   "label": "组织同步",
+   "label": "组织与部门",
    "link_type": "Page",
    "link_to": "integration-center",
    "icon": "network",
@@ -31,7 +22,7 @@
   },
   {
    "type": "Link",
-   "label": "人员同步",
+   "label": "人员与账号",
    "link_type": "Page",
    "link_to": "integration-center",
    "icon": "users",
@@ -40,16 +31,7 @@
   },
   {
    "type": "Link",
-   "label": "人员匹配",
-   "link_type": "Page",
-   "link_to": "integration-center",
-   "icon": "user-check",
-   "is_default_module": 1,
-   "route": "matching"
-  },
-  {
-   "type": "Link",
-   "label": "班级同步",
+   "label": "班级与教师",
    "link_type": "Page",
    "link_to": "integration-center",
    "icon": "graduation-cap",
@@ -58,12 +40,39 @@
   },
   {
    "type": "Link",
-   "label": "同步策略",
+   "label": "学生名册",
    "link_type": "Page",
    "link_to": "integration-center",
-   "icon": "clock",
+   "icon": "book-open",
    "is_default_module": 1,
-   "route": "policy"
+   "route": "students"
+  },
+  {
+   "type": "Link",
+   "label": "家长关联",
+   "link_type": "Page",
+   "link_to": "integration-center",
+   "icon": "user-check",
+   "is_default_module": 1,
+   "route": "families"
+  },
+  {
+   "type": "Link",
+   "label": "同步任务",
+   "link_type": "Page",
+   "link_to": "integration-center",
+   "icon": "refresh-cw",
+   "is_default_module": 1,
+   "route": "tasks"
+  },
+  {
+   "type": "Link",
+   "label": "异常处理",
+   "link_type": "Page",
+   "link_to": "integration-center",
+   "icon": "alert-triangle",
+   "is_default_module": 1,
+   "route": "issues"
   },
   {
    "type": "Link",
@@ -73,6 +82,24 @@
    "icon": "list",
    "is_default_module": 1,
    "route": "history"
+  },
+  {
+   "type": "Link",
+   "label": "应用接入",
+   "link_type": "Page",
+   "link_to": "integration-center",
+   "icon": "plug",
+   "is_default_module": 1,
+   "route": "dingtalk"
+  },
+  {
+   "type": "Link",
+   "label": "同步策略",
+   "link_type": "Page",
+   "link_to": "integration-center",
+   "icon": "clock",
+   "is_default_module": 1,
+   "route": "policy"
   }
  ],
  "module": "Tongjianyun Integrations",

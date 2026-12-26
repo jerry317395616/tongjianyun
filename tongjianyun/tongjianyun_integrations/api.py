@@ -53,10 +53,33 @@ def _summarize(values):
     }
 
 
+def _organization(company, directory):
+    """Reuse the school department permissions and comparison without returning staff details."""
+    from tongjianyun.tongjianyun_school import organization
+
+    denied = {k for k, v in menu_access.restrictions()[0].items() if company in v}
+    rights = organization.capabilities(company, *access.school.identity(), denied)
+    if not rights["integration"]:
+        return
+    departments = organization._departments(company)
+    match = organization._comparison(company, departments)
+    if match["revision"] != directory["revision"]:
+        return
+    directory["organization"] = dict(
+        rows=match["rows"],
+        create=rights["create"],
+        local=[
+            dict(key=key, label=organization._display(row))
+            for key, row in departments.items() if not row.disabled
+        ],
+    )
+
+
 @frappe.whitelist(methods=["GET"])
 def overview(company="", panel=""):
     admin, schools = access.scope()
     permission(isinstance(company, str) and (admin or schools), "当前账号无权访问集成中心。")
+    permission(isinstance(panel, str))
     if company:
         permission(company in schools, "请选择已授权的学校。")
     elif schools:
@@ -70,5 +93,22 @@ def overview(company="", panel=""):
     if frappe.db.table_exists("Tjy DingTalk Link"):
         from .directory import view
 
-        result["directory"] = view(company, admin, panel)
+        # Reuse the original directory gates. No full personnel data in dashboard responses.
+        target = {"tasks": "home", "issues": "home", "students": "classes", "families": "classes"}
+        if panel in target:
+            permission(admin, "仅童健云管理员可以管理同步。")
+        directory = result["directory"] = view(company, admin, target.get(panel, panel))
+        if not admin or not directory.get("manager"):
+            return result
+        if panel in ("", "home", "tasks", "issues"):
+            from . import workbench
+
+            directory.pop("logs", None)
+            result["workbench"] = workbench.build(company, directory)
+        if panel in ("people", "matching", "classes", "students", "families"):
+            from . import provisioning
+
+            directory["can_provision"] = provisioning.available(company)
+        if panel == "organization" and directory["synced_at"] and _available("Department", company):
+            _organization(company, directory)
     return result

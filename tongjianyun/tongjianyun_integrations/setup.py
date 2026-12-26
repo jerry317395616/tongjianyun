@@ -34,9 +34,15 @@ def upgrade():
             frappe.throw("钉钉集成表已由其他模块使用。")
         frappe.reload_doc("tongjianyun_integrations", "doctype", key, force=True)
     insert_single_event("Cron", "tongjianyun.tongjianyun_integrations.directory.dispatch_due", "*/10 * * * *")
+    refresh_navigation()
+    install()
+
+
+def refresh_navigation():
+    """Refresh only this module's standard page and sidebar, preserving personal docks."""
+    _check_owner()
     frappe.reload_doc("tongjianyun_integrations", "page", "integration_center", force=True)
     frappe.reload_doc("tongjianyun_integrations", "sidebar", SHELL, force=True)
-    install()
 
 
 def install():

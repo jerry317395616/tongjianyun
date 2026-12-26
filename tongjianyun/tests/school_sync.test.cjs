@@ -83,3 +83,22 @@ test("进入自动读取，单行保存保留滚动和勾选，下一次保存�
     assert.equal(calls[3].args.revision,"b");
     assert.equal(panel.inert,false);
 });
+
+test("学生与家长独立入口只取本地概览，不自动读取全校名册",async()=>{
+    for(const mode of ["students","families"]){
+        const calls=[],host={isConnected:true,closest:()=>null,setAttribute(){},querySelectorAll:()=>[],
+            querySelector:()=>null,addEventListener(){}};
+        const frappe={call:async req=>{
+            calls.push(req);
+            return {message:{year:"2026",years:{2026:{name:"测试学年"}},progress:{},groups:[{active:true,key:"k"}]}};
+        }};
+        vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../public/js/school_sync.js"),"utf8"),{frappe});
+        frappe.tjySchoolSync(host,"甲园",{title:"来源",revision:"a"},()=>{}, {mode,year:"2026"});
+        await new Promise(setImmediate);
+        assert.equal(calls.length,1);
+        assert.match(calls[0].method,/school_sync\.overview$/);
+        assert.equal(calls[0].args.year,"2026");
+        assert.match(host.innerHTML,/选择班级/);
+        assert.match(host.innerHTML,mode==="students"?/按所选班级读取学生名册/:/按所选班级读取家长关联/);
+    }
+});

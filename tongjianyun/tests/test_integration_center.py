@@ -113,3 +113,37 @@ class IntegrationCenterTest(unittest.TestCase):
             setup.install()
             save.assert_called_once()
             self.assertEqual([row["link_to"] for row in rows], ["学校管理中心", setup.SHELL])
+
+    def test_extra_panels_require_admin_before_any_directory_or_task_data(self):
+        with (
+            patch.object(access, "scope", return_value=(False, ["甲园"])),
+            patch.object(api, "_available", return_value=False),
+            patch.object(frappe.db, "table_exists", return_value=True),
+            patch("tongjianyun.tongjianyun_integrations.directory.view") as view,
+        ):
+            for panel in ("tasks", "issues", "students", "families", ["tasks"]):
+                with self.assertRaises(frappe.PermissionError):
+                    api.overview("甲园", panel)
+            view.assert_not_called()
+
+    def test_summaries_exclude_full_lists_and_recent_log_text(self):
+        with (
+            patch.object(access, "scope", return_value=(True, ["甲园"])),
+            patch.object(api, "_available", return_value=False),
+            patch.object(frappe.db, "table_exists", return_value=True),
+            patch("tongjianyun.tongjianyun_integrations.directory.view") as view,
+            patch("tongjianyun.tongjianyun_integrations.workbench.build", return_value={"todos": []}),
+        ):
+            for panel in ("home", "tasks", "issues"):
+                view.return_value = dict(manager=True, logs=[dict(owner="private", note="private")])
+                result = api.overview("甲园", panel)
+                view.assert_called_with("甲园", True, "home")
+                self.assertIn("workbench", result)
+                self.assertNotIn("private", str(result))
+
+    def test_refresh_navigation_only_reloads_the_two_owned_records(self):
+        with patch.object(setup, "_check_owner") as owner, patch.object(frappe, "reload_doc") as reload_doc:
+            setup.refresh_navigation()
+            owner.assert_called_once()
+            self.assertEqual([c.args[1:] for c in reload_doc.call_args_list],
+                             [("page", "integration_center"), ("sidebar", setup.SHELL)])

@@ -123,7 +123,7 @@
         return {filled:used.size,skipped};
     }
     if(typeof module!=="undefined" && module.exports)module.exports={filtered,draft,request,scopes,fillProfiles,mergeProfile,delayed,checkRow};
-    frappe.tjyProvisionPeople = async (company,{department="",batch="",refresh}={}) => {
+    frappe.tjyProvisionPeople = async (company,{department="",batch="",keys=[],revision="",refresh}={}) => {
         if(document.querySelector("dialog.tjy-open[open]"))return;
         const box=document.createElement("dialog");
         box.className="tjy-open";
@@ -641,6 +641,14 @@
             box.replaceChildren();box.remove();
             if(changed)refresh?.();
         },{once:true});
-        await run(load);
+        await run(async()=>{
+            await load();
+            if(!keys.length||!data.synced)return;
+            if(!Array.isArray(keys)||data.company!==company||revision!==data.revision||data.busy||
+                keys.length>50||new Set(keys).size!==keys.length||!keys.every(k=>rows.has(k)&&editable(rows.get(k)))){
+                return notice("人员或同步状态已变化，请重新核对名单。");
+            }
+            await begin(keys,false);
+        });
     };
 })();
