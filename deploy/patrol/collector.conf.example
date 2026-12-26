@@ -1,0 +1,8 @@
+# Copy to /etc/tjy-patrol/point01.conf, owned by root with mode 0600.
+# Replace placeholders locally. Never commit operational values.
+TJY_SITE=https://your-site.example.invalid
+TJY_CAMERA=<registered-point-id>
+TJY_VIDEO_SOURCE='rtsps://<school-authorized-source>'
+TJY_COLLECTOR_TOKEN='<dedicated-api-key>:<dedicated-api-secret>'
+TJY_SPOOL_KEY='<unique-fernet-key-generated-on-this-host>'
+TJY_SPOOL=/var/lib/tjy-patrol

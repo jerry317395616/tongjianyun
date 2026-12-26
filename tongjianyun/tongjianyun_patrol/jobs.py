@@ -91,6 +91,10 @@ def _allowed_actor(task, policy):
         frappe.set_user(old)
 
 
+def _review(task, images):
+    return task.stage > 1 or (task.kind == "图片测试" and len(images) == 3)
+
+
 def _finish(task, point, cfg, checks, images, reply):
     report = json.loads(task.result)
     if task.kind in r.TEXT:
@@ -100,7 +104,7 @@ def _finish(task, point, cfg, checks, images, reply):
         task.result = a.encode(report)
         _terminal(task, "已完成", "仅供工作人员参考")
         return
-    rows = r.parse(reply, checks)
+    rows = r.parse(reply, checks, review=_review(task, images))
     previous = (report.get("rounds") or [None])[-1]
     report.setdefault("rounds", []).append(rows)
     task.result = a.encode(report)
@@ -111,10 +115,11 @@ def _finish(task, point, cfg, checks, images, reply):
         return
     emit, more, unknown = r.decisions(checks, rows, previous)
     links = report.setdefault("alarms", {})
-    for rule in checks:
+    for rule, row in zip(checks, rows, strict=True):
         k = rule["id"]
         if k in emit and k not in links:
-            links[k] = alerts.emit(task, point, rule, images[-1], cfg)
+            frame = row.get("frame", 1)
+            links[k] = alerts.emit(task, point, rule, images[frame - 1], cfg, frame=frame)
     task.result = a.encode(report)
     if more:
         if now_datetime() - get_datetime(task.occurred_at) > timedelta(minutes=2):
@@ -172,7 +177,7 @@ def _run(task_id):
     checks = json.loads(task.rules)
     images = [media.read(row) for row in json.loads(task.media)]
     instruction, limit = provider.plan(
-        task.kind, checks, task.stage > 1, json.loads(task.result).get("facts")
+        task.kind, checks, _review(task, images), json.loads(task.result).get("facts")
     )
     estimate = provider.request_keycost(instruction, limit, len(images))
     rec, reason = budget.reserve(task, policy, cfg, estimate, now)

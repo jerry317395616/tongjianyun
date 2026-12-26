@@ -198,3 +198,20 @@ test("expired evidence can be documented but no longer promoted from a missing p
   task.frames[0].available = true;
   assert.match(ui.taskContent(task, school.can), /转预警/);
 });
+
+test("operators can choose the matching photo and see the model evidence number", () => {
+  const t = {
+    kind: "手动",
+    state: "待核查",
+    costs: [],
+    checks: [{ id: "no_hat", title: "工作帽" }],
+    frames: [false, true, true].map((available) => ({ at: data.now, available })),
+    result: { rounds: [[{ id: "no_hat", frame: 2, status: "疑似", reason: "复拍一" }]] },
+  };
+  const html = ui.taskContent(t, school.can);
+  assert.match(html, /依据第 2 张/);
+  assert.match(html, /name="frame"/);
+  assert.match(html, /value="2" selected/);
+  assert.doesNotMatch(html, /value="1"/);
+  assert.match(html, /value="3"/);
+});

@@ -16,10 +16,10 @@ from tongjianyun.tongjianyun_supervision import (
 from . import access as a, budget, capture, media, rules as r
 
 
-def emit(task, point, rule, photo, cfg):
+def emit(task, point, rule, photo, cfg, *, frame=1):
     """Called under a camera lock. Coalesce repeated observations but never reopen a closed case."""
     code = rule["id"]
-    when = get_datetime(task.occurred_at)
+    when = get_datetime(json.loads(task.media)[frame - 1]["at"])
     if cfg["repeat_minutes"]:
         rows = frappe.get_all(
             a.ALERT,
@@ -238,7 +238,7 @@ def compare(site, alarm, version, consent):
 
 
 @frappe.whitelist(methods=["POST"])
-def resolve(site, task_id, version, rule_id="", note=""):
+def resolve(site, task_id, version, rule_id="", note="", frame=1):
     """A human may escalate an ambiguous check. Dismissing requires a reason and is audited."""
     ctx = a.context(site, "handle")
     c.permission(isinstance(task_id, str) and frappe.db.exists(a.TASK, dict(ctx.filters, name=task_id)))
@@ -257,8 +257,11 @@ def resolve(site, task_id, version, rule_id="", note=""):
     if rule_id:
         rule = next((x for x in json.loads(task.rules) if x["id"] == rule_id), None)
         c.require(rule and rule_id not in report.get("alarms", {}), "请核对检查项。")
-        photo = media.read(json.loads(task.media)[0])
-        report.setdefault("alarms", {})[rule_id] = emit(task, point, rule, photo, cfg)
+        pictures = json.loads(task.media)
+        c.require(str(frame) in ("1", "2", "3") and int(frame) <= len(pictures), "请核对抓拍证据。")
+        photo = media.read(pictures[int(frame) - 1])
+        report.setdefault("alarms", {})[rule_id] = emit(task, point, rule, photo, cfg, frame=int(frame))
+        report["manual_frame"] = int(frame)
     report["manual"] = dict(at=str(now_datetime())[:19], note=note, by=frappe.session.user)
     task.result = a.encode(report)
     task.state = "已预警" if report.get("alarms") else "人工核查"

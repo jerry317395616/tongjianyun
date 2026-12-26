@@ -146,6 +146,7 @@ def _exercise(result, send):
                 dict(
                     id=x["id"],
                     status=(statuses or {}).get(x["id"], "正常"),
+                    frame=2,
                     reason="仅测试合成图卡",
                     advice="测试",
                 )
@@ -173,6 +174,7 @@ def _exercise(result, send):
         assert capture.poll(point)["jobs"] == [dict(id=task, review=True)]
         _no_access(capture.upload, point, packet(task, "复拍", [2, 2]))
         review = packet(task, "复拍", [3, 6])
+        review["frames"] = [shape("red", nonce), shape("blue", nonce)]
         capture.upload(point, review)
         actual = analyze(task, {"no_hat": "疑似", "rodent": "疑似"})
         assert actual["state"] == "已预警", actual
@@ -194,13 +196,21 @@ def _exercise(result, send):
         capture.upload(point, packet(id1, "复拍", [10, 13]))
         unsure = analyze(id1)
         assert unsure["state"] == "待核查"
-        alerts.resolve(site, id1, unsure["version"], note="已人工核查合成图卡")
+        _no_access(alerts.resolve, site, id1, unsure["version"], "no_mask", "无效图片", 4)
+        alerts.resolve(site, id1, unsure["version"], "no_mask", "已人工核查合成图卡", 3)
+        manual = api.detail(site, id1)["result"]
+        assert manual["manual_frame"] == 3
+        assert alerts.detail(site, manual["alarms"]["no_mask"])["time"] == unsure["frames"][2]["at"]
         assert capture.upload(point, auto)["duplicate"]
         result.append("dedup_and_human_check")
         alarm = links["no_hat"]
         row = alerts.detail(site, alarm)
         assert row["status"] == "待确认"
-        assert alerts.picture(site, alarm, row["version"])
+        assert row["time"][:19] == actual["frames"][1]["at"]
+        original = base64.b64decode(api.image(site, task, 1))
+        expected = alarm_input.normalized(alarm_input.normalized(original), preview=True)
+        assert base64.b64decode(alerts.picture(site, alarm, row["version"])) == expected
+        result.append("matched_evidence_frame")
         assert alerts.previews(site, [alarm])[alarm]
         _no_access(alerts.previews, site, [alarm, "invalid-alarm"])
         _no_access(alerts.handle, site, alarm, row["version"], "误报", "")

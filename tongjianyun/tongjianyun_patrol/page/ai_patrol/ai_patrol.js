@@ -463,6 +463,7 @@
   <input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required></label>
   <div class="pa-actions">${btn("demo", "载入合成厨房图", "", "", false, "image")}${small("无需摄像头。示意图仅用于检查流程，不能用于衡量现场准确率。")}</div>
   <div class="pa-previews"></div>
+  ${small("三张图按初检、复拍一、复拍二的顺序模拟复拍。请核对图片顺序。")}
   ${tick("consent", "确认已获得授权，仅本次将所选图片交给 DeepSeek 分析并计入本校用量。")}
   ${small("请先移除无关人员及隐私信息。试测不生成预警或整改任务，图片临时保留 1 天。")}
   <div><button class="primary" type="submit" ${ready ? "" : "disabled"}>开始检测</button></div></form>`;
@@ -584,7 +585,7 @@
     const proof = t.frames
       .map(
         (f, i) =>
-          `<figure>${f.available ? `<img data-frame="${i}" alt="正在载入检查图片">` : small("图片已到期")}<figcaption>${esc(f.at)}</figcaption></figure>`,
+          `<figure>${f.available ? `<img data-frame="${i}" alt="正在载入检查图片">` : small("图片已到期")}<figcaption>第 ${i + 1} 张 · ${esc(f.at)}</figcaption></figure>`,
       )
       .join("");
     const tests = (m.rounds || [])
@@ -594,7 +595,7 @@
           rows
             .map(
               (row) =>
-                `<div class="pa-result"><b>${esc(t.checks.find((x) => x.id === row.id)?.title)} ${tag(row.status)}</b><p>${esc(row.reason)}</p>${["疑似", "无法判断"].includes(row.status) ? small(row.advice) : ""}</div>`,
+                `<div class="pa-result"><b>${esc(t.checks.find((x) => x.id === row.id)?.title)} ${tag(row.status)}</b>${row.frame ? small("依据第 " + row.frame + " 张") : ""}<p>${esc(row.reason)}</p>${["疑似", "无法判断"].includes(row.status) ? small(row.advice) : ""}</div>`,
             )
             .join(""),
         ),
@@ -638,11 +639,15 @@
         btn("alarm", "查看预警 · " + (t.checks.find((x) => x.id === id)?.title || ""), alarm, "link"),
       )
       .join("");
+    const available = t.frames.flatMap((f, i) =>
+      f.available ? [[String(i + 1), "第 " + (i + 1) + " 张 · " + f.at]] : [],
+    );
     const resolve =
       t.state === "待核查" && can.handle
         ? `<form class="pa-body" data-form="resolve"><b>人工核查</b>
- ${!t.frames[0]?.available ? small("原图已到期，仍可记录人工核查结果。") : ""}
- ${field("处置", select("rule", [["", "记录核查结果并结束核查"], ...t.checks.filter((x) => t.frames[0]?.available && !m.alarms?.[x.id]).map((x) => [x.id, "转预警 · " + x.title])]))}
+ ${!available.length ? small("原图已到期，仍可记录人工核查结果。") : ""}
+ ${field("处置", select("rule", [["", "记录核查结果并结束核查"], ...t.checks.filter((x) => available.length && !m.alarms?.[x.id]).map((x) => [x.id, "转预警 · " + x.title])]))}
+ ${available.length && t.frames.length > 1 ? field("转预警时采用的证据", select("frame", available, available[0][0])) : ""}
  ${field("核查说明", area("note"))}<button type="submit" class="primary">提交核查</button></form>`
         : "";
     return `<div class="pa-body"><div class="pa-line"><h3>${esc(t.kind)} ${tag(t.state)}</h3>${date(t.occurred_at)}</div>
@@ -1416,6 +1421,7 @@
           version: record.version,
           note: g("note"),
           rule_id: g("rule"),
+          frame: g("frame") || "1",
         });
         return refresh();
       }

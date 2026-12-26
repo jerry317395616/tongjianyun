@@ -244,7 +244,7 @@ def bounded_text(text, limit):
     return text.strip()
 
 
-def parse(text, rules):
+def parse(text, rules, *, review=False):
     """Fail closed for missing, duplicated, unexpected or non-enumerated checks."""
     obj = json.loads(text)
     check(isinstance(obj, dict) and isinstance(obj.get("checks"), list))
@@ -260,6 +260,15 @@ def parse(text, rules):
             reason=bounded_text(result.get("reason"), 200),
             advice=bounded_text(result.get("advice") or "请现场核实", 200),
         )
+        if review and result["status"] == "疑似":
+            # The first photo is context. Preserve only evidence seen again in a specific later photo.
+            frame = result.get("frame")
+            if type(frame) is int and frame in (2, 3):
+                rows[k]["frame"] = frame
+            else:
+                rows[k].update(
+                    status="无法判断", reason="未标明可确认的复拍证据图。", advice="请逐张核对三张图片。"
+                )
     check(set(rows) == {r["id"] for r in rules}, "模型返回的检查项不完整。")
     return [rows[r["id"]] for r in rules]
 

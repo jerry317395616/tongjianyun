@@ -83,3 +83,16 @@ def test_no_person_is_not_a_pass_or_an_excuse_to_skip_rodents():
     assert r.decisions(checks, rows, [dict(x, status="疑似") for x in rows]) == ([], False, True)
     with pytest.raises(ValueError):
         r.parse(json.dumps(dict(checks=[dict(clear[0], id="rodent")])), [{"id": "rodent"}])
+
+
+def test_recheck_only_accepts_a_specific_followup_frame():
+    checks = [{"id": "no_hat"}]
+
+    def result(frame):
+        row = dict(id="no_hat", status="疑似", frame=frame, reason="可见头部未戴帽")
+        return r.parse(json.dumps(dict(checks=[row])), checks, review=True)[0]
+
+    for bad in (1, None, 0, 4, True, "2"):
+        assert result(bad)["status"] == "无法判断"
+    for n in (2, 3):
+        assert result(n)["status"] == "疑似" and result(n)["frame"] == n

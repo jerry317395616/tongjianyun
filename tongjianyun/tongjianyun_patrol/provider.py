@@ -58,7 +58,9 @@ def plan(kind, checks, previous=False, context=None):
             )
         elif previous:
             instruction += (
-                "第一张为初检，后两张为复拍。判断后两张是否仍有此情况。只在第一张可见时说明变化。"
+                "第一张为初检，第二张、第三张为按时间排序的复拍。仅首张可见时不得判为疑似，说明变化。"
+                '任一复拍仍可见隐患时为疑似，每项疑似必须在该项JSON中增加整数 "frame":2 或 "frame":3，'
+                "选择能看清隐患的复拍图编号，两张都能看清时选第三张。不要用首张代替复拍证据。"
             )
         instruction += "规则 " + json.dumps(inspect, ensure_ascii=False)
         cap = max(600, 190 * len(checks) + 150)
