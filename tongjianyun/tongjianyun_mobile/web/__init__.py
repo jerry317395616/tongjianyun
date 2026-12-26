@@ -14,12 +14,14 @@ from tongjianyun.tongjianyun_mobile.access import schools, scoped_user
 
 no_cache = 1
 sitemap = 0
-BUILD = "20261227.mw1"
+BUILD = "20261227.mw2"
 ASSET = "/api/method/tongjianyun.tongjianyun_mobile.web.asset"
 JS = (
     "mobile_queue.js",
     "workspace.js",
     "scanner.js",
+    "planning.js",
+    "office.js",
     "tools.js",
     "assistant.js",
     "mobile_work.js",

@@ -35,7 +35,8 @@ window.tjyWorkspace = function (ui) {
   const total = (rows) => rows.reduce((sum, x) => sum + (Number(x.count) || 1), 0);
   const appNames = () => ({ ...get().desk.actions, ...get().desk.features });
   const style = (k) => Object.keys(palette).find((x) => palette[x].split(" ").includes(k)) || "leaf";
-  const label = (i, t) => `<span class="mw-symbol ${style(i)}">${icon(i)}</span><span>${e(t)}</span>`;
+  const label = (i, t) =>
+    `<span class="mw-symbol ${style(i)}">${icon(i)}</span><span${t.length >= 6 ? ' class="long-label"' : ""}>${e(t)}</span>`;
   function tiles(keys, custom = false) {
     const names = appNames();
     return `<div class="mw-grid">${keys
@@ -58,9 +59,22 @@ window.tjyWorkspace = function (ui) {
     const categories = [
       [
         "今日工作",
-        ["reviews", "progress", "today_menu", "kitchen", "classes", "office", "staff", "regional", "assistant"],
+        [
+          "reviews",
+          "progress",
+          "closure",
+          "today_menu",
+          "nutrition",
+          "publication",
+          "kitchen",
+          "classes",
+          "office",
+          "staff",
+          "regional",
+          "assistant",
+        ],
       ],
-      ["采购与验收", ["request", "supply", "orders", "accept", "food"]],
+      ["采购与验收", ["request", "supply", "orders", "accept", "food", "forecast"]],
       [
         "库房作业",
         ["inventory", "issue", "dispatch", "count", "return", "in", "out", "loss", "history", "devices"],
@@ -84,8 +98,10 @@ window.tjyWorkspace = function (ui) {
       greeting = hour < 6 ? "夜深了" : hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
     const active = tasks().filter((x) => !x.waiting),
       reviews = active.filter((t) => t.kind === "reviews");
-    const main = active.filter((t) => t.kind !== "reviews" && !["warnings", "alarms"].includes(t.kind));
-    const attention = active.filter((t) => ["warnings", "alarms"].includes(t.kind));
+    const main = active.filter(
+      (t) => t.kind !== "reviews" && !["warnings", "alarms", "forecast"].includes(t.kind),
+    );
+    const attention = active.filter((t) => ["warnings", "alarms", "forecast"].includes(t.kind));
     const day = new Date(place.day + "T12:00:00"),
       week = "日一二三四五六"[day.getDay()];
     const name = (opt.label || "").trim();
@@ -168,8 +184,9 @@ window.tjyWorkspace = function (ui) {
     const model = feed?.week;
     if (!model?.nodes?.length) return "";
     const target = model.nodes.find((x) => x.focus) || model.nodes[0];
+    const done = model.nodes.filter((x) => x.state === "done").length;
     return section(
-      "本周进度",
+      "本周进度 · " + done + "/" + model.nodes.length + " 项完成",
       btn(
         `<div class="mw-track">${model.nodes.map((n, i) => `<span class="${n.state} ${n.focus ? "on" : ""}"><i>${n.state === "done" ? icon("tick") : i + 1}</i></span>`).join("")}</div>
       <span class="mw-focus"><b>${e(target.title)}</b>${e(target.label)}<small>${e(target.group)}</small></span>`,
@@ -230,8 +247,8 @@ window.tjyWorkspace = function (ui) {
                 (taskFilter === "review"
                   ? r.kind === "reviews"
                   : taskFilter === "alert"
-                    ? ["warnings", "alarms"].includes(r.kind)
-                    : !["reviews", "warnings", "alarms"].includes(r.kind)))),
+                    ? ["warnings", "alarms", "forecast"].includes(r.kind)
+                    : !["reviews", "warnings", "alarms", "forecast"].includes(r.kind)))),
       ),
       "task",
       "当前筛选下没有事项",
@@ -451,7 +468,12 @@ window.tjyWorkspace = function (ui) {
       target: r.ref,
       code: r.code,
       stage: r.stage,
-      day: r.kind === "orders" && !r.waiting && r.day && r.day <= get().opt.today ? r.day : undefined,
+      day:
+        ["publication", "closure", "today_menu"].includes(r.kind) && r.day
+          ? r.day
+          : r.kind === "orders" && !r.waiting && r.day && r.day <= get().opt.today
+            ? r.day
+            : undefined,
     });
   }
   async function click(act, id) {

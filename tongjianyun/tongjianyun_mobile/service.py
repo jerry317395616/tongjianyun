@@ -73,7 +73,15 @@ def menu(ctx):
         source=(source or {}).get("name", ""),
         links=[
             key
-            for key in ("kitchen", "sample", "visit", "mealphoto", "classes")
+            for key in (
+                "nutrition",
+                "publication",
+                "kitchen",
+                "sample",
+                "visit",
+                "mealphoto",
+                "classes",
+            )
             if key in ctx.features or key in ctx.actions
         ],
     )
@@ -422,6 +430,7 @@ def staff(ctx):
     rows = [
         dict(
             title=r["name"],
+            open_key=r["id"] if data["rights"].transfer else "",
             state="已关联账号" if r["linked"] else "未关联账号",
             detail=" · ".join(
                 x for x in (depts.get(r["dept"], r["dept"]), r["job"]) if x
@@ -439,6 +448,7 @@ def staff(ctx):
         if data["rights"].staff
         else "可查看部门，人员资料未开放。",
         departments=list(depts.values()),
+        hire=bool(data["rights"].hire),
     )
 
 
@@ -467,7 +477,9 @@ def office(ctx):
 
 
 def funds(ctx):
-    rows = []
+    from . import office
+
+    rows = office.pending(ctx)
     for k, day, qty in (
         ("statement", "to_date", "net_total"),
         ("voucher", "posting_date", "amount"),
@@ -477,25 +489,27 @@ def funds(ctx):
             continue
         filters = dict(ctx.filters, docstatus=["<", 2])
         filters[day] = ["between", [ctx.day - timedelta(days=29), ctx.day]]
-        extra = "supplier" if k == "statement" else "operation"
+        extra = "supplier currency" if k == "statement" else "operation"
         for r in reviews._list(dt, filters, f"name docstatus {day} {qty} {extra}"):
             rows.append(
                 dict(
-                    title=r[extra],
+                    title=r.supplier if k == "statement" else r.operation,
+                    open_key="bill/" + r.name if k == "statement" else "",
                     group=reviews.CATEGORIES[k],
                     key=r.name,
                     detail=f"{r[day]} · {r.name}",
                     amount=r[qty],
-                    info=f"{ctx.currency} {r[qty]}",
+                    info=f"{r.get('currency') or ctx.currency} {r[qty]}",
                     state="已复核" if r.docstatus else "待核对",
                 )
             )
     return dict(
         rows=rows,
-        note="近 30 日对账与财务申请，按账期截止日或拟入账日统计。提交复核请进入审批中心。",
+        note="待建对账单按当前可结算收货量列出。已有对账和财务申请按账期截止日或拟入账日显示近 30 日记录。复核请进入审批中心。",
         metrics={
             "对账单": sum(x["group"] == "供应商对账" for x in rows),
             "财务申请": sum(x["group"] == "财务申请" for x in rows),
+            "待建对账": sum(x["group"] == "待建对账单" for x in rows),
             "待核对": sum(x["state"] == "待核对" for x in rows),
         },
         links=["reviews"] if "reviews" in ctx.features else [],
@@ -503,7 +517,9 @@ def funds(ctx):
 
 
 def supply(ctx):
-    rows = []
+    from . import rfqs
+
+    rows = rfqs.queue(ctx)
     period = ["between", [ctx.day - timedelta(days=29), ctx.day + timedelta(days=7)]]
     if reviews.accessible(ctx, c.DELIVERY):
         for r in reviews._list(
@@ -539,6 +555,9 @@ def supply(ctx):
             )
     if reviews.accessible(ctx, "Request for Quotation") and "request" in ctx.actions:
         from tongjianyun.canteen_ops import inquiry_board as ib
+        from . import sourcing
+
+        compare = sourcing.can_compare(ctx)
 
         if reviews.accessible(ctx, a.MR):
             for row in reviews._list(
@@ -560,6 +579,7 @@ def supply(ctx):
                         dict(
                             title=row.subject or row.name,
                             group="食材询价",
+                            inquiry=row.name if compare else "",
                             state="已选定"
                             if rfq.get(ib.AWARD)
                             else "已截止"
@@ -573,10 +593,10 @@ def supply(ctx):
                     )
     return dict(
         rows=rows,
-        note="近 30 日订单、询价及未来 7 日配送。选择订单查看原单明细。",
+        note="列出分配给我的待询价需求、近 30 日的采购单及未来 7 日的配送。点击询价可查看比价与转单进度。",
         links=[
             x
-            for x in ("request", "reviews", "orders", "accept")
+            for x in ("request", "reviews", "orders", "accept", "forecast")
             if x in ctx.actions or x in ctx.features
         ],
     )

@@ -1,6 +1,8 @@
 /* Shared shell for the phone browser, installed web app and embedded workbench. */
 body:has(#mobile-work) {
   background: #f3f6f5;
+  width: 100%;
+  min-width: 0;
 }
 .mw {
   --pine: #087953;
@@ -9,7 +11,12 @@ body:has(#mobile-work) {
   --muted: #5e746c;
   --edge: 14px;
   --cap: 760px;
-  max-width: var(--cap);
+  /* Prevent a long filter strip from sizing the Frappe flex/grid parent. */
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: min(100%, var(--cap));
+  contain: inline-size;
   padding: 0 var(--edge) calc(96px + env(safe-area-inset-bottom));
   font-variant-numeric: tabular-nums;
 }
@@ -270,6 +277,13 @@ body:has(#mobile-work) {
   font-size: 13px;
   color: var(--ink);
   font-weight: 500;
+}
+.mw .mw-tile > span:last-of-type {
+  max-width: 100%;
+  text-wrap: balance;
+}
+.mw .mw-tile .long-label {
+  font-size: clamp(12px, 3.15vw, 14px);
 }
 .mw .mw-symbol {
   display: inline-grid;
@@ -596,6 +610,8 @@ body:has(#mobile-work) {
   align-items: center;
   gap: 7px;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  max-width: calc(100% + 6px);
   margin: 0 -3px 10px;
   padding: 3px 3px 5px;
   scrollbar-width: thin;
@@ -919,7 +935,7 @@ body:has(#mobile-work) {
     gap: 5px;
   }
   .mw .scope {
-    grid-template-columns: 1fr 1fr 115px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 115px;
     gap: 3px;
   }
   .mw .mw-tile {

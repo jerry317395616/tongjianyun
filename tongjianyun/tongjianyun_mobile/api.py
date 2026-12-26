@@ -34,7 +34,9 @@ def options():
         today=str(getdate()),
         schools={
             co: {k: v.canteen_name or k for k, v in sites.items()}
-            for co, sites in schools.items()
+            for co, sites in sorted(
+                schools.items(), key=lambda pair: a.SCHOOL_ONLY in pair[1]
+            )
         },
     )
 
@@ -64,7 +66,11 @@ def pending(ctx):
             held = sum(not row["actions"] for row in queue)
             add("dispatch", len(queue) - held, "已审核待领用")
             add("dispatch", held, "历史补录待核对")
-        if ctx.manager and "issue" in ctx.actions and "reviews" not in ctx.features:
+        if (
+            ctx.manager
+            and "issue" in ctx.actions
+            and "reviews" not in (ctx.features or {})
+        ):
             tasks = frappe.get_all(
                 a.school.ENTRY,
                 filters=dict(ctx.filters, kind="issue", state="待审核", day=ctx.day),
@@ -81,8 +87,8 @@ def pending(ctx):
                 "出库申请待审核",
             )
     if (
-        "reviews" not in ctx.features
-        and "request" in ctx.actions
+        "request" in ctx.actions
+        and "reviews" not in (ctx.features or {})
         and frappe.has_permission(a.MR, "submit")
     ):
         add(
@@ -340,8 +346,9 @@ def entries(ctx, k):
                 day=v["day"],
                 version=v["version"],
                 state=v["stock_status"] or v["state"],
-                review_issue=bool(v.get("candidate") and "issue" in (ctx.actions or {})),
-                candidate=v.get("candidate") if "issue" in (ctx.actions or {}) else None,
+                review_issue=bool(
+                    v.get("candidate") and "issue" in (ctx.actions or {})
+                ),
                 fields=(
                     dict(
                         v["values"],
@@ -525,6 +532,39 @@ def records(ctx, k):
             )
         result.append(out)
     return result
+
+
+@frappe.whitelist(methods=["GET"])
+def issue_match(company, canteen, day, key, version):
+    """Show the matched credential only when an authorized operator opens that issue."""
+    ctx = a.context(company, canteen, "dispatch", day)
+    c.permission("issue" in ctx.actions and registers.stock_allowed(ctx))
+    key = text(key, 140, True)
+    version = text(version, 60, True)
+    rows = registers.records(ctx, "issue", frappe._dict(start=ctx.day, end=ctx.day))
+    row = next(
+        (
+            r
+            for r in rows
+            if r["key"] == key and r["day"] == str(ctx.day) and r["version"] == version
+        ),
+        None,
+    )
+    c.require(
+        row
+        and row["state"] == "已审核"
+        and not row["stock"]
+        and row.get("candidate")
+        and row["values"]["库房"] in ctx.stores,
+        "申请或补录凭证已变化，请刷新后核对。",
+    )
+    doc = c.linked(a.ST, row["candidate"])
+    c.permission(doc.company == ctx.co)
+    c.require(
+        doc.docstatus == 1 and len(doc.items) == 1,
+        "仅可关联已提交的单行补录出库凭证，请先在原单核对。",
+    )
+    return dict(entry=doc.name, date=str(doc.posting_date))
 
 
 @frappe.whitelist(methods=["GET"])

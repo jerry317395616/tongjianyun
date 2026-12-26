@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
-const mobileSource = ["workspace","scanner","tools","assistant","mobile_work"].map((name) =>
+const mobileSource = ["workspace","scanner","planning","office","tools","assistant","mobile_work"].map((name) =>
   fs.readFileSync(path.join(__dirname, "../tongjianyun_mobile/web", name + ".js"), "utf8")
 ).join("\n;\n");
 const schoolSource = fs.readFileSync(path.join(__dirname, "../tongjianyun_school/page/school_center/school_center.js"), "utf8");
@@ -33,6 +33,12 @@ async function mobile(row = issue) {
       else if (method === "home")
         message = { actions: { dispatch: "出库办理", issue: "出库申请", orders: "采购订单" }, now,
           tasks: [{ title: "日管控待核对", kind: "daily", count: 1, duty: "食品安全员", day: today, off_service: true }], recent: [] };
+      else if (method === "issue_match") {
+        assert.equal(q.get("day"),day);
+        assert.equal(q.get("key"),row.id);
+        assert.equal(q.get("version"),row.version);
+        message={entry:"SE-1",date:today};
+      }
       else if (method === "panel")
         message = q.get("kind") === "dispatch" ? { now, rows: [row] }
           : q.get("key") === "history30" ? { now, order_start: "2026-11-27", rows: [{id: "PUR-1", title: "历史订单"}] }

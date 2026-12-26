@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const source = ["workspace", "scanner", "tools", "assistant", "mobile_work"]
+const source = ["workspace", "scanner", "planning", "office", "tools", "assistant", "mobile_work"]
   .map((name) => fs.readFileSync(path.join(__dirname, "../web", name + ".js"), "utf8"))
   .join("\n;\n");
 const company = "食堂学校",
@@ -23,7 +23,7 @@ const review = {
   channel: "review",
   day: today,
 };
-async function mobile(query = "", extra = {}) {
+async function mobile(query = "", extra = {}, panels = {}) {
   const location = new URL("https://test.invalid/mobile_work" + query);
   const el = {
     dataset: { account: user },
@@ -90,7 +90,8 @@ async function mobile(query = "", extra = {}) {
       else if (name === "api.home") message = desk;
       else if (name === "workbench.feed")
         message = { now, week: {}, incomplete: [], rows: desk.features.reviews ? [review] : [] };
-      else if (name === "workbench.panel") message = { now, rows: [review], incomplete: [] };
+      else if (name === "workbench.panel")
+        message = panels[args.key || args.kind] || { now, rows: [review], incomplete: [] };
       else if (name === "reviews.detail")
         message = {
           ...review,
@@ -177,4 +178,132 @@ test("personal settings only offer active channels and available actions", async
   assert.doesNotMatch(el.innerHTML, /采购订单/);
   await click("ws.pin", "inventory");
   assert.match(el.pins.innerHTML, /1 实时库存/);
+});
+
+test("weekly public preview is scoped, escaped and requires an explicit public confirmation", async () => {
+  const panel = {
+    stamp: "v",
+    editable: true,
+    can_publish: true,
+    name: "PV",
+    start: "2026-12-21",
+    meals: [{ date: "2026-12-21", slot: "早餐", menu: "<b>米粥</b>" }],
+    extras: {
+      daily: { "2026-12-21": [{ title: "钙", value: 14, unit: "mg", estimated: true }] },
+      images: { "2026-12-21|早餐": { food: "https://foreign.example/food.png" } },
+    },
+  };
+  const { el, click, calls, prompts } = await mobile(
+    "",
+    { features: { publication: "食谱公示", today_menu: "今日食谱" } },
+    { publication: panel },
+  );
+  await click("ws.open", "publication");
+  assert.match(el.innerHTML, /&lt;b&gt;米粥/);
+  assert.match(el.innerHTML, /钙 14 mg（估算）/);
+  assert.doesNotMatch(el.innerHTML, /foreign\.example/);
+  await assert.rejects(() => click("op.plan-publish"), /勾选确认/);
+  await click("op.plan-save");
+  assert.match(prompts[0], /仅保存公示草稿/);
+  assert.ok(calls.every((c) => c.method === "GET"));
+});
+
+test("a previously converted RFQ cannot display the create-order action", async () => {
+  const { ctx } = await mobile();
+  const panel = {
+    stamp: "v",
+    name: "RFQ",
+    quotes: [],
+    lines: [],
+    orders: ["PO"],
+    preview: { orders: [], rows: 5, past_due: 1 },
+    award: "B",
+    today,
+  };
+  const render = (p) => ctx.window.ui.tools.view("supply", p);
+  assert.doesNotMatch(render(panel), /生成采购订单草稿/);
+  const html = render({ ...panel, orders: [] });
+  assert.match(html, /已确认到货日/);
+  assert.match(html, /生成采购订单草稿/);
+  assert.match(html, /min="2026-12-26"/);
+});
+
+test("hands off procurement to an authorized buyer without sending the RFQ", async () => {
+  const { el, click, calls } = await mobile(
+    "",
+    { features: { supply: "采购与配送" } },
+    {
+      supply: { rows: [{ open_key: "dispatch/D", title: "待询价" }] },
+      "dispatch/D": {
+        editor: "dispatch",
+        request: "R",
+        name: "D",
+        stamp: "V",
+        title: "食材",
+        today,
+        lines: [{ title: "米", qty: 1, unit: "kg" }],
+        vendors: { V1: "供应商 <a>" },
+      },
+    },
+  );
+  await click("ws.open", "supply");
+  await click("op.row", "0");
+  assert.match(el.innerHTML, /保存询价草稿/);
+  assert.match(el.innerHTML, /供应商 &lt;a&gt;/);
+  assert.doesNotMatch(el.innerHTML, /开放门户报价/);
+  await assert.rejects(() => click("op.plan-create"), /截止时间/);
+  assert.ok(calls.every((c) => c.method === "GET"));
+});
+
+test("finance and employee editors require the displayed basis and a valid choice", async () => {
+  const { ctx, click, el, calls, prompts } = await mobile(
+    "",
+    { features: { funds: "财务核对", staff: "人员" } },
+    {
+      funds: { rows: [{ title: "A", open_key: "new/s" }] },
+      "new/s": {
+        editor: "settlement",
+        stamp: "s",
+        supplier: "A",
+        period: "2026-12",
+        eligible: true,
+        lines: [{ item_name: "米", quantity: 4, uom: "Kg", purchase_receipt: "R" }],
+      },
+      staff: { hire: true, rows: [] },
+      hire: {
+        editor: "hire",
+        stamp: "v",
+        person: {},
+        today,
+        depts: { D: "教务" },
+        jobs: {},
+        genders: { F: "女" },
+      },
+    },
+  );
+  await click("ws.open", "funds");
+  await click("op.row", "0");
+  assert.match(el.innerHTML, /生成对账草稿/);
+  await click("op.office-reconcile");
+  assert.match(prompts[0], /从 1 行验收记录生成对账草稿/);
+  await click("back");
+  await click("back");
+  await click("ws.open", "staff");
+  await click("op.office-add");
+  assert.match(el.innerHTML, /不开通账号/);
+  await assert.rejects(() => click("op.office-person"), /请选择所属部门/);
+  assert.doesNotMatch(ctx.window.ui.tools.view("staff", { rows: [], hire: false }), /新增在职员工/);
+  assert.ok(calls.every((c) => c.method === "GET"));
+});
+
+test("a foreign school QR never triggers the scanner and future plans return to today", async () => {
+  const wrong = await mobile("?company=foreign#scan=TGY-FOOD%3AX");
+  assert.ok(!wrong.calls.some((x) => x.name === "scanning.resolve"));
+  const { ctx, click, calls } = await mobile("", { features: { nutrition: "营养分析" } });
+  const ui = ctx.window.ui;
+  await ui.open("nutrition", "", { day: "2026-12-28" });
+  assert.equal(ui.get().place.day, "2026-12-28");
+  await click("back");
+  assert.equal(ui.get().place.day, today);
+  assert.ok(calls.every((x) => x.method === "GET"));
 });

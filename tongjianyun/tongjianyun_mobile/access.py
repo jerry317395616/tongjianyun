@@ -237,6 +237,30 @@ def features(ctx):
             and ctx.site.service_mode != "园外供餐"
         ):
             keys.add("kitchen")
+        if (
+            ctx.site.service_mode != "园外供餐"
+            and can([r.HEALTH], "DocType:" + c.WEEK)
+            and frappe.has_permission(c.WEEK, "read")
+        ):
+            keys.add("nutrition")
+        if can(
+            [r.HEALTH, r.SAFETY], "DocType:" + ops.PUBLIC, "DocType:" + c.WEEK
+        ) and frappe.has_permission(ops.PUBLIC, "read"):
+            keys.add("publication")
+        from tongjianyun.canteen_ops import service_flow, supply_outlook
+
+        # A full closing checklist reconciles across jobs, including finance and production records.
+        if can(
+            [], "DocType:" + service_flow.SERVICE, "DocType:" + c.WEEK
+        ) and frappe.has_permission(service_flow.SERVICE, "read"):
+            keys.add("closure")
+        if (
+            ctx.site.service_mode != "园外供餐"
+            and "inventory" in ctx.actions
+            and can([r.STOCK, r.BUYER], "DocType:" + c.WEEK)
+            and supply_outlook.is_allowed()
+        ):
+            keys.add("forecast")
         if can([r.TEACHER, r.ACADEMIC], "DocType:Student Batch Name"):
             keys.add("classes")
         if can([r.BUYER, r.RECEIVER, r.STOCK, r.FINANCE], "DocType:" + PO):

@@ -108,6 +108,10 @@
     reviews:"M7 3H4v18h16v-4 M8 16v-4l10-10 4 4-10 10z M16 4l4 4 M5 6h5",
     search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6",
     progress:"M3 5h6v5H3z M15 14h6v5h-6z M9 7h7v3 M15 17H7v-4",
+    nutrition:"M12 4v17 M6 11v10 M18 8v13 M3 21h18",
+    closure:"M4 3h16v18H4z M7 8l1 1 2-2 M13 8h4 M7 14l1 1 2-2 M13 14h4",
+    publication:"M3 9h5l12-5v16L8 15H3z M6 15l1 6h4l-1-5 M8 9v6",
+    forecast:"M4 3h16v18H4z M8 16v-3 M12 16V8 M16 16v-6",
     today_menu:"M12 6q-4-4-10-2v15q6-2 10 2 4-4 10-2V4q-6-2-10 2v15 M5 9l4 1 M15 10l4-1",
     supply:"M2 5h12v12H8 M4 17H2V5 M14 9h4l4 4v4h-2 M14 17h2 M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
     funds:"M4 5h16v15H4z M8 8l4 4 4-4 M9 12h6 M9 15h6 M12 12v5",
@@ -196,9 +200,19 @@
   const hint = (s) => `<p class="hint">${e(s)}</p>`;
   const card = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
   const empty = (s) => `<p class="quiet">${e(s)}</p>`;
+  // A direct school QR always takes precedence. Only remember an explicit selector change.
+  const lastSiteKey = () => "tjy.mw.site." + opt.user;
+  function preferredSite() {
+    try {
+      const last = JSON.parse(localStorage.getItem(lastSiteKey()) || "{}");
+      if (Object.hasOwn(opt.schools, last.company) && Object.hasOwn(opt.schools[last.company], last.canteen))
+        return last;
+    } catch {}
+    return {};
+  }
   function scope(co, site, day) {
     const schools = opt.schools;
-    const company = Object.hasOwn(schools, co) ? co : Object.keys(schools)[0],
+    const company = Object.hasOwn(schools, co) ? co : (Object.keys(schools).find(name => !Object.hasOwn(schools[name], "__school__")) || Object.keys(schools)[0]),
       sites = schools[company];
     return { company, canteen: Object.hasOwn(sites, site) ? site : Object.keys(sites)[0], day: day || opt.today };
   }
@@ -796,7 +810,7 @@
     if (kind === "dispatch" && draft.op === "核对并关联") {
       return form(
         card("核对历史补录", record({ ...row, review_issue: false, actions: [] }, 0) +
-          hint("匹配凭证 " + draft.entry + " · 仅关联已提交的历史出库单，不会再次扣减库存。") +
+          hint("匹配凭证 " + draft.entry + " · " + draft.posted + " · 仅关联已提交的历史出库单，不会再次扣减库存。") +
           input("已核对原申请、库房、食材和出库数量", "checked", "check")),
         "核对并关联", false
       );
@@ -889,7 +903,7 @@
     </div><div class="scope">
       <select id="co" aria-label="学校">${opts(Object.keys(opt.schools),place.company,"")}</select>
       <select id="site" aria-label="食堂">${opts(opt.schools[place.company],place.canteen,"")}</select>
-      <input id="day" type="date" aria-label="业务日期" value="${e(place.day)}" ${kind==="classes"?'':'max="'+e(opt.today)+'"'}>
+      <input id="day" type="date" aria-label="业务日期" value="${e(place.day)}" ${planningPages.includes(kind)?'':'max="'+e(opt.today)+'"'}>
     </div></header>
     <div class="sync ${online?"":"offline"}">${e(syncText())}</div><div id="mw-error" role="alert" hidden></div>
     ${kind&&panel.notice?card("办理提示",hint(panel.notice)):""}
@@ -996,6 +1010,7 @@
     }
   }
   const leave = () => !dirty || confirm("当前填写内容尚未保存，确认离开？");
+  const planningPages = ["classes","today_menu","publication","nutrition","closure","progress"];
   const ui = {
     root,q,all,e,fmt,btn,icon,opts,hint,card,empty,tell,fail,problem,rpc,render,locked,popup,compress,queueRows,leave,
     changed:value=>{dirty=value;},flush:()=>flush(true),
@@ -1009,7 +1024,9 @@
     },
     open:async (k,id="",params={})=>{
       if(k==="scan"){ui.go("scan");return;}
-      const dest=params.day?scope(place.company,place.canteen,params.day):place;
+      const preferredDay = params.day || place.day;
+      const day = preferredDay > opt.today && !planningPages.includes(k) ? opt.today : preferredDay;
+      const dest = day !== place.day ? scope(place.company,place.canteen,day) : place;
       return load(k,id,dest,null,!!params.rows,false,params);
     }
   };
@@ -1217,10 +1234,12 @@
     if (act === "review-issue" && kind === "dispatch") {
       const row = panel.rows[id];
       if (!row?.review_issue || !desk.actions.issue || row.actions?.length) fail("申请状态已变更，请刷新");
-      if (!row.candidate || !row.version) fail("历史凭证已变化，请刷新核对");
+      if (!row.version) fail("历史凭证已变化，请刷新核对");
       if (!leave()) return;
+      const match = await rpc("issue_match", { ...place, day:row.day, key:row.id, version:row.version });
+      if (!match?.entry || row !== panel?.rows?.[id]) fail("申请状态已变更，请重新核对");
       draft = { ...place, kind, user: opt.user, uid: crypto.randomUUID(), op: "核对并关联",
-        key: row.id, version: row.version, entry: row.candidate };
+        key: row.id, version: row.version, entry: match.entry, posted:match.date };
       render();
       window.scrollTo(0, 0);
       return;
@@ -1241,7 +1260,8 @@
       return;
     }
     if (act === "back" && leave()) {
-      if (key && desk.features?.[kind]) await load(kind);
+      if (place.day > opt.today && !key) await ui.today();
+      else if (key && desk.features?.[kind]) await load(kind);
       else if (key || (draft.op && kind !== "accept")) await load(kind, "", place, null, true);
       else await load();
       return;
@@ -1474,7 +1494,15 @@
         return;
       }
       const next = scope(q("#co").value, q("#site").value, q("#day").value);
-      locked(() => load(t.id === "day" ? kind : "", t.id === "day" && kind === "orders" ? key : "", next, null, showRows));
+      if (t.id !== "day" && next.day>opt.today) next.day=opt.today;
+      locked(async () => {
+        await load(t.id === "day" ? kind : "", t.id === "day" && kind === "orders" ? key : "", next, null, showRows);
+        if (t.id !== "day" && place === next) {
+          try {
+            localStorage.setItem(lastSiteKey(), JSON.stringify({ company: next.company, canteen: next.canteen }));
+          } catch {}
+        }
+      });
       return;
     }
     if (t.type === "file" && t.files[0])
@@ -1559,7 +1587,9 @@
     opt = await rpc("options");
     if (opt.user !== root.dataset.account) fail("账号已切换，请刷新");
     const day=url.searchParams.get("day");
-    place = scope(url.searchParams.get("company"), url.searchParams.get("canteen"),/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=opt.today?day:null);
+    const requested = url.searchParams.get("company"), site = url.searchParams.get("canteen");
+    const saved = requested || site ? {} : preferredSite();
+    place = scope(requested || saved.company, site || saved.canteen,/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=opt.today?day:null);
     try {
       queue = await window.tjyMobileQueue.open(opt.user);
       await flush();
@@ -1569,6 +1599,11 @@
     await load();
     if(root.dataset.worker&&navigator.serviceWorker&&window.isSecureContext)
       navigator.serviceWorker.register(root.dataset.worker,{scope:"/mobile_work"}).catch(()=>{});
+    if ((requested && place.company !== requested) || (site && place.canteen !== site)) {
+      scan = "";
+      problem(Error("链接中的学校或食堂已不可用，请先确认当前学校和食堂。"));
+      return;
+    }
     const dest=url.searchParams.get("open");
     if(scan){
       const code=scan;scan="";ui.go("scan");

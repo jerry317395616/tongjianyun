@@ -24,6 +24,12 @@
 
 | 入口 | 流程与核对事项 |
 | --- | --- |
+| 本周业务进度、周办结清单 | 查看本周各环节、责任岗位和待办。点击待办进入对应业务。园务负责人和管理员可按原单权限核对跨岗位的办结清单。未查全的事项仍需查看原单。 |
+| 今日食谱、营养分析、食谱公示 | 按周选择日期，查看当日餐次、每人计划供给量、周达标率及估算标识。已审核周使用营养快照。编辑公示说明后可以只保存草稿，公开给家长需要公示权限、勾选核对和二次确认。 |
+| 备料缺口 | 按当前日期查看未来七天需求、可用库存、预计到货、已申请量。核对采购申请时显示整周范围和逐行明细。已有申请不生成重复草稿。 |
+| 采购与配送 | 采购经办人可从分给本人的下发单选取具备报价门户的本校供应商，核对截止时间和未采购行后保存询价草稿。草稿与开放门户报价分开办理。审核、比价、生成订单草稿分别核对原单依据。需用日期已过的行需确认到货日。已有订单时展示关联单号。 |
+| 人员与岗位 | 按学校组织权限查看部门及在职员工、办理员工入职和校内调动。操作不会创建登录账号、分配权限或提交钉钉同步。 |
+| 财务核对 | 从可结算的合格收货记录创建对账草稿，核实争议行、查看供应商确认状态、关联采购发票草稿。具备权限的其他人员在审批中心复核。不会代替供应商确认、自动记账或付款。 |
 | 进销存 → 采购申请 | 搜索食材，点加减或输入数量，填写库房、需用日和用途。提交后形成采购物料请求草稿，另一个具备原单提交权限的账号复核。采购订单按交易日查看明细，可复制为新申请，库存单位不一致时会提示跳过。 |
 | 进销存 → 出库申请、出库办理 | 多项申请逐项送审，学校负责人独立审核。库存人员按已审核量办理出库。实际量有变化时重新申请。 |
 | 验收入库 | 扫描配送随货码或输入，核对实收、票证、质量和差异，按现场需要上传照片、采集定位，保存后由具备权限者提交。票证、供餐周、验收复核和库存批次规则继续生效。 |
@@ -65,6 +71,6 @@
 
 模块的 Python 入口、页面、静态资源、设备适配和小程序在 `tongjianyun/tongjianyun_mobile`。保留英文模块名 Tongjianyun Mobile 和 `www/mobile_work` 路由，原有链接可继续使用。采购、库存、食安等单据由原模块校验与保存。新装站点使用标准安装流程。旧站点可在安装依赖并备份后运行 `bench --site 站点 execute tongjianyun.tongjianyun_mobile.setup.upgrade`，随后清理站点缓存并重启对应服务。扫码图片解析使用 zxing-cpp，票据识别需安装 RapidOCR 及其运行环境。
 
-在源码根目录运行 `node --test tongjianyun/tongjianyun_mobile/tests/mobile_workspace.test.cjs tongjianyun/tests/mobile_stock_followup.test.cjs tongjianyun/tests/mobile_work.test.cjs`。在已初始化的 Frappe 环境运行 `tongjianyun.tongjianyun_mobile.tests.test_workbench` 的 unittest。覆盖角色限制、跨校隔离、自审与版本拦截、重复请求、扫码、离线记录和小程序路由。接入测试中不要用真实审批、记账或外发通知作为探活手段。
+在源码根目录运行 `node --test tongjianyun/tongjianyun_mobile/tests/mobile_workspace.test.cjs tongjianyun/tests/mobile_stock_followup.test.cjs tongjianyun/tests/mobile_work.test.cjs`。在已初始化的 Frappe 环境运行 `tongjianyun.tongjianyun_mobile.tests.test_workbench`、`tongjianyun.tongjianyun_mobile.tests.test_planning` 和 `tongjianyun.tests.test_mobile_stock_followup` 的 unittest。覆盖角色限制、跨校隔离、自审与版本拦截、重复请求、扫码、离线记录、小程序路由、公示确认和采购、财务核对。接入测试中不要用真实审批、记账或外发通知作为探活手段。
 
 带演练业务数据的用例在 `tongjianyun/tests/test_mobile_work.py`，覆盖称重、单据、现场照片及日周月检查。软件著作权证书复印件由权利人提供。

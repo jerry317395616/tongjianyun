@@ -19,21 +19,24 @@ from . import (
     api,
     journal,
     management,
+    office,
     preferences,
     regional,
     reviews,
     service,
+    weekly,
+    sourcing,
 )
 
 STAGES = {
     "plan": "today_menu",
-    "publish": "today_menu",
+    "publish": "publication",
     "request": "request",
     "order": "supply",
     "supplier": "supply",
     "delivery": "accept",
     "serve": "kitchen",
-    "close": "funds",
+    "close": "closure",
     "feedback": "classes",
     "handover": "classes",
     "safety": "fix",
@@ -53,6 +56,7 @@ DOCTYPES = {
     a.MR: "request",
     a.ST: "history",
     a.SC: "count",
+    ops.PUBLIC: "publication",
     ops.FEEDBACK: "classes",
     ops.HANDOVER: "classes",
     "Request for Quotation": "supply",
@@ -89,7 +93,11 @@ def _progress(ctx):
             dt = action.get("doctype")
             if dt and "DocType:" + dt in ctx.denied:
                 continue
-            target = DOCTYPES.get(dt, default)
+            target = (
+                default
+                if key == "close" and dt == weekly.service_flow.SERVICE
+                else DOCTYPES.get(dt, default)
+            )
             if target not in allowed:
                 target = "progress"
             row = dict(
@@ -301,6 +309,7 @@ def build(ctx, base=None):
     for k, label, getter in (
         ("progress", "周进度", _progress),
         ("warnings", "证照与库存", _warnings),
+        ("forecast", "备料缺口", sourcing.alerts),
         ("alarms", "巡检报警", alarms),
         ("regional", "辖区巡查", regional.snapshot),
     ):
@@ -393,6 +402,12 @@ def panel(
         return reviews.inbox(ctx)
     if kind == "regional":
         return regional.snapshot(ctx)
+    if kind == "supply" and key:
+        return sourcing.comparison(ctx, key)
+    if kind == "staff" and key:
+        return office.personnel(ctx, text(key, 140, True))
+    if kind == "funds" and key:
+        return office.statement(ctx, text(key, 170, True))
     if kind == "classes":
         return service.classes(ctx, text(group), text(slot))
     if kind == "warnings":
@@ -439,6 +454,10 @@ def panel(
 
         return options(ctx)
     sources = {
+        "nutrition": weekly.nutrition,
+        "forecast": sourcing.forecast,
+        "publication": weekly.publication,
+        "closure": weekly.closure,
         "kitchen": service.kitchen_panel,
         "today_menu": service.menu,
         "staff": service.staff,
@@ -459,6 +478,16 @@ def picture(company, canteen, key, version, proof="抓拍"):
 
 
 def _change(ctx, k, d):
+    if k == "funds":
+        return office.change_funds(ctx, d)
+    if k == "staff":
+        return office.change_personnel(ctx, d)
+    if k == "publication":
+        return weekly.change_publication(ctx, d)
+    if k == "forecast":
+        return sourcing.create_request(ctx, d)
+    if k == "supply":
+        return sourcing.change(ctx, d)
     if k == "classes":
         return service.change_classes(ctx, d)
     if k == "kitchen":
@@ -496,7 +525,20 @@ def act(data):
     ctx = a.context(d.get("company"), d.get("canteen"), day=d.get("day"))
     k = text(d.get("kind"), 40, True)
     a.require_feature(ctx, k)
-    c.permission(k in ("classes", "kitchen", "alarms") and not ctx.regional)
+    c.permission(
+        k
+        in (
+            "classes",
+            "kitchen",
+            "alarms",
+            "publication",
+            "forecast",
+            "supply",
+            "staff",
+            "funds",
+        )
+        and not ctx.regional
+    )
     result = journal.run(ctx, k, d, _change)
     frappe.publish_realtime(
         "tjy_mobile_changed", {"day": str(ctx.day)}, user=ctx.actor, after_commit=True

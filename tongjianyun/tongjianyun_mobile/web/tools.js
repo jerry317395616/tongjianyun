@@ -63,7 +63,7 @@ window.tjyMobileTools = function (ui) {
     const html = `<span class="mw-row-text"><strong>${e(r.title)}${r.group ? `<small>${e(r.group)}</small>` : ""}</strong>
       ${r.detail ? `<small>${e(r.detail)}</small>` : ""}${r.info ? `<small>${e(r.info)}</small>` : ""}${r.warning ? `<small class="mw-red">${e(r.warning)}</small>` : ""}</span>${pill(r.state)}`;
     const { kind } = get();
-    if (kind === "alarms" || r.target || r.code)
+    if (kind === "alarms" || r.target || r.code || r.inquiry || r.open_key)
       return action(html + icon("next"), "row", i, "mw-row mw-searchable");
     return `<div class="mw-row mw-searchable">${html}</div>`;
   }
@@ -341,7 +341,28 @@ window.tjyMobileTools = function (ui) {
         : "")
     );
   }
+  const forms = {
+    section,
+    sel,
+    noteBox,
+    action,
+    facts,
+    note,
+    inp,
+    pill,
+    dock,
+    standard,
+    send,
+    val,
+    links,
+  };
+  const planning = window.tjyMobilePlanning(ui, forms);
+  const office = window.tjyMobileOffice(ui, forms);
   function view(k, p) {
+    if (k === "staff" || k === "funds") return office.view(k, p);
+    if (k === "publication" && p.stamp) return planning.publication(p);
+    if (k === "forecast") return planning.forecast(p);
+    if (k === "supply" && p.stamp) return planning.inquiry(p);
     if (k === "progress") return progress(p);
     if (k === "reviews") return review(p);
     if (k === "kitchen") return kitchen(p);
@@ -368,7 +389,17 @@ window.tjyMobileTools = function (ui) {
           confirmText,
           place.company,
           opt.schools[place.company][place.canteen],
-          kind === "reviews" ? p.key : place.day,
+          kind === "staff" || kind === "funds"
+            ? p.name || opt.today
+            : kind === "reviews"
+              ? p.key
+              : kind === "supply"
+                ? p.name
+                : kind === "publication"
+                  ? p.start + " 起"
+                  : kind === "forecast"
+                    ? p.now?.slice(0, 10) || opt.today
+                    : place.day,
           "确认办理？",
         ]
           .filter(Boolean)
@@ -384,16 +415,29 @@ window.tjyMobileTools = function (ui) {
     );
     changed(false);
     tell(result.state + " · " + result.id);
-    await open(kind, "", kind === "classes" ? { group: p.group, slot: p.slot } : {});
+    await open(
+      kind,
+      result.open_key || (kind === "supply" && p.name ? p.name : ""),
+      kind === "classes" ? { group: p.group, slot: p.slot } : {},
+    );
   }
   const asNum = (k) => (val(k) === "" ? null : Number(val(k)));
   async function click(act, id) {
     const { kind, panel: p, place } = get();
+    if (act.startsWith("office-")) return office.click(act, id, p);
+    if (act.startsWith("plan-")) return planning.click(act, id, p);
     if (act === "row") {
       const r = p.rows[id];
+      if (r.open_key) return open(kind, r.open_key);
+      if (r.inquiry) return open("supply", r.inquiry);
       if (kind === "alarms") return open(kind, r.key);
       if (r.target || r.code)
-        return open(r.target || "inventory", "", { code: r.code, target: r.target_id, rows: true, day: r.day });
+        return open(r.target || "inventory", "", {
+          code: r.code,
+          target: r.target_id,
+          rows: true,
+          day: r.target === "orders" && r.day <= get().opt.today ? r.day : undefined,
+        });
     }
     if (act === "place") {
       const r = p.rows[id];
