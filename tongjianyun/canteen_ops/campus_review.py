@@ -1,5 +1,4 @@
 """On-demand school checks. List actions use the same scope as each counter."""
-from collections import Counter
 from datetime import timedelta
 
 import frappe
@@ -38,9 +37,7 @@ def populate(board):
         if _allowed("Student Batch Name") and _allowed("Student"):
             groups, roster = school_briefing._roster(board)
             if roster and day <= getdate():
-                attendance = school_briefing._attendance(board, groups, roster)
-                if attendance:
-                    school_briefing._meals(board, groups, Counter(roster.values()), attendance)
+                school_briefing.day_records(board, groups, roster)
         school_briefing._staff(board)
         _check(board, "Employee", "在职未关联账号", dict(company=company, status="Active",
                user_id=["is", "not set"]), "核对需要登录的员工")

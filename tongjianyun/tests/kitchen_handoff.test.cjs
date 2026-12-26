@@ -105,3 +105,29 @@ test("只收起执行受限的厨房草稿提交按钮，恢复时不覆盖未�
     refresh(frm);
     assert.equal(cleared,1);
 });
+
+test("原生领用草稿携带原单入口，返回只重读一次并保留未保存内容", () => {
+    const ui=setup(), buttons={}, routes=[];
+    let loaded=0, dirty=false;
+    const hold={message:"前日有 16 项余料待实盘",previous:true,day_name:"PREV"};
+    const frm={doc:{name:"STE",company:"School",docstatus:0,custom_meal_kitchen_day:"DAY",__onload:{tjy_stock_hold:hold}},
+        wrapper:ui.host,page:{clear_primary_action(){}},toolbar:{get_action_status:()=>"Submit"},
+        is_new:()=>false, is_dirty:()=>dirty, layout:{}, set_intro:msg=>assert.match(msg,/16 项余料待实盘/),
+        reload_doc:()=>{loaded++;},add_custom_button:(label,cb)=>{buttons[label]=cb;}};
+    ui.frappe.set_route=(...args)=>routes.push(args);
+    const refresh=ui["Stock Entry"].refresh;
+    refresh(frm);
+    buttons["核对未结日期"]();
+    assert.deepEqual(routes,[["Form","Meal Kitchen Day","PREV"]]);
+    assert.equal(ui.frappe.tjyKitchenOpen.returnTo.name,"STE");
+    assert.equal(ui.frappe.tjyKitchenOpen.returnTo.company,"School");
+    assert.equal(ui.frappe.tjyKitchenOpen.returnTo.stock,true);
+    ui.frappe.tjyKitchenReturnStock="STE";
+    refresh(frm);
+    refresh(frm);
+    assert.equal(loaded,1);
+    ui.frappe.tjyKitchenReturnStock="STE";
+    dirty=true;
+    refresh(frm);
+    assert.equal(loaded,1);
+});

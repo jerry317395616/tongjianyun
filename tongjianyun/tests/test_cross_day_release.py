@@ -39,10 +39,12 @@ class CrossDayReleaseTest(TestCase):
                              set_onload=Mock())
         with (patch.object(frappe, "has_permission", return_value=True),
               patch.object(frappe.db, "get_value", return_value=self.day),
+              patch.object(kitchen, "_prior_close_gaps", return_value=["16 项余料待实盘"]) as summary,
               patch.object(frappe.db, "sql", return_value=[self.prior]),
               patch.object(frappe.db, "count", return_value=1)):
             kitchen.stock_order_onload(stock)
             self.assertEqual(stock.set_onload.call_args.args[1]["day_name"], "PREV")
+            self.assertIn("16 项余料待实盘", stock.set_onload.call_args.args[1]["message"])
             stock.set_onload.reset_mock()
             stock.posting_date = self.prior.meal_date
             kitchen.stock_order_onload(stock)
@@ -51,6 +53,7 @@ class CrossDayReleaseTest(TestCase):
             self.prior.docstatus = 1
             kitchen.stock_order_onload(stock)
             stock.set_onload.assert_not_called()
+            summary.assert_called_once_with(self.prior)
 
     def test_unreadable_prior_day_keeps_the_gate_without_link(self):
         with (patch.object(frappe, "has_permission", return_value=False),

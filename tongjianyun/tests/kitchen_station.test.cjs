@@ -64,6 +64,9 @@ test("前日未结时只核对原单，禁止再建领用或实盘", async () =>
 	await s.click("order-day");
 	assert.equal(s.actions[0].name, "previous");
 	assert.equal(s.actions[0].view, "close");
+	assert.equal(s.actions[0].returnTo.name, "day");
+	assert.equal(s.actions[0].returnTo.date, "2026-12-10");
+	assert.equal(s.actions[0].returnTo.view, "prep");
 	assert.ok(s.calls.every(c => c.name === "board"));
 });
 

@@ -726,7 +726,48 @@ def _execution_order_blocker(day, advance_prep=False, *, lock=False):
 	return _order_message(day, conflict) if conflict else None
 
 
-def execution_hold(day, *, advance_prep=False):
+def _prior_close_gaps(conflict):
+	"""Read only actionable gaps, never recurse through get_kitchen_ledger or create a day."""
+	prior = _day(conflict.name)
+	if prior.docstatus or prior.meal_week != conflict.meal_week or _date(prior.meal_date) != _date(conflict.meal_date):
+		return []
+	gaps = []
+	pending = {r.meal_type for r in prior.meals if not r.actual_confirmed}
+	if len(prior.meals) != len(SLOTS) or {r.meal_type for r in prior.meals} != set(SLOTS):
+		gaps.append("五餐记录不完整")
+	elif pending:
+		from tongjianyun.meal_adjustments import get_effective_meals
+
+		stopped = {
+			r.meal_type
+			for r in get_effective_meals(prior.meal_week)
+			if _date(r.meal_date) == _date(prior.meal_date) and r.service_suspended
+		}
+		for group, label in ((pending - stopped, "人数待确认"), (pending & stopped, "停供待确认")):
+			if group:
+				gaps.append("、".join(slot for slot in SLOTS if slot in group) + label)
+	if not frappe.has_permission("Stock Entry", "read"):
+		return gaps
+	facts = _ledger(prior, verify_sle=True)
+	if not all(frappe.has_permission("Stock Entry", "read", doc=row.name)
+		for row in facts["entries"] + facts["drafts"]):
+		return gaps
+	positive, _, confirmed, _ = _carry_confirmation(prior, facts)
+	drafts = facts["drafts"]
+	if drafts:
+		gaps.append(f"{len(drafts)} 张库存草稿待处理")
+	if any(row.custom_meal_action == "耗用" for row in drafts):
+		gaps.append("耗用待审核")
+	elif any(row.actual_confirmed and _decimal(row.actual_headcount) > ZERO for row in prior.meals) and not any(
+		values["consumed_qty"] > ZERO for values in facts["totals"].values()
+	):
+		gaps.append("尚无实际耗用流水")
+	if positive and not confirmed:
+		gaps.append(f"{len(positive)} 项余料待实盘")
+	return gaps
+
+
+def execution_hold(day, *, advance_prep=False, with_gaps=False):
 	"""Keep the warehouse gate independent of permission to open its source."""
 	conflict = _execution_conflict(day, advance_prep)
 	if not conflict:
@@ -739,7 +780,18 @@ def execution_hold(day, *, advance_prep=False):
 		n = frappe.db.count("Meal Kitchen Meal", {
 			"parenttype": "Meal Kitchen Day", "parentfield": "meals", "parent": conflict.name, "actual_confirmed": 1,
 		})
-		message = f"{_date(conflict.meal_date)} 尚未日结，餐次已确认 {n}/{len(SLOTS)}。请核对实际供餐、耗用和余料实盘后完成日结。"
+		detail = "请核对实际供餐、耗用和余料实盘后完成日结"
+		if with_gaps:
+			# A failure reading older evidence must not hide the gate on today's draft.
+			before = len(frappe.local.message_log or [])
+			try:
+				gaps = _prior_close_gaps(conflict)
+				detail = "，".join(gaps) or "请打开未结日期核对日结条件"
+			except (frappe.PermissionError, frappe.ValidationError, frappe.DoesNotExistError):
+				if frappe.local.message_log:
+					del frappe.local.message_log[before:]
+				detail = "缺项暂无法核实，请打开未结日期核对"
+		message = f"{_date(conflict.meal_date)} 尚未日结，餐次已确认 {n}/{len(SLOTS)}。{detail}。"
 	return {
 		"message": message,
 		"date": str(_date(conflict.meal_date)),
@@ -770,7 +822,7 @@ def stock_order_onload(doc, method=None):
 	entries = []
 	if doc.custom_meal_action == "耗用" and _date(doc.posting_date) < _date(day.meal_date):
 		entries = _read_entries(day.name)
-	hold = execution_hold(day, advance_prep=_is_advance_prep(day, doc, entries))
+	hold = execution_hold(day, advance_prep=_is_advance_prep(day, doc, entries), with_gaps=True)
 	if hold:
 		doc.set_onload("tjy_stock_hold", hold)
 
@@ -1074,7 +1126,7 @@ def _service_menus(day):
 
 
 @frappe.whitelist()
-def get_kitchen_ledger(day_name, include_menu=False):
+def get_kitchen_ledger(day_name, include_menu=False, include_gaps=False):
 	day = _day(day_name)
 	facts = _ledger(day, verify_sle=True)
 	blockers = []
@@ -1129,7 +1181,8 @@ def get_kitchen_ledger(day_name, include_menu=False):
 		)
 	workflow_hold = None
 	# A draft or an unconfirmed meal must not hide an earlier execution blocker.
-	hold = execution_hold(day) if day.docstatus == 0 else None
+	with_gaps = any(str(flag).lower() in ("1", "true") for flag in (include_menu, include_gaps))
+	hold = execution_hold(day, with_gaps=with_gaps) if day.docstatus == 0 else None
 	order_hold = hold["message"] if hold else None
 	stock_hold = hold if hold and not (future and hold["previous"]) else None
 	if day.docstatus == 0 and not blockers:

@@ -61,6 +61,7 @@ test("今日看次日准备，跨年和切换任务页不重复查询", async ()
 	});
 	assert.equal(requests[1].args.date, "2027-01-01");
 	assert.match(root.innerHTML, /明日供餐准备/);
+	assert.match(root.innerHTML, /异常提醒<small> · 01\/01/);
 	assert.doesNotMatch(root.innerHTML, /任务编号20/);
 	click({page: "1"});
 	assert.match(root.innerHTML, /任务编号20/);

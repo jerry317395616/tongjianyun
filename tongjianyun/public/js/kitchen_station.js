@@ -369,7 +369,8 @@
 			if (cmd === "week") action = {kind: "form", doctype: "Meal Planning Week", name: b.week};
 			else if (cmd === "order-day" && (b.ledger?.stock_hold || b.stock_hold)?.day_name) {
 				const hold = b.ledger?.stock_hold || b.stock_hold;
-				action = {kind: "form", doctype: DAY, name: hold.day_name, view: hold.previous ? "close" : "ledger"};
+				action = {kind: "form", doctype: DAY, name: hold.day_name, view: hold.previous ? "close" : "ledger",
+					returnTo: b.day && {name: b.day, company: b.company, date: b.date, view: "prep"}};
 			}
 			else if (cmd === "sample-list") action = {kind: "list", doctype: SAMPLE, filters: {...scope, meal_date: b.date}};
 			else if (cmd === "diet" || cmd === "sample") {

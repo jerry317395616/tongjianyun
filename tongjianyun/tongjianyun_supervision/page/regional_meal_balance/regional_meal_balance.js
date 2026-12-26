@@ -10,20 +10,21 @@
     const rank=(rows,key)=>rows.slice().sort((a,b)=>(a[key]==null)-(b[key]==null)||Number(b[key])-Number(a[key])||a.title.localeCompare(b.title,"zh-CN"));
     const issues=r=>[...r.flags,...r.issues_text];
     const amount=(r,k)=>k==="rate"?pct(r.rate):money(r[k]);
-    const status=r=>r.flags.length?tag(r.flags[0],"red"):r.issues_text.length?tag("待核对","amber"):tag("已核算","green");
+    const missingSide=r=>(r.income==null)===(r.expense==null)?"":r.income==null?"收入待核对":"费用待核对";
+    const status=r=>missingSide(r)?tag(missingSide(r),"amber"):r.flags.length?tag(r.flags[0],"red"):r.issues_text.length?tag("待核对","amber"):tag("已核算","green");
     const label=r=>btn("detail",r.title,r.id,"link");
     const displayRows=(rows,state,search)=>rows.filter(r=>(!state||(state==="gap"?r.issues_text.length:state==="flag"?r.flags.length:r.balance<0))&&
         (!search||[r.title,...issues(r)].join(" ").toLowerCase().includes(search.trim().toLowerCase())));
-    if(typeof module!=="undefined"&&module.exports)module.exports={amount,rank,displayRows};
+    if(typeof module!=="undefined"&&module.exports)module.exports={amount,rank,displayRows,missingSide};
     if(typeof frappe==="undefined")return;
 
     function cards(d){
         const s=d.summary,notes=["按已复核依据接续","总账收入类科目","总账费用类科目","本期收入减费用","期初加本期结余","本期结余 ÷ 收入"];
         return `<div class="rf-cards mb-cards">${fields.map(([k,t],i)=>`<article><span>${t}</span><b class="${s[k]<0?"mb-negative":""}" title="${amount(s,k)}">${amount(s,k)}</b>${small(notes[i])}</article>`).join("")}</div>
-            <div class="rf-summary"><span>已核算 ${s.covered} / ${d.by_school.length} 所</span><span>赤字 ${s.deficit} 所</span>
+            <div class="rf-summary"><span>已核算 ${s.covered} / ${d.by_school.length} 所</span><span>账面差额为负 ${s.deficit} 所</span>
             ${btn("focus",`预警 ${s.alerts} 所`,"flag",s.alerts?"rf-warning":"link")}
             ${btn("focus",`待核对 ${s.missing} 所`,"gap",s.missing?"rf-warning":"link")}
-            <small>仅汇总可核算学校，期初与期末合计须全部可核实</small></div>`;
+            <small>${d.by_school.some(missingSide)?"有学校仅录入收入或费用，差额待核对。":""}仅汇总可核算学校，期初与期末合计须全部可核实。</small></div>`;
     }
     function schoolTable(rows,sort){
         if(!rows.length)return empty("没有匹配的学校","请核对学校授权和筛选条件。");

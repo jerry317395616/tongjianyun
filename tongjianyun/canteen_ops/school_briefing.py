@@ -6,7 +6,7 @@ import frappe
 from frappe.utils import getdate
 
 from tongjianyun import meal_population as population
-from tongjianyun.canteen_ops import common, home_tasks, meal_operations as ops
+from tongjianyun.canteen_ops import common, home_tasks, meal_operations as ops, term_schedule
 from tongjianyun.meal_kitchen import SLOTS
 
 
@@ -47,7 +47,28 @@ def _roster(board):
     return groups, roster
 
 
-def _attendance(board, groups, roster):
+def _meal_only_exemptions(board, groups, roster, statuses):
+    """Never excuse academic schedules, started roll calls, or a different school's classes."""
+    from tongjianyun.education_meal_classes import MEAL_ONLY
+
+    exempt = set(frappe.get_all("Student Batch Name", filters={
+        "company": board.site.company, "name": ["in", list(groups)],
+        MEAL_ONLY: 1, "course": ["is", "not set"],
+    }, pluck="name"))
+    exempt.difference_update(roster[student] for student in statuses)
+    if exempt:
+        batches = ["in", sorted(exempt)]
+        exempt.difference_update(frappe.get_all("Subject Schedule", filters={
+            "student_batch": batches, "schedule_date": board.day, "docstatus": 1,
+        }, pluck="student_batch"))
+        drafts = home_tasks.visible("Student Attendance", {
+            "date": board.day, "docstatus": 0, "student_batch": batches, "student": ["in", list(roster)],
+        }, ("student_batch",))
+        exempt.difference_update(row.student_batch for row in drafts)
+    return exempt
+
+
+def _attendance(board, groups, roster, off_day):
     if not frappe.has_permission("Student Attendance", "read"):
         board.lines.append("当前账号无学生考勤读取权限，请由有权限的教师核对点名记录。")
         return {}
@@ -60,20 +81,27 @@ def _attendance(board, groups, roster):
                                   ("student", "student_batch", "status")):
         if row.student in roster and roster[row.student] == row.student_batch:
             statuses[row.student].add(row.status)
+    exempt = _meal_only_exemptions(board, groups, roster, statuses) if off_day else set()
+    if exempt:
+        board.facts["无供餐免点名班级"] = len(exempt)
     counts = defaultdict(Counter)
     for student, group in roster.items():
+        if group in exempt:
+            continue
         seen = statuses.get(student, set())
         status = next(iter(seen)) if len(seen) == 1 else None
         counts[group][status if status in ("Present", "Absent", "Leave", "On Leave") else "unknown"] += 1
     total = sum(counts.values(), Counter())
-    board.facts.update({"当日有考勤记录人数": len(statuses), "学生考勤缺失或待核对": total["unknown"]})
-    if len(roster) > total["unknown"]:
+    board.facts["当日有考勤记录人数"] = len(statuses)
+    if counts:
+        board.facts["学生考勤缺失或待核对"] = total["unknown"]
+    if sum(total.values()) > total["unknown"]:
         board.facts.update({"点名出勤": total["Present"], "点名缺勤": total["Absent"],
                             "点名请假": total["Leave"] + total["On Leave"]})
     return counts
 
 
-def _meals(board, groups, enrolled, attendance):
+def _meals(board, groups, enrolled, attendance, off_day):
     if not frappe.has_permission(ops.FEEDBACK, "read"):
         board.lines.append("当前账号无班级进餐反馈读取权限，未统计就餐人次。")
         return None
@@ -82,8 +110,9 @@ def _meals(board, groups, enrolled, attendance):
     rows = home_tasks.visible(ops.FEEDBACK, filters, fields)
     board.listing(ops.FEEDBACK, "核对当日班级进餐反馈与草稿", filters)
     submitted = [r for r in rows if r.docstatus == 1]
-    board.facts.update({"已提交班级反馈": len(submitted), "班级反馈草稿": sum(r.docstatus == 0 for r in rows),
-                        "未见已提交反馈的班级": len(groups) - len({r.student_group for r in submitted})})
+    board.facts.update({"已提交班级反馈": len(submitted), "班级反馈草稿": sum(r.docstatus == 0 for r in rows)})
+    if not off_day:
+        board.facts["未见已提交反馈的班级"] = len(groups) - len({r.student_group for r in submitted})
     meals = defaultdict(dict)
     above = different = compared = total = 0
     for row in submitted:
@@ -148,12 +177,21 @@ def _staff(board):
         board.listing(common.CREDENTIAL, "核对从业人员证照到期与续办", filters)
 
 
+def day_records(board, groups, roster):
+    off_day = term_schedule.off_service_day(board.site, board.day)
+    if off_day:
+        board.facts["学期日历无供餐"] = 1
+        board.lines.append("学期供餐日历当日不供餐，不催办进餐反馈。已有记录和课程班考勤仍需核对。")
+    attendance = _attendance(board, groups, roster, off_day)
+    meals = _meals(board, groups, Counter(roster.values()), attendance, off_day)
+    return attendance, meals, off_day
+
+
 def populate(board):
     groups, roster = _roster(board)
     if groups and board.day <= getdate():
         enrolled = Counter(roster.values())
-        attendance = _attendance(board, groups, roster)
-        meals = _meals(board, groups, enrolled, attendance)
+        attendance, meals, off_day = day_records(board, groups, roster)
         for group, label in groups.items():
             parts = [label, f"可见在册 {enrolled[group]} 人"]
             if group in attendance:
@@ -164,7 +202,7 @@ def populate(board):
                     parts.append(f"已登记出勤 {att['Present']} 人，待核 {att['unknown']} 人")
             if meals and group in meals:
                 parts.extend(meals[group][slot] for slot in SLOTS if slot in meals[group])
-            elif meals is not None:
+            elif meals is not None and not off_day:
                 parts.append("未见可统计的已提交反馈")
             board.lines.append(" · ".join(parts))
     elif groups:

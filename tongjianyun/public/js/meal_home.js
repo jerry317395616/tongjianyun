@@ -173,7 +173,7 @@ function kpiBar(groups) {
     ["mine","我的待办","checklist",groups.mine.length,"green"],
     ["review","待我复核","shield",groups.review.length,"blue"],
     ["late","已逾期","clock",groups.late.length,"amber"],
-    issues?["issues","异常提醒","alert",null,"red"]:["alerts","业务提醒","alert",groups.alerts.length,"red"],
+    issues?["issues",`异常提醒<small> · ${esc(controlDay("issues").slice(5).replace("-","/"))}</small>`,"alert",null,"red"]:["alerts","业务提醒","alert",groups.alerts.length,"red"],
   ];
   return `<nav class="mh-kpis" aria-label="工作概览">${cards.map(([key,label,symbol,n,color])=>
     `<button type="button" class="mh-kpi mh-${color}" ${key==="issues"?
@@ -372,8 +372,9 @@ async function hydrate(board) {
     return;
   }
   const summary=root.querySelector("[data-ready-total]");
-  if(summary) summary.textContent=`已核对 ${data.counts?.ready??0} / ${data.rows.length} 项`;
-  const symbols={menu:"book",buy:"cart",population:"people",nutrition:"apple",stock:"box",delivery:"truck",shifts:"calendar",health:"shield",diet:"spoon"};
+  const required=data.rows.length-(data.counts?.skipped??0);
+  if(summary) summary.textContent=required?`已核对 ${data.counts?.ready??0} / ${required} 项`:"当日无需办理供餐准备";
+  const symbols={menu:"book",execution:"kitchen",buy:"cart",population:"people",nutrition:"apple",stock:"box",delivery:"truck",shifts:"calendar",health:"shield",diet:"spoon"};
   target.innerHTML=data.rows.map(row=>{
     const action=row.action || {kind:"control",view:"readiness",date:day};
     const status=row.key==="nutrition"?row.note?.match(/达标率\s*([0-9.]+%)/)?.[1]:"";
@@ -513,7 +514,7 @@ async function openControl(view,date=controlDay(view),tab) {
   if(!board.controls?.[view]) return frappe.show_alert("当前岗位暂无法打开该功能");
   const component={forecast:"supply_outlook",director:"director_board",station:"kitchen_station"}[view];
   const scripts=view==="station"?[component]:["operations_center",component].filter(Boolean);
-  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261225.3.${ext}`;
+  const asset=(file,ext)=>`/assets/tongjianyun/${ext}/${file}.${ext}?v=20261226.1.${ext}`;
   try {
     await frappe.require(scripts.flatMap(file=>[asset(file,"js"),asset(file,"css")]));
     if(board!==model || !root.isConnected) return;

@@ -56,10 +56,11 @@ def _attendance_summary(site, selected, today):
     groups, roster = school_briefing._roster(board)
     if not roster:
         return "未见当日在册学生，请核对归班资料"
-    school_briefing._attendance(board, groups, roster)
+    off_day = school_briefing.term_schedule.off_service_day(site, selected)
+    school_briefing._attendance(board, groups, roster, off_day)
     unknown = board.facts.get("学生考勤缺失或待核对")
     if unknown is None:
-        return ""
+        return f"在册 {len(roster)} 人 · 当日无供餐点名任务" if board.facts.get("无供餐免点名班级") else ""
     parts = [f"在册 {len(roster)} 人"]
     if "点名出勤" in board.facts:
         parts.append(f"出勤 {board.facts['点名出勤']} 人")

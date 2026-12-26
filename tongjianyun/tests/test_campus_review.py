@@ -56,11 +56,15 @@ class CampusReviewTests(TestCase):
         site = frappe._dict(name="食堂", company="甲园", class_only=True)
         day = date(2026, 12, 14)
         with (patch.object(frappe, "has_permission", return_value=True),
+              patch.object(school_briefing.term_schedule, "off_service_day", return_value=False) as off_day,
               patch.object(school_briefing, "_roster", return_value=({"A": "A"}, {"student-id": "A"})) as roster,
               patch.object(school_briefing.home_tasks, "visible", return_value=[])):
             self.assertEqual(class_desk._attendance_summary(site, day, "2026-12-13"), "")
             roster.assert_not_called()
             self.assertEqual(class_desk._attendance_summary(site, day, day), "在册 1 人 · 待核对 1 人")
+            off_day.return_value = True
+            with patch.object(school_briefing, "_meal_only_exemptions", return_value={"A"}):
+                self.assertEqual(class_desk._attendance_summary(site, day, day), "在册 1 人 · 当日无供餐点名任务")
 
     def test_monitor_checks_system_manager_before_queries(self):
         with (patch.object(frappe, "only_for", side_effect=frappe.PermissionError) as guard,

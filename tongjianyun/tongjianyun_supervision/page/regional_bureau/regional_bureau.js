@@ -82,7 +82,7 @@
                 <input aria-label="开始日期" type="date" name="start" value="${d.start}" max="${d.today}"> 至
                 <input aria-label="截止日期" type="date" name="end" value="${d.end}" max="${d.today}">
                 ${btn("range","查询","","primary")}
-                <small>覆盖 ${d.selected} 所学校</small></div>
+                <small>覆盖 ${d.selected} 所学校${hist?"":` · 明细 ${esc(d.total)} 行 · 已填 ${esc(d.totals.filled)} / 应填 ${esc(d.totals.due)} 项（不含厨房日结）`}</small></div>
                 ${hist?"":cards(d.totals)}
                 <div class="rp-panel">
                 <div class="rp-tabs">${[["","报表总览"],["completeness","完整性分析"],["archives","归档查询"]].map(([v,t])=>btn("view",t,v,q.view===v?"active":"")).join("")}

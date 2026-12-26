@@ -357,7 +357,9 @@
 			case "prior":{
 				const hold=v.detail?.service_hold;
 				if(!hold?.day_name)return;
-				frappe.tjyKitchenOpen={name:hold.day_name,view:hold.previous?"close":"ledger"};
+				const row=selectedRow(v);
+				frappe.tjyKitchenOpen={name:hold.day_name,view:hold.previous?"close":"ledger",
+					returnTo:row&&{name:row.name,company:row.company,date:row.meal_date,view:"meals",slot:v.slot}};
 				return frappe.set_route("Form",DAY,hold.day_name);
 			}
 			case "onecount":case "edit":return countDialog(v,[selectedRow(v)],cmd==="onecount"?v.slot:null);

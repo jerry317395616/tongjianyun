@@ -38,9 +38,9 @@ def options():
 def pending(ctx):
     cards = []
 
-    def add(k, n, s):
+    def add(k, n, s, **detail):
         if n and k in ctx.actions:
-            cards.append(dict(kind=k, count=n, title=s))
+            cards.append(dict(kind=k, count=n, title=s, **detail))
 
     if "accept" in ctx.actions:
         deliveries = stock.deliveries(ctx)
@@ -99,6 +99,7 @@ def pending(ctx):
             "到期留样待处置",
         )
     if ctx.day == ctx.today:
+        off_service = None
         for k, label in a.CONTROLS.items():
             if (
                 not frappe.has_permission(ops.SAFETY, "submit")
@@ -113,7 +114,16 @@ def pending(ctx):
                 ops.SAFETY,
                 dict(ctx.filters, service_date=ctx.day, period=label, docstatus=1),
             ):
-                add(k, 1, label + "待填报")
+                if off_service is None:
+                    from tongjianyun.canteen_ops import term_schedule
+
+                    off_service = term_schedule.off_service_day(ctx.site, ctx.day)
+                # A non-service date does not cancel a safety duty.
+                add(
+                    k, 1, label + ("待核对" if off_service else "待填报"),
+                    day=str(ctx.day), off_service=off_service,
+                    duty=a.r.DIRECTOR if k == "monthly" else a.r.SAFETY,
+                )
     return cards
 
 
@@ -297,7 +307,9 @@ def entries(ctx, k):
                 title="领用 · " + v["day"], day=v["day"],
                 version=v["version"],
                 state=v["stock_status"] or v["state"],
-                fields=(dict(v["values"], 提示="请在学校管理中心 → 库存管理 → 出库申请核对历史补录")
+                review_issue=bool(v.get("candidate") and "issue" in ctx.actions),
+                fields=(dict(v["values"], 提示="已有疑似补录，已暂停出库。请核对原申请和补录凭证。"
+                             if v.get("candidate") else "已暂停出库，请库管在学校管理中心核对原申请和历史补录。")
                         if v["stock_status"] else v["values"]),
                 actions=[] if v["stock_status"] else ["确认出库"],
             )
@@ -506,7 +518,10 @@ def view(ctx, k, key=""):
         if key:
             result["receipt"] = stock.inspection(ctx, key)
     elif k == "orders":
-        result["rows"] = stock.orders(ctx)
+        c.require(key in ("", "history30"), "请选择下单日或近30天")
+        start = ctx.day - timedelta(days=29) if key == "history30" else None
+        result["rows"] = stock.orders(ctx, start=start)
+        result["order_start"] = str(start) if start else ""
     elif k == "history":
         result["rows"] = stock.history(ctx)
     elif k in (*a.REG, "dispatch"):

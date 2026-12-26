@@ -74,6 +74,10 @@ button.mh-today { min-height:32px; padding:0 9px; border-radius:6px; background:
 .mh-kpi i,.mh-task-symbol {display:grid;place-items:center;color:var(--tone);background:var(--pale);border-radius:12px;flex:none;width:44px;height:44px}
 .mh-kpi i svg {width:24px;height:24px}
 .mh-kpi span {font-size:13px;font-weight:560;white-space:nowrap}
+.mh-kpi small {font-size:11px;color:var(--muted)}
+@container meal-home (max-width:1050px) {
+  .mh-kpi small {display:none}
+}
 .mh-kpi strong {display:block;font-size:27px;line-height:1.14;color:var(--tone);margin-top:2px}
 .mh-kpi>.mh-icon {margin-left:auto;color:var(--muted)}
 .mh-board>.mh-grid {flex:1;min-height:0;display:grid;gap:var(--gap);grid-template-columns:minmax(0,1.82fr) minmax(318px,1fr);grid-template-rows:minmax(0,1fr)}

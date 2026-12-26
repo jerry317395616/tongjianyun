@@ -54,6 +54,10 @@ class SchoolBriefingTests(TestCase):
 
         def visible(dt, filters, fields=("name",)):
             self.assertNotIn(dt, self.denied)
+            if dt == "Student Attendance" and filters["docstatus"] == 0:
+                self.assertEqual(filters["date"], DAY)
+                self.assertEqual(set(filters["student"][1]), {"child1", "child2", "child3"})
+                return self.drafts
             if dt in ("Student Batch Name", "Employee", "Attendance", FEEDBACK, CREDENTIAL):
                 self.assertEqual(filters["company"], self.site.company)
             if dt in (FEEDBACK, CREDENTIAL):
@@ -70,17 +74,22 @@ class SchoolBriefingTests(TestCase):
                 self.assertEqual(filters["student_group"][1], ["batch-local", "b2"])
             return self.rows[dt]
 
-        f = NS(ValidationError=ValueError, db=Mock(), has_permission=lambda dt, action, doc=None:
+        self.drafts = []
+        self.get_all = Mock()
+        self.off_day = Mock(return_value=False)
+        f = NS(ValidationError=ValueError, db=Mock(), get_all=self.get_all, has_permission=lambda dt, action, doc=None:
                dt not in self.denied and doc not in self.denied)
         self.visible = Mock(side_effect=visible)
         c = Mock(CREDENTIAL=CREDENTIAL)
         c.require = lambda ok, msg: self.assertTrue(ok)
         ops = NS(common=c, home_tasks=NS(visible=self.visible, form=lambda dt, name, label: dict(doctype=dt, name=name)),
-                 service_flow=Mock(), meal_operations=NS(FEEDBACK=FEEDBACK), reports=NS())
+                 service_flow=Mock(), meal_operations=NS(FEEDBACK=FEEDBACK), reports=NS(),
+                 term_schedule=NS(off_service_day=self.off_day))
         app = NS(business_roles=NS())
         modules = {"frappe": f, "frappe.utils": NS(getdate=lambda d=None: d or DAY, flt=float, now_datetime=None),
                    "tongjianyun": app, "tongjianyun.canteen_ops": ops,
-                   "tongjianyun.meal_kitchen": NS(SLOTS=("早餐", "早点", "午餐", "午点", "晚餐"))}
+                   "tongjianyun.meal_kitchen": NS(SLOTS=("早餐", "早点", "午餐", "午点", "晚餐")),
+                   "tongjianyun.education_meal_classes": NS(MEAL_ONLY="custom_tjy_meal_only_class")}
         self.enterContext(patch.dict(sys.modules, modules))
         app.meal_population = load("meal_population")
         ops.school_briefing = load("canteen_ops/school_briefing")
@@ -154,3 +163,50 @@ class SchoolBriefingTests(TestCase):
         board = self.run_board(DAY + timedelta(days=1))
         self.assertIn("预计在册", str(board.lines))
         self.assertFalse({"Student Attendance", "Attendance", FEEDBACK} & {call.args[0] for call in self.visible.call_args_list})
+        self.off_day.assert_not_called()
+
+    def test_no_service_day_does_not_flag_meal_only_classes_but_keeps_staff_checks(self):
+        self.off_day.return_value = True
+        self.rows["Student Attendance"] = []
+        self.rows[FEEDBACK] = []
+        self.get_all.side_effect = [["batch-local", "b2"], []]
+        board = self.run_board()
+        self.off_day.assert_called_once_with(self.site, DAY)
+        filters = self.get_all.call_args_list[0].kwargs["filters"]
+        self.assertEqual(filters["company"], self.site.company)
+        self.assertEqual(filters["name"], ["in", ["batch-local", "b2"]])
+        self.assertEqual(filters["custom_tjy_meal_only_class"], 1)
+        self.assertEqual(board.facts["无供餐免点名班级"], 2)
+        self.assertEqual(board.facts["本食堂从业人员30天内到期证照"], 1)
+        self.assertNotIn("未见已提交反馈的班级", board.facts)
+        self.assertNotIn("学生考勤缺失或待核对", board.facts)
+        self.assertNotIn("考勤待核", str(board.lines))
+        self.assertNotIn("未见可统计", str(board.lines))
+        self.assertTrue(all(type(n) is int for n in board.facts.values()))
+
+    def test_existing_attendance_and_feedback_are_never_discarded_on_days_without_meals(self):
+        self.off_day.return_value = True
+        self.get_all.side_effect = [["batch-local", "b2"], []]
+        self.rows["Student Attendance"] = self.rows["Student Attendance"][:1]
+        board = self.run_board()
+        self.assertEqual(board.facts["点名出勤"], 1)
+        self.assertEqual(board.facts["学生考勤缺失或待核对"], 1)
+        self.assertEqual(board.facts["反馈就餐人次"], 3)
+        self.assertEqual(board.facts["班级反馈草稿"], 1)
+        self.assertIn(dict(doctype=FEEDBACK, name="draft"), board.sources)
+
+    def test_course_class_schedule_or_draft_keeps_attendance_check(self):
+        self.off_day.return_value = True
+        self.rows["Student Attendance"] = []
+        self.rows[FEEDBACK] = []
+        for meal_only, scheduled, drafts in (
+            (["b2"], [], []),
+            (["b2", "batch-local"], ["batch-local"], []),
+            (["b2", "batch-local"], [], [Row(student_batch="batch-local")]),
+        ):
+            self.get_all.side_effect = [meal_only, scheduled]
+            self.drafts = drafts
+            board = self.run_board()
+            self.assertEqual(board.facts["学生考勤缺失或待核对"], 2)
+            self.assertEqual(board.facts["无供餐免点名班级"], 1)
+            self.assertNotIn("点名出勤", board.facts)

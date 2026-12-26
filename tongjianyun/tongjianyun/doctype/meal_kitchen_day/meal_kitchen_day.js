@@ -22,7 +22,7 @@
 	const photo = (url) => typeof url === "string" && /^\/(?:files|private\/files|assets)\//.test(url);
 	const stockLink = (entry) => {
 		if (entry.action === "耗用") {
-			const label = esc(entry.name) + " · " + (entry.docstatus === 1 ? "已耗用" : "待库存主管审核");
+			const label = esc(entry.name) + " · " + (entry.docstatus === 1 ? "已耗用" : entry.review_blocker ? "暂缓复核" : "待库存主管审核");
 			return entry.consumption_lines
 				? `<button type="button" class="ky-entry" data-act="consumption:${esc(entry.name)}">耗用 · ${label}</button>`
 				: `<span class="ky-entry">耗用 · ${label}</span>`;
@@ -89,6 +89,8 @@
 					delete frappe.tjyKitchenOpen;
 					this.frm.fields_dict.ledger_html.tab?.set_active();
 					this.view = target.view;
+					const back = target.returnTo;
+					this.returnTo = back?.name && back.company && back.company === this.frm.doc.company ? back : null;
 					this.action = !target.entry && actions.includes(target.operation) ? target.operation : null;
 					if (slots.includes(target.slot)) this.meal = target.slot;
 				}
@@ -184,7 +186,8 @@
 				.toLocaleDateString("zh-CN", { weekday: "short" });
 			this.root
 				.html(`<section class="ky-app"><header class="ky-heading"><div><h2>厨房每日执行</h2><p>${esc(d.company)}<i></i>${esc(d.meal_date)} · ${esc(weekday)}</p></div>
-				<span class="ky-tag">${esc(stage)}</span></header>
+				<div class="ky-between"><span class="ky-tag">${esc(stage)}</span>
+					${this.returnTo ? btn("return-day", this.returnTo.stock ? "返回库存单 " + this.returnTo.name : "返回 " + this.returnTo.date + " 执行单") : ""}</div></header>
 				<nav class="ky-steps" aria-label="当日操作">${steps.map(([v, i, l]) => `<button type="button" data-act="view:${v}" aria-current="${this.view === v ? "step" : "false"}">${icon(i)}<b>${l}</b></button>`).join("")}</nav>
 				${hold ? `<div class="ky-next-stock" role="status"><span>${esc(hold.message)}${!this.ledger.stock_hold ? " 可提前备料，实供人数待前日结清后登记。" : ""}</span>${btn("refresh","重新核对条件")}${hold.day_name ? btn("order-day", hold.previous ? "核对未结日期" : "查看后续流水") : ""}</div>` : ""}
 				${this.view === "prep" ? this.prep(editable && !this.ledger.stock_hold && frappe.model.can_create("Stock Entry")) : this.view === "meals" ? this.service(editable && !hold) : this.view === "ledger" ? this.stock(editable) : this.review(editable)}</section>`);
@@ -513,14 +516,37 @@
 				${stockStep ? `<div class="ky-next-stock"><span>${esc(stockHelp)}</span>${hasStockAction && stockStep === "领用" ? btn("stock:领用", "核对领用") : ""}</div>` : ""}
 				${closed ? `<p>审核人 ${esc(d.approved_by || "—")} · ${esc(d.approved_at || "")}</p><footer><small>全部应供日完成日结后，可在周食谱办理厨房周核销。</small>${btn("week", "查看周食谱")}</footer>` : editable && !weeklyBlocker ? `<footer><small>由另一位有权限的审核人员完成日结。</small>${permitted ? btn("submit", "复核并提交日结", true, !l.can_close) : ""}</footer>` : ""}</section>`;
 		}
+		changeDay(target) {
+			const go = () => {
+				if (this.frm.doc.name !== this.name || this.busy) return;
+				if (this.frm.is_dirty()) return frappe.msgprint("请先保存本日修改，再核对其他日期。");
+				if (target.stock) {
+					frappe.tjyKitchenReturnStock = target.name;
+					return frappe.set_route("Form", "Stock Entry", target.name);
+				}
+				frappe.tjyKitchenOpen = target;
+				return frappe.set_route("Form", type, target.name);
+			};
+			const mealChanged = (this.frm.doc.meals || []).some(row => {
+				const ed = this.mealEdits.get(row.name);
+				const actual = row.actual_confirmed || Number(row.actual_headcount) > 0 ? String(row.actual_headcount || 0) : "";
+				return ed && (ed.actual !== actual || ed.reason !== (row.reason || ""));
+			});
+			if (mealChanged || this.counts.size || this.carryNotes !== undefined || this.lossReason ||
+				[...this.stockEdits.values()].some(edits => edits.size)) {
+				return frappe.confirm("离开将丢失本页尚未保存的录入。确认离开？", go);
+			}
+			return go();
+		}
 		async activate(el) {
 			const [a, key] = el.dataset.act.split(":");
 			if (this.busy) return;
+			if (a === "return-day" && this.returnTo) return this.changeDay(this.returnTo);
 			if (a === "order-day" && (this.ledger?.service_hold || this.ledger?.stock_hold)?.day_name) {
-				if (this.frm.is_dirty()) return frappe.msgprint("请先保存本日修改，再核对其他日期。");
 				const hold = this.ledger.service_hold || this.ledger.stock_hold;
-				frappe.tjyKitchenOpen = {name: hold.day_name, view: hold.previous ? "close" : "ledger"};
-				return frappe.set_route("Form", "Meal Kitchen Day", hold.day_name);
+				return this.changeDay({name: hold.day_name, view: hold.previous ? "close" : "ledger",
+					returnTo: {name: this.name, date: this.frm.doc.meal_date, company: this.frm.doc.company,
+						view: this.view, slot: this.meal}});
 			}
 			if (a === "samples" || a === "findings") {
 				const ev = this.ledger.evidence;

@@ -79,6 +79,23 @@
     plan: "维护分项采购计划。按带量食谱采购请使用食谱转采购。",
   };
   const shortcuts = { nutrition: "meal", stock: "inbound", safety: "samples" };
+  function takeIssueTarget() {
+    const query = new URLSearchParams(window.location?.search || "");
+    const params = frappe.route_options || {};
+    if (!query.has("tjy_issue") && !Object.hasOwn(params, "tjy_issue")) return;
+    const target = {};
+    for (const field of ["company", "canteen", "day", "issue"]) {
+      const name = "tjy_" + field;
+      target[field] = query.get(name) ?? params[name];
+      query.delete(name);
+      delete params[name];
+    }
+    if (window.location?.search) {
+      const { pathname, hash } = window.location;
+      window.history.replaceState(window.history.state, "", pathname + (query.size ? "?" + query : "") + hash);
+    }
+    return target;
+  }
   const accounts = {
     users: "用户管理",
     positions: "岗位与权限",
@@ -374,7 +391,7 @@
         ]),
       };
     }
-    async function panel() {
+    async function panel(target) {
       const k = ui.panel,
         spec = data.registers[k],
         report = getReport(k),
@@ -426,6 +443,12 @@
           spec ? button("edit", "＋ 新增", "", "primary") : ""
         }</div></header>${hint ? `<p>${esc(hint)}</p>` : ""}<div data-result></div></section>`;
         showGrid();
+        if (target) {
+          const index = entries.rows.findIndex((row) => row.key === target.issue && row.day === target.day);
+          const row = entries.rows[index];
+          if (row?.candidate && row.stock_status === "待核对补录" && !row.stock) detail(index);
+          else frappe.show_alert("原申请状态已变化或暂无可核对的补录单，请查看当日出库申请。");
+        }
       } catch (e) {
         if (id === serial) host.innerHTML = empty("暂时无法加载，请核对权限和起止日期后刷新。");
         throw e;
@@ -529,7 +552,7 @@
       if (k === "review") actions.push(button("order", "查看订单", i));
       if (k === "binding" && row.state === "已审核") actions.push(native(["本校供货价"]));
       modal(
-        spec.label,
+        k === "issue" ? spec.label + " · " + row.key : spec.label,
         (row.stock_status === "待核对补录"
           ? "<p>发现匹配的历史补录" + esc(row.candidate || "") + "，已暂停再次出库。请由库管核对原单、数量和用途。</p>" : "") +
         `<div class="sc-fields">${details}</div><div data-photo></div><h3>操作记录</h3>${row.history
@@ -693,7 +716,7 @@
       ui.find = "";
     };
     let organization;
-    async function refresh(reset = false) {
+    async function refresh(reset = false, target) {
       organization?.dispose();
       organization = null;
       const id = ++serial;
@@ -705,6 +728,17 @@
           if (id !== serial) return;
           opt = response;
         }
+        if (target) {
+          const { company, canteen, issue, day } = target;
+          const siteAllowed = opt.schools.find((r) => r.name === company)?.sites.some((s) => s.name === canteen);
+          if (!siteAllowed || !canteen || !issue || typeof issue !== "string" ||
+              typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+              day > opt.today || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) {
+            root.innerHTML = empty("出库申请链接无效或已无该食堂权限。请返回移动作业中心刷新待办。");
+            return;
+          }
+          Object.assign(ui, { company, canteen, day, start: day, end: day, panel: "issue", find: "" });
+        }
         if (!school()) ui.company = opt.schools.find((r) => r.name === opt.default)?.name || opt.schools[0].name;
         if (!site()) ui.canteen = school().sites[0]?.name || "";
         if (!ui.day) {
@@ -714,6 +748,11 @@
         const model = await call("api.dashboard", { ...scope(), day: ui.day });
         if (id !== serial) return;
         data = model;
+        if (target && (!data.areas.some((v) => v.key === "stock") ||
+                       data.registers.issue?.area !== "stock" || !data.registers.issue.stock)) {
+          root.innerHTML = empty("当前岗位不能核对该食堂的出库申请，请联系库管。");
+          return;
+        }
         frappe.tjyKitchenWatch?.(root, frappe.tjyKitchenWaitingDay(data.waiting), () => {
           if (ui.key !== "home" || id !== serial || root.querySelector(".sc-drawer:not([hidden])")) return false;
           return refresh();
@@ -755,7 +794,7 @@
           root.innerHTML = empty("学校数据未加载，请核对当前权限或重试。") + button("reload", "重试");
         throw e;
       }
-      if (ui.panel) await panel();
+      if (ui.panel) await panel(target);
     }
     async function click(el) {
       const { do: action, key: k } = el.dataset;
@@ -961,7 +1000,7 @@
         ui.panel = "";
         ui.find = "";
       }
-      return refresh(true);
+      return refresh(true, route === "stock" ? takeIssueTarget() : undefined);
     };
     const hide = () => {
       organization?.dispose();

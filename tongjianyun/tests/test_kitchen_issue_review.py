@@ -156,6 +156,76 @@ class KitchenIssueReviewTests(unittest.TestCase):
         self.assertTrue(self.approve()["already_submitted"])
         self.entry.submit.assert_called_once()
 
+    def test_prior_close_gaps_use_actuals_current_carry_and_effective_suspensions(self):
+        prior = SimpleNamespace(meal_date="2026-11-29", name="PREV", meal_week="WEEK", docstatus=0)
+        prior.meals = [
+            SimpleNamespace(meal_type=slot, actual_confirmed=int(slot == "早餐"),
+                            actual_headcount=29 if slot == "早餐" else 0)
+            for slot in self.kitchen.SLOTS
+        ]
+        self.kitchen._day.return_value = prior
+        self.frappe.local = SimpleNamespace(message_log=[])
+        self.frappe.DoesNotExistError = LookupError
+        self.frappe.has_permission = Mock(return_value=True)
+        self.frappe.db = Mock()
+        self.frappe.db.sql.return_value = [prior]
+        self.frappe.db.count.return_value = 1
+        menu = SimpleNamespace(get_effective_meals=Mock(return_value=[
+            SimpleNamespace(meal_type="晚餐", service_suspended=True, meal_date=prior.meal_date),
+            SimpleNamespace(meal_type="午餐", service_suspended=True, meal_date=self.day.meal_date),
+        ]))
+        facts = {"drafts": [], "entries": [SimpleNamespace(name="ISSUE")],
+                 "totals": {"rice": {"consumed_qty": Decimal("0")}}}
+        self.kitchen._ledger = Mock(return_value=facts)
+        positive = {f"food-{n}": "1" for n in range(16)}
+        self.kitchen._carry_confirmation = Mock(return_value=(positive, "", False, {}))
+        def hold():
+            return self.kitchen.execution_hold(self.day, with_gaps=True)
+        with patch.dict("sys.modules", {"tongjianyun.meal_adjustments": menu}):
+            result = hold()
+            self.assertEqual(result["day_name"], prior.name)
+            self.assertIn("早点、午餐、午点人数待确认", result["message"])
+            self.assertIn("晚餐停供待确认", result["message"])
+            self.assertIn("尚无实际耗用流水", result["message"])
+            self.assertIn("16 项余料待实盘", result["message"])
+            self.kitchen._ledger.assert_called_once_with(prior, verify_sle=True)
+
+            facts["drafts"] = [SimpleNamespace(custom_meal_action="耗用", name="DRAFT")]
+            self.kitchen._carry_confirmation.return_value = (positive, "", True, {})
+            text = hold()["message"]
+            self.assertIn("耗用待审核", text)
+            self.assertNotIn("尚无实际耗用流水", text)
+            self.assertNotIn("待实盘", text)
+            facts["drafts"] = []
+            facts["totals"]["rice"]["consumed_qty"] = Decimal("1")
+            self.assertNotIn("耗用", hold()["message"])
+
+            self.frappe.has_permission.side_effect = lambda dt, *args, **kw: kw.get("doc") != "ISSUE"
+            self.kitchen._carry_confirmation.reset_mock()
+            self.assertIn("人数待确认", hold()["message"])
+            self.kitchen._carry_confirmation.assert_not_called()
+            self.frappe.has_permission.side_effect = lambda dt, *args, **kw: dt != "Stock Entry"
+            self.kitchen._ledger.reset_mock()
+            self.assertNotIn("耗用", hold()["message"])
+            self.kitchen._ledger.assert_not_called()
+            self.frappe.has_permission.side_effect = None
+            self.frappe.has_permission.return_value = False
+            self.kitchen._day.reset_mock()
+            self.assertIsNone(hold()["day_name"])
+            self.kitchen._day.assert_not_called()
+
+            self.frappe.has_permission.return_value = True
+            self.frappe.local.message_log.append("保留原消息")
+            def unavailable(*args, **kw):
+                self.frappe.local.message_log.append("private")
+                raise ValueError("private")
+            self.kitchen._ledger.side_effect = unavailable
+            result = hold()
+            self.assertEqual(result["day_name"], prior.name)
+            self.assertIn("缺项暂无法核实", result["message"])
+            self.assertNotIn("private", result["message"])
+            self.assertEqual(self.frappe.local.message_log, ["保留原消息"])
+
     def test_owner_and_reviewer_without_submit_permission_are_rejected(self):
         self.frappe.session.user = self.entry.owner
         with self.assertRaises(PermissionError):

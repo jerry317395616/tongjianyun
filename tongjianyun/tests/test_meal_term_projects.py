@@ -2,6 +2,7 @@ import importlib.util
 import json
 import sys
 import unittest
+from contextlib import nullcontext
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,6 +26,7 @@ class TermProjectTests(unittest.TestCase):
         self.module = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {
             "frappe": self.frappe, "frappe.utils": utils, "tongjianyun.canteen_ops.common": common,
+            "tongjianyun.business_admin_scope": SimpleNamespace(from_source=lambda *args: nullcontext()),
         }):
             timetable_spec = importlib.util.spec_from_file_location("tongjianyun.canteen_ops.term_schedule",
                 Path(__file__).parents[1] / "canteen_ops/term_schedule.py")
@@ -54,6 +56,24 @@ class TermProjectTests(unittest.TestCase):
         self.assertEqual(weeks[date(2026, 11, 23)]["days"], [date(2026, 11, 25), date(2026, 11, 26)])
         self.assertEqual(weeks[date(2026, 11, 30)]["due"]["准备采购"], date(2026, 11, 26))
         self.assertFalse(self.schedule.build_weeks("2026-11-28", "2026-12-01", {date(2026, 11, 30), date(2026, 12, 1)}))
+
+    def test_off_day_needs_one_covering_submitted_project_and_honors_its_snapshot(self):
+        site = Row(name="Kitchen", company="School")
+        friday, saturday = date(2026, 11, 27), date(2026, 11, 28)
+        self.term.service_holidays_snapshot = "[]"
+        for terms in ([], [self.term, self.term]):
+            self.frappe.get_all.return_value = terms
+            self.assertFalse(self.schedule.off_service_day(site, saturday))
+        self.frappe.get_all.return_value = [self.term]
+        self.assertTrue(self.schedule.off_service_day(site, saturday))
+        self.assertEqual(self.frappe.get_all.call_args.kwargs["filters"], {
+            "company": site.company, "canteen": site.name, "docstatus": 1,
+            "from_date": ["<=", saturday], "to_date": [">=", saturday],
+        })
+        self.assertFalse(self.schedule.off_service_day(site, friday))
+        self.term.service_holidays_snapshot = json.dumps([str(friday)])
+        self.assertTrue(self.schedule.off_service_day(site, friday))
+        self.frappe.db.get_value.assert_not_called()
 
     def test_explicit_assignments_and_legacy_owner(self):
         self.term.responsible_user = "admin"

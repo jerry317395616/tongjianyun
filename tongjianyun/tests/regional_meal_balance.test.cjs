@@ -20,6 +20,12 @@ test("missing information and deficits have distinct filters",()=>{
     assert.deepEqual(page.displayRows(rows,"flag","赤字"),[rows[1]]);
     assert.deepEqual(page.displayRows(rows,"loss",""),[rows[1]]);
 });
+test("单侧入账先提示缺失依据，已确认零收入不当作未入账",()=>{
+    assert.equal(page.missingSide({income:null,expense:389.14}),"收入待核对");
+    assert.equal(page.missingSide({income:100,expense:null}),"费用待核对");
+    assert.equal(page.missingSide({income:0,expense:389.14}),"");
+    assert.equal(page.missingSide({income:null,expense:null}),"");
+});
 test("native balance page loads with the finance controls",()=>{
     const base=path.join(__dirname,"../tongjianyun_supervision");
     const text=fs.readFileSync(path.join(base,"page/regional_meal_balance/regional_meal_balance.js"),"utf8");

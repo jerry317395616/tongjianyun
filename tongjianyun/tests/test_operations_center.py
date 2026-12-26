@@ -132,6 +132,22 @@ class OperationsTests(TestCase):
             roster.assert_not_called()
             supply.assert_not_called()
 
+    def test_empty_calendar_off_day_skips_false_menu_alarm_but_retains_actual_delivery(self):
+        from tongjianyun.canteen_ops import term_schedule
+        self.read.side_effect = lambda dt, perm: dt in (c.WEEK, c.DELIVERY)
+        self.forecast.return_value = True
+        with (patch.object(oc, "_overview", return_value=([], dict(name="W"), "", False)),
+              patch.object(term_schedule, "off_service_day", return_value=True) as off_day,
+              patch.object(oc.home_tasks, "visible", return_value=[]),
+              patch.object(supply_outlook, "preview") as supply):
+            row, = oc.checks(SITE, TODAY)
+            self.assertEqual((row["key"], row["state"]), ("menu", oc.SKIP))
+            supply.assert_not_called()
+            with patch.object(oc, "_delivery_check", return_value={"key": "delivery", "state": oc.BLOCKED}):
+                self.assertEqual([r["state"] for r in oc.checks(SITE, TODAY)], [oc.SKIP, oc.BLOCKED])
+            off_day.return_value = False
+            self.assertEqual(oc.checks(SITE, TODAY)[0]["state"], oc.REVIEW)
+
     def test_draft_menu_missing_roster_and_estimated_nutrition_are_flagged(self):
         self.read.side_effect = lambda dt, perm: dt == c.WEEK
         meal = dict(status="已编排", slot="午餐", menu="粥", planned=50)

@@ -149,8 +149,8 @@
             const bar=(value,type)=>value==null?"":`<i class="${type}" style="height:${max?Math.max(1,100*value/max):1}%"></i>`;
             const content=`<div class="mc-kpis">
               ${metric(state.stage==="trial"?"现价试算成本":s.estimate!=null?"补价试算成本":"计划食材成本",report(s.estimate??s.planned),s.estimate!=null?"已补算 "+s.missing+" 行，审核快照保留原值":s.missing||s.invalid?`仍缺 ${s.remaining} 行 · 异常 ${s.invalid} 条`:`计划 ${fmt(s.people,0)} 人次`)}
-              ${metric("采购订单金额",report(s.purchased),"按原餐次归属 · 未税")}
-              ${metric("实际耗用成本",report(s.used),`日结覆盖 ${s.covered} / ${days.length} 条`)}
+              ${metric("采购订单金额",report(s.purchased),"原供餐日 · 未税，未扣退货")}
+              ${metric("实际耗用成本",report(s.used),`按日结耗用 · 已结 ${s.covered} / ${days.length} 条`)}
               ${metric(s.estimate!=null?"每人每餐 · 试算 / 实际":"每人每餐 · 计划 / 实际",per(s.estimate!=null?avg(s.estimate,s.people):s.forecast)+" / "+per(s.average),"按总人次加权")}
               ${metric("实际较计划偏差",ok?pct(s.delta):"—",`${warn.length} 条达到提醒阈值`)}
               </div>

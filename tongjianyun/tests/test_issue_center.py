@@ -7,7 +7,7 @@ import frappe
 from frappe.utils import getdate
 
 from tongjianyun import business_roles as roles
-from tongjianyun.canteen_ops import common as c, issue_center as ic, operations_center as oc, settlement_preview
+from tongjianyun.canteen_ops import briefing, common as c, issue_center as ic, operations_center as oc, settlement_preview
 
 
 TODAY = date(2026, 12, 14)
@@ -100,6 +100,40 @@ class IssueTests(TestCase):
         result = ic.snapshot(SITE.name)
         self.cards.assert_called_once_with(SITE, TODAY + oc.DAY)
         self.assertEqual(result, dict(date=str(TODAY + oc.DAY), rows=[], counts=oc.summarize([]), active_issues=0))
+
+    def test_unclosed_day_matches_issue_count_assistant_and_scope(self):
+        action = ic.home_tasks.form(c.DAY, "day-24", "核对日结", view="close")
+        self.cards.return_value = [
+            oc.check("execution", "厨房日结与领用", oc.BLOCKED, "上一日未结", roles.KITCHEN, action)
+        ]
+        for allowed in (True, False):
+            self.audit.side_effect = lambda category: category == "供餐" and allowed
+            with self.subTest(allowed=allowed), patch.object(ic, "_candidates", return_value=[]):
+                rows = ic.issues(SITE.name, str(TODAY))["rows"]
+                self.assertEqual(len(rows), int(allowed))
+                self.assertEqual(ic.snapshot(SITE.name, str(TODAY))["active_issues"], len(rows))
+                board = briefing.Brief(SITE, "issues", TODAY)
+                board.issues()
+                self.assertEqual(board.facts["需跟进事项"], len(rows))
+                self.assertEqual(board.facts["供餐待跟进"], len(rows))
+                if allowed:
+                    self.assertEqual(rows[0]["action"], action)
+                    self.assertEqual(rows[0]["role"], roles.KITCHEN)
+                    self.assertEqual(rows[0]["key"], ic.safety.finding_key("供餐准备", SITE.name, f"{TODAY}-execution"))
+
+    def test_unknown_check_keeps_readiness_and_other_issues_without_guessing_audit_scope(self):
+        self.cards.return_value = [
+            oc.check("next", "新检查", oc.REVIEW, "受限明细", roles.KITCHEN),
+            oc.check("stock", "库存", oc.BLOCKED, "库存待复核", roles.STOCK),
+        ]
+        with patch.object(frappe, "logger") as logger, patch.object(ic, "_candidates", return_value=[]):
+            data = ic.snapshot(SITE.name, str(TODAY))
+            self.assertEqual(len(data["rows"]), 2)
+            self.assertEqual(data["active_issues"], 1)
+            issue, = ic.issues(SITE.name, str(TODAY))["rows"]
+            self.assertEqual(issue["category"], "库存")
+            self.assertIn("next", str(logger.return_value.warning.call_args))
+            self.assertNotIn("受限明细", str(logger.return_value.warning.call_args))
 
     def test_snapshot_keeps_readiness_without_returning_partial_counts_or_issue_errors(self):
         self.cards.return_value = [oc.check("stock", "备料", oc.REVIEW, "需确认", roles.STOCK)]

@@ -43,8 +43,66 @@ function screen(roles = ["Stock Manager"]) {
 		}};
 	vm.runInNewContext(script, {frappe, cur_frm: frm, __: String});
 	fields["Meal Kitchen Day"].refresh(frm);
-	return {frappe, k: frm._kitchen, root, entry, ledger, calls, dialogs, dateField};
+	return {frappe, k: frm._kitchen, root, entry, ledger, calls, dialogs, dateField,
+		refresh: () => fields["Meal Kitchen Day"].refresh(frm)};
 }
+
+test("核对未结日可保留原单及视图返回，遇未保存修改仍需确认，原草稿不重复生成", async () => {
+	const {frappe, k, root, ledger, calls, entry, refresh} = screen();
+	const frm = k.frm, routes = [];
+	frm.doc.company = "A";
+	frappe.set_route = (...args) => routes.push(args);
+	frappe.msgprint = message => {assert.match(message, /先保存/);};
+	ledger.stock_entries = [entry];
+	ledger.stock_hold = {previous:true, day_name:"PREV", date:"2026-11-29",
+		message:"早点、午餐、午点人数待确认，晚餐停供待确认，尚无实际耗用流水，16 项余料待实盘。"};
+	await k.load();
+	assert.match(root.content, /16 项余料待实盘/);
+	assert.doesNotMatch(root.content, /生成领用单/);
+	await k.activate({dataset:{act:"order-day"}});
+	assert.deepEqual(routes[0], ["Form", "Meal Kitchen Day", "PREV"]);
+	Object.assign(frm.doc, {name:"PREV", meal_date:"2026-11-29"});
+	Object.assign(ledger, {day_name:"PREV", stock_hold:null, stock_entries:[]});
+	refresh();
+	const earlier = frm._kitchen;
+	await earlier.load();
+	assert.equal(earlier.view, "close");
+	assert.match(root.content, /返回 2026-11-30 执行单/);
+	const back = () => earlier.activate({dataset:{act:"return-day"}});
+	frm.is_dirty = () => true;
+	await back();
+	frm.is_dirty = () => false;
+	earlier.counts.set("RICE", "105");
+	frappe.confirm = (question, proceed) => {assert.match(question, /尚未保存/);};
+	await back();
+	assert.equal(routes.length, 1);
+	earlier.counts.clear();
+	await back();
+	assert.deepEqual(routes[1], ["Form", "Meal Kitchen Day", "DAY"]);
+	Object.assign(frm.doc, {name:"DAY", meal_date:"2026-11-30"});
+	Object.assign(ledger, {day_name:"DAY", stock_entries:[entry]});
+	refresh();
+	await frm._kitchen.load();
+	assert.equal(frm._kitchen.view, "prep");
+	assert.match(root.content, /TRANSFER/);
+	assert.doesNotMatch(root.content, /生成领用单|返回 2026-11-30/);
+	assert.equal(calls.length, 0);
+});
+
+test("只允许返回同一学校的库存原单", async () => {
+	const {frappe, k, root, calls} = screen();
+	k.frm.doc.company = "A";
+	const routes = [];
+	frappe.set_route = (...args) => routes.push(args);
+	for (const company of ["B", "A"]) {
+		frappe.tjyKitchenOpen = {name:"DAY", view:"close", returnTo:{stock:true, name:"STE-1", company}};
+		await k.load();
+		assert.equal(root.content.includes("返回库存单 STE-1"), company === "A");
+		await k.activate({dataset:{act:"return-day"}});
+	}
+	assert.deepEqual(routes,[["Form","Stock Entry","STE-1"]]);
+	assert.equal(calls.length, 0);
+});
 
 test("资料已齐时显示可复核日期，供餐日前保持日结按钮禁用", async () => {
 	const {k, root, ledger} = screen();

@@ -264,7 +264,9 @@
             tasks
               .map((t) =>
                 btn(
-                  icon(t.kind) + `<strong>${e(t.title)}</strong><em>${t.count}</em>` + icon("next"),
+                  icon(t.kind) + `<strong>${e(t.title)}${t.duty
+                    ? `<small>${e(t.day)} · ${e(t.duty)}${t.off_service ? " · 园历未排餐，按值班安排核对" : ""}</small>`
+                    : ""}</strong><em>${t.count}</em>` + icon("next"),
                   "open",
                   "task",
                   t.kind
@@ -815,6 +817,7 @@
  <div class="actions">${r.inspect ? btn("核对验收", "inspect", "", r.id) : ""}${
       r.photo ? btn("查看照片", "photo", "", r.id) : ""
     }${kind === "sample" ? btn("打印标签", "print") : ""}
+ ${kind === "dispatch" && r.review_issue ? btn("核对原申请", "review-issue", "", i) : ""}
  ${
    kind === "history" && r.title === "入库" && r.purchase && desk.actions.return
      ? btn("办理退库", "return", "", r.id)
@@ -825,7 +828,19 @@
   function records(s = "") {
     const rows = panel.rows;
     const html = rows.map((r, i) => (matches(r, s) ? record(r, i) : "")).join("");
+    if (!html && !s && kind === "orders")
+      return empty(panel.order_start
+        ? "这30天没有可见的采购订单。可将顶部日期改为更早的下单日。"
+        : "当前范围没有可见的采购订单。可查看近30天，或在顶部选择下单日。");
     return html || empty(s ? "没有匹配记录" : "暂无记录");
+  }
+  function orderFilter() {
+    const history = Boolean(panel.order_start);
+    const message = history
+      ? `按下单日期查询 · ${panel.order_start} 至 ${place.day}`
+      : `按下单日期查询 · ${place.day}${place.day === opt.today ? "，另含此前未收齐的有效订单" : ""}。到货日可能与下单日不同。`;
+    return `<div class="modes">${btn("所选日", "order-period", history ? "" : "active")}
+      ${btn("近30天", "order-period", history ? "active" : "", "history30")}</div>` + hint(message);
   }
   function actionForm() {
     const row = panel.rows.find((x) => x.id === draft.key);
@@ -902,6 +917,7 @@
         : "业务记录") +
         " · " +
         panel.rows.length,
+      (kind === "orders" ? orderFilter() : "") +
       (panel.rows.length ? '<input type="search" id="filter" placeholder="搜索名称、单号、经办人">' : "") +
         '<div id="records">' +
         records() +
@@ -1233,6 +1249,19 @@
       if (leave()) await load("in", "", place, null, true);
       return;
     }
+    if (act === "order-period" && kind === "orders") {
+      if (id !== key) await load("orders", id);
+      return;
+    }
+    if (act === "review-issue" && kind === "dispatch") {
+      const row = panel.rows[id];
+      if (!row?.review_issue || !desk.actions.issue || row.actions?.length) fail("申请状态已变更，请刷新");
+      const target = new URLSearchParams({
+        tjy_company: place.company, tjy_canteen: place.canteen, tjy_day: row.day, tjy_issue: row.id,
+      });
+      window.top.location.assign("/desk/学校管理中心/school-center/stock?" + target);
+      return;
+    }
     if (act === "open" && leave()) {
       await load(
         id,
@@ -1465,7 +1494,7 @@
         return;
       }
       const next = scope(q("#co").value, q("#site").value, q("#day").value);
-      locked(() => load(t.id === "day" ? kind : "", "", next, null, showRows));
+      locked(() => load(t.id === "day" ? kind : "", t.id === "day" && kind === "orders" ? key : "", next, null, showRows));
       return;
     }
     if (t.type === "file" && t.files[0])
@@ -1508,6 +1537,7 @@
         !dirty &&
         kind &&
         ["history", "inventory", "orders", "devices"].includes(kind) &&
+        !(kind === "orders" && key === "history30") &&
         !root.contains(document.activeElement) &&
         !q("#filter")?.value &&
         !q("details[open]")

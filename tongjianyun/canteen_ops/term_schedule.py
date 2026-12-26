@@ -58,6 +58,27 @@ def term_weeks(term):
                        separate=term.get("separate_week_tasks"), external=external(term.canteen))
 
 
+def off_service_day(site, day):
+    """A missing menu is not a closure. Only classify the already scoped site and date."""
+    terms = frappe.get_all(
+        TERM, filters={"company": site.company, "canteen": site.name, "docstatus": 1,
+                       "from_date": ["<=", day], "to_date": [">=", day]},
+        fields=["service_holidays_snapshot", "service_holiday_list"], limit=2,
+    )
+    if len(terms) != 1:
+        return False
+    term = terms[0]
+    if term.service_holidays_snapshot:
+        holidays = json.loads(term.service_holidays_snapshot)
+    else:
+        # Older projects may not have a frozen snapshot. Do not expose a restricted list.
+        calendar = term.service_holiday_list
+        if calendar and not frappe.has_permission("Holiday List", "read", doc=calendar):
+            return False
+        holidays = holidays_for(site.company, calendar, day, day)
+    return not build_weeks(day, day, {getdate(d) for d in holidays})
+
+
 def validate_week_owners(term):
     from tongjianyun.canteen_ops.common import WEEK, require
     from tongjianyun.canteen_ops.outside_meals import external

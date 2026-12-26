@@ -136,9 +136,11 @@ def _overview(site, day):
     return days[str(day)], menu, note, str(day) in closed
 
 
-def _delivery_check(site, day, filters):
+def _delivery_check(site, day, filters, *, scheduled_only=False):
     from tongjianyun.canteen_ops import supplier_progress
     names = [r.name for r in home_tasks.visible(c.DELIVERY, filters)]
+    if scheduled_only and not names:
+        return None
     receipts = home_tasks.visible(c.RECEIVING, dict(company=site.company, canteen=site.name,
                                     delivery=("in", names), docstatus=1)) if names else []
     rows = flow.readable({c.DELIVERY: names, c.RECEIVING: [r.name for r in receipts]}, tracking=True)
@@ -164,7 +166,7 @@ def _delivery_check(site, day, filters):
 
 
 def checks(site, day):
-    from tongjianyun.canteen_ops import briefing, supply_outlook
+    from tongjianyun.canteen_ops import briefing, supply_outlook, term_schedule
 
     result = []
     indoor = site.service_mode != "园外供餐"
@@ -174,8 +176,16 @@ def checks(site, day):
     active = [r for r in meal_rows if r["status"] not in ("已停供", "未安排", "无供餐", "未编排")]
     week_link = dict(kind="week-flow", week=str(flow.monday_of(day)), canteen=site.name, label="核对本周流程")
     if can_menu:
-        if meal_rows and not active:
-            return [check("menu", "供餐安排", SKIP, "所选日期没有需执行的餐次。", roles.HEALTH, link or week_link)]
+        suspended = any(r["status"] in ("已停供", "无供餐") for r in meal_rows)
+        if not active and (suspended or term_schedule.off_service_day(site, day)):
+            text = "所选日期没有需执行的餐次。" if suspended else "学期供餐日历当日不供餐，无需核对食谱或备餐。"
+            result.append(check("menu", "供餐安排", SKIP, text, roles.HEALTH, link or week_link))
+            if indoor and frappe.has_permission(c.DELIVERY, "read"):
+                filters = dict(base, expected_on=str(day), docstatus=["<", 2])
+                delivery = _delivery_check(site, day, filters, scheduled_only=True)
+                if delivery:
+                    result.append(delivery)
+            return result
         missing = sum(not r.get("menu") or r["status"] in ("待编排", "待核对") for r in active)
         approved = not indoor or bool(link and frappe.db.get_value(c.WEEK, link["name"], "docstatus") == 1)
         state = REVIEW if not active else BLOCKED if missing or not approved else READY

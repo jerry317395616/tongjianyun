@@ -31,16 +31,17 @@
 
   function checkList({body,data,openAction,issues,call}) {
     const {rows,candidates=[],recurring=[]}=data;
-    const assigned=rows.filter(r=>r.finding && r.state!=="已销项");
+    const active=rows.filter(r=>r.state!=="已销项").length;
+    const assigned=rows.filter(r=>r.finding && r.state!=="已销项").length;
     const tabs=issues?{
       "待跟进":r=>!r.finding,"待整改":r=>r.state==="待整改","待复核":r=>r.state==="待复核",
       "已逾期":r=>r.overdue,"已销项":r=>r.state==="已销项",
     }:{"需处理":r=>r.state==="需处理","待核对":r=>r.state==="待核对","已核对":r=>r.state==="已核对"};
-    const filters={"全部":()=>true,...tabs};
+    const filters=issues?{"全部":()=>true,"未完成":r=>r.state!=="已销项",...tabs}:{"全部":()=>true,...tabs};
     const root=document.createElement("section");
     root.className="oc-list";
     root.innerHTML=`<div class="oc-muted">${issues?
-      `近 30 天异常及所选日准备事项 · 当前未销项 ${assigned.length} 项 · 销项保留近 90 天`:
+      `截至 ${esc(data.date)} 近 30 天线索及当日供餐准备 · 待跟进及未销项共 ${active} 项（含整改 ${assigned} 项） · 已销项另列近 90 天`:
       "按所选日期和岗位核对。缺少资料或未到办理时间的项目需后续确认。"}</div>
       <div class="oc-row"><nav class="oc-tabs">${Object.entries(filters).map(([label,fn])=>
         btn(`data-filter="${label}"`,`${label} ${rows.filter(fn).length}`)).join("")}</nav>
@@ -50,7 +51,7 @@
       <div class="oc-list" data-rows></div>`;
     body.replaceChildren(root);
     const search=root.querySelector("input"),list=root.querySelector("[data-rows]");
-    let filter="全部", busy=false;
+    let filter=issues?"未完成":"全部", busy=false;
     function paint() {
       const q=search.value.trim().toLowerCase();
       root.querySelectorAll("[data-filter]").forEach(el=>{

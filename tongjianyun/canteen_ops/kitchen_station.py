@@ -112,7 +112,7 @@ def suggest_issue(meals, ledger):
 def _ledger(day, writable):
     if not frappe.has_permission("Stock Entry", "read"):
         return None
-    ledger = kitchen.get_kitchen_ledger(day.name)
+    ledger = kitchen.get_kitchen_ledger(day.name, include_gaps=True)
     entries = [row for row in ledger["stock_entries"]
                if frappe.has_permission("Stock Entry", "read", doc=row["name"])]
     return dict(rows=ledger["rows"], entries=entries, blockers=ledger["blockers"],

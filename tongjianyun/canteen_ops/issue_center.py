@@ -9,7 +9,7 @@ from tongjianyun.canteen_ops import common as c, home_tasks, operations_center a
 
 CATEGORIES = {
     "stock": "库存", "delivery": "采购与验收", "buy": "采购与验收", "population": "供餐",
-    "menu": "供餐", "nutrition": "食品安全", "diet": "食品安全",
+    "menu": "供餐", "execution": "供餐", "nutrition": "食品安全", "diet": "食品安全",
     "shifts": "人员与证照", "health": "人员与证照",
 }
 
@@ -66,7 +66,13 @@ def _detected(site, day, ctx, cards=None):
     for card in cards:
         if card["state"] not in (oc.BLOCKED, oc.REVIEW):
             continue
-        category = CATEGORIES[card["key"]]
+        category = CATEGORIES.get(card["key"])
+        if category is None:
+            # Keep the card in readiness. Never guess who may see or assign its evidence.
+            frappe.logger("tongjianyun").warning(
+                "Unmapped readiness check %r on %s for %s", card["key"], day, site.name
+            )
+            continue
         if not ctx.can_audit(category):
             continue
         key = safety.finding_key("供餐准备", site.name, f'{day}-{card["key"]}')

@@ -86,7 +86,7 @@
                 <input name="end" type="date" value="${q.end}" max="${d.today}" aria-label="截止日期">
                 ${btn("reload","刷新")}${btn("print","打印","","",!d.can_export)}${btn("csv","导出","","",!d.can_export)}
                 ${d.ai&&!q.search?btn("preview","风险解读","","primary"):""}</div>
-                ${cards(d)}<div class="rp-note">更新于 ${esc(d.refreshed_at)} · 按台账任务统计，含供餐日结。留样按餐次计，待日结的留样不抵扣日结缺报。</div><div class="lg-layout">${orgs(d)}${listing(d)}</div>`;
+                ${cards(d)}<div class="rp-note">${esc(q.start)} 至 ${esc(q.end)} · 已填 ${esc(d.stats.done)} / 应填 ${esc(d.stats.due)} 项（含供餐日结） · 更新于 ${esc(d.refreshed_at)}<br>${q.status||q.search?`筛选后 ${esc(d.total)} 行，状态和关键词只筛明细。`:`台账明细 ${esc(d.total)} 行。`}留样按餐次计，待日结的留样不抵扣日结缺报。</div><div class="lg-layout">${orgs(d)}${listing(d)}</div>`;
             }catch(e){if(n===serial)root.innerHTML=`<div class="rp-empty">请核对授权与查询日期。${btn("reset","重新加载")}</div>`;}
             finally{if(n===serial)root.removeAttribute("aria-busy");}
         }

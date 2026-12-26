@@ -598,7 +598,7 @@ def display_status(status):
     }.get(status, status)
 
 
-def orders(ctx):
+def orders(ctx, *, start=None):
     # A week can only resolve to one school canteen. Keep per-order ACLs.
     from tongjianyun.tongjianyun_cockpit import business
     from tongjianyun.tongjianyun_supervision import regional_board as board
@@ -612,8 +612,8 @@ def orders(ctx):
             limit_page_length=0,
         )
 
-    headers = headers_for(transaction_date=ctx.day)
-    if ctx.day == ctx.today:
+    headers = headers_for(transaction_date=["between", [start, ctx.day]] if start else ctx.day)
+    if not start and ctx.day == ctx.today:
         headers.extend(headers_for(
             docstatus=1, per_received=["<", 100], transaction_date=["<", ctx.today],
             status=["not in", sorted(purchasing.FINAL_ORDER_STATES)],
