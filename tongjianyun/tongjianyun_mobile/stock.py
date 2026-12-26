@@ -197,6 +197,12 @@ def dispatch(ctx, k, d):
         values["库房"] in ctx.stores and not json.loads(doc.payload).get("entry"),
         "已生成出库单或仓库不可用",
     )
+    if d.get("op") == "核对并关联":
+        from . import bridge
+
+        c.permission("issue" in ctx.actions and "dispatch" in ctx.actions)
+        name = bridge.reconcile_issue(ctx.co, ctx.id, key, d["version"], d.get("entry"))
+        return dict(id=name, type=a.ST, state="已关联历史出库", issue=key)
     amount = j.weigh(ctx, d, "出库", doc.name, values["单位"])
     c.require(
         c.decimal(amount) == c.decimal(values["申请量"]),

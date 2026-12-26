@@ -340,13 +340,14 @@ def entries(ctx, k):
                 day=v["day"],
                 version=v["version"],
                 state=v["stock_status"] or v["state"],
-                review_issue=bool(v.get("candidate") and "issue" in ctx.actions),
+                review_issue=bool(v.get("candidate") and "issue" in (ctx.actions or {})),
+                candidate=v.get("candidate") if "issue" in (ctx.actions or {}) else None,
                 fields=(
                     dict(
                         v["values"],
                         提示="已有疑似补录，已暂停出库。请核对原申请和补录凭证。"
                         if v.get("candidate")
-                        else "已暂停出库，请库管在学校管理中心核对原申请和历史补录。",
+                        else "已暂停出库，请库管核对原申请和历史补录。",
                     )
                     if v["stock_status"]
                     else v["values"]

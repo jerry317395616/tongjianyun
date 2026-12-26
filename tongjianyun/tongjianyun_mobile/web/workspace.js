@@ -442,6 +442,7 @@ window.tjyWorkspace = function (ui) {
   async function rowClick(r, seen) {
     if (!r || !leave()) return;
     if (seen && r.event && !r.seen) await save({ seen: [r.event] });
+    if (r.kind === "sync") return open("sync");
     if (r.kind === "reviews") return open("reviews", r.key, { category: r.category });
     if (r.kind === "alarms") return open("alarms", r.key);
     if (!accessible(r.kind)) return tell("当前岗位没有该业务的办理权限");

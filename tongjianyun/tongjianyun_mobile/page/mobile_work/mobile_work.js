@@ -104,7 +104,7 @@
         ${select("company", choices(Object.keys(optionsData.schools)), company, "学校")}
         ${select("canteen", sites, canteen, "食堂")}</div>
         <div class="mwd-actions"><span class="mwd-stamp">${e(d.now.slice(11, 19))} 更新</span>
-        ${button("refresh", "刷新")}${tab === "work" ? jump(preview) : button("route", "打开工作台", "work", "primary")}</div></div>`;
+        ${button("refresh", "刷新")}${tab === "work" ? (preview === "tasks" ? jump("", "tasks") : jump(preview)) : button("route", "打开工作台", "work", "primary")}</div></div>`;
     }
     function accessCard(compact = false) {
       return section(

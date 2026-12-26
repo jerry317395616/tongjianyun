@@ -14,7 +14,16 @@ from tongjianyun.canteen_ops import (
 from tongjianyun.tongjianyun_cockpit.access import text
 from tongjianyun.tongjianyun_patrol import access as patrol, alerts, reports
 from tongjianyun.tongjianyun_supervision import directory
-from . import access as a, api, journal, management, regional, reviews, service
+from . import (
+    access as a,
+    api,
+    journal,
+    management,
+    preferences,
+    regional,
+    reviews,
+    service,
+)
 
 STAGES = {
     "plan": "today_menu",
@@ -249,11 +258,46 @@ def _events(ctx, values):
     )
 
 
+def sync_task(ctx):
+    """Only recently reported pending jobs. Never collect draft contents."""
+    if ctx.regional or not frappe.db.table_exists(preferences.SYNC):
+        return []
+    devices = frappe.get_all(
+        preferences.SYNC,
+        filters=dict(
+            ctx.filters, actor=ctx.actor, reported=[">=", ctx.now - timedelta(hours=1)]
+        ),
+        fields=["device", "pending", "uncertain"],
+        order_by="device",
+        limit_page_length=0,
+    )
+    counts = [
+        (d.device, d.pending, d.uncertain) for d in devices if d.pending or d.uncertain
+    ]
+    if not counts:
+        return []
+    uncertain = sum(d[2] for d in counts)
+    pending = sum(d[1] for d in counts)
+    return [
+        dict(
+            kind="sync",
+            channel="sync",
+            title="核对离线记录",
+            state="需核对" if uncertain else "待同步",
+            alert=bool(uncertain),
+            count=pending + uncertain,
+            version=a.digest(counts),
+            info=f"近一小时 {len(counts)} 台设备 · 待同步 {pending} 条，需核对 {uncertain} 条，请在原设备办理",
+        )
+    ]
+
+
 def build(ctx, base=None):
     progress, values, incomplete = {}, [], []
     collected = reviews.inbox(ctx)
     values.extend(collected["rows"])
     incomplete.extend(collected["incomplete"])
+    values.extend(sync_task(ctx))
     for k, label, getter in (
         ("progress", "周进度", _progress),
         ("warnings", "证照与库存", _warnings),

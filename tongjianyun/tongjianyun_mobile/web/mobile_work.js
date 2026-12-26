@@ -793,6 +793,14 @@
         }).join("") + input("核验依据与说明","note","area") + hint("上传票证及批次标签照片") + proof(true)),
         legacy ? "确认补全批次" : "复核并入库", false);
     }
+    if (kind === "dispatch" && draft.op === "核对并关联") {
+      return form(
+        card("核对历史补录", record({ ...row, review_issue: false, actions: [] }, 0) +
+          hint("匹配凭证 " + draft.entry + " · 仅关联已提交的历史出库单，不会再次扣减库存。") +
+          input("已核对原申请、库房、食材和出库数量", "checked", "check")),
+        "核对并关联", false
+      );
+    }
     const dispatch = kind === "dispatch",
       newFood = kind === "food" && row.operation === "新增食材" && draft.op === "审核通过";
     return form(
@@ -1209,10 +1217,12 @@
     if (act === "review-issue" && kind === "dispatch") {
       const row = panel.rows[id];
       if (!row?.review_issue || !desk.actions.issue || row.actions?.length) fail("申请状态已变更，请刷新");
-      const target = new URLSearchParams({
-        tjy_company: place.company, tjy_canteen: place.canteen, tjy_day: row.day, tjy_issue: row.id,
-      });
-      window.top.location.assign("/desk/学校管理中心/school-center/stock?" + target);
+      if (!row.candidate || !row.version) fail("历史凭证已变化，请刷新核对");
+      if (!leave()) return;
+      draft = { ...place, kind, user: opt.user, uid: crypto.randomUUID(), op: "核对并关联",
+        key: row.id, version: row.version, entry: row.candidate };
+      render();
+      window.scrollTo(0, 0);
       return;
     }
     if (act === "open" && leave()) {
@@ -1409,6 +1419,7 @@
     ev.preventDefault();
     if (kind === "accept" && !key) draft.op = "scan";
     locked(async () => {
+      if (draft.op === "核对并关联" && !draft.checked) fail("请先核对申请和补录凭证");
       if (panel?.defer && !draft.op) fail(panel.notice);
       if (kind === "out" && !draft.op) {
         if (!draft.lines.length) fail("请先选择已审核出库申请");

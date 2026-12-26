@@ -9,7 +9,7 @@ const mobileSource = ["workspace","scanner","tools","assistant","mobile_work"].m
 const schoolSource = fs.readFileSync(path.join(__dirname, "../tongjianyun_school/page/school_center/school_center.js"), "utf8");
 const company = "青禾 & 北园", canteen = "C02", day = "2026-12-22", today = "2026-12-26";
 const now = today + " 08:43:00";
-const issue = { id: "req1", day, title: "领用", state: "待核对补录", review_issue: true, actions: [] };
+const issue = { id: "req1", day, title: "领用", state: "待核对补录", review_issue: true, candidate:"SE-1", fields: { 库房: "原料仓", 食材: "米", 申请量: 12, 单位: "Kg" }, version:now, actions: [] };
 
 async function mobile(row = issue) {
   const el = { setAttribute() {}, removeAttribute() {}, addEventListener() {}, dataset: { account: "actor" } };
@@ -46,6 +46,12 @@ async function mobile(row = issue) {
   await ctx.window.ready;
   ctx.click = (action, id) => ctx.window.click({ dataset: { do: action, id }, classList: { contains: () => false } });
   return { ctx, el, calls };
+}
+
+function legacyLink() {
+  const url = new URL("https://example.test/desk/学校管理中心/school-center/stock");
+  url.search = new URLSearchParams({tjy_company:company,tjy_canteen:canteen,tjy_day:day,tjy_issue:issue.id});
+  return url;
 }
 
 async function school(target, { stock = true, candidate = "SE-1" } = {}) {
@@ -91,7 +97,11 @@ test("历史补录只能定位同校食堂的原申请，日期取申请日，�
   assert.match(el.innerHTML, /核对原申请/);
   assert.doesNotMatch(el.innerHTML, /确认出库/);
   await ctx.click("review-issue", "0");
-  const {calls, nodes} = await school(ctx.target);
+  assert.equal(ctx.target,undefined);
+  assert.match(el.innerHTML,/核对历史补录/);
+  assert.match(el.innerHTML,/匹配凭证 SE-1/);
+  assert.doesNotMatch(el.innerHTML,/确认出库|实际出库量/);
+  const {calls, nodes} = await school(legacyLink());
   assert.equal(calls[1].company, company);
   assert.equal(calls[1].canteen, canteen);
   assert.equal(calls[2].start, day);
@@ -107,6 +117,8 @@ test("跨校、越权、状态变更和不存在的申请都不能直接打开",
   const {ctx} = await mobile();
   await ctx.click("open", "dispatch");
   await ctx.click("review-issue", "0");
+  assert.equal(ctx.target,undefined);
+  ctx.target = legacyLink();
   const denied = await school(ctx.target, {stock:false});
   assert.equal(denied.calls.length, 2);
   const changed = await school(ctx.target, {candidate:""});
