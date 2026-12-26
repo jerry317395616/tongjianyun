@@ -7,3 +7,4 @@ Tongjianyun Mobile
 Tongjianyun Supplier
 Tongjianyun Integrations
 Tongjianyun Patrol
+Tongjianyun Visual

@@ -1,0 +1,26 @@
+{
+ "doctype": "Page",
+ "name": "ai-visual",
+ "page_name": "ai-visual",
+ "title": "AI 视觉核验中心",
+ "module": "Tongjianyun Visual",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "童健云管理员"
+  },
+  {
+   "role": "园务负责人"
+  },
+  {
+   "role": "班级教师"
+  },
+  {
+   "role": "食品安全员"
+  },
+  {
+   "role": "保健与食品安全员"
+  }
+ ]
+}

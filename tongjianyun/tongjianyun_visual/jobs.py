@@ -1,0 +1,77 @@
+"""Privacy and abandoned request housekeeping only. Scheduled jobs never initiate capture."""
+
+from datetime import timedelta
+import json
+import frappe
+from frappe.utils import now_datetime
+from . import access as a, meter, rules as r
+
+
+def _prune(filters, cfg, now):
+    guard = {
+        **filters,
+        "captured": ["<=", now - timedelta(days=cfg["keep"])],
+        "scene": r.MEAL,
+        "evidence": ["is", "set"],
+    }
+    frappe.db.set_value(a.EVENT, guard, "evidence", None, update_modified=False)
+    border = now.date() - timedelta(days=cfg["records"])
+    month = now.date().replace(day=1)
+    # Preserve expenditure in the current budget month without identifiable fields.
+    expired = {**filters, "day": ["<", border]}
+    frappe.db.delete(a.DECISION, expired)
+    frappe.db.set_value(
+        a.EVENT,
+        {**expired, "billed_on": [">=", month], "scene": ["!=", meter.ARCHIVE]},
+        dict(
+            scene=meter.ARCHIVE,
+            camera="",
+            employee="",
+            batch="",
+            meal="",
+            direction="",
+            revision="",
+            result="{}",
+            evidence=None,
+        ),
+        update_modified=False,
+    )
+    frappe.db.delete(a.EVENT, {**expired, "billed_on": ["<", month]})
+
+
+def tick():
+    if not frappe.db.table_exists(a.EVENT):
+        return
+    now = now_datetime()
+    frappe.db.set_value(
+        a.EVENT,
+        dict(accounted=meter.HOLD, creation=["<", now - timedelta(minutes=5)]),
+        dict(
+            state=meter.FAIL, accounted=meter.CHECK, result=a.encode({"note": "接口中断，请核对本次用量。"})
+        ),
+    )
+    frappe.db.set_value(
+        a.CHANNEL,
+        dict(pending=["is", "set"], requested=["<", str(now - timedelta(minutes=2))]),
+        "pending",
+        None,
+        update_modified=False,
+    )
+    for row in frappe.get_all(a.POLICY, fields=["name", "company", "canteen"]):
+        doc = frappe.get_doc(a.POLICY, row.name, for_update=True)
+        cfg = json.loads(doc.config)
+        grant = json.loads(doc.approval or "{}")
+        today = str(now.date())
+        expired = [k for k, p in cfg["roster"].items() if p["until"] < today]
+        for k in expired:
+            del cfg["roster"][k]
+        if expired or (grant and grant.get("until", "") < today):
+            if not cfg["roster"]:
+                cfg["staff"] = False
+            if grant.get("until", "") < today:
+                grant = {}
+                cfg.update(staff=False, meal=False)
+            a.persist(frappe._dict(co=row.company, id=row.canteen), doc, cfg, grant, "清理过期授权")
+        _prune(dict(company=row.company, canteen=row.canteen), cfg, now)
+    # Synthetic requests can exist before an operator saves a policy.
+    frappe.db.delete(a.EVENT, dict(scene=r.TRIAL, billed_on=["<", now.date() - timedelta(days=90)]))

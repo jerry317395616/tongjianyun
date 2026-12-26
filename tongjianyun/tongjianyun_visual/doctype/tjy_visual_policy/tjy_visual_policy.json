@@ -1,0 +1,61 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Visual Policy",
+ "module": "Tongjianyun Visual",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "enabled",
+   "label": "启用核验",
+   "fieldtype": "Check"
+  },
+  {
+   "fieldname": "revision",
+   "label": "配置版本",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "config",
+   "label": "学校配置",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "approval",
+   "label": "授权声明",
+   "fieldtype": "Long Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "enabled",
+  "revision",
+  "config",
+  "approval"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

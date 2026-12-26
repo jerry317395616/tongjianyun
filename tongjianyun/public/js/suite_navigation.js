@@ -1,13 +1,13 @@
 /* Project the current user's Frappe links into work areas. The native tree remains intact. */
 (() => {
     "use strict";
-    const INTEGRATIONS="第三方集成中心", PATROL="AI 智能巡检中心";
+    const INTEGRATIONS="第三方集成中心", PATROL="AI 智能巡检中心", VISUAL="AI 视觉核验中心";
     const MEAL="膳食与食堂", EDU="Education", REGION="区域监管中心", COCKPIT="智慧食堂驾驶舱";
     const WORK="我的工作台", SCHOOL="园务管理", CLASS="教育教学", FOOD="膳食管理",
         STOCK="采购与库存", SAFE="食品安全", STAFF="人事管理", FIN="财务与资产", BI="经营分析";
     const sections=[
         [WORK,"house",[
-            ["今日工作","我的工作台 学校管理中心 教育主页 第三方集成中心"],
+            ["今日工作","我的工作台 学校管理中心 教育主页 第三方集成中心 视觉核验中心"],
         ]],
         [SCHOOL,"school",[
             ["学籍与班级","学生档案 班级管理 监护人 学生日志 学生报告生成工具 学生及监护人联系方式"],
@@ -120,7 +120,7 @@
     function catalog(shells,route,returnsEnabled=false,stockEnabled=false,countsEnabled=false,lossesEnabled=false,issuesEnabled=false){
         const links=new Map();
         const org=shells["学校管理中心"]?.items?.find(r=>!r.hidden&&r.link_to==="school-center"&&r.route==="people");
-        for(const shell of [MEAL,EDU,REGION,COCKPIT,PATROL,"学校管理中心","第三方集成中心",...Object.keys(native)]){
+        for(const shell of [MEAL,EDU,REGION,COCKPIT,PATROL,VISUAL,"学校管理中心","第三方集成中心",...Object.keys(native)]){
             for(const item of shells[shell]?.items||[]){
                 if(item.hidden||item.type!=="Link")continue;
                 if(["meal-companion-booking","school-meal-reference","school-supply-rates","school-admissions","school-ledgers","school-complaints","school-warnings","school-nutrition-reports","school-foods"].includes(item.link_to) && shell!==MEAL)continue;
@@ -136,6 +136,10 @@
                     if(!label)continue;
                 }
                 if(item.link_type==="Workspace" && item.link_to===shell)label=shell===MEAL?WORK:"教育主页";
+                if(shell===VISUAL){
+                    if(item.link_to!=="ai-visual"||item.route)continue;
+                    label="视觉核验中心";
+                }
                 if(shell===PATROL){
                     if(item.link_to!=="ai-patrol"||item.route)continue;
                     label="智能巡检中心";
@@ -236,7 +240,7 @@
         for(const [key,label] of Object.entries(board.topics||{}))add(WORK,"园务助手",label,key,"topic");
     }
     function selected(link){
-        if((link.shell===REGION||link.shell===INTEGRATIONS||link.shell===PATROL)&&link.target){
+        if((link.shell===REGION||link.shell===INTEGRATIONS||link.shell===PATROL||link.shell===VISUAL)&&link.target){
             const path=frappe.get_route();
             const i=path.indexOf(link.target);
             if(i!==-1){
@@ -347,7 +351,14 @@
         })})).filter(block=>block.rows.length);
     }
     function integrationGroups(items,route,shell=INTEGRATIONS){
-        const groups=shell===PATROL?[
+        const groups=shell===VISUAL?[
+            ["首页","house",[""]],
+            ["教职工考勤","user-check",["staff","events","staff-issues","month"]],
+            ["就餐人数核验","utensils",["meals","classes","slots","gaps"]],
+            ["异常处理","clipboard-check",["pending","history"]],
+            ["统计分析","chart-bar",["staff-stats","meal-stats","accuracy","usage"]],
+            ["基础设置","settings",["cameras","zones","rules","schedule","privacy"]],
+        ]:shell===PATROL?[
             ["首页","house",[""]],
             ["智能巡检","scan",["live","records","tasks","test"]],
             ["预警处置","bell",["alarms","follow","false"]],
@@ -361,7 +372,7 @@
         ];
         const rows=new Map();
         for(const item of items||[]){
-            if(item.hidden||item.type!=="Link"||item.link_to!==(shell===PATROL?"ai-patrol":"integration-center"))continue;
+            if(item.hidden||item.type!=="Link"||item.link_to!==(shell===VISUAL?"ai-visual":shell===PATROL?"ai-patrol":"integration-center"))continue;
             const href=route(item,false,shell);
             if(typeof href!=="string"||!href.startsWith("/desk/"))continue;
             const tab=item.route||"";
@@ -370,17 +381,18 @@
         return groups.map(([title,icon,tabs])=>({title,icon,rows:tabs.map(tab=>rows.get(tab)).filter(Boolean)}))
             .filter(g=>g.rows.length);
     }
-    function mountGroups(blocks,integration=false,patrol=false){
+    function mountGroups(blocks,shell){
+        const integration=shell!==REGION,patrol=shell===PATROL,visual=shell===VISUAL;
         const node=surface;
         const current=blocks.find(b=>b.rows.some(selected));
         const home=current?.title==="首页";
-        const pref=patrol?":patrol":integration?":integration":":region";
+        const pref=visual?":visual":patrol?":patrol":integration?":integration":":region";
         const saved=preference(pref,null);
         const restored=saved?.path===location.pathname?saved.title:"";
         let expanded=home?(integration?blocks.find(b=>b.title!=="首页")?.title:restored):current?.title||restored;
         node.classList.add("ts-compact");
         node.innerHTML=`<label class="ts-search">${icon("search")}<input type="search" autocomplete="off"
-            aria-label="搜索${patrol?"智能巡检":integration?"第三方集成":"区域监管"}功能" placeholder="搜索功能"></label><nav aria-label="${patrol?"智能巡检":integration?"第三方集成":"区域监管"}导航"></nav>`;
+            aria-label="搜索${visual?"视觉核验":patrol?"智能巡检":integration?"第三方集成":"区域监管"}功能" placeholder="搜索功能"></label><nav aria-label="${visual?"视觉核验":patrol?"智能巡检":integration?"第三方集成":"区域监管"}导航"></nav>`;
         const input=node.querySelector("input"),nav=node.querySelector("nav");
         const link=(r,top=false)=>`<a href="${esc(r.href)}" class="ts-link${top?" ts-home":""}"
             ${selected(r)?'aria-current="page"':""}>${top?icon("house"):""}<span>${esc(regionLabel(r.label))}</span></a>`;
@@ -422,14 +434,14 @@
         const sidebar=frappe.app?.sidebar;
         const shell=sidebar?.current_module;
         const target=document.querySelector(".body-sidebar-top > .sidebar-items");
-        if(!target||![MEAL,EDU,REGION,INTEGRATIONS,PATROL].includes(shell)||!frappe.ui.sidebar_item?.get_route||
+        if(!target||![MEAL,EDU,REGION,INTEGRATIONS,PATROL,VISUAL].includes(shell)||!frappe.ui.sidebar_item?.get_route||
            sidebar.edit_mode||target.closest(".editing")||
            (shell===EDU && !roles().some(r=>priorities[r]) && frappe.session.user!=="Administrator")){
             surface?.remove();surface=null;return;
         }
         const all=frappe.boot.module_sidebars;
         const key=[shell,location.pathname,location.search,frappe.session.user,
-            (shell===REGION||shell===INTEGRATIONS||shell===PATROL)?frappe.get_route().join("/"):""].join("|");
+            (shell===REGION||shell===INTEGRATIONS||shell===PATROL||shell===VISUAL)?frappe.get_route().join("/"):""].join("|");
         if(!force&&surface?.isConnected&&surface.nextElementSibling===target&&stateKey===key&&lastItems===all)return;
         const areas=grouped();
         const region=areas.find(a=>a.name===REGION);
@@ -447,7 +459,7 @@
                     }
                 }).catch(()=>{}); // Do not show a broken entry when the plugin is not installed.
         }
-        const links=(shell===INTEGRATIONS||shell===PATROL)?integrationGroups(all[shell]?.items,frappe.ui.sidebar_item.get_route,shell)
+        const links=(shell===INTEGRATIONS||shell===PATROL||shell===VISUAL)?integrationGroups(all[shell]?.items,frappe.ui.sidebar_item.get_route,shell)
             :shell===REGION?region?.blocks||[]:common(areas,roles(),shell,getPins());
         if(!links.length){surface?.remove();surface=null;return;}
         stateKey=key;lastItems=all;
@@ -459,10 +471,10 @@
         surface.onclick=event=>{
             if(window.innerWidth<=992 && event.target.closest?.("a.ts-link"))event.stopPropagation();
         };
-        const groupedMenu=shell===REGION||shell===INTEGRATIONS||shell===PATROL;
+        const groupedMenu=shell===REGION||shell===INTEGRATIONS||shell===PATROL||shell===VISUAL;
         surface.classList.toggle("ts-region",groupedMenu);
         surface.classList.toggle("ts-integrations",shell===INTEGRATIONS);
-        if(groupedMenu)return mountGroups(links,shell!==REGION,shell===PATROL);
+        if(groupedMenu)return mountGroups(links,shell);
         const section=areas.find(a=>a.blocks.some(b=>b.rows.some(selected)));
         const area=section?.name||(shell===EDU?SCHOOL:WORK);
         surface.classList.add("ts-compact");

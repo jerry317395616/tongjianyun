@@ -1,0 +1,96 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Visual Decision",
+ "module": "Tongjianyun Visual",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "subject",
+   "label": "核验对象编号",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "scene",
+   "label": "场景",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "day",
+   "label": "业务日",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "employee",
+   "label": "员工",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "batch",
+   "label": "班级",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "meal",
+   "label": "餐次",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "input_version",
+   "label": "依据版本",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "decision",
+   "label": "处理结论",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "detail",
+   "label": "核实内容",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "actor",
+   "label": "操作账号",
+   "fieldtype": "Data"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "subject",
+  "scene",
+  "day",
+  "employee",
+  "batch",
+  "meal",
+  "input_version",
+  "decision",
+  "detail",
+  "actor"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

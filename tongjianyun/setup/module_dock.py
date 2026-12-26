@@ -10,6 +10,7 @@ ICONS = {
     "学校管理中心": "graduation-cap",
     "第三方集成中心": "puzzle",
     "AI 智能巡检中心": "scan",
+    "AI 视觉核验中心": "scan-eye",
 }
 _PREVIOUS = {
     "膳食与食堂": "utensils",

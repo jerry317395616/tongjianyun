@@ -1,0 +1,74 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Visual Channel",
+ "module": "Tongjianyun Visual",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "camera",
+   "label": "摄像头",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "health",
+   "label": "采集状态",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "heartbeat",
+   "label": "最后联系",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "pending",
+   "label": "复拍请求",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "requested",
+   "label": "申请人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "last_shot",
+   "label": "最近采集",
+   "fieldtype": "Datetime"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "camera",
+  "health",
+  "heartbeat",
+  "pending",
+  "requested",
+  "last_shot"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

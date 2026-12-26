@@ -71,7 +71,7 @@ def request_keycost(instruction, limit, count):
     return r.reserve(SYSTEM + instruction, count, limit)
 
 
-def send(instruction, limit, images, secret):
+def send(instruction, limit, images, secret, *, system=SYSTEM):
     # Inline bounded frames only. No public file URLs, tools, conversation memory or redirection.
     content = [{"type": "text", "text": instruction}]
     for img in images:
@@ -88,7 +88,7 @@ def send(instruction, limit, images, secret):
         max_tokens=limit,
         stream=False,
         response_format={"type": "json_object"},
-        messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}],
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
     )
     try:
         response = requests.post(

@@ -1,0 +1,164 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Visual Event",
+ "module": "Tongjianyun Visual",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "request_id",
+   "label": "请求编号",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "scene",
+   "label": "场景",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "camera",
+   "label": "摄像头",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "batch",
+   "label": "班级",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "meal",
+   "label": "餐次",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "employee",
+   "label": "候选员工",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "direction",
+   "label": "方向",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "captured",
+   "label": "采集时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "day",
+   "label": "业务日",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "revision",
+   "label": "策略版本",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "state",
+   "label": "处理状态",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "result",
+   "label": "分析结果",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "evidence",
+   "label": "匿名示意图",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "accounted",
+   "label": "计费状态",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "tokens_in",
+   "label": "输入量",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "tokens_out",
+   "label": "输出量",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "cached",
+   "label": "命中缓存",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "amount",
+   "label": "费用上限或估算",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "elapsed",
+   "label": "耗时毫秒",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "billed_on",
+   "label": "请求日期",
+   "fieldtype": "Date"
+  },
+  {
+   "fieldname": "price_peak",
+   "label": "高峰计费",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "request_id",
+  "scene",
+  "camera",
+  "batch",
+  "meal",
+  "employee",
+  "direction",
+  "captured",
+  "day",
+  "revision",
+  "state",
+  "result",
+  "evidence",
+  "accounted",
+  "tokens_in",
+  "tokens_out",
+  "cached",
+  "amount",
+  "elapsed",
+  "billed_on",
+  "price_peak"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

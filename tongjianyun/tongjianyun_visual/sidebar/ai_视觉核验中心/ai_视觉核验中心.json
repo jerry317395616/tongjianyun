@@ -1,0 +1,190 @@
+{
+ "app": "tongjianyun",
+ "doctype": "Sidebar",
+ "header_icon": "scan-eye",
+ "items": [
+  {
+   "type": "Link",
+   "label": "核验工作台",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "layout-dashboard",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "今日考勤",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "user-check",
+   "is_default_module": 1,
+   "route": "staff"
+  },
+  {
+   "type": "Link",
+   "label": "到离岗记录",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "arrow-right-left",
+   "is_default_module": 1,
+   "route": "events"
+  },
+  {
+   "type": "Link",
+   "label": "考勤异常",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "clock-alert",
+   "is_default_module": 1,
+   "route": "staff-issues"
+  },
+  {
+   "type": "Link",
+   "label": "月度考勤报表",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "calendar-days",
+   "is_default_module": 1,
+   "route": "month"
+  },
+  {
+   "type": "Link",
+   "label": "今日就餐核验",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "utensils",
+   "is_default_module": 1,
+   "route": "meals"
+  },
+  {
+   "type": "Link",
+   "label": "班级核验明细",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "school",
+   "is_default_module": 1,
+   "route": "classes"
+  },
+  {
+   "type": "Link",
+   "label": "餐次核验记录",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "clock",
+   "is_default_module": 1,
+   "route": "slots"
+  },
+  {
+   "type": "Link",
+   "label": "人数差异分析",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "gaps"
+  },
+  {
+   "type": "Link",
+   "label": "待人工核实",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "list-checks",
+   "is_default_module": 1,
+   "route": "pending"
+  },
+  {
+   "type": "Link",
+   "label": "异常处理记录",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "history",
+   "is_default_module": 1,
+   "route": "history"
+  },
+  {
+   "type": "Link",
+   "label": "教职工出勤分析",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "users",
+   "is_default_module": 1,
+   "route": "staff-stats"
+  },
+  {
+   "type": "Link",
+   "label": "班级就餐分析",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "chart-column",
+   "is_default_module": 1,
+   "route": "meal-stats"
+  },
+  {
+   "type": "Link",
+   "label": "核验准确率分析",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "target",
+   "is_default_module": 1,
+   "route": "accuracy"
+  },
+  {
+   "type": "Link",
+   "label": "AI 用量与费用",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "wallet",
+   "is_default_module": 1,
+   "route": "usage"
+  },
+  {
+   "type": "Link",
+   "label": "摄像头关联",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "camera",
+   "is_default_module": 1,
+   "route": "cameras"
+  },
+  {
+   "type": "Link",
+   "label": "检测区域设置",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "scan",
+   "is_default_module": 1,
+   "route": "zones"
+  },
+  {
+   "type": "Link",
+   "label": "考勤规则",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "calendar",
+   "is_default_module": 1,
+   "route": "rules"
+  },
+  {
+   "type": "Link",
+   "label": "餐次核验策略",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "alarm-clock",
+   "is_default_module": 1,
+   "route": "schedule"
+  },
+  {
+   "type": "Link",
+   "label": "隐私与授权管理",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "privacy"
+  }
+ ],
+ "module": "Tongjianyun Visual",
+ "name": "AI 视觉核验中心",
+ "standard": 1,
+ "title": "AI 视觉核验中心"
+}
