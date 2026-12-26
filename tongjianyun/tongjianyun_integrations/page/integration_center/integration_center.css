@@ -236,7 +236,7 @@
 .tjy-integrations .ti-stages strong { font-size: 25px; line-height: 1.2; margin-right: 5px; }
 .tjy-integrations .ti-board { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .tjy-integrations .ti-items {
-  margin-top: 6px; max-height: max(255px, calc(100dvh - 522px)); overflow: auto; overscroll-behavior: contain;
+  margin-top: 6px; max-height: max(176px, calc(100dvh - 537px)); overflow: auto; overscroll-behavior: contain;
 }
 .tjy-integrations .ti-todo {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -262,4 +262,12 @@
   .tjy-integrations .ti-stages i { display: none; }
   .tjy-integrations .ti-track .ti-heading small { order: 3; }
   .tjy-integrations .ti-stages button:last-child { grid-column: 1 / -1; grid-template-columns: 1fr auto; }
+}
+@media (min-width: 901px) and (max-height: 820px) {
+  .tjy-integrations:has(.ti-board) { gap: 10px; padding-block: 10px; }
+  .tjy-integrations :is(.ti-track,.ti-list,.ti-banner) { padding-block: 10px; }
+  .tjy-integrations .ti-stages { margin-top: 8px; }
+  .tjy-integrations .ti-stages button { padding: 8px 10px; gap: 3px; }
+  .tjy-integrations .ti-board .ti-items { max-height: max(150px, calc(100dvh - 456px)); }
+  .tjy-integrations .ti-todo { padding-block: 7px; }
 }

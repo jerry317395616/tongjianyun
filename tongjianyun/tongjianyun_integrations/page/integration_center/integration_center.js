@@ -113,15 +113,16 @@
     const pending=stage=>!flow.stale?hint(flow[stage]?.pending,"项待核对"):"上次核对已过期";
     const steps=[
       ["organization","组织与部门",data.departments,"个",hint(c.departments_pending,"个待关联")||"启用部门"],
-      ["people","人员与账号",data.employees?.active,"人",hint(c.active,"人已开通")||"在职员工"],
+      ["people","人员与账号",c.people??data.employees?.active,"人",c.people==null?"本校在职员工":
+        `本校在职 ${count(data.employees?.active)} · 已开通 ${count(c.active)}`],
       ["classes","班级与教师",c.classes,"班",hint(c.linked,"班已关联")||"有效班级"],
       ["students","学生名册",c.students,"人",pending("students")||"在班学生"],
       ["families","家长关联",c.families,"人",pending("families")||"已关联家长"],
     ];
     return `${banner(d,flow)}
-      <section class="ti-track"><div class="ti-heading"><h3>本校数据</h3><small>人数按本校档案统计，横线表示暂无可用统计</small>${go("tasks","同步任务")}</div>
+      <section class="ti-track"><div class="ti-heading"><h3>本校数据</h3><small>${c.people==null?"按本校有效档案统计":"待开通和待核对按钉钉名单统计"}</small>${go("tasks","同步任务")}</div>
         <div class="ti-stages">${steps.map(([panel,label,n,unit,detail],i)=>`<button type="button" data-do="go-${panel}">
-          <span><i>${i+1}</i>${label}</span><span><strong>${count(n)}</strong>${n==null?"":unit}</span><small>${detail}</small></button>`).join("")}</div>
+          <span><i>${i+1}</i>${label}</span><span>${panel==="people"&&c.people!=null?"钉钉 ":""}<strong>${count(n)}</strong>${n==null?"":unit}</span><small>${detail}</small></button>`).join("")}</div>
       </section>
       <div class="ti-columns ti-board">${todos(board)}${recent(board.tasks)}</div>`;
   }

@@ -373,7 +373,7 @@
             aria-label="搜索${integration?"第三方集成":"区域监管"}功能" placeholder="搜索功能"></label><nav aria-label="${integration?"第三方集成":"区域监管"}导航"></nav>`;
         const input=node.querySelector("input"),nav=node.querySelector("nav");
         const link=(r,top=false)=>`<a href="${esc(r.href)}" class="ts-link${top?" ts-home":""}"
-            ${selected(r)?'aria-current="page"':""}>${top?icon("house"):""}${esc(regionLabel(r.label))}</a>`;
+            ${selected(r)?'aria-current="page"':""}>${top?icon("house"):""}<span>${esc(regionLabel(r.label))}</span></a>`;
         function render(){
             const searching=!!input.value.trim();
             nav.innerHTML=regionGroups(blocks,input.value).map(b=>{

@@ -162,12 +162,14 @@ test("匹配页展示同一园所的数据，未确认前不会提交关联", as
 
 test("管理工作台显示本校统计，跳转指定筛选，刷新后保留操作人的选择",async()=>{
   const directory={manager:true,configured:true,revision:"v1",title:"来源 <A>"};
-  const workbench={counts:{classes:12,students:230,families:401},tasks:[{action:"手动同步",state:"成功"}],
+  const workbench={counts:{classes:12,students:230,families:401,people:56,active:3},tasks:[{action:"手动同步",state:"成功"}],
     todos:[{title:"人员待补档",count:2,panel:"provision",filter:"deferred",action:"继续办理",detail:"<外部>"}]};
   const {show,click,root,frappe,calls}=mount(async()=>({...data,directory,workbench}));
   await show();
   assert.match(root.innerHTML,/集成工作台/);
   assert.match(root.innerHTML,/230/);
+  assert.match(root.innerHTML,/钉钉 <strong>56<\/strong>人/);
+  assert.match(root.innerHTML,/本校在职 4 · 已开通 3/);
   assert.match(root.innerHTML,/人员待补档/);
   assert.match(root.innerHTML,/&lt;外部&gt;/);
   assert.doesNotMatch(root.innerHTML,/原有考勤 ID/);
