@@ -2,7 +2,7 @@
  "doctype": "Page",
  "name": "mobile-work",
  "page_name": "mobile-work",
- "title": "移动作业中心",
+ "title": "移动工作台",
  "module": "Tongjianyun Mobile",
  "standard": "Yes",
  "system_page": 0,
@@ -30,6 +30,33 @@
   },
   {
    "role": "厨房经办员"
+  },
+  {
+   "role": "班级教师"
+  },
+  {
+   "role": "财务经办员"
+  },
+  {
+   "role": "园务经办员"
+  },
+  {
+   "role": "教务主任"
+  },
+  {
+   "role": "出纳"
+  },
+  {
+   "role": "市级监管员"
+  },
+  {
+   "role": "区县监管员"
+  },
+  {
+   "role": "集团管理员"
+  },
+  {
+   "role": "监管检查员"
   }
  ]
 }

@@ -4,7 +4,6 @@ import base64
 from datetime import date, time
 import json
 import hashlib
-import re
 from decimal import Decimal, InvalidOperation
 import frappe
 from frappe.utils import getdate
@@ -538,34 +537,8 @@ def change(company, canteen, kind, key, version, action, note=""):
 
 
 def legacy_issues(ctx, requests):
-    """Quarantine matching old mobile receipts. A note is never proof of a link."""
-    if not requests:
-        return {}
-    keys = {key.casefold(): key for key in requests}
-    found = {}
-    # Only original, unlinked mobile corrections in this school and canteen.
-    rows = frappe.db.sql("""
-        SELECT DISTINCT s.name, s.remarks, s.docstatus, s.posting_date, d.s_warehouse,
-               d.item_code, d.uom, d.qty, d.conversion_factor
-        FROM `tabTongjianyun Mobile Operation` m
-        JOIN `tabStock Entry` s ON s.name=m.reference AND s.company=m.company
-        JOIN `tabStock Entry Detail` d ON d.parent=s.name AND d.parenttype='Stock Entry'
-        WHERE m.company=%s AND m.canteen=%s AND m.kind='out' AND m.record_type='Stock Entry'
-          AND s.docstatus<2 AND s.purpose='Material Issue' AND s.remarks LIKE %s
-          AND d.item_code IN %s AND s.posting_date >= %s
-    """, (ctx.co, ctx.id, "补录出库 · %", tuple({v["食材"] for day, v in requests.values()}),
-          min(day for day, v in requests.values())), as_dict=True)
-    for row in rows:
-        for word in re.findall(r"[a-zA-Z0-9_-]+", row.remarks or ""):
-            key = keys.get(word.casefold())
-            if not key:
-                continue
-            day, v = requests[key]
-            if (getdate(row.posting_date) >= getdate(day) and row.s_warehouse == v["库房"]
-                    and row.item_code == v["食材"] and row.uom == v["单位"]
-                    and row.conversion_factor == 1 and c.decimal(row.qty) == c.decimal(v["申请量"])):
-                found.setdefault(key, set()).add(row.name)
-    return found
+    from tongjianyun.tongjianyun_mobile import bridge
+    return bridge.legacy_issues(ctx, requests)
 
 
 def require_unissued(ctx, docs):
@@ -586,33 +559,8 @@ def bind_issue(ctx, doc, entry, action):
 
 @frappe.whitelist(methods=["POST"])
 def reconcile_issue(company, canteen, key, version, entry):
-    """An operator confirms an existing posting. Never create or post stock here."""
-    directory._locked()
-    ctx = context(company, canteen)
-    c.permission(stock_allowed(ctx))
-    doc = get_record(ctx, key, "issue", True)
-    data = json.loads(doc.payload)
-    c.require(doc.state == "已审核" and str(doc.modified) == version and not data.get("entry"),
-              "申请已更新，请刷新核对")
-    v = data["values"]
-    frappe.get_doc("Warehouse", v["库房"]).check_permission("read")
-    entry = text(entry, 140, True)
-    c.require(legacy_issues(ctx, {doc.name: (doc.day, v)}).get(doc.name) == {entry},
-              "未找到唯一匹配的补录出库单，请先核对历史凭证")
-    stock = frappe.get_doc("Stock Entry", entry, for_update=True)
-    stock.check_permission("read")
-    c.require(stock.company == ctx.co and stock.docstatus == 1 and len(stock.items) == 1,
-              "仅支持核对已提交的单行补录出库单")
-    from tongjianyun.tongjianyun_mobile.stock import seal
-    original = frappe.db.get_value("Tongjianyun Mobile Operation",
-        dict(ctx.filters, kind="out", reference=entry, record_type="Stock Entry"), "payload", order_by="creation asc")
-    result = json.loads(original)["result"]
-    c.require(not result.get("issues") and result.get("seal") == seal(stock), "补录凭证已变更或关联，请核对")
-    for raw in frappe.get_all(ENTRY, filters=dict(company=ctx.co, kind="issue", state="已审核"),
-                              pluck="payload"):
-        c.require(json.loads(raw).get("entry") != entry, "该补录单已关联其他申请")
-    bind_issue(ctx, doc, entry, "人工核对并关联历史出库")
-    return entry
+    from tongjianyun.tongjianyun_mobile import bridge
+    return bridge.reconcile_issue(company, canteen, key, version, entry)
 
 
 def records(ctx, kind, q):

@@ -1,0 +1,64 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Mobile Profile",
+ "module": "Tongjianyun Mobile",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "identifier",
+   "label": "唯一标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "actor",
+   "label": "人员",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "prefs",
+   "label": "个人偏好与已读标记",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "revision",
+   "label": "版本",
+   "fieldtype": "Data"
+  }
+ ],
+ "field_order": [
+  "identifier",
+  "company",
+  "canteen",
+  "actor",
+  "prefs",
+  "revision"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0
+}

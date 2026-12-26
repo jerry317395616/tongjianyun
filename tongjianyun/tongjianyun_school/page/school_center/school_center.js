@@ -182,7 +182,7 @@
     function top() {
       return `<div class="sc-top"><div><h2>${esc(area.title)}</h2><small>更新于 ${esc(
         data.now.slice(11)
-      )}</small></div><div class="sc-tools">${data.supplier ? button("vendor", "供应商协同") : ""}${data.mobile ? button("mobile", "移动作业") : ""}${data.publishing ? button("publish", "家校公示管理", "", "primary") : ""}${select(
+      )}</small></div><div class="sc-tools">${data.supplier ? button("vendor", "供应商协同") : ""}${data.mobile ? button("mobile", "移动工作台") : ""}${data.publishing ? button("publish", "家校公示管理", "", "primary") : ""}${select(
         "company",
         "选择学校",
         Object.fromEntries(opt.schools.map((r) => [r.name, r.name])),
@@ -734,7 +734,7 @@
           if (!siteAllowed || !canteen || !issue || typeof issue !== "string" ||
               typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
               day > opt.today || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) {
-            root.innerHTML = empty("出库申请链接无效或已无该食堂权限。请返回移动作业中心刷新待办。");
+            root.innerHTML = empty("出库申请链接无效或已无该食堂权限。请返回移动工作台刷新待办。");
             return;
           }
           Object.assign(ui, { company, canteen, day, start: day, end: day, panel: "issue", find: "" });

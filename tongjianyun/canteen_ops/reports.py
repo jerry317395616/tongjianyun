@@ -1,4 +1,3 @@
-import json
 from collections import defaultdict
 from datetime import timedelta
 
@@ -195,48 +194,8 @@ def inventory_batches(ctx):
 
 
 def _count_history(ctx, site, native):
-    """Physical counts are immutable evidence. An adjustment is a separate, optional document."""
-    from tongjianyun.tongjianyun_mobile import access as mobile
-
-    if site.name not in mobile.schools().get(site.company, {}):
-        return []
-    scope = mobile.school.context(site.company, site.name)
-    if not mobile.enabled(scope) or "count" not in mobile.allowed(scope):
-        return []
-    stores = mobile.context(site.company, site.name, "count").stores
-    counts = frappe.get_all(
-        mobile.DT, filters=dict(scope.filters, kind="count", record_type="实盘", work_date=date_filter(ctx)),
-        fields=["name", "work_date", "payload"], order_by="work_date desc, creation desc",
-    )
-    if not counts:
-        return []
-    adjusted = {
-        log.reference: json.loads(log.payload).get("doc")
-        for log in frappe.get_all(
-            mobile.DT, filters=dict(scope.filters, kind="adjusted", reference=["in", [c.name for c in counts]]),
-            fields=["reference", "payload"],
-        )
-    }
-    rows = []
-    for event in counts:
-        data = json.loads(event.payload)["result"]
-        warehouse = data["store"]
-        if warehouse not in stores or (ctx.filters.warehouse and ctx.filters.warehouse != warehouse):
-            continue
-        key = adjusted.get(event.name)
-        adjustment = native.get(key)
-        if ctx.filters.stock_reconciliation and not adjustment:
-            continue
-        for item in data["lines"]:
-            before, after = decimal(item["book"]), decimal(item["qty"])
-            delta = after - before
-            row = dict(ctx.scope(site), date=event.work_date, item_code=item["code"], warehouse=warehouse,
-                       expected=float(before), actual=float(after), difference=float(delta),
-                       count_id=event.name, stage="账实相符" if not delta else "实盘有差异")
-            if adjustment and delta:
-                row.update(source_type=STOCK_COUNT, source=key, stage="已过账" if adjustment.docstatus else "调整草稿")
-            rows.append(row)
-    return rows
+    from tongjianyun.tongjianyun_mobile.bridge import count_history
+    return count_history(ctx, site, native)
 
 
 def stock_count(ctx):

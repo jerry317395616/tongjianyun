@@ -133,10 +133,11 @@ def run(ctx, kind, data, fn):
             body = json.loads(entry.payload)
             body["proof"] = url
             entry.db_set("payload", json.dumps(body, ensure_ascii=False))
+    from .preferences import all_apps
     directory._event(
         "移动作业",
         entry.name,
-        a.LABELS[kind] + " · " + str(result.get("id") or ""),
+        all_apps()[kind] + " · " + str(result.get("id") or ""),
         ctx.co,
     )
     return result
@@ -159,6 +160,7 @@ def recent(ctx):
         ttl = json.loads(d.payload).get("ttl", 0)
         result.append(
             dict(
+                id=d.name,
                 kind=d.kind,
                 title=d.title,
                 seen=str(d.last_seen or "")[:19],

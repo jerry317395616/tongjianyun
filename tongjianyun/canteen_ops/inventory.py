@@ -206,7 +206,7 @@ def _stock_allocations(doc, *, lock, posting_date=None, service_date=None):
                                   allowed=allowed, permit_expired=permit_expired, valid_through=valid_through)
         warning = ""
         if missing > EPSILON:
-            warning = "可追溯合格批次数量不足，请核对领用来源和批次结存。补录入库请由其他复核人在移动作业的入库记录中补全批次。"
+            warning = "可追溯合格批次数量不足，请核对领用来源和批次结存。补录入库请由其他复核人在移动工作台的入库记录中补全批次。"
             expired = sorted({
                 f"{lots[key].lot_number}（有效期至 {getdate(lots[key].expires_on)}）"
                 for key in allowed or () if key in lots and balances[(row.s_warehouse, *key)] > EPSILON

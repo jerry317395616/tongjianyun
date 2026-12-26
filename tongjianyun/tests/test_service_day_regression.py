@@ -115,7 +115,7 @@ class ServiceFlowTests(TestCase):
 
     def test_physical_counts_and_linked_adjustments_are_not_counted_twice(self):
         site = frappe._dict(name="K", company="A", raw_warehouse="W")
-        scope = frappe._dict(filters=dict(company="A", canteen="K"), stores=["W"])
+        scope = frappe._dict(filters=dict(company="A", canteen="K"), stores=["W"], actions={"count": "库存盘点"})
         ctx = frappe._dict(sites=[site], start="2026-12-23", end="2026-12-24", filters=frappe._dict(),
                            scope=lambda site: dict(canteen=site.name))
         data = dict(result=dict(store="W", lines=[
@@ -127,9 +127,6 @@ class ServiceFlowTests(TestCase):
         adjustment.name = "adjust"
         with (
             patch.object(mobile, "schools", return_value={"A": {"K": site}}),
-            patch.object(mobile.school, "context", return_value=scope),
-            patch.object(mobile, "enabled", return_value=True),
-            patch.object(mobile, "allowed", return_value=["count"]) as allowed,
             patch.object(mobile, "context", return_value=scope),
             patch.object(reports, "accessible", return_value=[adjustment]),
             patch.object(reports, "linked", return_value=adjustment),
@@ -140,5 +137,5 @@ class ServiceFlowTests(TestCase):
             self.assertEqual(rows[1]["source"], "adjust")
             ctx.filters.warehouse = "OTHER"
             self.assertFalse(reports.stock_count(ctx)[1])
-            allowed.return_value = []
+            scope.actions.clear()
             self.assertFalse(reports._count_history(ctx, site, {}))

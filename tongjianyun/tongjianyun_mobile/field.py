@@ -297,13 +297,19 @@ def assignees(ctx):
 
 def control(ctx, k, d):
     period = a.CONTROLS[k]
+    summary = text(d.get("note", ""), 1500)
+    if d.get("place"):
+        a.require_feature(ctx, "places")
+        place = ctx.policy.get("places", {}).get(text(d.get("place"), 40, True))
+        c.permission(k == "daily" and place, "检查点已失效，请重新扫码。")
+        summary = text(f"检查点 · {place}\n{summary}", 1500, True)
     doc = frappe.new_doc(ops.SAFETY)
     doc.update(
         dict(
             **ctx.filters,
             period=period,
             service_date=ctx.day,
-            summary=text(d.get("note", ""), 1500),
+            summary=summary,
         )
     )
     entries = d.get("checks", {})

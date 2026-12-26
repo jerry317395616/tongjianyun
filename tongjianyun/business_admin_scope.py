@@ -8,6 +8,7 @@ import frappe
 
 from tongjianyun.business_admin import allowed_companies
 from tongjianyun.business_roles import is_school_user
+from tongjianyun.tongjianyun_mobile import proofs as mobile_proofs
 from tongjianyun.education_fees import FEE_CATEGORY, FEE_COMPANY, fee_item_write_allowed
 
 
@@ -191,51 +192,6 @@ def _plan(link, company):
     )
 
 
-_MOBILE_TARGET = ContextVar("tjy_mobile_target", default=None)
-
-
-@contextmanager
-def mobile_target(doc, ctx):
-    """Only the exact transient target constructed by the scoped mobile service."""
-    if not doc.is_new() or doc.company != ctx.co or ctx.actor != frappe.session.user:
-        frappe.throw("请核对移动作业所属学校。", frappe.PermissionError)
-    token = _MOBILE_TARGET.set((doc, ctx.actor, ctx.co))
-    try:
-        yield
-    finally:
-        _MOBILE_TARGET.reset(token)
-
-
-def _mobile_proof(row, company, kinds):
-    """A stored mobile job is required. Warehouse membership alone never grants access."""
-    if not frappe.db.table_exists("Tongjianyun Mobile Operation"):
-        return "0=1"
-    dt = row.doctype
-    if dt == "Material Request":
-        child, stores = "Material Request Item", ("warehouse",)
-    else:
-        child, stores = "Stock Entry Detail", ("s_warehouse", "t_warehouse")
-
-    def valid(item, *warehouses):
-        location = "COALESCE(" + ",".join(f"NULLIF({w},'')" for w in warehouses) + ",'')"
-        rule = f"{location} IN (kitchen.raw_warehouse,kitchen.kitchen_warehouse)"
-        if dt == "Stock Entry":
-            src, dst = warehouses
-            rule += (
-                f" AND ((mobile.kind='in' AND COALESCE({src},'')='' AND {row.field('purpose')}='Material Receipt')"
-                f" OR (mobile.kind='out' AND COALESCE({dst},'')='' AND {row.field('purpose')}='Material Issue'))"
-            )
-        return f"({rule} AND {_meal_item(item)})"
-
-    lines = row.every_row("items", child, ("item_code", *stores), valid)
-    return (
-        "EXISTS (SELECT 1 FROM `tabTongjianyun Mobile Operation` mobile "
-        "JOIN `tabTongjianyun Canteen` kitchen ON kitchen.name=mobile.canteen AND kitchen.company=mobile.company "
-        f"WHERE mobile.company={company} AND mobile.record_type={_literal(dt)} "
-        f"AND mobile.reference={row.field('name')} AND mobile.kind IN ({kinds}) AND {lines})"
-    )
-
-
 def _request_rows(row, company):
     def valid(item, plan, detail):
         return f"({_plan(plan, company)} AND {_matching_item('Material Request Plan Item', 'planline', plan, item, detail)})"
@@ -246,7 +202,7 @@ def _request_rows(row, company):
         ("item_code", "production_plan", "material_request_plan_item"),
         valid,
     )
-    manual = _mobile_proof(row, company, "'request'")
+    manual = mobile_proofs.proof(row, company, "'request'")
     return f"({planned} OR {manual})"
 
 
@@ -513,7 +469,7 @@ def _local(rule, row, companies, *, writable=False):
         return "1=0"
     predicate = _business_proof(rule, row, company)
     if rule == "Stock Entry":
-        mobile = _mobile_proof(row, company, "'in','out'")
+        mobile = mobile_proofs.proof(row, company, "'in','out'")
         predicate = f"({predicate}) OR ({mobile})"
     return f"({company} IN ({authorized}) AND ({predicate}))"
 
@@ -717,10 +673,7 @@ def has_permission(doc, user=None, ptype=None, **kwargs):
     if not companies:
         return False
     doctype = doc.doctype
-    target = _MOBILE_TARGET.get()
-    if (target and target[0] is doc and doc.is_new() and ptype == "create"
-            and target[1] == (user or frappe.session.user) and target[2] == doc.company
-            and doc.company in companies and doctype in ("Stock Entry", "Purchase Receipt")):
+    if mobile_proofs.creating(doc, user, ptype, companies):
         return True
     if doctype == "Item" and fee_item_write_allowed(doc, ptype):
         return True

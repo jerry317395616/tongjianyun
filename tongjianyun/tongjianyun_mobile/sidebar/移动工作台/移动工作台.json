@@ -1,0 +1,100 @@
+{
+ "app": "tongjianyun",
+ "doctype": "Sidebar",
+ "header_icon": "smartphone",
+ "items": [
+  {
+   "type": "Link",
+   "label": "移动概览",
+   "link_type": "Page",
+   "link_to": "mobile-work",
+   "icon": "layout-dashboard",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "手机访问",
+   "link_type": "Page",
+   "link_to": "mobile-work",
+   "icon": "qr-code",
+   "is_default_module": 1,
+   "route": "access"
+  },
+  {
+   "type": "Link",
+   "label": "手机工作台",
+   "link_type": "Page",
+   "link_to": "mobile-work",
+   "icon": "smartphone",
+   "is_default_module": 1,
+   "route": "work"
+  },
+  {
+   "type": "Link",
+   "label": "岗位首页",
+   "link_type": "Page",
+   "link_to": "mobile-work",
+   "icon": "panels-top-left",
+   "is_default_module": 1,
+   "route": "roles"
+  },
+  {
+   "type": "Link",
+   "label": "常用功能",
+   "link_type": "Page",
+   "link_to": "mobile-work",
+   "icon": "star",
+   "is_default_module": 1,
+   "route": "shortcuts"
+  },
+  {
+   "type": "Link",
+   "label": "移动菜单权限",
+   "link_type": "Page",
+   "link_to": "mobile-work",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "permissions"
+  },
+  {
+   "type": "Link",
+   "label": "消息通知",
+   "link_type": "Page",
+   "link_to": "mobile-work",
+   "icon": "bell",
+   "is_default_module": 1,
+   "route": "messages"
+  },
+  {
+   "type": "Link",
+   "label": "移动作业记录",
+   "link_type": "Page",
+   "link_to": "mobile-work",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "operations"
+  },
+  {
+   "type": "Link",
+   "label": "离线同步",
+   "link_type": "Page",
+   "link_to": "mobile-work",
+   "icon": "refresh-cw",
+   "is_default_module": 1,
+   "route": "sync"
+  },
+  {
+   "type": "Link",
+   "label": "设备接入",
+   "link_type": "Page",
+   "link_to": "mobile-work",
+   "icon": "scan-line",
+   "is_default_module": 1,
+   "route": "devices"
+  }
+ ],
+ "module": "Tongjianyun Mobile",
+ "name": "移动工作台",
+ "standard": 1,
+ "title": "移动工作台"
+}

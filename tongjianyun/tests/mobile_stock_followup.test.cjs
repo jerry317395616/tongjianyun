@@ -3,7 +3,9 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
-const mobileSource = fs.readFileSync(path.join(__dirname, "../public/js/mobile_work.js"), "utf8");
+const mobileSource = ["workspace","scanner","tools","assistant","mobile_work"].map((name) =>
+  fs.readFileSync(path.join(__dirname, "../tongjianyun_mobile/web", name + ".js"), "utf8")
+).join("\n;\n");
 const schoolSource = fs.readFileSync(path.join(__dirname, "../tongjianyun_school/page/school_center/school_center.js"), "utf8");
 const company = "青禾 & 北园", canteen = "C02", day = "2026-12-22", today = "2026-12-26";
 const now = today + " 08:43:00";
@@ -19,7 +21,7 @@ async function mobile(row = issue) {
     window: { addEventListener() {}, scrollTo() {}, top: { location: {
       assign(url) { ctx.target = new URL(url, location); },
     } } },
-    setInterval() {},
+    setInterval() {}, clearTimeout, setTimeout,
     fetch: async (url, req) => {
       assert.equal(req.method, "GET");
       const { pathname, searchParams: q } = new URL(url, location);

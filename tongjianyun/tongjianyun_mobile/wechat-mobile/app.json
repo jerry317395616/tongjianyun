@@ -4,7 +4,7 @@
   "pages/portal/index"
  ],
  "window": {
-  "navigationBarTitleText": "移动作业中心",
+  "navigationBarTitleText": "移动工作台",
   "navigationBarBackgroundColor": "#ffffff",
   "navigationBarTextStyle": "black",
   "backgroundColor": "#f2f6f4"

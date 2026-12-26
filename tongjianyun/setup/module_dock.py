@@ -11,6 +11,7 @@ ICONS = {
     "第三方集成中心": "puzzle",
     "AI 智能巡检中心": "scan",
     "AI 视觉核验中心": "scan-eye",
+    "移动工作台": "smartphone",
 }
 _PREVIOUS = {
     "膳食与食堂": "utensils",

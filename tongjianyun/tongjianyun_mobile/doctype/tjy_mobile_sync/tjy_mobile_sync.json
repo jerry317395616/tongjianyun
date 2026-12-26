@@ -1,0 +1,88 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Mobile Sync",
+ "module": "Tongjianyun Mobile",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "identifier",
+   "label": "唯一标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "actor",
+   "label": "人员",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "device",
+   "label": "终端标识",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "pending",
+   "label": "待同步",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "uncertain",
+   "label": "需核对",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "drafts",
+   "label": "草稿",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "last_sync",
+   "label": "最近上传",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "reported",
+   "label": "最近上报",
+   "fieldtype": "Datetime"
+  }
+ ],
+ "field_order": [
+  "identifier",
+  "company",
+  "canteen",
+  "actor",
+  "device",
+  "pending",
+  "uncertain",
+  "drafts",
+  "last_sync",
+  "reported"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0
+}

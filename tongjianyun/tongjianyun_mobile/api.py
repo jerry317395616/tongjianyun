@@ -19,14 +19,18 @@ from . import access as a, journal as j, stock, field
 @frappe.whitelist(methods=["GET"])
 def options():
     schools = a.schools()
-    c.permission(bool(schools), "请使用有食堂作业权限的校内账号")
+    c.permission(bool(schools), "请使用已获授权的学校或监管账号")
     roles, admin = a.school.identity()
+    region = a._region()
     return dict(
+        regional=bool(region),
         user=a.scoped_user(),
         label=frappe.db.get_value("User", frappe.session.user, "full_name"),
         roles=[a.r.ADMIN]
         if admin
-        else sorted(roles.intersection((*a.STAFF, a.r.DIRECTOR))),
+        else [region]
+        if region
+        else sorted(roles.intersection(a.r.SCHOOL_ROLES)),
         today=str(getdate()),
         schools={
             co: {k: v.canteen_name or k for k, v in sites.items()}
@@ -60,10 +64,12 @@ def pending(ctx):
             held = sum(not row["actions"] for row in queue)
             add("dispatch", len(queue) - held, "已审核待领用")
             add("dispatch", held, "历史补录待核对")
-        if ctx.manager and "issue" in ctx.actions:
-            tasks = frappe.get_all(a.school.ENTRY,
+        if ctx.manager and "issue" in ctx.actions and "reviews" not in ctx.features:
+            tasks = frappe.get_all(
+                a.school.ENTRY,
                 filters=dict(ctx.filters, kind="issue", state="待审核", day=ctx.day),
-                fields=["person", "state", "day"])
+                fields=["person", "state", "day"],
+            )
             add(
                 "issue",
                 sum(
@@ -74,7 +80,11 @@ def pending(ctx):
                 ),
                 "出库申请待审核",
             )
-    if "request" in ctx.actions and frappe.has_permission(a.MR, "submit"):
+    if (
+        "reviews" not in ctx.features
+        and "request" in ctx.actions
+        and frappe.has_permission(a.MR, "submit")
+    ):
         add(
             "request",
             sum(bool(r.get("actions")) for r in journal_rows(ctx, "request")),
@@ -120,8 +130,11 @@ def pending(ctx):
                     off_service = term_schedule.off_service_day(ctx.site, ctx.day)
                 # A non-service date does not cancel a safety duty.
                 add(
-                    k, 1, label + ("待核对" if off_service else "待填报"),
-                    day=str(ctx.day), off_service=off_service,
+                    k,
+                    1,
+                    label + ("待核对" if off_service else "待填报"),
+                    day=str(ctx.day),
+                    off_service=off_service,
                     duty=a.r.DIRECTOR if k == "monthly" else a.r.SAFETY,
                 )
     return cards
@@ -136,26 +149,34 @@ def home(company, canteen, day=""):
             filters=dict(
                 ctx.filters,
                 actor=ctx.actor,
-                kind=["in", list(ctx.actions)],
+                kind=["in", [*ctx.actions, *ctx.features]],
                 work_date=ctx.day,
             ),
             fields=["kind", "reference", "creation"],
             order_by="creation desc",
             limit_page_length=0,
         )
-        if ctx.actions
+        if ctx.actions or ctx.features
         else []
     )
+    from . import preferences
+
+    tasks = pending(ctx) if not ctx.regional else []
     return dict(
         actions=ctx.actions,
+        user=a.scoped_user(),
+        features=ctx.features,
+        personal=preferences.present(ctx, tasks),
+        regional=bool(ctx.regional),
+        school_only=ctx.school_only,
         date=str(ctx.day),
         now=str(ctx.now)[:19],
-        tasks=pending(ctx),
+        tasks=tasks,
         done=len(recent),
         manager=ctx.manager,
         recent=[
             dict(
-                title=ctx.actions[v.kind],
+                title=ctx.actions.get(v.kind) or ctx.features[v.kind],
                 kind=v.kind,
                 id=v.reference,
                 time=str(v.creation)[11:16],
@@ -203,10 +224,17 @@ def journal_rows(ctx, k):
             out["fields"].update({"库房": result["store"], "说明": result["reason"]})
             if frappe.db.exists(a.DT, dict(kind="adjusted", reference=row.name)):
                 out["state"] = "已生成调整单"
-            elif all(c.decimal(line["qty"]) == c.decimal(line["book"]) for line in result["lines"]):
+            elif all(
+                c.decimal(line["qty"]) == c.decimal(line["book"])
+                for line in result["lines"]
+            ):
                 out["fields"]["盘点结果"] = "账实相符，无需调整"
-            elif (ctx.day == ctx.today and row.actor != ctx.actor and "DocType:" + a.SC not in ctx.denied
-                  and frappe.has_permission(a.SC, "create")):
+            elif (
+                ctx.day == ctx.today
+                and row.actor != ctx.actor
+                and "DocType:" + a.SC not in ctx.denied
+                and frappe.has_permission(a.SC, "create")
+            ):
                 out["actions"] = ["生成调整草稿"]
         else:
             if row.record_type != dt or not frappe.db.exists(
@@ -251,7 +279,11 @@ def journal_rows(ctx, k):
                     out["fields"]["批次"] = "已核验"
                 else:
                     out["fields"]["批次"] = "待补全，暂不可领用"
-                    if ctx.actor != row.actor and "DocType:" + dt not in ctx.denied and doc.has_permission("submit"):
+                    if (
+                        ctx.actor != row.actor
+                        and "DocType:" + dt not in ctx.denied
+                        and doc.has_permission("submit")
+                    ):
                         out["actions"] = ["补全批次"]
         if k in a.MOVES:
             out["photo"] = bool(payload.get("proof"))
@@ -304,13 +336,21 @@ def entries(ctx, k):
         return [
             dict(
                 id=v["key"],
-                title="领用 · " + v["day"], day=v["day"],
+                title="领用 · " + v["day"],
+                day=v["day"],
                 version=v["version"],
                 state=v["stock_status"] or v["state"],
                 review_issue=bool(v.get("candidate") and "issue" in ctx.actions),
-                fields=(dict(v["values"], 提示="已有疑似补录，已暂停出库。请核对原申请和补录凭证。"
-                             if v.get("candidate") else "已暂停出库，请库管在学校管理中心核对原申请和历史补录。")
-                        if v["stock_status"] else v["values"]),
+                fields=(
+                    dict(
+                        v["values"],
+                        提示="已有疑似补录，已暂停出库。请核对原申请和补录凭证。"
+                        if v.get("candidate")
+                        else "已暂停出库，请库管在学校管理中心核对原申请和历史补录。",
+                    )
+                    if v["stock_status"]
+                    else v["values"]
+                ),
                 actions=[] if v["stock_status"] else ["确认出库"],
             )
             for v in registers.records(ctx, "issue", q)
@@ -411,7 +451,11 @@ def records(ctx, k):
             photo=bool(doc.get("photo") or doc.get("evidence")),
         )
         if k == "sample":
-            due = not doc.disposed_at and doc.dispose_after and doc.dispose_after <= ctx.now
+            due = (
+                not doc.disposed_at
+                and doc.dispose_after
+                and doc.dispose_after <= ctx.now
+            )
             out.update(
                 title=doc.external_dish
                 or frappe.db.get_value("BOM", doc.dish, "item_name")
@@ -499,16 +543,24 @@ def view(ctx, k, key=""):
     if k == "count":
         account = stock.opening_balance(ctx.co)
         if account is not None:
-            result["notice"] = ("本校首次盘点。复核后生成期初库存草稿，请财务核对估值和期初科目。"
-                                if account else "本校尚无库存流水。可先登记实盘，请财务确认期初临时开账科目后再调整。")
+            result["notice"] = (
+                "本校首次盘点。复核后生成期初库存草稿，请财务核对估值和期初科目。"
+                if account
+                else "本校尚无库存流水。可先登记实盘，请财务确认期初临时开账科目后再调整。"
+            )
     if k in ("request", *a.MOVES):
         result["rows"] = journal_rows(ctx, k)
         if k == "out":
-            result["issues"] = [row for row in entries(ctx, "dispatch")
-                                if row["actions"] and row["fields"]["食材"] in result["foods"]
-                                and row["day"] <= str(ctx.day)]
+            result["issues"] = [
+                row
+                for row in entries(ctx, "dispatch")
+                if row["actions"]
+                and row["fields"]["食材"] in result["foods"]
+                and row["day"] <= str(ctx.day)
+            ]
         if k == "in" and any(row.get("actions") for row in result["rows"]):
             from .supplement import vendors
+
             result["vendors"] = vendors(ctx)
         if k == "return" and key:
             doc = stock.original(ctx, key)
@@ -526,12 +578,18 @@ def view(ctx, k, key=""):
         result["rows"] = stock.history(ctx)
     elif k in (*a.REG, "dispatch"):
         result["rows"] = entries(ctx, k)
-        if k in ("issue", "dispatch", "loss") and a.CAT not in ctx.denied and frappe.has_permission("Item", "read"):
+        if (
+            k in ("issue", "dispatch", "loss")
+            and a.CAT not in ctx.denied
+            and frappe.has_permission("Item", "read")
+        ):
             codes = {r["fields"].get("食材") for r in result["rows"]} - {None, ""}
             if codes:
                 foods = result.get("foods") or stock.catalog(ctx, sorted(codes))
                 for row in result["rows"]:
-                    row["food_name"] = foods.get(row["fields"].get("食材"), {}).get("name")
+                    row["food_name"] = foods.get(row["fields"].get("食材"), {}).get(
+                        "name"
+                    )
         if k == "loss":
             choices = {}
             choices.update(
@@ -556,13 +614,25 @@ def view(ctx, k, key=""):
             result["visitors"] = field.visits(ctx)
     elif k in a.CONTROLS:
         from tongjianyun.canteen_ops import service_flow as flow
-        if frappe.db.exists("Workflow", {"name": "本周供餐", "document_type": flow.SERVICE, "is_active": 1}):
+
+        if frappe.db.exists(
+            "Workflow",
+            {"name": "本周供餐", "document_type": flow.SERVICE, "is_active": 1},
+        ):
             monday = flow.monday_of(ctx.day)
             service = flow._week_for_stage(ctx.co, ctx.id, monday)
-            if not service or service.workflow_state not in flow._source_submit_states(ops.SAFETY):
-                status = f"处于「{service.workflow_state}」" if service and service.workflow_state else "尚未创建"
-                result["notice"] = (f"{monday} 的供餐周总单{status}。请联系园务负责人在「供餐全流程」"
-                                    "核对本周阶段。可先记录现场情况，待阶段开放后刷新再提交。")
+            if not service or service.workflow_state not in flow._source_submit_states(
+                ops.SAFETY
+            ):
+                status = (
+                    f"处于「{service.workflow_state}」"
+                    if service and service.workflow_state
+                    else "尚未创建"
+                )
+                result["notice"] = (
+                    f"{monday} 的供餐周总单{status}。请联系园务负责人在「供餐全流程」"
+                    "核对本周阶段。可先记录现场情况，待阶段开放后刷新再提交。"
+                )
                 result["defer"] = True
         result.update(
             rows=records(ctx, k),

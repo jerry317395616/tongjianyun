@@ -1,0 +1,22 @@
+{% extends "templates/base.html" %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block banner %}{% endblock %}
+{% block head_include %}{{ super() }}
+<meta name="theme-color" content="#0b7552">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="移动工作台">
+<meta name="referrer" content="same-origin">
+<link rel="manifest" href="{{ manifest_mobile | e }}">
+<link rel="apple-touch-icon" href="{{ touch_mobile | e }}">
+{% endblock %}
+{% block style %}{{ super() }}
+{% for href in styles_mobile %}<link rel="stylesheet" href="{{ href | e }}">{% endfor %}
+{% endblock %}
+{% block content %}
+<main class="mw" id="mobile-work" data-account="{{ mobile_user|e }}" data-worker="{{ worker_mobile|e }}">
+ <div role="status" class="mw-loading"><i></i>正在打开移动工作台…</div>
+ <noscript>请启用 JavaScript 使用移动工作台。</noscript>
+</main>
+{% for src in scripts_mobile %}<script src="{{ src | e }}" defer></script>{% endfor %}
+{% endblock %}

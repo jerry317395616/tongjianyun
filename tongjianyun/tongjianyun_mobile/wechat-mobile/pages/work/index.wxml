@@ -1,0 +1,7 @@
+<view class="work">
+ <view class="hero"><text>童健云</text><view class="title">移动工作台</view><view>同一账号，按岗位查看和办理工作</view></view>
+ <button class="main" data-tab="home" bindtap="open">打开工作台首页</button>
+ <view class="grid"><button wx:for="{{areas}}" wx:key="tab" data-tab="{{item.tab}}" bindtap="open">{{item.name}}</button></view>
+ <button bindtap="scan">微信扫一扫</button>
+ <view class="tip">先登录工作台，再扫配送批次、食材、留样、设备或场所标签。核对学校、食堂和识别结果后继续。</view>
+</view>

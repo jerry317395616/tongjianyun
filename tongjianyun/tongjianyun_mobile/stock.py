@@ -63,8 +63,8 @@ def balances(ctx):
             try:
                 claims = build_claim_context(scope, [code for code, _ in bins], [raw])
                 _, free, _ = physical_pools(claims, bins)
-            except frappe.ValidationError:
-                # A reservation mismatch must not hide the original book quantities.
+            except (frappe.PermissionError, frappe.ValidationError):
+                # Production may be out of scope. Never infer an issuable balance in that case.
                 frappe.clear_last_message()
     return [
         dict(
@@ -294,7 +294,7 @@ def movement(ctx, k, d):
         warnings = consumption_lot_warnings(doc)
         if warnings:
             frappe.throw(next(iter(warnings.values())))
-    from tongjianyun.business_admin_scope import mobile_target
+    from .proofs import mobile_target
 
     c.permission(document_stores(doc) == {store})
     with mobile_target(doc, ctx):
@@ -387,7 +387,7 @@ def returns(ctx, k, d):
 
     source = original(ctx, d.get("key"), True)
     c.require(ctx.day == ctx.today, "退库请在当日办理")
-    from tongjianyun.business_admin_scope import mobile_target
+    from .proofs import mobile_target
 
     target = frappe.new_doc(a.PR)
     target.company = ctx.co

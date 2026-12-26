@@ -156,8 +156,8 @@ class SchoolPage:
             from tongjianyun.tongjianyun_supplier.access import reviewers
             return bool(reviewers())
         if self.name == "mobile-work":
-            from tongjianyun.tongjianyun_mobile.access import schools
-            return bool(schools())
+            from tongjianyun.tongjianyun_mobile.access import visible_routes
+            return bool(visible_routes())
         if self.name == "family-publishing":
             from tongjianyun.tongjianyun_family.access import managed
             return bool(managed())
@@ -388,6 +388,8 @@ def boot(bootinfo):
     filter_boot(bootinfo)
     from tongjianyun.tongjianyun_visual.access import filter_boot as filter_visual
     filter_visual(bootinfo)
+    from tongjianyun.tongjianyun_mobile.access import filter_boot as mobile_boot
+    mobile_boot(bootinfo)
     side = (bootinfo.get("module_sidebars") or {}).get("膳食与食堂")
     if side and "Page:school-nutrition-reports" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:
         from tongjianyun.tongjianyun_supervision.regional_nutrition_reports import local

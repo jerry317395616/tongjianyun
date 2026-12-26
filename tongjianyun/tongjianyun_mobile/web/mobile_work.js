@@ -31,7 +31,7 @@
     }
   }
   async function request(name, args, post) {
-    const path = "/api/method/tongjianyun.tongjianyun_mobile.api." + name,
+    const path = "/api/method/tongjianyun.tongjianyun_mobile." + (name.includes(".")?name:"api."+name),
       body = new URLSearchParams(args);
     let r;
     try {
@@ -100,13 +100,33 @@
     refresh: "M20 9a8 8 0 1 0 0 7 M20 4v5h-5",
     back: "M15 5l-7 7 7 7",
     next: "M9 5l7 7-7 7",
+    tasks:"M4 4h16v16H4z M7 9l1 1 2-2 M13 9h4 M7 15l1 1 2-2 M13 15h4",
+    scan:"M3 8V4a1 1 0 0 1 1-1h4 M16 3h4a1 1 0 0 1 1 1v4 M21 16v4a1 1 0 0 1-1 1h-4 M8 21H4a1 1 0 0 1-1-1v-4 M3 12h18",
+    apps:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+    messages:"M4 17h16l-2-4V9a6 6 0 1 0-12 0v4z M10 20q2 3 4 0 M12 2V1",
+    staff:"M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 21v-2a7 5 0 1 1 14 0v2 M17 5a4 4 0 0 1 0 7 M18 15q4 1 4 6",
+    reviews:"M7 3H4v18h16v-4 M8 16v-4l10-10 4 4-10 10z M16 4l4 4 M5 6h5",
+    search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6",
+    progress:"M3 5h6v5H3z M15 14h6v5h-6z M9 7h7v3 M15 17H7v-4",
+    today_menu:"M12 6q-4-4-10-2v15q6-2 10 2 4-4 10-2V4q-6-2-10 2v15 M5 9l4 1 M15 10l4-1",
+    supply:"M2 5h12v12H8 M4 17H2V5 M14 9h4l4 4v4h-2 M14 17h2 M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+    funds:"M4 5h16v15H4z M8 8l4 4 4-4 M9 12h6 M9 15h6 M12 12v5",
+    assistant:"M10 3l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z M19 2v5 M16.5 4.5h5 M19 16v5 M16.5 18.5h5",
+    classes:"M2 8l10-5 10 5-10 5z M6 11v6q6 4 12 0v-6 M22 9v8",
+    tick:"M4 12l5 5L20 6", mic:"M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4",
+    warnings:"M12 3l10 17H2z M12 9v4 M12 16h.1",
+    alarms:"M8 19h8 M5 15v-5a7 7 0 1 1 14 0v5l2 2H3z M10 21h4 M12 8v4 M2 6l2-3 M22 6l-2-3",
+    places:"M20 10a8 8 0 0 0-16 0q0 6 8 12 8-6 8-12 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+    settings:"M3 6h18 M3 12h18 M3 18h18 M7 4v4 M17 10v4 M11 16v4",
+    access:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h4v4h-3 M14 20h1",
+    office:"M4 21V3h11v18 M15 8h5v13 M2 21h20 M8 7h3 M8 11h3 M8 15h3",
   };
   const icon = (k) =>
     `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${
       paths[k] ||
       paths[
         {
-          orders: "request",
+          kitchen:"mealphoto", sync:"refresh", log:"history", regional:"office", fix:"reviews", orders: "request",
           inventory: "stock",
           in: "stock",
           out: "issue",
@@ -123,21 +143,13 @@
       ] ||
       paths.safety
     }"/></svg>`;
-  const tabs = { home: "首页", stock: "进销存", photo: "拍照", safety: "食安", mine: "我的" };
-  const groups = [
-    ["采购与验收", ["request", "orders", "accept"]],
-    ["库房作业", ["issue", "dispatch", "inventory", "count", "history", "return", "in", "out", "loss", "devices"]],
-    ["拍照登记", ["visit", "sample", "mealphoto", "test"]],
-    ["检查与管理", ["checks", "food", "training", "exam", "fix"]],
-    ["日周月上报", ["daily", "weekly", "monthly"]],
-    ["卫生台账", ["清洗消毒", "食品添加剂使用", "餐厨废弃物处理", "废油脂处理"]],
-  ];
   const url = new URL(location.href),
     tab0 = url.searchParams.get("tab");
   let opt,
     place = {},
     desk,
-    tab = Object.hasOwn(tabs, tab0) ? tab0 : "home",
+    tab = ["apps","tasks","scan","mine"].includes(tab0)?tab0:["stock","safety","photo"].includes(tab0)?"apps":"home",
+    extra = {},
     kind = "",
     panel = null,
     key = "",
@@ -204,94 +216,6 @@
         .join("") || empty("暂时没有本地记录")
     );
   }
-  function tiles(keys) {
-    return `<div class="tiles">${keys
-      .filter((k) => desk.actions[k])
-      .map((k) => btn(icon(k) + e(desk.actions[k]), "open", "tile", k))
-      .join("")}</div>`;
-  }
-  function dashboard() {
-    if (tab === "mine")
-      return (
-        card(
-          e(opt.label),
-          hint(opt.roles.join(" · ")) +
-            hint(place.company + " / " + opt.schools[place.company][place.canteen]) +
-            btn("退出登录", "logout")
-        ) +
-        card(
-          "草稿与待同步 · " + items.length,
-          hint(queue ? "本机保存 72 小时。草稿需手动提交，待同步记录联网后重试。" : "当前浏览器仅支持在线办理。") +
-            queueRows()
-        )
-      );
-    if (tab !== "home")
-      return (
-        groups
-          .filter((_, i) => (tab === "stock" ? i < 2 : tab === "photo" ? i === 2 : i >= 3))
-          .filter(([, ks]) => ks.some((k) => desk.actions[k]))
-          .map(([s, ks]) => card(s, tiles(ks)))
-          .join("") || empty("当前岗位未开通这类作业")
-      );
-    const tasks = desk.tasks,
-      hot = [
-        ...new Set([
-          ...tasks.map((t) => t.kind),
-          "request",
-          "issue",
-          "accept",
-          "inventory",
-          "sample",
-          "visit",
-          "mealphoto",
-          "checks",
-          "daily",
-          ...Object.keys(desk.actions),
-        ]),
-      ]
-        .filter((k) => desk.actions[k])
-        .slice(0, 8);
-    return (
-      `<section class="hero"><div><small>${e(opt.roles[0] || "食堂")}　/　${e(opt.label)}</small><h2>${
-        place.day === opt.today ? "今日" : "当日"
-      }作业</h2></div>${icon("visit")}
- <div class="numbers"><div><b>${tasks.reduce((s, t) => s + t.count, 0)}</b>待办理</div><div><b>${
-        desk.done
-      }</b>我已办理</div>${btn("<b>" + items.length + "</b>本机暂存", "tab", "", "mine")}</div></section>` +
-      (tasks.length
-        ? card(
-            "待办提醒",
-            tasks
-              .map((t) =>
-                btn(
-                  icon(t.kind) + `<strong>${e(t.title)}${t.duty
-                    ? `<small>${e(t.day)} · ${e(t.duty)}${t.off_service ? " · 园历未排餐，按值班安排核对" : ""}</small>`
-                    : ""}</strong><em>${t.count}</em>` + icon("next"),
-                  "open",
-                  "task",
-                  t.kind
-                )
-              )
-              .join("")
-          )
-        : "") +
-      card("常用作业", tiles(hot)) +
-      card(
-        "我的办理记录",
-        desk.recent
-          .map((t) =>
-            btn(
-              `<time>${e(t.time)}</time><strong>${e(t.title)}</strong><small>${e(t.id)}</small>` + icon("next"),
-              "open",
-              "task",
-              t.kind
-            )
-          )
-          .join("") || empty("当日暂无办理记录")
-      )
-    );
-  }
-
   const carts = ["request", "issue", "in", "out", "count"];
   const binding = (obj, path) => path.split(".").reduce((v, k) => v?.[k], obj);
   function set(path, x) {
@@ -336,6 +260,10 @@
       .join("")}</div></div>`;
   }
   const now = () => panel.now.slice(11, 16);
+  function preferredMeal(){
+    const hour=Number(now().slice(0,2));
+    return hour<9?"早餐":hour<11?"早点":hour<14?"午餐":hour<17?"午点":"晚餐";
+  }
   function initDraft() {
     const v = { ...place, kind, user: opt.user, uid: crypto.randomUUID() };
     if (carts.includes(kind)) Object.assign(v, { store: panel.stores[0] || "", lines: [], due: opt.today });
@@ -351,7 +279,13 @@
         entry: panel.labels.map((f) => (f === "时间" ? now() : f === "经办人" ? opt.label : "")),
       });
     if (panel.controls) v.checks = {};
-    if (panel.sources) v.time = now();
+    if (panel.sources) {
+      v.time=now();
+      const preferred=preferredMeal();
+      const choice=panel.sources.length===1?panel.sources[0]:place.day===opt.today?panel.sources.find(x=>x.slot===preferred):null;
+      if(choice){v.slot=choice.slot;v.source=choice.day||choice.external;}
+    }
+    if(v.fields&&place.day===opt.today&&panel.spec.some(f=>f.label==="餐次"&&f.type==="select"))v.fields["餐次"]=preferredMeal();
     if (key) v.key = key;
     if (kind === "accept" && key) {
       const r = panel.receipt;
@@ -672,7 +606,7 @@
         card(
           "配送批次",
           input("随货码", "token", "text", true, null, "请输入或扫描批次码") +
-            (window.BarcodeDetector ? btn("相机扫码", "scan") : "") +
+            btn(icon("scan")+"扫一扫", "scan") +
             hint("扫描随货单上的批次二维码，或使用扫码枪。")
         ),
         "打开验收单",
@@ -803,7 +737,7 @@
       .join("");
     const repeat =
       r.lines?.length && ["orders", "issue", "request"].includes(kind) && desk.actions.request && kind !== "issue";
-    return `<article class="record"><h3>${e(r.title)}<em>${e(r.state)}</em></h3>${hint(
+    return `<article class="record" data-ref="${e(r.id)}"><h3>${e(r.title)}<em>${e(r.state)}</em></h3>${hint(
       [r.operation, r.id].filter(Boolean).join(" · ")
     )}${facts(r.fields && r.food_name ?
       { ...r.fields, 食材: r.food_name + " · " + r.fields.食材 } : r.fields || r.payload)}
@@ -816,7 +750,7 @@
  }
  <div class="actions">${r.inspect ? btn("核对验收", "inspect", "", r.id) : ""}${
       r.photo ? btn("查看照片", "photo", "", r.id) : ""
-    }${kind === "sample" ? btn("打印标签", "print") : ""}
+    }${kind === "sample" ? btn("打印标签", "print","",r.id) : ""}
  ${kind === "dispatch" && r.review_issue ? btn("核对原申请", "review-issue", "", i) : ""}
  ${
    kind === "history" && r.title === "入库" && r.purchase && desk.actions.return
@@ -893,6 +827,8 @@
     );
   }
   function content() {
+    if(Object.hasOwn(ui.ws.special,kind))return ui.ws.specialView(kind);
+    if(desk.features?.[kind])return ui.tools.view(kind,panel);
     if (draft.op && kind !== "accept") return actionForm();
     if (kind === "devices") return devices();
     let top = carts.includes(kind)
@@ -934,58 +870,60 @@
   }
   let showRows = false;
   function render() {
-    const title = kind ? desk.actions[kind] : tab === "home" ? "移动作业中心" : tabs[tab];
-    root.innerHTML = `<header><div class="line">${
-      kind ? btn(icon("back") + "返回", "back", "link") : `<span class="brand">${icon("visit")}</span>`
-    }<h1>${e(title)}</h1>${btn(icon("refresh") + "刷新", "refresh", "link")}</div>
- <div class="scope"><select aria-label="学校" id="co">${opts(
-   Object.keys(opt.schools),
-   place.company,
-   ""
- )}</select><select aria-label="食堂" id="site">${opts(
-      opt.schools[place.company],
-      place.canteen,
-      ""
-    )}</select><input type="date" aria-label="业务日期" id="day" value="${e(place.day)}" max="${e(
-      opt.today
-    )}"></div></header>
- <div class="sync">${syncText()}</div><div id="mw-error" role="alert" hidden></div>
- ${kind && panel.notice ? card("办理提示",hint(panel.notice)) : ""}
- ${kind ? content() : dashboard()}
- ${
-   kind
-     ? ""
-     : `<nav>${Object.entries(tabs)
-         .map(([k, v]) => btn(icon(k) + v, "tab", k + " " + (tab === k ? "active" : ""), k))
-         .join("")}</nav>`
- }`;
+    const title=kind?desk.actions[kind]||desk.features?.[kind]||ui.ws.special[kind]:tab==="home"?"移动工作台":ui.ws.tabs[tab];
+    const hasBack=!!kind;
+    root.dataset.page=kind||tab;
+    root.innerHTML=`<header><div class="line">
+      ${hasBack?btn(icon("back")+"返回","back","link mw-back"):'<span class="brand">'+icon("visit")+'</span>'}
+      <h1>${e(title)}</h1>
+      ${!kind?btn(ui.ws.badge()+"<span>消息</span>","ws.open","link mw-notice","messages"):""}
+      ${btn(icon("refresh")+"<span>刷新</span>","refresh","link mw-top-refresh")}
+    </div><div class="scope">
+      <select id="co" aria-label="学校">${opts(Object.keys(opt.schools),place.company,"")}</select>
+      <select id="site" aria-label="食堂">${opts(opt.schools[place.company],place.canteen,"")}</select>
+      <input id="day" type="date" aria-label="业务日期" value="${e(place.day)}" ${kind==="classes"?'':'max="'+e(opt.today)+'"'}>
+    </div></header>
+    <div class="sync ${online?"":"offline"}">${e(syncText())}</div><div id="mw-error" role="alert" hidden></div>
+    ${kind&&panel.notice?card("办理提示",hint(panel.notice)):""}
+    ${kind==="daily"&&draft.place?hint("检查点 · "+(draft.placeTitle||"已选")):""}
+    ${kind?content():ui.ws.dashboard()}
+    ${kind?"":ui.ws.nav()}`;
   }
   function syncText() {
     return (
-      (online ? "已同步 " + (panel || desk).now.slice(11, 19) : "当前离线") +
+      (online ? "已同步 " + (panel?.now||desk.now).slice(11, 19) : "当前离线") +
       "　·　" +
       (queue ? items.length + " 条本机暂存" : "仅在线办理")
     );
   }
 
-  function chooseKind(k) {
-    tab = groups.slice(0, 2).some(([, list]) => list.includes(k))
-      ? "stock"
-      : groups[2][1].includes(k)
-      ? "photo"
-      : "safety";
+  function chooseKind() {tab="mine";}
+  async function pageFor(k,id,next,params){
+    if(!k)return null;
+    if(k==="log"){
+      const query={period:params.period||7,offset:params.offset||0};
+      return {...await rpc("workbench.panel",{...next,kind:k,...query}),...query};
+    }
+    if(Object.hasOwn(ui.ws.special,k))return {};
+    if(desk?.features?.[k]){
+      const page=k==="reviews"&&id?await rpc("reviews.detail",{company:next.company,canteen:next.canteen,category:params.category,key:id}):
+        await rpc("workbench.panel",{...next,kind:k,key:id,group:params.group||"",slot:params.slot||""});
+      return {...page,stage:params.stage,uid:crypto.randomUUID()};
+    }
+    return rpc("panel",{...next,kind:k,key:id});
   }
-  async function load(k = "", id = "", next = place, resume = null, recordsOnly = false, quiet = false) {
+  async function load(k = "", id = "", next = place, resume = null, recordsOnly = false, quiet = false, params={}) {
     const current = ++seq,
       old = place;
     if (!quiet) root.setAttribute("aria-busy", "true");
     try {
       const [home, page] = await Promise.all([
         rpc("home", next),
-        k ? rpc("panel", { ...next, kind: k, key: id }) : null,
+        pageFor(k,id,next,params),
       ]);
       if (current !== seq || (quiet && (busy || dirty))) return;
-      if (k && !home.actions[k]) fail("当前岗位未开通这项作业");
+      if(home.user&&home.user!==opt.user)fail("登录账号已变化，请刷新页面。");
+      if (k && !home.actions[k]&&!home.features?.[k]&&!ui.ws.special[k]) fail("当前岗位未开通这项作业");
       if (
         resume &&
         (resume.user !== opt.user ||
@@ -996,7 +934,10 @@
             resume.version !== page?.previous?.version))
       )
         fail("草稿关联信息已变化，请核对原单");
+      ui.ai.stop();ui.scan.reset();
+      if(next.company!==old.company||next.canteen!==old.canteen||next.day!==old.day)ui.ws.reset();
       place = next;
+      extra=params;
       desk = home;
       panel = page;
       kind = k;
@@ -1011,7 +952,10 @@
           state: l.qty + " " + l.unit,
           fields: { 仓库: l.store, 可追溯: l.traceable, 可领: l.issuable ?? "待核对", 预留: l.reserved, 库存更新: l.at },
         }));
-      draft = resume || (k ? initDraft() : {});
+      draft = resume || (k && desk.actions[k] ? initDraft() : {});
+      if(k==="accept"&&params.token)draft.token=params.token;
+      if(k==="daily"&&params.place){draft.place=params.place;draft.placeTitle=params.placeTitle;}
+      ui.ws.initPage(k);
       if (scan && kind === "accept" && !key) {
         draft.token = scan;
         scan = "";
@@ -1019,14 +963,24 @@
       if (queue) items = await queue.list();
       if (current !== seq) return;
       render();
-      if (!quiet) window.scrollTo(0, 0);
+      ui.ws.report();
+      if(!kind||kind==="messages")ui.ws.hydrate(true).catch(()=>{});
+      if (!quiet) {
+        window.scrollTo(0, 0);
+        const ref=params.code||params.target;
+        if(ref&&root.querySelectorAll){
+          const target=all("[data-ref]").find(el=>el.dataset.ref===ref);
+          if(target){target.classList.add("mw-highlight");target.querySelector("details")?.setAttribute("open","");target.scrollIntoView({block:"center"});}
+          if(params.code&&q("#filter")){q("#filter").value=params.code;q("#records").innerHTML=records(params.code);}
+        }
+      }
     } catch (err) {
       if (current !== seq) return;
       place = old;
       if (err.network) online = false;
       if (!quiet) {
         if (!desk) root.innerHTML = empty(err.message) + btn("重新加载", "reload");
-        else render();
+        else if(!dirty)render();
         throw err;
       }
     } finally {
@@ -1034,19 +988,40 @@
     }
   }
   const leave = () => !dirty || confirm("当前填写内容尚未保存，确认离开？");
+  const ui = {
+    root,q,all,e,fmt,btn,icon,opts,hint,card,empty,tell,fail,problem,rpc,render,locked,popup,compress,queueRows,leave,
+    changed:value=>{dirty=value;},flush:()=>flush(true),
+    get:()=>({opt,desk,tab,place,kind,key,panel,draft,items,dirty,queue}),
+    today:()=>load("","",{...place,day:opt.today}),reload:()=>load(kind,key,place,null,showRows,false,extra),
+    go:id=>{
+      ui.ai.stop();ui.scan.reset();
+      tab=id;kind="";panel=null;key="";draft={};dirty=false;extra={};
+      render();window.scrollTo(0,0);
+      if(["home","tasks"].includes(id))ui.ws.hydrate(true).catch(problem);
+    },
+    open:async (k,id="",params={})=>{
+      if(k==="scan"){ui.go("scan");return;}
+      const dest=params.day?scope(place.company,place.canteen,params.day):place;
+      return load(k,id,dest,null,!!params.rows,false,params);
+    }
+  };
+  ui.ws=window.tjyWorkspace(ui);
+  ui.scan=window.tjyMobileScanner(ui);
+  ui.tools=window.tjyMobileTools(ui);
+  ui.ai=window.tjyMobileAssistant(ui);
   const isEntry = (d) => (!d.op || d.op === "save") && !["food", "dispatch", "fix"].includes(d.kind);
   async function remember(data, status, reason = "") {
     if (!queue) fail("请联网操作，当前浏览器不支持本地存储");
     await queue.save(data, status, reason);
-    items = await queue.list();
+    items = await queue.list();ui.ws.report();
   }
-  async function flush() {
-    if (!queue || syncing || busy || !navigator.onLine) return;
+  async function flush(force=false) {
+    if (!queue || syncing || (!force&&busy) || !navigator.onLine) return;
     syncing = true;
     let n = 0;
     try {
       for (const item of await queue.list()) {
-        if (item.status !== "待同步" || !isEntry(item.data) || busy) continue;
+        if (item.status !== "待同步" || !isEntry(item.data) || (!force&&busy)) continue;
         try {
           await submit(item.data);
           await queue.remove(item.data.uid);
@@ -1057,6 +1032,7 @@
         }
       }
       items = await queue.list();
+      if(n)ui.ws.report(true);
       if (n) tell("已同步 " + n + " 条作业");
     } finally {
       syncing = false;
@@ -1112,7 +1088,7 @@
       return;
     }
     dirty = false;
-    if (queue) await queue.remove(data.uid);
+    if (queue) {await queue.remove(data.uid);items=await queue.list();ui.ws.report(true);}
     const dest = data.kind;
     if (carts.includes(dest))
       try {
@@ -1160,29 +1136,6 @@
     d.showModal();
     return d;
   }
-  async function scanQR() {
-    const detector = new BarcodeDetector({ formats: ["qr_code"] }),
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-    try {
-      const dialog = popup("<video muted playsinline autoplay></video>"),
-        video = dialog.querySelector("video");
-      video.srcObject = stream;
-      while (dialog.open) {
-        await new Promise((resolve) => setTimeout(resolve, 240));
-        if (!dialog.open || video.readyState < 2) continue;
-        const [code] = await detector.detect(video);
-        if (code) {
-          draft.token = code.rawValue;
-          dialog.close();
-          render();
-          tell("已识别，请核对随货码");
-          break;
-        }
-      }
-    } finally {
-      stream.getTracks().forEach((x) => x.stop());
-    }
-  }
   function add(code, n = 1) {
     const food = panel.foods[code];
     if (!food) fail("食材不可用，请重新选择");
@@ -1227,6 +1180,12 @@
   }
   async function click(b) {
     const { do: act, id } = b.dataset;
+    if(act==="ws.segment"){panel.filter=id;render();return;}
+    if(act==="ws.aimode")return ui.ai.switchMode(id);
+    if(act.startsWith("ws."))return ui.ws.click(act.slice(3),id);
+    if(act.startsWith("sc."))return ui.scan.click(act.slice(3),id);
+    if(act.startsWith("op."))return ui.tools.click(act.slice(3),id);
+    if(act.startsWith("ai."))return ui.ai.click(act.slice(3),id);
     if (act === "reload") return location.reload();
     if (act === "logout" && leave()) {
       const r = await fetch("/api/method/logout", {
@@ -1237,12 +1196,6 @@
         dirty = false;
         location.replace("/login");
       } else fail("退出未完成，请重试");
-      return;
-    }
-    if (act === "tab" && leave()) {
-      tab = id;
-      render();
-      window.scrollTo(0, 0);
       return;
     }
     if (act === "trace-stock") {
@@ -1273,12 +1226,13 @@
       return;
     }
     if (act === "refresh" && leave()) {
-      if (!kind) await flush();
-      await load(kind, key, place, null, showRows);
+      if (!kind) await flush(true);
+      await ui.reload();
       return;
     }
     if (act === "back" && leave()) {
-      if (key || (draft.op && kind !== "accept")) await load(kind, "", place, null, true);
+      if (key && desk.features?.[kind]) await load(kind);
+      else if (key || (draft.op && kind !== "accept")) await load(kind, "", place, null, true);
       else await load();
       return;
     }
@@ -1357,12 +1311,13 @@
       return;
     }
     if (act === "print") {
-      b.closest("article").classList.add("printed");
-      try {
-        window.print();
-      } finally {
-        b.closest("article").classList.remove("printed");
-      }
+      const label=await rpc("management.label",{company:place.company,canteen:place.canteen,kind:"sample",key:id});
+      const path=label.matrix.map((r,y)=>r.map((x,i)=>x===1?"M"+i+" "+y+"h1v1h-1z":"").join("")).join("");
+      const article=b.closest("article"),size=label.matrix.length+8;
+      const qr=document.createElement("div");qr.className="mw-print-tag";
+      qr.innerHTML=`<svg role="img" aria-label="留样码" viewBox="-4 -4 ${size} ${size}" shape-rendering="crispEdges"><path fill="black" d="${path}"/></svg>`;
+      article.prepend(qr);article.classList.add("printed");
+      try{window.print();}finally{qr.remove();article.classList.remove("printed");}
       return;
     }
     if (act === "geo") {
@@ -1376,7 +1331,7 @@
       redraw();
       return;
     }
-    if (act === "scan") return scanQR();
+    if (act === "scan" && leave()) return ui.go("scan");
     if (act === "weigh") {
       const data = await rpc("panel", { ...place, kind: "devices" });
       Object.assign(panel, { weights: data.weights, devices: data.devices, now: data.now });
@@ -1474,6 +1429,12 @@
   root.addEventListener("input", (ev) => {
     const t = ev.target,
       p = t.dataset.field;
+    ui.ws.input(t);ui.tools.input(t);
+    if(t.id==="ai-text"||t.id==="ai-query") {
+      dirty=true;
+      if(t.id==="ai-query"){panel.question=t.value;if(panel.report)panel.outdated=true;}
+      else panel.memo=t.value;
+    }
     if (t.id === "mw-search") q("#choices").innerHTML = foods(t.value);
     if (t.id === "filter") q("#records").innerHTML = records(t.value);
     if (t.id === "filter-lines")
@@ -1488,9 +1449,17 @@
   root.addEventListener("change", (ev) => {
     const t = ev.target,
       p = t.dataset.field;
+    if(t.dataset.extra){
+      const ext=t.dataset.extra;
+      if(ext==="topic"){
+        ui.ai.stop();panel.topic=t.value;panel.run=null;panel.report=null;panel.answer="";render();return;
+      }
+      if(["scanfile","proof","reload","vision","ocr"].includes(ext))return locked(()=>ext==="scanfile"?ui.scan.file(t):["vision","ocr"].includes(ext)?ui.ai.file(t):ui.tools.change(t));
+      return;
+    }
     if (["co", "site", "day"].includes(t.id)) {
-      if (!leave() || !q("#day").value) {
-        render();
+      if (busy || !leave() || !q("#day").value) {
+        q("#co").value=place.company;q("#site").value=place.canteen;q("#day").value=place.day;
         return;
       }
       const next = scope(q("#co").value, q("#site").value, q("#day").value);
@@ -1529,7 +1498,7 @@
       await flush();
       if (
         !dirty &&
-        !kind &&
+        !kind && ["home","tasks","mine"].includes(tab) && !q("#ws-search")?.value &&
         (!root.contains(document.activeElement) || document.activeElement.tagName === "BUTTON")
       )
         await load("", "", place, null, false, true);
@@ -1578,7 +1547,8 @@
   async function start() {
     opt = await rpc("options");
     if (opt.user !== root.dataset.account) fail("账号已切换，请刷新");
-    place = scope(url.searchParams.get("company"), url.searchParams.get("canteen"));
+    const day=url.searchParams.get("day");
+    place = scope(url.searchParams.get("company"), url.searchParams.get("canteen"),/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=opt.today?day:null);
     try {
       queue = await window.tjyMobileQueue.open(opt.user);
       await flush();
@@ -1586,7 +1556,13 @@
       queue = null;
     }
     await load();
-    if (scan && desk.actions.accept) await load("accept");
+    if(root.dataset.worker&&navigator.serviceWorker&&window.isSecureContext)
+      navigator.serviceWorker.register(root.dataset.worker,{scope:"/mobile_work"}).catch(()=>{});
+    const dest=url.searchParams.get("open");
+    if(scan){
+      const code=scan;scan="";ui.go("scan");
+      if(desk.features?.scan)await ui.scan.read(code).catch(problem);
+    }else if(dest&&ui.ws.accessible(dest))await ui.open(dest).catch(problem);
   }
   start().catch((err) => {
     root.innerHTML = empty(err.message) + btn("重新加载", "reload");

@@ -1,0 +1,77 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Mobile Delivery",
+ "module": "Tongjianyun Mobile",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "identifier",
+   "label": "唯一标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "actor",
+   "label": "人员",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "event_id",
+   "label": "事件标识",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "channel",
+   "label": "渠道",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "state",
+   "label": "发送状态",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "summary",
+   "label": "处理说明",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "field_order": [
+  "identifier",
+  "company",
+  "canteen",
+  "actor",
+  "event_id",
+  "channel",
+  "state",
+  "summary"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ],
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0
+}

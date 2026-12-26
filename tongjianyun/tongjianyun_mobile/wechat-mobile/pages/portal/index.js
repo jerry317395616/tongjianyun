@@ -4,7 +4,9 @@ Page({
     const app = getApp().globalData;
     const code = app.pending;
     delete app.pending;
-    const tab = ["home", "stock", "photo", "safety", "mine"].includes(options.tab) ? options.tab : "home";
+    const tab = ["home", "tasks", "apps", "scan", "stock", "photo", "safety", "mine"].includes(options.tab)
+      ? options.tab
+      : "home";
     this.setData({
       src: app.origin + "/mobile_work?tab=" + tab + (code ? "#scan=" + encodeURIComponent(code) : ""),
     });

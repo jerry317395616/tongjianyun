@@ -168,7 +168,7 @@ def project(rows, detailed=False):
             elif week:
                 r.source_note = week.notes
             elif onsite:
-                r.source_note = ("请由其他有权限的审核员在本页或移动作业中复核。" if not r.docstatus else "") + (
+                r.source_note = ("请由其他有权限的审核员在本页或移动工作台中复核。" if not r.docstatus else "") + (
                     "已复核，请由采购员核对已有订单及库存，再决定是否另行采购。不会自动下单。"
                     if r.stage == "已通过" else "现场申购独立于周食谱采购下发流程。")
             r.lines = [dict(title=l.item_name or l.item_code, unit=l.uom, qty=l.qty, rate=l.rate,
@@ -316,7 +316,8 @@ def detail(name, form_view=0):
     if not cint(form_view):
         r.attendance_notes = _headcount_notes(doc, r)
     if r.source == "现场申购" and not cint(form_view):
-        r.can_review_mobile = bool(_mobile_review_job(doc, r.canteen))
+        from tongjianyun.tongjianyun_mobile.bridge import review_job
+        r.can_review_mobile = bool(review_job(doc, r.canteen))
     if r.reviewable:
         try:
             require(r.week, "请由有来源周食谱读取权限的审核员办理。")
@@ -348,10 +349,8 @@ def detail(name, form_view=0):
     if doc.docstatus == 1 and not any(h["label"] == "审核通过" for h in r.history):
         approval = None
         if r.source == "现场申购":
-            from tongjianyun.tongjianyun_mobile import access as mobile
-            approval = frappe.db.get_value(mobile.DT, dict(company=r.company, canteen=r.canteen,
-                record_type=MR, reference=name, kind="request", actor=["!=", r.owner]),
-                ["actor", "creation"], as_dict=True, order_by="creation asc")
+            from tongjianyun.tongjianyun_mobile import bridge
+            approval = bridge.approval(r.company, r.canteen, name, r.owner)
         r.history.append(dict(label="审核通过",
             actor=frappe.utils.get_fullname(approval.actor) if approval else "",
             at=approval.creation if approval else None,
@@ -374,35 +373,10 @@ def detail(name, form_view=0):
     return r
 
 
-def _mobile_review_job(doc, canteen):
-    from tongjianyun.tongjianyun_mobile import access as mobile
-
-    if doc.docstatus or doc.owner == frappe.session.user or not frappe.has_permission(MR, "submit", doc=doc):
-        return None
-    if canteen not in mobile.schools().get(doc.company, {}):
-        return None
-    ctx = mobile.context(doc.company, canteen)
-    if "request" not in ctx.actions:
-        return None
-    return frappe.db.get_value(mobile.DT, dict(company=doc.company, canteen=canteen, actor=doc.owner,
-        record_type=MR, reference=doc.name, kind="request"), "name", order_by="creation asc, name asc")
-
-
 @frappe.whitelist(methods=["POST"])
 def review_mobile(name, modified):
-    """Use the same versioned approval and audit trail as the mobile workbench."""
-    from tongjianyun.tongjianyun_mobile import access as mobile, api
-
-    doc = linked(MR, name)
-    require(doc.material_request_type == "Purchase" and str(doc.modified) == modified, "申请已变化，请刷新后核对。")
-    row = next(project([frappe._dict({k: doc.get(k) for k in FIELDS})]), None)
-    permission(row and row.source == "现场申购")
-    job = _mobile_review_job(doc, row.canteen)
-    permission(job, "请由有移动申购复核权限的其他人员办理。")
-    result = api.submit(dict(company=doc.company, canteen=row.canteen, day=str(getdate()),
-        kind="request", op="复核提交", job=job, user=mobile.scoped_user(), version=modified,
-        uid=mobile.digest("desk-review", name, modified)))
-    return dict(name=result["id"], state=result["state"])
+    from tongjianyun.tongjianyun_mobile import bridge
+    return bridge.review_mobile(name, modified)
 
 
 @frappe.whitelist(methods=["POST"])
