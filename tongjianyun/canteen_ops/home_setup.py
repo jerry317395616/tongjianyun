@@ -4,6 +4,8 @@ from pathlib import Path
 
 import frappe
 
+from tongjianyun.setup.module_dock import ICONS
+
 
 MODULE = "膳食与食堂"
 BLOCK = "童健云食堂工作台"
@@ -34,7 +36,10 @@ def install():
     missing = not any(b.custom_block_name == BLOCK for b in workspace.custom_blocks)
     if missing:
         workspace.append("custom_blocks", {"custom_block_name": BLOCK, "label": BLOCK})
-    if missing or content != original:
+    missing_icon = not workspace.icon and workspace.public and workspace.module == MODULE
+    if missing_icon:
+        workspace.icon = ICONS[MODULE]
+    if missing or missing_icon or content != original:
         workspace.content = json.dumps(content, ensure_ascii=False)
         workspace.save()
     frappe.clear_document_cache("Workspace", MODULE)

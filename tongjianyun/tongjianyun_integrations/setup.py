@@ -1,7 +1,8 @@
 """Install the Desk module without modifying personal docks or account bindings."""
 
 import frappe
-from frappe.desk.doctype.dock.dock import get_dock, resolve_app_dock, save_site_dock
+
+from tongjianyun.setup.module_dock import sync_site_dock
 
 APP = "tongjianyun"
 MODULE = "Tongjianyun Integrations"
@@ -51,10 +52,4 @@ def install():
         frappe.reload_doc("tongjianyun_integrations", "page", "integration_center", force=True)
     if not frappe.db.exists("Sidebar", SHELL):
         frappe.reload_doc("tongjianyun_integrations", "sidebar", SHELL, force=True)
-    entries = resolve_app_dock(APP, upto="site", gated=False)
-    if any(row["link_type"] == "Sidebar" and row["link_to"] == SHELL for row in entries):
-        return
-    dock = get_dock(APP)
-    rows = [row.as_dict() for row in dock.items] if dock else list(entries)
-    rows.append(dict(link_type="Sidebar", link_to=SHELL, title=SHELL, icon="plug", added=1))
-    save_site_dock(APP, rows)
+    sync_site_dock(SHELL)

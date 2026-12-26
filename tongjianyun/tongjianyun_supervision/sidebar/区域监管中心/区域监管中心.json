@@ -1,7 +1,7 @@
 {
  "app": "tongjianyun",
  "doctype": "Sidebar",
- "header_icon": "chart-bar",
+ "header_icon": "shield-check",
  "items": [
   {
    "type": "Link",

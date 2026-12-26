@@ -7,6 +7,7 @@ import frappe
 
 from tongjianyun import business_roles as roles, role_controls
 from tongjianyun.canteen_ops import regional_board as previous
+from tongjianyun.setup import module_dock
 from tongjianyun.tongjianyun_supervision import regional_board as b
 from tongjianyun.tongjianyun_supervision import setup
 
@@ -23,13 +24,14 @@ class SupervisionTests(TestCase):
 
         with (patch.object(frappe.db, "get_value", side_effect=lambda dt, *_: setup.APP if dt == "Module Def" else setup.MODULE),
               patch.object(frappe.db, "exists", return_value=True),
-              patch.object(setup, "get_dock", return_value=None),
-              patch.object(setup, "resolve_app_dock", side_effect=lambda *a, **kw: list(entries)),
-              patch.object(setup, "save_site_dock", side_effect=save) as saved):
+              patch.object(module_dock, "get_dock", return_value=None),
+              patch.object(module_dock, "resolve_app_dock", side_effect=lambda *a, **kw: list(entries)),
+              patch.object(module_dock, "save_site_dock", side_effect=save) as saved):
             setup.install()
             setup.install()
         self.assertEqual([e["link_to"] for e in entries], ["膳食与食堂", "区域监管中心"])
         self.assertEqual(entries[0]["title"], "原有标题")
+        self.assertEqual(entries[1]["icon"], "shield-check")
         self.assertEqual(saved.call_count, 1)
 
     def test_separate_roles_and_period(self):

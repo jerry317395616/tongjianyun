@@ -1,7 +1,8 @@
 """Register the independent school without changing grants or personal docks."""
 
 import frappe
-from frappe.desk.doctype.dock.dock import get_dock, resolve_app_dock, save_site_dock
+
+from tongjianyun.setup.module_dock import sync_site_dock
 
 APP = "tongjianyun"
 MODULE = "Tongjianyun School"
@@ -32,14 +33,4 @@ def install():
         frappe.reload_doc("tongjianyun_school", "sidebar", SHELL, force=True)
     if not frappe.db.exists("Sidebar", {"name": SHELL, "module": MODULE}):
         frappe.throw("请核对学校管理中心导航归属")
-    entries = resolve_app_dock(APP, upto="site", gated=False)
-    if any(
-        row["link_type"] == "Sidebar" and row["link_to"] == SHELL for row in entries
-    ):
-        return
-    dock = get_dock(APP)
-    rows = [row.as_dict() for row in dock.items] if dock else entries
-    rows.append(
-        dict(link_type="Sidebar", link_to=SHELL, title=SHELL, icon="school", added=1)
-    )
-    save_site_dock(APP, rows)
+    sync_site_dock(SHELL)

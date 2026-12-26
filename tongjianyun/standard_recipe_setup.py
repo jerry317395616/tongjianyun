@@ -5,13 +5,13 @@ from urllib.parse import urlencode
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.desk.doctype.custom_sidebar.custom_sidebar import add_site_sidebar_item
-from frappe.desk.doctype.dock.dock import get_dock, resolve_app_dock, save_site_dock
 
 from tongjianyun.canteen_ops.navigation import install_navigation
 from tongjianyun.dish_library import enroll_dish
 from tongjianyun.dish_guide_catalog import GUIDE_FIELD
 from tongjianyun.menu_recommendation_engine import AGES
 from tongjianyun.meal_portions import INGREDIENT_KEYS
+from tongjianyun.setup.module_dock import sync_site_dock
 from tongjianyun.standard_recipes import (
     AGE, ALLERGENS, CATEGORIES, CATEGORY, DISH, DISH_CATEGORY, DISH_DEFAULT_AGE, DRAFT, MARKER, METHOD, NET_QTY,
     GUIDE_NOTE, PENDING, PUBLISHED, REPLACES, STATE,
@@ -224,14 +224,7 @@ def _install_sidebar():
     if not app:
         frappe.get_doc({"doctype": "Module Def", "module_name": MODULE,
                         "app_name": APP, "custom": 1}).insert()
-    entries = resolve_app_dock(APP, upto="site", gated=False)
-    if not any(row["link_type"] == "Sidebar" and row["link_to"] == MODULE for row in entries):
-        dock = get_dock(APP)
-        rows = [row.as_dict() for row in dock.items] if dock else entries
-        rows.append({
-            "link_type": "Sidebar", "link_to": MODULE, "title": MODULE, "icon": "utensils", "added": 1,
-        })
-        save_site_dock(APP, rows)
+    sync_site_dock(MODULE)
     _install_dish_link()
     _install_week_link()
     _install_meal_ledger_link()

@@ -1,6 +1,7 @@
 """Make the shipped supervision sidebar available on the Tongjianyun app rail."""
 import frappe
-from frappe.desk.doctype.dock.dock import get_dock, resolve_app_dock, save_site_dock
+
+from tongjianyun.setup.module_dock import sync_site_dock
 
 APP = "tongjianyun"
 MODULE = "Tongjianyun Supervision"
@@ -29,10 +30,4 @@ def install():
 
     # A previously saved site dock does not automatically pick up new modules.
     # Append only our own entry. Never modify individual users' dock preferences.
-    entries = resolve_app_dock(APP, upto="site", gated=False)
-    if any(row["link_type"] == "Sidebar" and row["link_to"] == SHELL for row in entries):
-        return
-    dock = get_dock(APP)
-    rows = [row.as_dict() for row in dock.items] if dock else entries
-    rows.append(dict(link_type="Sidebar", link_to=SHELL, title=SHELL, icon="chart-bar", added=1))
-    save_site_dock(APP, rows)
+    sync_site_dock(SHELL)

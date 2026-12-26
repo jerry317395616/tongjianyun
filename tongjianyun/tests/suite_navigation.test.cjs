@@ -11,6 +11,17 @@ const meal="膳食与食堂", edu="Education";
 const item=(label,link_to,extra={})=>({label,type:"Link",link_type:"DocType",link_to,...extra});
 const route=(link,editing,shell)=>link.link_to?"/desk/"+shell+"/"+link.link_to:undefined;
 
+test("工作区与驾驶舱入口图标互不重复，模块图标与侧栏一致",()=>{
+    const cockpit=require("../tongjianyun_cockpit/sidebar/智慧食堂驾驶舱/智慧食堂驾驶舱.json");
+    const region=require("../tongjianyun_supervision/sidebar/区域监管中心/区域监管中心.json");
+    const icons=new Map(sections.map(([name,symbol])=>[name,symbol]));
+    assert.equal(new Set(icons.values()).size,sections.length);
+    for(const shell of [cockpit,region])assert.equal(icons.get(shell.name),shell.header_icon);
+    const groups=sections.find(([name])=>name===region.name)[2].map(b=>b[3]).filter(Boolean);
+    assert.equal(new Set(groups).size,groups.length);
+    assert.equal(new Set(cockpit.items.map(row=>row.icon)).size,cockpit.items.length);
+});
+
 test("十一个模块只收录已有的可访问链接，禁止从星标恢复无权限页面",()=>{
     const areas=catalog({
         [meal]:{items:[item("主页",meal,{link_type:"Workspace"}),item("采购申请","MR"),

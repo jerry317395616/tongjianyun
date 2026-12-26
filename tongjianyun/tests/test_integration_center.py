@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import frappe
 
+from tongjianyun.setup import module_dock
 from tongjianyun.tongjianyun_integrations import access, api, setup
 
 
@@ -103,16 +104,17 @@ class IntegrationCenterTest(unittest.TestCase):
         with (
             patch.object(setup, "_check_owner"),
             patch.object(frappe.db, "exists", return_value=True),
-            patch.object(setup, "resolve_app_dock", side_effect=lambda *a, **kw: list(rows)),
-            patch.object(setup, "get_dock", return_value=None),
+            patch.object(module_dock, "resolve_app_dock", side_effect=lambda *a, **kw: list(rows)),
+            patch.object(module_dock, "get_dock", return_value=None),
             patch.object(
-                setup, "save_site_dock", side_effect=lambda app, items: rows.__setitem__(slice(None), items)
+                module_dock, "save_site_dock", side_effect=lambda app, items: rows.__setitem__(slice(None), items)
             ) as save,
         ):
             setup.install()
             setup.install()
             save.assert_called_once()
             self.assertEqual([row["link_to"] for row in rows], ["学校管理中心", setup.SHELL])
+            self.assertEqual(rows[-1]["icon"], "puzzle")
 
     def test_extra_panels_require_admin_before_any_directory_or_task_data(self):
         with (

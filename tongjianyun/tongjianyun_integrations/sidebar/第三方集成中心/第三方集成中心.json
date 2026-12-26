@@ -1,7 +1,7 @@
 {
  "app": "tongjianyun",
  "doctype": "Sidebar",
- "header_icon": "plug",
+ "header_icon": "puzzle",
  "items": [
   {
    "type": "Link",

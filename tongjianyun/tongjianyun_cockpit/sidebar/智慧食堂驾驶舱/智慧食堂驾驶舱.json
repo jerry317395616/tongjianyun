@@ -1,14 +1,14 @@
 {
  "app": "tongjianyun",
  "doctype": "Sidebar",
- "header_icon": "chart-bar",
+ "header_icon": "gauge",
  "items": [
   {
    "type": "Link",
    "label": "驾驶舱总览",
    "link_type": "Page",
    "link_to": "canteen-cockpit",
-   "icon": "chart-bar",
+   "icon": "layout-dashboard",
    "is_default_module": 1
   },
   {
@@ -16,7 +16,7 @@
    "label": "组织机构",
    "link_type": "Page",
    "link_to": "canteen-cockpit",
-   "icon": "chart-bar",
+   "icon": "network",
    "is_default_module": 1,
    "route": "teams"
   },
@@ -25,7 +25,7 @@
    "label": "食安公示",
    "link_type": "Page",
    "link_to": "canteen-cockpit",
-   "icon": "chart-bar",
+   "icon": "megaphone",
    "is_default_module": 1,
    "route": "notices"
   },
@@ -34,7 +34,7 @@
    "label": "智慧台账",
    "link_type": "Page",
    "link_to": "canteen-cockpit",
-   "icon": "chart-bar",
+   "icon": "clipboard-list",
    "is_default_module": 1,
    "route": "records"
   },
@@ -43,7 +43,7 @@
    "label": "食材溯源",
    "link_type": "Page",
    "link_to": "canteen-cockpit",
-   "icon": "chart-bar",
+   "icon": "scan-barcode",
    "is_default_module": 1,
    "route": "trace"
   },
@@ -52,7 +52,7 @@
    "label": "带量营养",
    "link_type": "Page",
    "link_to": "canteen-cockpit",
-   "icon": "chart-bar",
+   "icon": "salad",
    "is_default_module": 1,
    "route": "meals"
   },
@@ -61,7 +61,7 @@
    "label": "AI抓拍",
    "link_type": "Page",
    "link_to": "canteen-cockpit",
-   "icon": "chart-bar",
+   "icon": "camera",
    "is_default_module": 1,
    "route": "alerts"
   },
@@ -70,7 +70,7 @@
    "label": "厨房环境",
    "link_type": "Page",
    "link_to": "canteen-cockpit",
-   "icon": "chart-bar",
+   "icon": "thermometer",
    "is_default_module": 1,
    "route": "environment"
   },
@@ -79,7 +79,7 @@
    "label": "设备点位",
    "link_type": "Page",
    "link_to": "canteen-cockpit",
-   "icon": "chart-bar",
+   "icon": "map-pin",
    "is_default_module": 1,
    "route": "devices"
   }
