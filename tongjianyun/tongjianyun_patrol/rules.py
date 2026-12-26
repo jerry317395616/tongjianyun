@@ -14,7 +14,8 @@ TEXT = (*SINGLE, CROSS)
 MODES = (*CAPTURES, "图片测试", "整改对比", *TEXT)
 ACTIVE = ("待采集", "待复拍", "排队中", "分析中")
 RISKS = ("一般", "重要", "高风险")
-VERDICTS = ("正常", "疑似", "无法判断")
+VERDICTS = ("正常", "疑似", "无法判断", "不适用")
+PERSONAL = frozenset(("no_hat", "no_mask", "no_uniform", "smoking", "phone"))
 BUILTINS = (
     ("no_hat", "未佩戴工作帽", "检查食品操作人员是否佩戴厨师帽或发网。头部被遮挡时无法判断。"),
     ("no_mask", "未佩戴口罩", "检查食品操作人员口罩是否遮住口鼻。背对镜头或看不清口鼻时无法判断。"),
@@ -66,9 +67,10 @@ def camera_defaults():
         start="06:00",
         end="18:00",
         interval=120,
-        motion=False,
-        change=6,
-        motion_gap=60,
+        motion=True,
+        local_motion=False,
+        change=5,
+        motion_gap=20,
         quiet=3,
         crop=[0, 0, 100, 100],
         masks=[],
@@ -152,6 +154,7 @@ def strategy(raw, ids):
         end=x["end"],
         interval=integer(x["interval"], 10, 3600),
         motion=switch(x["motion"]),
+        local_motion=switch(x["local_motion"]),
         change=integer(x["change"], 1, 100),
         motion_gap=integer(x["motion_gap"], 10, 3600),
         quiet=integer(x["quiet"], 1, 12),
@@ -250,6 +253,7 @@ def parse(text, rules):
         check(isinstance(result, dict))
         k = result.get("id")
         check(isinstance(k, str) and k not in rows and result.get("status") in VERDICTS)
+        check(result["status"] != "不适用" or k in PERSONAL, "仅人员检查可标为不适用。")
         rows[k] = dict(
             id=k,
             status=result["status"],

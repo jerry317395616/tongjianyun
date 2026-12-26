@@ -45,9 +45,11 @@ def plan(kind, checks, previous=False, context=None):
     else:
         inspect = [dict(id=x["id"], title=x["title"], requirement=x["prompt"]) for x in checks]
         instruction = (
-            "仅依据图片对每条规则逐项检查。未看到目标或区域不完整、遮挡、模糊时必须返回无法判断。"
+            "仅依据图片对每条规则逐项检查。目标区域不完整、遮挡、模糊或不足以判断时必须返回无法判断。"
+            "仅当画面清晰且明确没有需检查的人员时，no_hat、no_mask、no_uniform、smoking、phone 可填不适用。"
+            "其他规则不得填不适用。清晰的目标区域未见鼠等风险迹象，可填正常，说明仅限可见范围。"
             "疑似需描述位置和可见依据。不要根据未检测到帽子或口罩就推断未佩戴。"
-            "每条规则恰好一项，id 与输入完全一致，status 取正常、疑似、无法判断之一。"
+            "每条规则恰好一项，id 与输入完全一致，status 取正常、疑似、无法判断、不适用之一。"
             '输出示例 {"checks":[{"id":"规则id","status":"无法判断","reason":"可见依据，40字以内","advice":"核实建议，30字以内"}]}。'
         )
         if kind == "整改对比":

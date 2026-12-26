@@ -73,3 +73,13 @@ def test_fee_estimation_uses_cached_tokens_and_time():
     assert not r.peak(monday.replace(hour=12))
     assert not r.peak(monday.replace(day=27))
     assert r.peak(monday.replace(hour=1), tz="UTC")
+
+
+def test_no_person_is_not_a_pass_or_an_excuse_to_skip_rodents():
+    checks = [x for x in r.defaults()["rules"] if x["id"] in ("no_hat", "no_mask")]
+    clear = [dict(id=x["id"], status="不适用", reason="区域内无人") for x in checks]
+    rows = r.parse(json.dumps(dict(checks=clear)), checks)
+    assert r.decisions(checks, rows) == ([], False, False)
+    assert r.decisions(checks, rows, [dict(x, status="疑似") for x in rows]) == ([], False, True)
+    with pytest.raises(ValueError):
+        r.parse(json.dumps(dict(checks=[dict(clear[0], id="rodent")])), [{"id": "rodent"}])

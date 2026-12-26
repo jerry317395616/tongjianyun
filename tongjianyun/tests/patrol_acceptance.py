@@ -201,6 +201,8 @@ def _exercise(result, send):
         row = alerts.detail(site, alarm)
         assert row["status"] == "待确认"
         assert alerts.picture(site, alarm, row["version"])
+        assert alerts.previews(site, [alarm])[alarm]
+        _no_access(alerts.previews, site, [alarm, "invalid-alarm"])
         _no_access(alerts.handle, site, alarm, row["version"], "误报", "")
         assert alerts.handle(site, alarm, row["version"], "误报", "仅测试图卡") == "误报"
         _no_access(alerts.handle, site, alarm, row["version"], "确认")
@@ -256,6 +258,15 @@ def _exercise(result, send):
         id3 = capture.upload(point, packet("normal-" + nonce, "定时", [20]))["id"]
         assert analyze(id3)["state"] == "正常"
         result.append("metered_invalid_output_and_normal")
+        checks = [x for x in cfg["rules"] if x["enabled"] and x["id"] in r.PERSONAL]
+        previous = api.board(site, "stats")["analysis"]["summary"]
+        with patch.object(r, "for_point", return_value=checks):
+            empty = capture.upload(point, packet("empty-" + nonce, "定时", [30]))["id"]
+            assert analyze(empty, {x["id"]: "不适用" for x in checks})["state"] == "不适用"
+        current = api.board(site, "stats")["analysis"]["summary"]
+        assert current["skipped"] == previous["skipped"] + 1
+        assert current["rate"] == previous["rate"] and current["done"] == previous["done"]
+        result.append("empty_scene_not_a_pass")
         id4 = capture.test_image(site, [image], capture.TEST_CONSENT)
         test = analyze(id4, {"rodent": "疑似"})
         assert test["state"] == "已完成" and not test["result"].get("alarms")
@@ -271,6 +282,8 @@ def _exercise(result, send):
         assert ctx.co not in a.encode(facts)
         assert api.board(site, "stats")["analysis"]["summary"] == before
         result.append("report_snapshot_and_test_isolation")
+        _exercise_comparison(ctx, today, nonce)
+        result.append("anonymous_comparison_and_scope_revocation")
 
         id5 = capture.test_image(site, [image], capture.TEST_CONSENT)
         send.side_effect = provider.Unavailable("DeepSeek 503")
@@ -282,15 +295,52 @@ def _exercise(result, send):
         assert budget.summary(ctx.co, cfg)["calls"] >= 7
         id6 = capture.test_image(site, [image], capture.TEST_CONSENT)
         count = send.call_count
-        with patch.object(budget, "totals", return_value=dict(daily=cfg["daily"] * r.UNIT, monthly=0)):
+        # This row was inserted inside the rollback-only probe. Exercise the real row-locked sum.
+        frappe.db.set_value(a.USAGE, rec, "amount", cfg["daily"] * r.UNIT)
+        with patch.object(budget, "preflight", side_effect=budget.totals):
             assert capture.poll(point)["paused"] == "预算暂停"
             jobs._run(id6)
         assert api.detail(site, id6)["state"] == "预算暂停" and send.call_count == count
         result.append("reconciliation_and_budget")
-        a.save_policy(site, cfg, rev, 0)
+        assert a.revoke(site, rev)
+        _no_access(a.revoke, site, rev)
         assert not capture.poll(point)["active"]
         _no_access(capture.upload, point, packet("revoked", "定时", [30]))
         meta = json.loads(frappe.db.get_value(a.TASK, id6, "media"))[0]
         assert media.available(meta)
         _no_access(media.read, dict(meta, expires="2000-01-01"))
         result.append("revocation_and_retention")
+
+
+def _exercise_comparison(ctx, today, nonce):
+    """Only simulate a second authorized school. Do not add a school, permission or real partner."""
+    mock_school = frappe._dict(id="site-" + nonce, co="合成园-" + nonce, title="合成餐厅", can=ctx.can)
+    sites = {ctx.id: ctx, mock_school.id: mock_school}
+    grants = [
+        frappe._dict(company=v.co, config=a.encode(dict(cross_reports=True)), revision=nonce + str(i))
+        for i, v in enumerate(sites.values())
+    ]
+    real_query = frappe.get_all
+
+    def simulate_participation(doctype, *args, **kwargs):
+        if doctype == a.POLICY and kwargs.get("fields") == ["company", "config", "revision"]:
+            assert kwargs["filters"]["enabled"] == 1
+            assert set(kwargs["filters"]["company"][1]) == {ctx.co, mock_school.co}
+            return grants
+        return real_query(doctype, *args, **kwargs)
+
+    with (
+        patch.object(a, "scoped", return_value=sites),
+        patch.object(frappe, "get_all", side_effect=simulate_participation),
+    ):
+        task = reports.compare(ctx.id, today, today, "比较巡检情况")
+        jobs._run(task)
+        x = api.detail(ctx.id, task)
+        assert x["state"] == "已完成"
+        facts = a.encode(x["result"]["facts"])
+        assert mock_school.co not in facts and ctx.co not in facts
+        assert set(x["result"]["labels"].values()) == {ctx.co, mock_school.co}
+        assert "S001" in facts and "S002" in facts
+        grants[-1].config = a.encode(dict(cross_reports=False))
+        _no_access(api.detail, ctx.id, task)
+        _no_access(reports.compare, ctx.id, today, today, "再次比较")

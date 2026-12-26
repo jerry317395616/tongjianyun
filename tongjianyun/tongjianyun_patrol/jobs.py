@@ -67,16 +67,24 @@ def _valid(task, point, policy, cfg):
     return task.kind in (*r.TEXT, "整改对比")
 
 
-def _allowed_actor(task):
+def _allowed_actor(task, policy):
     if not task.request_user:
         return True
     old = frappe.session.user
     try:
+        if not frappe.db.get_value("User", task.request_user, "enabled"):
+            return False
         frappe.set_user(task.request_user)
         if task.kind == r.CROSS:
             return bool(reports.validate_comparison(task))
         ctx = a.context(task.canteen, "manage" if task.kind in r.TEXT else "patrol")
-        return ctx.co == task.company and (task.kind != "图片测试" or ctx.can["manage"] or ctx.local)
+        if task.kind == "整改对比" and not (ctx.can["handle"] or ctx.can["review"]):
+            return False
+        if task.kind == "手动" and not ctx.can["video"]:
+            return False
+        if task.kind == "图片测试" and not ctx.can["manage"]:
+            return ctx.co == task.company and ctx.local and bool(policy and policy.enabled)
+        return ctx.co == task.company
     except frappe.PermissionError:
         return False
     finally:
@@ -122,8 +130,10 @@ def _finish(task, point, cfg, checks, images, reply):
         budget.notify(task.company, cfg, "待核查", "存在需要人工核查的巡检记录")
     elif links:
         _terminal(task, "已预警", f"关联 {len(links)} 条预警，待人工核实。")
+    elif rows and all(row["status"] == "不适用" for row in rows):
+        _terminal(task, "不适用", "可见范围内没有应检人员，不计入正常率。")
     else:
-        _terminal(task, "正常", "本次未发现疑似问题。")
+        _terminal(task, "正常", "在适用的检查项中未发现疑似问题。")
 
 
 def run(task_id):
@@ -154,7 +164,7 @@ def _run(task_id):
         return
     if task.deadline and now > get_datetime(task.deadline):
         return _stop(task, "已超时", "任务等待过久，未发送图片。")
-    if not _valid(task, point, policy, cfg) or not _allowed_actor(task):
+    if not _valid(task, point, policy, cfg) or not _allowed_actor(task, policy):
         return _stop(task, "已取消", "授权、点位或规则已变化，请重新发起。")
     secret = provider.credential()
     if not secret:
@@ -187,7 +197,7 @@ def _run(task_id):
     budget.settle(rec, metrics, ms, reason)
     if task.state != "分析中" or rec.event_key != a.key(task.name, task.stage):
         return
-    if not _valid(task, point, policy, cfg) or (task.kind == r.CROSS and not _allowed_actor(task)):
+    if not _valid(task, point, policy, cfg) or not _allowed_actor(task, policy):
         return _stop(task, "已取消", "分析期间授权变化，未采用返回内容。")
     if policy.enabled:
         budget.check_budget(policy, cfg, 0, now_datetime())

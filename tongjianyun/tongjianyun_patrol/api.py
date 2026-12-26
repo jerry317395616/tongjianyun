@@ -76,13 +76,16 @@ def _tasks(ctx, view, start, end, page, status, camera, kind, search):
     rows = frappe.get_all(
         a.TASK,
         filters=filters,
-        fields=FIELDS.split(),
+        fields=FIELDS.split() + (["result"] if view == "reports" else []),
         order_by="occurred_at desc, creation desc",
         limit_start=(page - 1) * SIZE,
         limit_page_length=SIZE,
     )
     for row in rows:
         row.pop("request_user", None)
+        if view == "reports":
+            facts = json.loads(row.pop("result") or "{}").get("facts", {})
+            row.period = f"{facts.get('开始', '')} 至 {facts.get('结束', '')}"
     return rows, total
 
 

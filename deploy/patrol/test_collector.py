@@ -50,9 +50,9 @@ def test_synthetic_video_and_recheck(tmp_path):
         if i == 41:
             data["jobs"] = []
         packets.extend(sampler.packets(frame, NOW + timedelta(seconds=i / 5), data, set()))
-    assert [p["kind"] for p in packets] == ["定时", "复拍", "手动"]
-    assert len(packets[1]["frames"]) == 2
-    assert len(set(packets[1]["at"])) == 2
+    assert [p["kind"] for p in packets] == ["定时", "变化", "复拍", "手动"]
+    assert len(packets[2]["frames"]) == 2
+    assert len(set(packets[2]["at"])) == 2
     reader.release()
 
 
@@ -141,3 +141,38 @@ def test_unauthorized_server_is_never_followed(monkeypatch):
     with pytest.raises(PermissionError):
         client.post("poll", health="就绪")
     client.session.close()
+
+
+def test_manual_not_resent_before_next_poll_and_same_id_can_review():
+    sampler = edge.Sampler()
+    frame = np.zeros((360, 640, 3), np.uint8)
+    task = {"id": "one", "review": False}
+    poll = dict(plan=rules.camera_defaults(), jobs=[task])
+
+    def check(sec):
+        return list(sampler.packets(frame, NOW + timedelta(seconds=sec), poll, set()))
+
+    assert [v["kind"] for v in check(0)] == ["手动"]
+    assert not check(0.2) and not check(1)
+    task["review"] = True
+    assert not check(2)
+    assert [v["kind"] for v in check(5.1)] == ["复拍"]
+    assert not check(5.3) and not check(9.1)
+
+
+def test_local_motion_sees_small_shape_but_ignores_private_region():
+    sampler = edge.Sampler()
+    conf = dict(rules.camera_defaults(), local_motion=True, masks=[[50, 0, 100, 100]])
+    raw = np.zeros((270, 480, 3), np.uint8)
+
+    def check(sec):
+        _, gray = edge.protect(raw, conf)
+        return sampler.checkpoint(gray, NOW + timedelta(seconds=sec), conf)
+
+    assert check(0) == "定时"
+    raw[120:148, 260:292] = 255
+    assert not check(1)
+    raw[100:124, 120:146] = 255
+    assert check(2) == "变化"
+    raw[100:124, 120:146] = 0
+    assert not check(3)

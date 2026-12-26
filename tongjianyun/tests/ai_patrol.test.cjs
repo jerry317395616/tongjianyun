@@ -170,3 +170,31 @@ test("ROI validation accepts Chinese separators, rejects empty and inverted area
     assert.throws(() => ui.parseRects(a));
   assert.match(ui.editPlan(cam, settings), /20,20,30,30/);
 });
+
+test("preview requires image rights and a deliberate click, and renders labels as text", () => {
+  const row = { id: "one", label: "<svg>", time: "2026-12-25 10:05:06", kind: "鼠患", status: "待确认" };
+  const event = { ...data, rows: [row] };
+  const enabled = ui.render(event, "", {}, 4, 0);
+  assert.match(enabled, /data-op="preview"/);
+  assert.doesNotMatch(enabled, /data:image/);
+  assert.doesNotMatch(ui.render({ ...event, sites: [{ ...school, can: {} }] }, "", {}, 4, 0), /data-op="preview"/);
+  const shot = ui.previewContent([row], { one: "YWJj" });
+  assert.match(shot, /data:image\/jpeg;base64,YWJj/);
+  assert.match(shot, /&lt;svg&gt;/);
+  assert.match(ui.previewContent([row], {}), /图片暂不可用/);
+});
+test("expired evidence can be documented but no longer promoted from a missing photo", () => {
+  const task = {
+    kind: "定时",
+    frames: [{ at: data.now, available: false }],
+    checks: [{ id: "no_hat", title: "工作帽" }],
+    state: "待核查",
+    costs: [],
+    result: {},
+  };
+  const content = ui.taskContent(task, school.can);
+  assert.match(content, /提交核查/);
+  assert.doesNotMatch(content, /转预警/);
+  task.frames[0].available = true;
+  assert.match(ui.taskContent(task, school.can), /转预警/);
+});

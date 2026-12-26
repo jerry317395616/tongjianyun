@@ -267,3 +267,35 @@ def resolve(site, task_id, version, rule_id="", note=""):
     a.audit(ctx, "人工核查", task.name, note)
     a.signal()
     return task.state
+
+
+@frappe.whitelist(methods=["POST"])
+def previews(site, alarms):
+    """Opt-in preview of a visible screenful. One audit entry, no public or reusable image URLs."""
+    import base64
+
+    ctx = a.context(site, "images")
+    if isinstance(alarms, str):
+        c.require(len(alarms) <= 1600, "请核对预警编号。")
+        alarms = frappe.parse_json(alarms)
+    try:
+        ids = r.strings(alarms, 8)
+    except ValueError as err:
+        frappe.throw(str(err))
+    c.require(ids, "请选择要预览的预警。")
+    links = frappe.get_all(
+        a.ALERT, filters=dict(ctx.filters, alarm=["in", ids]), fields=["alarm", "camera"]
+    )
+    c.permission(set(ids) == {x.alarm for x in links})
+    result = {}
+    for link in links:
+        doc = frappe.get_doc(incoming.DT, link.alarm)
+        c.permission(doc.company == ctx.co and doc.canteen == site and doc.camera == link.camera)
+        try:
+            content = incoming.picture(doc, "抓拍")
+            image = media.sanitize(base64.b64decode(content), thumb=True)
+            result[doc.name] = base64.b64encode(image).decode("ascii")
+        except (frappe.DoesNotExistError, frappe.ValidationError):
+            frappe.clear_last_message()
+    a.audit(ctx, "预览抓拍图片", site, "、".join(ids))
+    return result

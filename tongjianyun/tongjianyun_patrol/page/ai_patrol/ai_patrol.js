@@ -184,7 +184,7 @@
       : small("暂无正式巡检记录");
     return `${stats}${info ? `<div class="pa-banner">${icon("info")}<span>${esc(info)}</span>${can.manage ? go(d.enabled ? "usage" : "policy", d.enabled ? "查看用量" : "查看策略", "link") : ""}</div>` : ""}
  <div class="pa-dashboard">${section("实时监控", screen, controls, "pa-monitor")}
- ${section("最新预警", `<div class="pa-feed-list">${queue}</div>`, go("alarms", "查看全部", "link"))}</div>
+ ${section("最新预警", `<div class="pa-feed-list">${queue}</div>`, (can.images && d.rows.length ? btn("preview", "查看抓拍", "", "link") : "") + go("alarms", "查看全部", "link"))}</div>
  <div class="pa-footnote"><b>最近巡检</b>${pills}${can.images ? go("tasks", "巡检任务", "link") : ""}</div>`;
   }
   function filters(d, v, q) {
@@ -192,7 +192,7 @@
       tasks = ["records", "tasks"].includes(v);
     const states = alarms
       ? ["待确认", "待下发", "待整改", "整改中", "待复核", "已闭环", "误报", "已逾期"]
-      : ["进行中", "正常", "已预警", "待核查", "人工核查", "已超时", "失败", "预算暂停", "已取消"];
+      : ["进行中", "正常", "不适用", "已预警", "待核查", "人工核查", "已超时", "失败", "预算暂停", "已取消"];
     return `<form data-form="filter" class="pa-filter">
   ${alarms || tasks ? input("search", q.search, "search", `placeholder="${tasks ? "搜索点位" : "搜索预警、点位或类型"}" maxlength="120" aria-label="关键词"`) : ""}
   ${d.cameras?.length ? select("camera", [["", "全部点位"], ...d.cameras.map((x) => [x.id, x.label])], q.camera, "点位") : ""}
@@ -236,11 +236,18 @@
         ]),
       );
     return table(
-      ["时间", "任务", "点位 / 区域", "状态", "说明", "操作"],
+      [
+        v === "reports" ? "生成时间" : "时间",
+        "任务",
+        v === "reports" ? "统计期间" : "点位 / 区域",
+        "状态",
+        "说明",
+        "操作",
+      ],
       d.rows.map((x) => [
         date(x.occurred_at),
         esc(x.kind),
-        esc(x.point_label || "—") + small(x.zone || ""),
+        v === "reports" ? esc(x.period || "—") : esc(x.point_label || "—") + small(x.zone || ""),
         tag(x.state),
         esc(x.note || (x.stage === 2 ? "复拍分析" : "—")),
         btn("task", x.state === "待核查" ? "核查" : "查看", x.name, "link"),
@@ -300,11 +307,11 @@
     const trend = section(
       "每日巡检",
       table(
-        ["日期", "完成", "正常", "预警", "待核查", "异常 / 取消", "预算暂停", "合并提醒"],
+        ["日期", "完成", "正常", "不适用", "预警", "待核查", "异常 / 取消", "预算暂停", "合并提醒"],
         a.days
           .slice()
           .reverse()
-          .map((x) => [x.day, x.done, x.normal, x.alarms, x.unknown, x.errors, x.held, x.repeated]),
+          .map((x) => [x.day, x.done, x.normal, x.skipped, x.alarms, x.unknown, x.errors, x.held, x.repeated]),
       ),
     );
     const repeat = section(
@@ -319,7 +326,7 @@
     return (
       metrics +
       `<div class="pa-stack">${v === "risk" ? `<div class="pa-split">${section("预警类型 · 不含误报", bars(a.types))}${section("高频区域 · 不含误报", bars(a.zones))}</div>${repeat}` : school + trend}
- ${v === "risk" ? school : ""}${compare}${explain("正常率按正常任务数除以已完成分析的正式任务数计算。待核查计入分母。试测、断线、失败、取消和预算暂停不算正常。多路摄像头的预警总数仅用于安排核查。")}</div>`
+ ${v === "risk" ? school : ""}${compare}${explain("正常率按正常任务数除以已完成分析的正式任务数计算。待核查计入分母。检查项全部不适用、试测、断线、失败、取消和预算暂停均不参与正常率计算。多路摄像头的预警总数仅用于安排核查。")}</div>`
     );
   }
   function checklist(name, opts, list) {
@@ -422,7 +429,7 @@
  ${tick("reports", "每日 06:00 自动生成前一日日报，每周一同时生成上周周报", c.reports)}
  ${tick("cross_reports", "允许有管理权限的账号在跨校问答中使用本校匿名汇总", c.cross_reports)}
  ${small("跨校问答需单独确认计费学校，不向 DeepSeek 发送校名、点位名称或图片。")}
- <div><button class="primary" type="submit">保存学校策略</button></div></form>`,
+ <div class="pa-actions"><button class="primary" type="submit">保存学校策略</button>${d.enabled ? btn("revoke", "立即撤回本校授权", "", "danger") : ""}</div></form>`,
     )}
  ${section(
    "点位巡检策略",
@@ -492,11 +499,11 @@
       content = `<div class="pa-stack">${section(
         "DeepSeek 汇总分析",
         `<form class="pa-body" data-form="question">
-   ${small("按所选日期分析当前食堂的匿名汇总。日报选 1 天，周报最多选 7 天。")}
+   ${small("按所选日期分析当前食堂的匿名汇总。日报选 1 天，周报最多选 7 天。记录按统计结束日期查询。")}
    <div class="pa-actions">${input("question", "", "text", 'maxlength="180" required placeholder="例如，本周哪类问题最多？" aria-label="巡检问题"')}
    <button class="primary" type="submit" ${d.enabled && d.ready ? "" : "disabled"}>提问</button></div>${small("提问会发送至 DeepSeek，请勿填写姓名、电话等个人信息。")}</form>`,
-        btn("report", "生成日报", "日报", "", !d.enabled) +
-          btn("report", "生成周报", "周报", "primary", !d.enabled),
+        btn("report", "生成日报", "日报", "", !d.enabled || !d.ready) +
+          btn("report", "生成周报", "周报", "primary", !d.enabled || !d.ready),
       )}
    ${section("报告与问答记录", records(d, v) + footer(d))}</div>`;
     else content = section(title[v], records(d, v) + footer(d), "", "pa-fill");
@@ -523,6 +530,8 @@
  ${field("巡检间隔（秒）", num("interval", plan.interval, 10, 3600))}${field("静止画面最长间隔（周期数）", num("quiet", plan.quiet, 1, 12))}
  </div>${tick("motion", "画面变化时加拍", plan.motion)}
  <div class="pa-fields">${field("像素变化比例（%）", num("change", plan.change, 1, 100))}${field("变化触发最短间隔（秒）", num("motion_gap", plan.motion_gap, 10, 3600))}</div>
+ ${tick("local_motion", "局部灵敏模式（墙角、地面等小范围变化也会触发加拍）", plan.local_motion)}
+ ${small("灵敏模式需同时开启画面变化加拍，可能增加用量。")}
  <b>画面保护</b>
  ${small("在图中拖动鼠标或手指划定范围。默认使用合成示意图，可选本机截图作参照，参照图仅在浏览器中显示。")}
  <div class="pa-actions">${select(
@@ -559,6 +568,17 @@
  ${explain("高风险疑似事件首次发现就生成预警。初检无法判断时自动要求复拍。规则保存后可单独试测。")}
  ${save("保存规则")}</form>`;
   }
+  function previewContent(rows, images) {
+    return `<div class="pa-shots">${rows
+      .map(
+        (x) =>
+          `<button type="button" data-op="alarm" data-val="${esc(x.id)}">
+        ${images[x.id] ? `<img src="data:image/jpeg;base64,${esc(images[x.id])}" alt="预警抓拍">` : small("图片暂不可用")}
+        <strong>${esc(x.kind)}</strong>${small(x.label + " · " + x.time.slice(11))}${tag(x.status)}</button>`,
+      )
+      .join("")}</div>`;
+  }
+
   function taskContent(t, can) {
     const m = t.result;
     const proof = t.frames
@@ -574,7 +594,7 @@
           rows
             .map(
               (row) =>
-                `<div class="pa-result"><b>${esc(t.checks.find((x) => x.id === row.id)?.title)} ${tag(row.status)}</b><p>${esc(row.reason)}</p>${row.status !== "正常" ? small(row.advice) : ""}</div>`,
+                `<div class="pa-result"><b>${esc(t.checks.find((x) => x.id === row.id)?.title)} ${tag(row.status)}</b><p>${esc(row.reason)}</p>${["疑似", "无法判断"].includes(row.status) ? small(row.advice) : ""}</div>`,
             )
             .join(""),
         ),
@@ -621,7 +641,8 @@
     const resolve =
       t.state === "待核查" && can.handle
         ? `<form class="pa-body" data-form="resolve"><b>人工核查</b>
- ${field("处置", select("rule", [["", "记录核查结果并结束核查"], ...t.checks.filter((x) => !m.alarms?.[x.id]).map((x) => [x.id, "转预警 · " + x.title])]))}
+ ${!t.frames[0]?.available ? small("原图已到期，仍可记录人工核查结果。") : ""}
+ ${field("处置", select("rule", [["", "记录核查结果并结束核查"], ...t.checks.filter((x) => t.frames[0]?.available && !m.alarms?.[x.id]).map((x) => [x.id, "转预警 · " + x.title])]))}
  ${field("核查说明", area("note"))}<button type="submit" class="primary">提交核查</button></form>`
         : "";
     return `<div class="pa-body"><div class="pa-line"><h3>${esc(t.kind)} ${tag(t.state)}</h3>${date(t.occurred_at)}</div>
@@ -794,7 +815,18 @@
     paint();
   }
   if (typeof module !== "undefined" && module.exports)
-    module.exports = { tab, percent, money, parseRects, esc, render, taskContent, alarmContent, editPlan };
+    module.exports = {
+      tab,
+      percent,
+      money,
+      parseRects,
+      esc,
+      render,
+      taskContent,
+      previewContent,
+      alarmContent,
+      editPlan,
+    };
   if (typeof frappe === "undefined") return;
 
   function setup(wrapper) {
@@ -1099,21 +1131,33 @@
       await refresh();
       message("已保存本校设置。");
     }
+    function selectedPeriod() {
+      const fields = root.querySelector('form[data-form="filter"]').elements;
+      const start = fields.start.value,
+        end = fields.end.value;
+      if (!start || !end || end < start || end > d.today || Date.parse(end) - Date.parse(start) >= 93 * 86400000)
+        throw Error("请选截至今天、最长 93 天的日期范围。");
+      return { start, end };
+    }
     async function report(kind, question = "") {
-      const start = d.start,
-        end = d.end;
+      const { start, end } = selectedPeriod();
       if (kind === "日报" && start !== end) throw Error("请先选择同一天并查询。");
       if (kind === "周报" && (Date.parse(end) - Date.parse(start)) / 86400000 > 6)
         throw Error("请先选择最多七天并查询。");
       if (
         !window.confirm(
-          "确认按当前查询期间提交汇总数据" +
+          "确认提交 " +
+            start +
+            " 至 " +
+            end +
+            " 的汇总数据" +
             (question ? "和问题" : "") +
             "进行 DeepSeek 分析？本次调用计入学校预算。",
         )
       )
         return;
       const id = await call("reports.generate", { site: ctx.id, kind, start, end, question });
+      query = { ...query, start, end, page: 1 };
       return openTask(id);
     }
     async function loadIllustration(form) {
@@ -1139,6 +1183,16 @@
       if (act === "close") {
         close();
         if (["tasks", "reports", "test", "records", "alarms", "false", "follow"].includes(view)) await refresh();
+        return;
+      }
+      if (act === "preview" && ctx.can.images && d.rows.length) {
+        const rows = d.rows.slice(0, 8);
+        const ticket = show("最新预警抓拍", empty("正在读取…"));
+        const images = await call("alerts.previews", {
+          site: ctx.id,
+          alarms: JSON.stringify(rows.map((x) => x.id)),
+        });
+        if (detailId === ticket && active()) show("最新预警抓拍", previewContent(rows, images));
         return;
       }
       if (act === "go") return goTo(val);
@@ -1182,6 +1236,13 @@
         return;
       }
       if (act === "play") return play();
+      if (act === "revoke") {
+        if (!window.confirm("立即停止本校所有点位的云端巡检？已发送至 DeepSeek 的请求无法撤回。")) return;
+        await call("access.revoke", { site: ctx.id, revision: d.settings.revision });
+        await refresh();
+        message("已撤回本校云端巡检授权。");
+        return;
+      }
       if (act === "manual") {
         if (
           !window.confirm(
@@ -1246,11 +1307,16 @@
         return refresh();
       }
       if (mode === "compare") {
+        const { start, end } = selectedPeriod();
         const billing = d.comparison.find((x) => x.id === g("billing"));
         if (
           !billing ||
           !window.confirm(
             "确认向 DeepSeek 发送 " +
+              start +
+              " 至 " +
+              end +
+              " 共 " +
               d.comparison.length +
               " 所学校的匿名统计与问题？本次费用计入" +
               billing.company +
@@ -1260,8 +1326,8 @@
           return;
         const id = await call("reports.compare", {
           site: billing.id,
-          start: d.start,
-          end: d.end,
+          start,
+          end,
           question: g("question"),
         });
         return openTask(id, false, billing.id);
@@ -1298,6 +1364,7 @@
           motion: checked("motion"),
           change: n("change"),
           motion_gap: n("motion_gap"),
+          local_motion: checked("local_motion"),
           rule_ids: both("rules"),
           crop: crop[0],
           masks: parseRects(g("masks")),

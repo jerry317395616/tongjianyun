@@ -43,15 +43,29 @@ def totals(co, now=None, *, lock=False):
     )
 
 
-def affordable(cfg, stats, checks):
-    """Cheap preflight only. The authoritative reservation still locks the ledger in the worker."""
+def preflight(co, now):
+    # Share a short-lived polling read between cameras. Reservation never reads this cache.
+    key = "tjy-patrol-budget:" + a.key(co, now.date())
+    stats = frappe.cache.get_value(key)
+    if stats is None:
+        stats = totals(co, now)
+        frappe.cache.set_value(key, stats, expires_in_sec=5)
+    return stats
+
+
+def camera_estimate(checks):
     from . import provider
 
+    text, limit = provider.plan("定时", checks)
+    return provider.request_keycost(text, limit, 1)
+
+
+def affordable(cfg, stats, checks):
+    """Cheap preflight only. The authoritative reservation still locks the ledger in the worker."""
     if not checks:
         return False
-    text, limit = provider.plan("定时", checks)
-    estimate = provider.request_keycost(text, limit, 1)
-    return all(stats[k] + estimate <= cfg[k] * r.UNIT for k in ("daily", "monthly"))
+    amount = camera_estimate(checks)
+    return all(stats[k] + amount <= cfg[k] * r.UNIT for k in ("daily", "monthly"))
 
 
 def summary(co, cfg):
@@ -68,20 +82,26 @@ def notify(co, cfg, category, subject):
         return
     if "Alert" not in frappe.get_hooks("notification_skip_email_types"):
         return
-    recipients = {person["id"] for person in a.recipients(co)}
-    for user in cfg["alert_users"]:
-        if user in recipients:
-            frappe.get_doc(
-                dict(
-                    doctype="Notification Log",
-                    for_user=user,
-                    type="Alert",
-                    app="tongjianyun",
-                    subject="智能巡检 · " + subject,
-                    from_user="Administrator",
-                    link="/desk/ai-patrol",
-                )
-            ).insert(ignore_permissions=True)
+    # Failure to deliver a secondary reminder must never roll back evidence or duplicate a paid call.
+    frappe.db.savepoint("patrol_reminder")
+    try:
+        recipients = {person["id"] for person in a.recipients(co)}
+        for user in cfg["alert_users"]:
+            if user in recipients:
+                frappe.get_doc(
+                    dict(
+                        doctype="Notification Log",
+                        for_user=user,
+                        type="Alert",
+                        app="tongjianyun",
+                        subject="智能巡检 · " + subject,
+                        from_user="Administrator",
+                        link="/desk/ai-patrol",
+                    )
+                ).insert(ignore_permissions=True)
+    except Exception:
+        frappe.db.rollback(save_point="patrol_reminder")
+        frappe.logger("tjy_patrol").error("Desk notification failed for %s", a.key(co)[:12])
 
 
 def check_budget(doc, cfg, extra, now):

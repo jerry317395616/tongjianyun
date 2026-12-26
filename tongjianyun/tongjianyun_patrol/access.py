@@ -263,17 +263,16 @@ def save_policy(site, config, revision="", enabled=0, consent=""):
         or (cfg["cross_reports"] and not previous.get("cross_reports"))
     ):
         c.require(consent == "本校同意发送巡检图片至DeepSeek", "请确认图片发送范围及使用费用。")
+    allowed = {x["id"] for x in recipients(ctx.co)} if cfg["alert_users"] else set()
     if not active:
-        cfg["alert_users"] = [u for u in cfg["alert_users"] if u in {x["id"] for x in recipients(ctx.co)}]
+        cfg["alert_users"] = [u for u in cfg["alert_users"] if u in allowed]
     c.require(
         not active
         or not cfg["alert_users"]
         or "Alert" in frappe.get_hooks("notification_skip_email_types"),
         "请先确认系统提醒仅通过站内信发送。",
     )
-    c.require(
-        set(cfg["alert_users"]) <= {u["id"] for u in recipients(ctx.co)}, "请核对本校接收人及其岗位权限。"
-    )
+    c.require(set(cfg["alert_users"]) <= allowed, "请核对本校接收人及其岗位权限。")
     old = bool(doc and doc.enabled)
     if not doc:
         doc = frappe.get_doc(dict(doctype=POLICY, company=ctx.co, notices="{}"))
@@ -289,6 +288,21 @@ def save_policy(site, config, revision="", enabled=0, consent=""):
     )
     signal()
     return settings(ctx)
+
+
+@frappe.whitelist(methods=["POST"])
+def revoke(site, revision):
+    """Stop external processing even when a previous setting or recipient is no longer valid."""
+    directory._locked()
+    ctx = context(site, "manage")
+    doc, _ = get_policy(ctx.co, True)
+    c.require(doc and doc.enabled and doc.revision == revision, "授权已变化，请刷新后重试。")
+    doc.enabled = 0
+    doc.revision = frappe.generate_hash(length=24)
+    doc.save(ignore_permissions=True)
+    audit(ctx, "撤回授权", doc.name, "已关闭本校所有点位外发")
+    signal()
+    return True
 
 
 @frappe.whitelist(methods=["POST"])

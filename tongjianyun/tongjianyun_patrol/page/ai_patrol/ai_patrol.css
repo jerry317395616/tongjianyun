@@ -894,3 +894,29 @@ main.tjy-patrol {
   max-height: 210px;
   max-width: 100%;
 }
+
+.tjy-patrol .pa-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 14px;
+  padding: 16px;
+}
+.tjy-patrol .pa-shots button {
+  height: auto;
+  min-width: 0;
+  padding: 10px;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 6px;
+}
+.tjy-patrol .pa-shots img {
+  width: 100%;
+  aspect-ratio: 16/10;
+  border-radius: 6px;
+  object-fit: contain;
+  background: #16261e;
+}

@@ -114,9 +114,15 @@ def poll(camera, health="就绪"):
     if doc and not r.in_hours(plan, now):
         paused = "时段外"
     elif doc and not budget.affordable(
-        cfg, budget.totals(p.company, now), r.for_point(cfg, camera, p.zone)
+        cfg, budget.preflight(p.company, now), r.for_point(cfg, camera, p.zone)
     ):
         paused = "预算暂停"
+        if channel.health != paused and cfg["alert_users"] and "预算" in cfg["notify"]:
+            locked, fresh, current = _plan(p, True)
+            if locked and current and locked.revision == doc.revision:
+                budget.check_budget(
+                    locked, fresh, budget.camera_estimate(r.for_point(fresh, camera, p.zone)), now
+                )
     if paused:
         health = paused
     if (
@@ -211,7 +217,11 @@ def upload(camera, packet):
             )
         )
         task = frappe.get_doc(a.TASK, eid, for_update=True)
-        if task.payload_hash == fingerprint:
+        if task.payload_hash == fingerprint or (
+            kind == "手动"
+            and task.kind == "手动"
+            and json.loads(task.result or "{}").get("first_hash") == fingerprint
+        ):
             return dict(id=eid, duplicate=True)
     else:
         old = frappe.db.get_value(

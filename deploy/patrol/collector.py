@@ -71,17 +71,17 @@ class Sampler:
         self.anchor = None
         self.motion_at = self.periodic_at = float("-inf")
         self.review = {}
+        self.sent = set()
 
     def checkpoint(self, mask, when, plan):
-        changed = 0
-        if self.last is not None:
-            changed = (
-                100
-                * cv2.countNonZero(
-                    cv2.threshold(cv2.absdiff(mask, self.last), 22, 255, cv2.THRESH_BINARY)[1]
-                )
-                / mask.size
-            )
+        changed = False
+        if plan["motion"] and self.last is not None:
+            diff = cv2.threshold(cv2.absdiff(mask, self.last), 22, 255, cv2.THRESH_BINARY)[1]
+            changed = 100 * cv2.countNonZero(diff) >= plan["change"] * mask.size
+            # A distant object may occupy less than 1% of the entire picture.
+            # This measures a 16x16 patch in the reduced frame, never what the object is.
+            if not changed and plan.get("local_motion"):
+                changed = cv2.minMaxLoc(cv2.blur(diff, (16, 16)))[1] >= 64
         self.last = mask
         stamp = when.timestamp()
         if not active_hour(when, plan):
@@ -90,10 +90,10 @@ class Sampler:
         if stamp - self.periodic_at >= plan["interval"]:
             drift = cv2.mean(cv2.absdiff(mask, self.anchor))[0] if self.anchor is not None else 255
             if drift >= 3 or stamp - self.periodic_at >= plan["interval"] * plan["quiet"]:
-                self.periodic_at = self.motion_at = stamp
+                self.periodic_at = stamp
                 self.anchor = mask.copy()
                 return "定时"
-        if plan["motion"] and changed >= plan["change"] and stamp - self.motion_at >= plan["motion_gap"]:
+        if changed and stamp - self.motion_at >= plan["motion_gap"]:
             self.motion_at = stamp
             return "变化"
 
@@ -103,11 +103,13 @@ class Sampler:
         kind = self.checkpoint(mask, when, plan)
         at = when.isoformat(timespec="milliseconds")
         jobs = data.get("jobs", [])
-        active = {item["id"] for item in jobs}
-        self.review = {k: v for k, v in self.review.items() if k in active}
+        active = {(item["id"], item["review"]) for item in jobs}
+        self.sent.intersection_update(active)
+        self.review = {k: v for k, v in self.review.items() if (k, True) in active}
         for job in jobs:
             ident = job["id"]
-            if ident in queued:
+            key = ident, job["review"]
+            if ident in queued or key in self.sent:
                 continue
             if job["review"]:
                 prev = self.review.get(ident)
@@ -117,6 +119,7 @@ class Sampler:
                     continue
                 if elapsed < 3:
                     continue
+                self.sent.add(key)
                 yield dict(
                     id=ident,
                     kind="复拍",
@@ -125,6 +128,7 @@ class Sampler:
                 )
                 self.review.pop(ident, None)
             else:
+                self.sent.add(key)
                 yield dict(id=ident, kind="手动", frames=[jpeg(protected)], at=[at])
         if kind and not jobs:
             yield dict(id=uuid.uuid4().hex, kind=kind, frames=[jpeg(protected)], at=[at])

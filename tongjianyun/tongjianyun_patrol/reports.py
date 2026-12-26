@@ -75,6 +75,7 @@ def metrics(counter, alarms):
         planned=sum(counter.values()),
         done=done,
         normal=normal,
+        skipped=counter["不适用"],
         rate=round(normal * 100 / done, 1) if done else None,
         running=sum(counter[k] for k in r.ACTIVE),
         errors=counter["失败"] + counter["已超时"] + counter["已取消"],
@@ -137,6 +138,7 @@ def anonymous(facts, start, end):
         结束=str(end),
         完成巡检=x["done"],
         正常=x["normal"],
+        无应检人员=x["skipped"],
         待核查=x["unknown"],
         技术异常或取消=x["errors"],
         预算暂停=x["held"],
@@ -168,6 +170,7 @@ def issue(co, site, policy, kind, start, end, *, user="", question="", scheduled
     task = capture.new_task(
         co, site, kind, policy, [], event=event, user=user, context=dict(facts=context)
     )
+    task.day = end  # date filters on reports refer to coverage, not the generation time
     return capture.put(task)
 
 
@@ -314,6 +317,7 @@ def compare(site, start, end, question):
             for k in (
                 "done",
                 "normal",
+                "skipped",
                 "unknown",
                 "pending",
                 "confirmed",
@@ -326,7 +330,7 @@ def compare(site, start, end, question):
         for key, co in labels.items()
     }
     facts["口径"] = (
-        "按学校代号作答。各校数据依次为完成、正常、待核查、待确认、确认违规、闭环、误报、逾期、高风险含待确认。完成为零不表示安全。"
+        "按学校代号作答。各校数据依次为完成、正常、无应检人员、待核查、待确认、确认违规、闭环、误报、逾期、高风险含待确认。完成为零不表示安全。"
     )
     c.require(len(a.encode(facts).encode()) < 60000, "学校过多，请缩小授权范围后再分析。")
     event, previous = _prior(a.key("comparison", ctx.id, token, facts, frappe.session.user))
