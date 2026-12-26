@@ -14,6 +14,8 @@
 
 ## 管理端
 
+从「移动概览」点击一条待办即可打开相应的手机业务。页面在当前学校和食堂重新核实待办。若已办结或权限有变化，按最新列表处理。跨日期打开本周公示等事项，返回后恢复进入前的业务日期。
+
 「岗位首页」设置常用操作和首页优先内容。「移动菜单权限」可收窄岗位可见功能，多岗人员只要有一个岗位禁用该项就隐藏。显示或置顶菜单不能增加业务权限。区域人员使用已有授权范围。操作日志只显示当前学校和食堂的记录，普通人员查看自己的办理情况。
 
 「消息通知」可按类型设置。浏览器提醒依赖页面和浏览器授权。钉钉工作通知默认关闭，需要第三方集成中心已验证的接入、当前应用的 AgentId、已确认的人员关联、学校和本人均开启，并由已运行的站点调度器投递。每人每食堂每天最多一条，不发送单据明细。以站点时间设置提醒时段。离线状态汇总只上报数量和时间。
@@ -71,6 +73,6 @@
 
 模块的 Python 入口、页面、静态资源、设备适配和小程序在 `tongjianyun/tongjianyun_mobile`。保留英文模块名 Tongjianyun Mobile 和 `www/mobile_work` 路由，原有链接可继续使用。采购、库存、食安等单据由原模块校验与保存。新装站点使用标准安装流程。旧站点可在安装依赖并备份后运行 `bench --site 站点 execute tongjianyun.tongjianyun_mobile.setup.upgrade`，随后清理站点缓存并重启对应服务。扫码图片解析使用 zxing-cpp，票据识别需安装 RapidOCR 及其运行环境。
 
-在源码根目录运行 `node --test tongjianyun/tongjianyun_mobile/tests/mobile_workspace.test.cjs tongjianyun/tests/mobile_stock_followup.test.cjs tongjianyun/tests/mobile_work.test.cjs`。在已初始化的 Frappe 环境运行 `tongjianyun.tongjianyun_mobile.tests.test_workbench`、`tongjianyun.tongjianyun_mobile.tests.test_planning` 和 `tongjianyun.tests.test_mobile_stock_followup` 的 unittest。覆盖角色限制、跨校隔离、自审与版本拦截、重复请求、扫码、离线记录、小程序路由、公示确认和采购、财务核对。接入测试中不要用真实审批、记账或外发通知作为探活手段。
+在源码根目录运行 `node --test tongjianyun/tongjianyun_mobile/tests/*.test.cjs`。在已初始化的 Frappe 环境运行 `tongjianyun.tongjianyun_mobile.tests` 下的 `test_workbench`、`test_planning` 和 `test_mobile_stock_followup` 的 unittest。覆盖角色限制、跨校隔离、自审与版本拦截、重复请求、扫码、离线记录、小程序路由、公示确认和采购、财务核对。接入测试中不要用真实审批、记账或外发通知作为探活手段。
 
-带演练业务数据的用例在 `tongjianyun/tests/test_mobile_work.py`，覆盖称重、单据、现场照片及日周月检查。软件著作权证书复印件由权利人提供。
+带演练业务数据的用例在 `tongjianyun/tongjianyun_mobile/tests/test_mobile_work.py`，覆盖称重、单据、现场照片及日周月检查。软件著作权证书复印件由权利人提供。

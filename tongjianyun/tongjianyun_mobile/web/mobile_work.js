@@ -151,6 +151,7 @@
     tab0 = url.searchParams.get("tab");
   let opt,
     place = {},
+    returnDay = "",
     desk,
     tab = ["apps","tasks","scan","mine"].includes(tab0)?tab0:["stock","safety","photo"].includes(tab0)?"apps":"home",
     extra = {},
@@ -935,12 +936,15 @@
     return rpc("panel",{...next,kind:k,key:id});
   }
   async function load(k = "", id = "", next = place, resume = null, recordsOnly = false, quiet = false, params={}) {
+    if (!k && next === place && returnDay) next = {...place, day:returnDay};
     const current = ++seq,
-      old = place;
+      old = place,
+      followToday = !k && next.day === opt.today;
+    // Let the site clock advance an idle workbench. Never roll an open form or a selected historical date.
     if (!quiet) root.setAttribute("aria-busy", "true");
     try {
       const [home, page] = await Promise.all([
-        rpc("home", next),
+        rpc("home", followToday ? {...next, day:""} : next),
         pageFor(k,id,next,params),
       ]);
       if (current !== seq || (quiet && (busy || dirty))) return;
@@ -957,7 +961,15 @@
       )
         fail("草稿关联信息已变化，请核对原单");
       ui.ai.stop();ui.scan.reset();
-      if(next.company!==old.company||next.canteen!==old.canteen||next.day!==old.day)ui.ws.reset();
+      if (!k && home.now) {
+        opt.today = home.now.slice(0, 10);
+        if (followToday && home.date && home.date !== next.day) next = {...next, day:home.date};
+      }
+      const switched = next.company !== old.company || next.canteen !== old.canteen;
+      if (switched || next.day !== old.day) ui.ws.reset();
+      // A dated task can open an earlier week. Return to the operator's original work day.
+      if (!k || switched) returnDay = "";
+      else if (params.day && old.day !== next.day && !returnDay) returnDay = old.day;
       place = next;
       extra=params;
       desk = home;
@@ -986,7 +998,7 @@
       if (current !== seq) return;
       render();
       ui.ws.report();
-      if(!kind||kind==="messages")ui.ws.hydrate(true).catch(()=>{});
+      if ((!kind || kind === "messages") && !params.deferFeed) ui.ws.hydrate(true).catch(()=>{});
       if (!quiet) {
         window.scrollTo(0, 0);
         const ref=params.code||params.target;
@@ -1260,7 +1272,7 @@
       return;
     }
     if (act === "back" && leave()) {
-      if (place.day > opt.today && !key) await ui.today();
+      if (place.day > opt.today && !key && !returnDay) await ui.today();
       else if (key && desk.features?.[kind]) await load(kind);
       else if (key || (draft.op && kind !== "accept")) await load(kind, "", place, null, true);
       else await load();
@@ -1588,6 +1600,7 @@
     if (opt.user !== root.dataset.account) fail("账号已切换，请刷新");
     const day=url.searchParams.get("day");
     const requested = url.searchParams.get("company"), site = url.searchParams.get("canteen");
+    const handoff = url.searchParams.get("task") || "";
     const saved = requested || site ? {} : preferredSite();
     place = scope(requested || saved.company, site || saved.canteen,/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=opt.today?day:null);
     try {
@@ -1596,7 +1609,8 @@
     } catch {
       queue = null;
     }
-    await load();
+    const jump = tab==="tasks" && !scan && requested===place.company && site===place.canteen && /^[0-9a-f]{24}$/.test(handoff);
+    await load("", "", place, null, false, false, {deferFeed:jump});
     if(root.dataset.worker&&navigator.serviceWorker&&window.isSecureContext)
       navigator.serviceWorker.register(root.dataset.worker,{scope:"/mobile_work"}).catch(()=>{});
     if ((requested && place.company !== requested) || (site && place.canteen !== site)) {
@@ -1608,7 +1622,8 @@
     if(scan){
       const code=scan;scan="";ui.go("scan");
       if(desk.features?.scan)await ui.scan.read(code).catch(problem);
-    }else if(dest&&ui.ws.accessible(dest))await ui.open(dest).catch(problem);
+    } else if (jump) await ui.ws.openEvent(handoff).catch(problem);
+    else if(dest&&ui.ws.accessible(dest))await ui.open(dest).catch(problem);
   }
   start().catch((err) => {
     root.innerHTML = empty(err.message) + btn("重新加载", "reload");

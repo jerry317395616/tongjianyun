@@ -307,3 +307,65 @@ test("a foreign school QR never triggers the scanner and future plans return to 
   assert.equal(ui.get().place.day, today);
   assert.ok(calls.every((x) => x.method === "GET"));
 });
+
+test("desktop events match the latest scoped inbox before opening, never deciding a review", async () => {
+  const link = (task, school = company) =>
+    "?" + new URLSearchParams({ company: school, canteen, tab: "tasks", task });
+  const active = await mobile(link(review.event));
+  assert.match(active.el.innerHTML, /审核通过/);
+  assert.equal(active.calls.filter((c) => c.name === "workbench.feed").length, 1);
+  assert.equal(active.calls.find((c) => c.name === "reviews.detail").args.key, "R-1");
+  assert.ok(active.calls.every((c) => c.method === "GET"));
+  for (const stale of [
+    link("1".repeat(24)),
+    link(review.event, "别校"),
+    link("R-1"),
+    "?tab=tasks&task=" + review.event,
+  ]) {
+    const { calls, el } = await mobile(stale);
+    assert.equal(el.dataset.page, "tasks");
+    assert.ok(!calls.some((c) => c.name === "reviews.detail"));
+    assert.ok(calls.every((c) => c.method === "GET"));
+  }
+});
+
+test("a dated task restores the original business date even after switching between planning screens", async () => {
+  const original = "2026-12-25",
+    monday = "2026-12-21";
+  const { ctx, click, calls } = await mobile(
+    "?day=" + original,
+    { features: { publication: "食谱公示", nutrition: "营养分析" } },
+    { publication: { meals: [], start: monday } },
+  );
+  const ui = ctx.window.ui;
+  await ui.ws.rowClick({ kind: "publication", day: monday }, false);
+  assert.equal(ui.get().place.day, monday);
+  await ui.open("nutrition", "", { day: "2026-12-28" });
+  assert.equal(ui.get().place.day, "2026-12-28");
+  await click("back");
+  assert.equal(ui.get().place.day, original);
+  assert.equal(ui.get().tab, "home");
+  await click("ws.today");
+  assert.equal(ui.get().place.day, today);
+  assert.ok(calls.every((c) => c.method === "GET"));
+});
+
+test("overnight workbench follows site date without changing explicit history or an open form", async () => {
+  const tomorrow = "2026-12-27",
+    nextClock = tomorrow + " 00:01:00";
+  const current = await mobile();
+  const ui = current.ctx.window.ui;
+  await ui.open("today_menu");
+  Object.assign(ui.get().desk, { now: nextClock, date: tomorrow });
+  await ui.reload();
+  assert.equal(ui.get().place.day, today);
+  await current.click("back");
+  assert.equal(ui.get().place.day, tomorrow);
+  assert.equal(ui.get().opt.today, tomorrow);
+  assert.equal(current.calls.filter((x) => x.name === "workbench.feed").at(-1).args.day, tomorrow);
+  const original = "2026-12-22";
+  const archive = await mobile("?day=" + original, { now: nextClock, date: original });
+  assert.equal(archive.ctx.window.ui.get().place.day, original);
+  assert.equal(archive.ctx.window.ui.get().opt.today, tomorrow);
+  assert.equal(archive.calls.find((x) => x.name === "api.home").args.day, original);
+});

@@ -4,9 +4,9 @@ const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
 const mobileSource = ["workspace","scanner","planning","office","tools","assistant","mobile_work"].map((name) =>
-  fs.readFileSync(path.join(__dirname, "../tongjianyun_mobile/web", name + ".js"), "utf8")
+  fs.readFileSync(path.join(__dirname, "../web", name + ".js"), "utf8")
 ).join("\n;\n");
-const schoolSource = fs.readFileSync(path.join(__dirname, "../tongjianyun_school/page/school_center/school_center.js"), "utf8");
+const schoolSource = fs.readFileSync(path.join(__dirname, "../../tongjianyun_school/page/school_center/school_center.js"), "utf8");
 const company = "青禾 & 北园", canteen = "C02", day = "2026-12-22", today = "2026-12-26";
 const now = today + " 08:43:00";
 const issue = { id: "req1", day, title: "领用", state: "待核对补录", review_issue: true, candidate:"SE-1", fields: { 库房: "原料仓", 食材: "米", 申请量: 12, 单位: "Kg" }, version:now, actions: [] };

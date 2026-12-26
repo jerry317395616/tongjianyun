@@ -456,6 +456,17 @@ window.tjyWorkspace = function (ui) {
       ding: !!q('[data-ws-setting="ding"]')?.checked,
     };
   }
+  async function openEvent(event) {
+    // Resolve a desk shortcut against a new, permission-checked inbox. Never accept a document ID from the URL.
+    const before = get();
+    await hydrate(true);
+    const state = get();
+    if (state.desk !== before.desk || state.tab !== "tasks" || state.kind || state.dirty) return;
+    if (error) return tell(error);
+    const item = feed?.rows?.find((x) => x.event === event);
+    if (!item) return tell("事项已变化，请在最新待办中核对。");
+    return rowClick(item, false);
+  }
   async function rowClick(r, seen) {
     if (!r || !leave()) return;
     if (seen && r.event && !r.seen) await save({ seen: [r.event] });
@@ -463,6 +474,7 @@ window.tjyWorkspace = function (ui) {
     if (r.kind === "reviews") return open("reviews", r.key, { category: r.category });
     if (r.kind === "alarms") return open("alarms", r.key);
     if (!accessible(r.kind)) return tell("当前岗位没有该业务的办理权限");
+    if (r.open_key && ["supply", "funds"].includes(r.kind)) return open(r.kind, r.open_key);
     return open(r.kind, "", {
       rows: ["sample", "fix", "orders", "issue", "loss"].includes(r.kind),
       target: r.ref,
@@ -683,6 +695,7 @@ window.tjyWorkspace = function (ui) {
     tiles,
     more,
     reset,
+    openEvent,
     rowClick,
     sub,
     accessible,

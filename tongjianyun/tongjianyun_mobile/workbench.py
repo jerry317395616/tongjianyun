@@ -113,6 +113,19 @@ def _progress(ctx):
                 alert=bool(task.get("alert")),
                 deadline=bool(task.get("deadline")),
             )
+            if row["ref"]:
+                if (
+                    target == "supply"
+                    and dt == "Request for Quotation"
+                    and sourcing.can_compare(ctx)
+                ):
+                    row["open_key"] = row["ref"]
+                elif (
+                    target == "funds"
+                    and dt == c.STATEMENT
+                    and reviews.accessible(ctx, dt)
+                ):
+                    row["open_key"] = "bill/" + row["ref"]
             actions.append(row)
             tasks.append(row)
         nodes.append(

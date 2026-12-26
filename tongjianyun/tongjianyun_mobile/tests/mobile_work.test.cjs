@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
-const project = path.resolve(__dirname, "../tongjianyun_mobile/wechat-mobile");
+const project = path.resolve(__dirname, "../wechat-mobile");
 function mini() {
   let app, page, navigate, warning;
   const load = (name) =>
@@ -74,7 +74,7 @@ test("扫码只携带一次随货码，不自动发起入库操作", () => {
 });
 
 test("补录出库按库房引导核对，已有明细仍可处理", () => {
-  const source = fs.readFileSync(path.join(__dirname, "../tongjianyun_mobile/web/mobile_work.js"), "utf8");
+  const source = fs.readFileSync(path.join(__dirname, "../web/mobile_work.js"), "utf8");
   const fragment = source.slice(source.indexOf("  function cart() {"), source.indexOf("  function sourceForm() {"));
   const context = {
     kind: "out", draft: { store: "原料仓", lines: [] },

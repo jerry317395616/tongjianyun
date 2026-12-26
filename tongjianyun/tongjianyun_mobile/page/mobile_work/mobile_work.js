@@ -81,13 +81,21 @@
       busy = false,
       deviceMode = "devices",
       dialog;
-    let preview = "";
+    let preview = "",
+      taskRef = "";
     const context = () => ({ company, canteen, user: optionsData.user });
     const leave = () => !dirty || window.confirm("本页设置尚未保存，确定放弃本次修改？");
     const saveControls = (key, t = "保存设置") =>
       `<div class="mwd-controls">${button("save", t, key, "primary")}</div>`;
     const launch = (dest, section = "home") =>
-      "/mobile_work?" + new URLSearchParams({ company, canteen, tab: section, ...(dest ? { open: dest } : {}) });
+      "/mobile_work?" +
+      new URLSearchParams({
+        company,
+        canteen,
+        tab: section,
+        ...(dest ? { open: dest } : {}),
+        ...(section === "tasks" && taskRef ? { task: taskRef } : {}),
+      });
     const jump = (dest = "", section = "home") =>
       `<a class="mwd-direct" href="${e(launch(dest, section))}" target="_blank" rel="noopener">独立打开 ↗</a>`;
     const reset = () => {
@@ -95,6 +103,7 @@
       kind = "";
       offset = 0;
       preview = "";
+      taskRef = "";
       dirty = false;
       deviceMode = "devices";
     };
@@ -158,7 +167,7 @@
               ? d.pending
                   .slice(0, 5)
                   .map(
-                    (x) => `<button class="mwd-event" data-op="route" data-key="tasks">
+                    (x) => `<button class="mwd-event" data-op="event" data-key="${e(x.event)}">
             <div><b>${e(x.title)}${x.count > 1 ? " · " + e(x.count) : ""}</b><small>${e([x.group, x.info || x.detail, x.day].filter(Boolean).join(" · "))}</small></div>
             ${badge(x.state || (x.waiting ? "等待中" : "待办理"), x.late || x.alert)}<span>›</span></button>`,
                   )
@@ -505,6 +514,10 @@
           day = optionsData.today;
         }
         if (route !== tab) {
+          if (route !== "work") {
+            taskRef = "";
+            preview = "";
+          }
           tab = route;
           dirty = false;
         }
@@ -588,8 +601,9 @@
       dirty = false;
       await load();
     }
-    function routeTo(value) {
+    function routeTo(value, task = "") {
       if (!leave()) return;
+      taskRef = task;
       dirty = false;
       preview = value === "tasks" ? "tasks" : value === "reviews" && d.actions?.reviews ? "reviews" : "";
       if (["tasks", "reviews"].includes(value)) value = "work";
@@ -603,7 +617,11 @@
           break;
         case "route":
           return routeTo(id);
+        case "event":
+          if (d.pending?.some((r) => r.event === id)) return routeTo("tasks", id);
+          break;
         case "app":
+          taskRef = "";
           preview = id;
           return frappe.set_route(PAGE, "work");
         case "copy":

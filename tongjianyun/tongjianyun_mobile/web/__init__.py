@@ -14,7 +14,7 @@ from tongjianyun.tongjianyun_mobile.access import schools, scoped_user
 
 no_cache = 1
 sitemap = 0
-BUILD = "20261227.mw2"
+BUILD = "20261227.mw3"
 ASSET = "/api/method/tongjianyun.tongjianyun_mobile.web.asset"
 JS = (
     "mobile_queue.js",
@@ -37,7 +37,7 @@ def get_context(context):
     if frappe.session.user == "Guest":
         params = {
             key: frappe.form_dict.get(key, "")[:140]
-            for key in ("tab", "company", "canteen", "day", "open")
+            for key in ("tab", "company", "canteen", "day", "open", "task")
             if isinstance(frappe.form_dict.get(key), str)
         }
         route = "/mobile_work" + ("?" + urlencode(params) if params else "")
