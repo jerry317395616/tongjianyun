@@ -23,10 +23,13 @@ def serve_once(site):
             return
         from . import jobs, setup
 
-        if not frappe.db.exists("Scheduled Job Type", dict(method=setup.JOB, stopped=0)):
-            return
         frappe.set_user("Administrator")
-        jobs.tick()
+        if frappe.db.exists("Scheduled Job Type", dict(method=setup.JOB, stopped=0)):
+            jobs.tick()
+        # Independent expiry work only. Never start the general scheduler, a camera or a model call.
+        from tongjianyun.tongjianyun_visual import jobs as visual
+
+        visual.fallback()
     finally:
         frappe.destroy()
 

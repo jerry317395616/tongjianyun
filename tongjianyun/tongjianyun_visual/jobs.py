@@ -7,6 +7,30 @@ from frappe.utils import now_datetime
 from . import access as a, meter, rules as r
 
 
+def fallback():
+    """Use the existing foreground service only on sites whose general scheduler is off."""
+    from .setup import JOB
+
+    marker = "tjy_visual_housekeeping"
+    if frappe.cache.get_value(marker) or not frappe.db.exists(
+        "Scheduled Job Type", dict(method=JOB, stopped=0)
+    ):
+        return
+    lock = frappe.cache.lock(f"tjy-visual-tick:{frappe.local.site}", timeout=300, blocking_timeout=0)
+    if lock.acquire(blocking=False):
+        try:
+            if not frappe.cache.get_value(marker):
+                tick()
+                frappe.db.commit()
+                frappe.cache.set_value(marker, str(now_datetime())[:19], expires_in_sec=540)
+        except Exception:
+            frappe.db.rollback()
+            frappe.logger("tjy_visual").error("Visual expiry maintenance failed")
+        finally:
+            if lock.owned():
+                lock.release()
+
+
 def _prune(filters, cfg, now):
     guard = {
         **filters,
