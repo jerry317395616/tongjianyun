@@ -259,6 +259,32 @@ class KitchenIssueReviewTests(unittest.TestCase):
             self.approve()
         self.entry.submit.assert_not_called()
 
+    def test_historical_consumption_is_valued_after_its_issue_before_insert(self):
+        k = self.kitchen
+        self.day.check_permission = Mock()
+        self.frappe.has_permission = Mock(return_value=True)
+        self.frappe.new_doc = Mock()
+        k._role = Mock()
+        k._week = Mock(return_value={})
+        k._verify_effective_source = Mock()
+        k._check_execution_order = Mock()
+        k._ledger = Mock(return_value={
+            "drafts": [], "allowed_items": {"OIL": ("Kg", Decimal("0.12"))},
+            "issues": {"ROW": {"item_code": "OIL", "qty": Decimal("0.12")}}, "uses": {},
+        })
+        k._input_items = Mock(return_value={"OIL": Decimal("0.12")})
+        for day, expected in (("2026-11-29", "23:59:59.999999"), ("2026-11-30", None)):
+            with self.subTest(day=day):
+                self.day.meal_date = day
+                entry = Mock(posting_time=None)
+                self.frappe.new_doc.return_value = entry
+                seen = []
+                entry.run_method.side_effect = lambda method: seen.append((method, entry.posting_time))
+                k.create_kitchen_stock_entry(self.day.name, "耗用", [{"item_code": "OIL", "qty": "0.12"}])
+                self.assertEqual(seen, [("set_missing_values", expected)])
+                entry.insert.assert_called_once()
+                entry.submit.assert_not_called()
+
     def test_consumption_review_checks_date_balance_version_and_independent_authority(self):
         self.entry.custom_meal_action = "耗用"
         self.entry.items = [SimpleNamespace(item_code="RICE", qty=q, custom_meal_issue_detail="LOT") for q in (80, 120)]

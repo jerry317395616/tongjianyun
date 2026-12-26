@@ -29,6 +29,9 @@ MANAGER_ROLES = NATIVE_STOCK_MANAGERS | {BUSINESS_ADMIN, "童健云管理员", "
 ZERO = Decimal("0")
 EPSILON = Decimal("0.000000001")
 MAX_QTY = Decimal("999999999999.999999999")
+# Historical transfers post at 23:59:59. Cost the draft and post its consumption
+# after that transfer, even when the item has never been in this kitchen before.
+HISTORICAL_CONSUMPTION_TIME = "23:59:59.999999"
 _MANAGED = ContextVar("meal_kitchen_managed", default=False)
 _DAY_PROTECTED = (
 	"meal_week",
@@ -1403,7 +1406,7 @@ def approve_kitchen_consumption(day_name: str, stock_entry: str, review_token: s
 	if consumption_date is not None:
 		entry.posting_date = actual_date
 		entry.set_posting_time = 1
-		entry.posting_time = now_datetime().time() if actual_date == _date(today()) else "23:59:59.999999"
+		entry.posting_time = now_datetime().time() if actual_date == _date(today()) else HISTORICAL_CONSUMPTION_TIME
 	entry.submit()
 	entry.add_comment("Submitted", "已确认厨房耗用并扣减库存。")
 	return {"stock_entry": entry.name, "already_submitted": False}
@@ -1539,6 +1542,8 @@ def create_kitchen_stock_entry(day_name, action, items, reason=None, basis=None)
 				"custom_meal_issue_detail": ref,
 			},
 		)
+	if action == "耗用" and _date(day.meal_date) < _date(today()):
+		entry.posting_time = HISTORICAL_CONSUMPTION_TIME
 	entry.run_method("set_missing_values")
 	with _managed():
 		entry.insert()
