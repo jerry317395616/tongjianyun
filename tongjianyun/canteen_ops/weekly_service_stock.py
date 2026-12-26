@@ -33,8 +33,7 @@ def readiness(week, site, dates, days, *, shortages=None, lock=True):
 
     moves = inventory.live_movements(site.company, canteen=site.name, item_codes=codes, until=getdate(), lock=lock)
     balances, lots = inventory.lot_balances(moves)
-    arrivals = {(row.lot_key, row.receiving): getdate(row.posting_date) for row in moves
-                if row.source_type == "Purchase Receipt" and row.to_warehouse == warehouse}
+    arrivals = inventory.raw_arrivals(moves, warehouse)
     day_dates = {row.name: getdate(row.meal_date) for row in days if row.docstatus == 0}
     entries = rows("Stock Entry", {"company": site.company, "custom_meal_week": week.name,
         "custom_meal_kitchen_day": ("in", list(day_dates)), "docstatus": 1},

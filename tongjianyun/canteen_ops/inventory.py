@@ -105,6 +105,20 @@ def lot_balances(movements):
     return balances, lots
 
 
+def raw_arrivals(movements, warehouse):
+    """Index original receipts and independently verified supplements, never transfers."""
+    arrivals = {}
+    for row in movements:
+        if row.to_warehouse != warehouse or row.from_warehouse:
+            continue
+        if (row.source_type == RECEIPT and row.receiving) or (
+            row.source_type == STOCK and row.supplement and row.source == row.supplement
+            and row.lot_source == "补录核验" and row.receipt_trace_no and not row.receiving
+        ):
+            arrivals[row.lot_key, row.receiving] = getdate(row.posting_date)
+    return arrivals
+
+
 def allocate(balances, lots, warehouse, item_code, quantity, date, *, allowed=None, permit_expired=False, valid_through=None):
     choices = [
         (key, lot) for key, lot in lots.items()

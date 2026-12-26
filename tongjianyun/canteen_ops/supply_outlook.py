@@ -217,8 +217,8 @@ def _forecast(site, weeks, start, end, today, days, notes):
     moves = inventory.live_movements(site.company, canteen=site.name, item_codes=sorted(codes), until=today)
     balances, lots = inventory.lot_balances(moves)
     # Share remaining lot balances across both calendar weeks, including unclaimed stock.
-    eligible = {(m.lot_key, m.receiving) for m in moves if m.source_type == inventory.RECEIPT
-                and m.to_warehouse == site.raw_warehouse and getdate(m.posting_date) <= today}
+    eligible = {key for key, arrived in inventory.raw_arrivals(moves, site.raw_warehouse).items()
+                if arrived <= today}
     stock = dict(balances=balances, lots=lots, eligible=eligible, free_used=defaultdict(lambda: ZERO))
     rows = []
     for week, needs, open_days, ingredients in plans:

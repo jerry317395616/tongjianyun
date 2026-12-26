@@ -345,6 +345,23 @@ def _native_demands(week, *, for_update=False, scoped=False):
 	return plans, demands, blockers
 
 
+def _procurement_lots(week, codes, warehouses, *, lock):
+	"""Use the same receipt evidence as weekly readiness for canteen raw stores."""
+	from tongjianyun.canteen_ops import inventory
+
+	if not frappe.db.table_exists(inventory.LOT_MOVEMENT):
+		return None
+	stores = inventory.site_warehouses(week.company)
+	sites = {stores[w][0] for w in warehouses if w in stores and stores[w][1] == "原料仓"}
+	if not sites:
+		return None
+	if len(warehouses) != 1 or (week.get("custom_tjy_canteen") and week.custom_tjy_canteen not in sites):
+		frappe.throw(_("请核对周食谱的所属食堂和原料仓。"))
+	return inventory.live_movements(
+		week.company, canteen=sites.pop(), item_codes=codes, until=_today(), lock=lock
+	)
+
+
 def _load_context(week, demands, include_draft_requests=False, *, for_update=False):
 	for_update = bool(for_update or include_draft_requests)
 	locking = " FOR UPDATE" if for_update else ""
@@ -525,6 +542,7 @@ def _load_context(week, demands, include_draft_requests=False, *, for_update=Fal
 		"excluded_supply": [],
 		"for_update": for_update,
 		"claims": claims,
+		"lot_movements": _procurement_lots(week, codes, warehouses, lock=for_update) if plan_names else None,
 	}
 
 
@@ -695,6 +713,14 @@ def _allocate(week, demands, context, blockers=None, *, as_of=None):
 	warnings = [_("Stock is based on the ledger and has not been represented as a physical stock count.")]
 	blockers = list(blockers or [])
 	stock, orders, requests = _prepare_supply(context, as_of or _today(), warnings, week.get("material_request"))
+	moves = context.get("lot_movements")
+	if moves is not None:
+		from tongjianyun.canteen_ops import inventory
+
+		# Rebuild for each pass, including recalculation without past meals.
+		balances, lots = inventory.lot_balances(moves)
+		arrivals = {wh: inventory.raw_arrivals(moves, wh) for wh in {key[1] for key in stock}}
+		eligible = {}
 	precision = _quantity_precision()
 	rows = []
 	planned_surplus = defaultdict(lambda: ZERO)
@@ -752,6 +778,18 @@ def _allocate(week, demands, context, blockers=None, *, as_of=None):
 		if status == "purchase":
 			remaining = required
 			stock_used = min(remaining, stock.get(key, ZERO))
+			if moves is not None and stock_used > ZERO:
+				day_store = meal_date, key[1]
+				if day_store not in eligible:
+					eligible[day_store] = {
+						lot for lot, arrived in arrivals[key[1]].items() if arrived <= meal_date
+					}
+				_picks, missing = inventory.allocate(
+					balances, lots, key[1], key[0], stock_used, meal_date, allowed=eligible[day_store]
+				)
+				if missing > ZERO:
+					stock_used -= missing
+					_add_message(warnings, _("供餐日无有效批次可用的库存未抵扣采购需求，请核对库存批次与效期。"))
 			stock[key] = stock.get(key, ZERO) - stock_used
 			if context.get("claims") is not None:
 				own_stock_used = min(stock_used, context["own_stock_remaining"].get(key, ZERO))
