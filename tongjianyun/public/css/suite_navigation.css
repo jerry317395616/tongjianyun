@@ -103,4 +103,10 @@
 .ts-region .ts-sub[hidden] {display:none}
 .ts-region .ts-sub .ts-link {font-size:13px;line-height:1.6;margin:1px 0;padding:6px 10px}
 .ts-region .ts-link[aria-current] {box-shadow:inset 3px 0 var(--ts-deep)}
+.ts-side.ts-integrations .ts-home {
+    display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:9px;
+    justify-items:start;text-align:left;
+}
+.ts-integrations .ts-home > svg {width:16px;height:16px;margin:0}
+.ts-integrations .ts-home > span {margin:0}
 .ts-region .ts-no-match {color:var(--ts-dim);text-align:center;padding:16px 0;font-size:13px}

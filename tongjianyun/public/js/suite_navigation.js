@@ -451,6 +451,7 @@
         };
         const groupedMenu=shell===REGION||shell===INTEGRATIONS;
         surface.classList.toggle("ts-region",groupedMenu);
+        surface.classList.toggle("ts-integrations",shell===INTEGRATIONS);
         if(groupedMenu)return mountGroups(links,shell===INTEGRATIONS);
         const section=areas.find(a=>a.blocks.some(b=>b.rows.some(selected)));
         const area=section?.name||(shell===EDU?SCHOOL:WORK);
