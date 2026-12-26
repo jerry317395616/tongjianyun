@@ -1,0 +1,166 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Patrol Task",
+ "module": "Tongjianyun Patrol",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "event_key",
+   "label": "唯一标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "search_index": 1
+  },
+  {
+   "fieldname": "camera",
+   "label": "摄像头",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Video Point",
+   "search_index": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "类型",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "day",
+   "label": "日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "state",
+   "label": "状态",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "occurred_at",
+   "label": "采集时间",
+   "fieldtype": "Datetime",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "deadline",
+   "label": "截止时间",
+   "fieldtype": "Datetime",
+   "search_index": 1
+  },
+  {
+   "fieldname": "revision",
+   "label": "策略版本",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "payload_hash",
+   "label": "内容摘要",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "stage",
+   "label": "分析阶段",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "request_user",
+   "label": "申请人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "point_label",
+   "label": "点位名称",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "zone",
+   "label": "区域",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "rules",
+   "label": "规则快照",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "media",
+   "label": "证据索引",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "result",
+   "label": "分析结论",
+   "fieldtype": "Long Text"
+  },
+  {
+   "fieldname": "source_alarm",
+   "label": "来源预警",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "note",
+   "label": "任务说明",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "expires_at",
+   "label": "临时画面清理时间",
+   "fieldtype": "Datetime",
+   "search_index": 1
+  }
+ ],
+ "field_order": [
+  "event_key",
+  "company",
+  "canteen",
+  "camera",
+  "kind",
+  "day",
+  "state",
+  "occurred_at",
+  "deadline",
+  "revision",
+  "payload_hash",
+  "stage",
+  "request_user",
+  "point_label",
+  "zone",
+  "rules",
+  "media",
+  "result",
+  "source_alarm",
+  "note",
+  "expires_at"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

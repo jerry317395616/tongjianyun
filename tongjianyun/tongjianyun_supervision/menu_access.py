@@ -167,6 +167,9 @@ class SchoolPage:
         if self.name == "school-center":
             from tongjianyun.tongjianyun_school.access import schools
             return bool(schools())
+        if self.name == "ai-patrol":
+            from tongjianyun.tongjianyun_patrol.access import visible_routes
+            return bool(visible_routes())
         if self.name == "canteen-cockpit":
             return _cockpit_allowed()
         if self.name == "regional-complaints":
@@ -378,6 +381,8 @@ def boot(bootinfo):
             for key, sidebar in (bootinfo.get("module_sidebars") or {}).items()
         }
     integrations.filter_dock(bootinfo)
+    from tongjianyun.tongjianyun_patrol.access import filter_boot
+    filter_boot(bootinfo)
     side = (bootinfo.get("module_sidebars") or {}).get("膳食与食堂")
     if side and "Page:school-nutrition-reports" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:
         from tongjianyun.tongjianyun_supervision.regional_nutrition_reports import local

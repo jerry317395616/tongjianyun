@@ -83,7 +83,7 @@ def text(value, size=140, required=False):
     return value.strip()
 
 
-def scope():
+def scope(*, page=PAGE):
     u = frappe.session.user
     c.permission(
         u
@@ -111,7 +111,7 @@ def scope():
             if (
                 r["company"]
                 and not r["disabled"]
-                and (admin or "cockpit" in r["rights"])
+                and (admin or ("cockpit" in r["rights"] if page == PAGE else "alarms" in r["rights"]))
             ):
                 allowed[r["company"]] = set(r["rights"]) | (
                     {"manage", "register", "review"} if admin else set()
@@ -140,7 +140,7 @@ def scope():
         else []
     ):
         if (sites and r.name not in sites) or r.company in denied.get(
-            "Page:" + PAGE, ()
+            "Page:" + page, ()
         ):
             continue
         rights = set(allowed[r.company])

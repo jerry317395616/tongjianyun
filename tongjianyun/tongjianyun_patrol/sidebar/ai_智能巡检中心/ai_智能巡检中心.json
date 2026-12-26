@@ -1,0 +1,154 @@
+{
+ "app": "tongjianyun",
+ "doctype": "Sidebar",
+ "header_icon": "scan",
+ "items": [
+  {
+   "type": "Link",
+   "label": "巡检工作台",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "layout-dashboard",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "实时监控",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "video",
+   "is_default_module": 1,
+   "route": "live"
+  },
+  {
+   "type": "Link",
+   "label": "AI 抓拍记录",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "camera",
+   "is_default_module": 1,
+   "route": "records"
+  },
+  {
+   "type": "Link",
+   "label": "巡检任务",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "list-checks",
+   "is_default_module": 1,
+   "route": "tasks"
+  },
+  {
+   "type": "Link",
+   "label": "图片智能检测",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "scan",
+   "is_default_module": 1,
+   "route": "test"
+  },
+  {
+   "type": "Link",
+   "label": "违规预警",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "bell",
+   "is_default_module": 1,
+   "route": "alarms"
+  },
+  {
+   "type": "Link",
+   "label": "整改跟踪",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "clipboard-check",
+   "is_default_module": 1,
+   "route": "follow"
+  },
+  {
+   "type": "Link",
+   "label": "误报记录",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "circle-x",
+   "is_default_module": 1,
+   "route": "false"
+  },
+  {
+   "type": "Link",
+   "label": "巡检统计",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "chart-bar",
+   "is_default_module": 1,
+   "route": "stats"
+  },
+  {
+   "type": "Link",
+   "label": "风险分析",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "shield",
+   "is_default_module": 1,
+   "route": "risk"
+  },
+  {
+   "type": "Link",
+   "label": "智能巡检报告",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "file-text",
+   "is_default_module": 1,
+   "route": "reports"
+  },
+  {
+   "type": "Link",
+   "label": "摄像头管理",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "video",
+   "is_default_module": 1,
+   "route": "cameras"
+  },
+  {
+   "type": "Link",
+   "label": "检查规则",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "list-checks",
+   "is_default_module": 1,
+   "route": "rules"
+  },
+  {
+   "type": "Link",
+   "label": "巡检策略",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "settings",
+   "is_default_module": 1,
+   "route": "policy"
+  },
+  {
+   "type": "Link",
+   "label": "通知设置",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "bell",
+   "is_default_module": 1,
+   "route": "notify"
+  },
+  {
+   "type": "Link",
+   "label": "AI 用量管理",
+   "link_type": "Page",
+   "link_to": "ai-patrol",
+   "icon": "gauge",
+   "is_default_module": 1,
+   "route": "usage"
+  }
+ ],
+ "module": "Tongjianyun Patrol",
+ "name": "AI 智能巡检中心",
+ "title": "AI 智能巡检中心",
+ "standard": 1
+}

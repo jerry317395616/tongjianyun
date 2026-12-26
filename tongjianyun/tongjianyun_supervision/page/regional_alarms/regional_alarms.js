@@ -46,7 +46,7 @@
             ${select("status","全部状态",q.status,states)}<button type="submit" class="primary">查询</button>${btn("reset","重置","","link")}</form>`;
         const result=d.items.length?table(["违规时间","学校 / 点位","违规类型","风险等级",tracking?"责任人":"置信度","处置进度","整改期限","操作"],
             d.items.map(r=>[esc(r.time.slice(0,10))+small(r.time.slice(11)),esc(r.school)+small(r.site+" · "+r.label),
-                `<b>${esc(r.kind)}</b>`,tag(r.severity),tracking?esc(r.owner||"待分配"):esc(r.confidence)+"%",
+                `<b>${esc(r.kind)}</b>`,tag(r.severity),tracking?esc(r.owner||"待分配"):esc(r.confidence)+(r.confidence==="—"?"":"%"),
                 tag(r.status)+(r.overdue?" "+tag("已逾期"):""),esc(r.due||"—"),btn("detail","查看 ›",r.id,"link")])):
             empty(tracking?"暂无已确认的整改事项":"当前范围暂无报警记录",tracking?"核实报警后可在这里下发整改并跟踪进度。":"请核对时间、学校和设备上报情况。无记录不代表设备在线。");
         return `${tools}<div class="rp-scroll">${result}</div><div class="rp-foot"><span>共 ${d.total} 条</span>
@@ -78,7 +78,7 @@
     function detail(r,today){
         return `<div class="va-title"><h3>${esc(r.kind)}</h3>${tag(r.severity)}${tag(r.status)}</div>
             <p>${esc(r.school)} · ${esc(r.site)}</p>
-            ${grid([["违规时间",r.time],["摄像头",r.label],["安装区域",r.zone],["置信度",r.confidence+"%"],["责任人",r.owner||"未分配"],["整改期限",r.due||"—"]])}
+            ${grid([["违规时间",r.time],["摄像头",r.label],["安装区域",r.zone],["置信度",r.confidence==="—"?"未提供":r.confidence+"%"],["责任人",r.owner||"未分配"],["整改期限",r.due||"—"]])}
             <h4>现场证据</h4>${r.images?`<div class="va-photos">${photo("抓拍")}${r.evidence?photo("整改"):""}</div>
             ${small("查看图片会记录操作日志。点击图片可放大查看。")}`:small("查看抓拍和整改图片需单独授权。")}
             ${r.finding?`<h4>整改记录 · ${esc(r.finding)}</h4><p>${esc(r.rectification||(r.images?"等待学校提交整改说明":"仅可查看进度"))}</p>

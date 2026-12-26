@@ -9,6 +9,7 @@ ICONS = {
     "智慧食堂驾驶舱": "gauge",
     "学校管理中心": "graduation-cap",
     "第三方集成中心": "puzzle",
+    "AI 智能巡检中心": "scan",
 }
 _PREVIOUS = {
     "膳食与食堂": "utensils",
@@ -26,7 +27,7 @@ def sync_site_dock(shell=None):
     changed = False
     for row in rows:
         name = row.get("link_to")
-        if row.get("link_type") == "Sidebar" and name in ICONS and row.get("icon") == _PREVIOUS[name]:
+        if row.get("link_type") == "Sidebar" and name in _PREVIOUS and row.get("icon") == _PREVIOUS[name]:
             row["icon"] = ICONS[name]
             changed = True
 

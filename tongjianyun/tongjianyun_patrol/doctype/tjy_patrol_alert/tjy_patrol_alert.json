@@ -1,0 +1,99 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Patrol Alert",
+ "module": "Tongjianyun Patrol",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "event_key",
+   "label": "唯一标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "search_index": 1
+  },
+  {
+   "fieldname": "camera",
+   "label": "摄像头",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Video Point",
+   "search_index": 1
+  },
+  {
+   "fieldname": "day",
+   "label": "日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "task",
+   "label": "来源任务",
+   "fieldtype": "Link",
+   "options": "Tjy Patrol Task",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "alarm",
+   "label": "预警",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Video Alarm",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "rule_id",
+   "label": "规则标识",
+   "fieldtype": "Data",
+   "search_index": 1
+  },
+  {
+   "fieldname": "recent",
+   "label": "最后发现",
+   "fieldtype": "Datetime",
+   "search_index": 1
+  },
+  {
+   "fieldname": "repeated",
+   "label": "合并次数",
+   "fieldtype": "Int"
+  }
+ ],
+ "field_order": [
+  "event_key",
+  "company",
+  "canteen",
+  "camera",
+  "day",
+  "task",
+  "alarm",
+  "rule_id",
+  "recent",
+  "repeated"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

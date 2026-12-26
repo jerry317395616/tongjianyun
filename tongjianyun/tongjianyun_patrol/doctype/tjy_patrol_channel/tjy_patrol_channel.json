@@ -1,0 +1,83 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Patrol Channel",
+ "module": "Tongjianyun Patrol",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "search_index": 1
+  },
+  {
+   "fieldname": "camera",
+   "label": "摄像头",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Video Point",
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "seen_at",
+   "label": "最近心跳",
+   "fieldtype": "Datetime",
+   "search_index": 1
+  },
+  {
+   "fieldname": "health",
+   "label": "采集状态",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "periodic_at",
+   "label": "定时抓拍时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "motion_at",
+   "label": "变化抓拍时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "last_manual",
+   "label": "人工抓拍时间",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "offline_notice",
+   "label": "已提醒离线",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "camera",
+  "seen_at",
+  "health",
+  "periodic_at",
+  "motion_at",
+  "last_manual",
+  "offline_notice"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

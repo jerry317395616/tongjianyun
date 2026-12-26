@@ -168,6 +168,11 @@ def ingest(event):
         return dict(id=old.name, duplicate=True)
     content = normalized(raw)
     title, risk = TYPES[e["type"]]
+    return _save_alarm(p, key, fingerprint, when, title, risk, str(e["confidence"]), content)
+
+
+def _save_alarm(p, key, fingerprint, when, title, risk, confidence, content):
+    """Caller must validate and lock the camera. Only the internal patrol worker supplies custom titles."""
     doc = frappe.get_doc(
         dict(
             doctype=DT,
@@ -181,7 +186,7 @@ def ingest(event):
             occurred_at=when,
             alarm_type=title,
             severity=risk,
-            confidence=str(e["confidence"]),
+            confidence=confidence,
             decision="待确认",
             snapshot_hash=_digest(content),
             history="[]",

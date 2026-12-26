@@ -1,0 +1,122 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Patrol Usage",
+ "module": "Tongjianyun Patrol",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "event_key",
+   "label": "唯一标识",
+   "fieldtype": "Data",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Link",
+   "options": "Tongjianyun Canteen",
+   "search_index": 1
+  },
+  {
+   "fieldname": "day",
+   "label": "日期",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "类型",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "state",
+   "label": "状态",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "task",
+   "label": "巡检任务",
+   "fieldtype": "Link",
+   "options": "Tjy Patrol Task",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "started_at",
+   "label": "请求时间",
+   "fieldtype": "Datetime",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "tokens_in",
+   "label": "输入量",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "tokens_cached",
+   "label": "缓存命中",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "tokens_out",
+   "label": "输出量",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "amount",
+   "label": "费用（亿分之一元）",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "duration_ms",
+   "label": "耗时毫秒",
+   "fieldtype": "Int"
+  },
+  {
+   "fieldname": "peak",
+   "label": "高峰",
+   "fieldtype": "Check"
+  }
+ ],
+ "field_order": [
+  "event_key",
+  "company",
+  "canteen",
+  "day",
+  "kind",
+  "state",
+  "task",
+  "started_at",
+  "tokens_in",
+  "tokens_cached",
+  "tokens_out",
+  "amount",
+  "duration_ms",
+  "peak"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}

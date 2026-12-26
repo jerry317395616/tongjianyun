@@ -51,6 +51,7 @@ def _entries():
     yield "学校管理", "Page", "school-center", "学校管理中心"
     yield "学校管理", "Page", "integration-center", "第三方集成中心"
     yield "台账分析", "Page", "school-nutrition-reports", "本校营养餐报表"
+    yield "检查整改", "Page", "ai-patrol", "AI 智能巡检中心"
     yield "检查整改", "Page", "canteen-cockpit", "智慧食堂驾驶舱"
     yield "检查整改", "Page", "school-complaints", "本校投诉办理"
     yield "检查整改", "Page", "school-warnings", "本校预警设置"

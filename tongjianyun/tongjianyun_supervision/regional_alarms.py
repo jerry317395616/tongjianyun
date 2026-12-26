@@ -58,7 +58,7 @@ def _query(filters):
     c.require(
         q.view in ("", "tracking", "analysis")
         and q.status in ("", *STATES, "已逾期")
-        and q.kind in ("", *(v[0] for v in incoming.TYPES.values()))
+        and len(q.kind) <= 60
         and q.severity in ("", "一般", "重要", "高风险"),
         "筛选项无效。",
     )
@@ -251,7 +251,7 @@ def dashboard(filters=None, page=1):
         ],
         today=current,
         today_count=sum(r["time"][:10] == current for r in sample),
-        types=[r[0] for r in incoming.TYPES.values()],
+        types=list(dict.fromkeys([r[0] for r in incoming.TYPES.values()] + sorted({r["kind"] for r in all_rows}))),
         states=STATES,
         summary=_summary(all_rows),
         items=_owners(filtered[(p - 1) * 20 : p * 20]),

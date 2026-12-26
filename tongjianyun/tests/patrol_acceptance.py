@@ -1,0 +1,256 @@
+"""On-site acceptance using a transaction that must be rolled back, synthetic shapes and model fixtures.
+
+Use only on an already-installed site in a fresh bench process as Administrator.
+No network, business notifications, fixture users or real camera streams are needed.
+"""
+
+import base64
+import json
+import io
+from datetime import timedelta
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+import frappe
+from frappe.utils import getdate, now_datetime, get_system_timezone
+from PIL import Image, ImageDraw
+
+from tongjianyun.tongjianyun_patrol import (
+    access as a,
+    api,
+    capture,
+    alerts,
+    jobs,
+    budget,
+    media,
+    provider,
+    reports,
+    rules as r,
+)
+from tongjianyun.tongjianyun_supervision import alarm_input, regional_video as video
+
+
+def shape(color="green", salt=""):
+    """Plain calibration card; no photo, text about a real school or personal data."""
+    frame = Image.new("RGB", (480, 270), "#fcf9ec")
+    draw = ImageDraw.Draw(frame)
+    draw.rectangle((30, 30, 165, 170), fill=color)
+    draw.ellipse((315, 50, 430, 165), fill="#154caf")
+    draw.text((32, 215), "SYNTHETIC TEST " + salt, fill="black")
+    stream = io.BytesIO()
+    frame.save(stream, format="PNG")
+    return base64.b64encode(stream.getvalue()).decode()
+
+
+def _no_access(func, *args, **kwargs):
+    try:
+        func(*args, **kwargs)
+    except (frappe.PermissionError, frappe.ValidationError):
+        frappe.clear_messages()
+        return
+    raise AssertionError("Expected a rejected request")
+
+
+def run():
+    if frappe.session.user != "Administrator" or frappe.db.transaction_writes:
+        raise RuntimeError("Use a fresh Administrator session")
+    tracked = (a.POLICY, a.TASK, a.USAGE, a.CHANNEL, a.ALERT, video.POINT, alarm_input.DT)
+    before = {dt: frappe.db.count(dt) for dt in tracked}
+    result = []
+    try:
+        with (
+            patch.object(frappe.db, "commit", return_value=None),
+            patch.object(capture, "queue"),
+            patch.object(provider, "credential", return_value="fixture"),
+            patch.object(provider, "send") as send,
+            patch.object(frappe, "publish_realtime"),
+            patch.object(frappe, "enqueue"),
+            patch.object(budget, "notify") as notify,
+        ):
+            _exercise(result, send)
+            assert not any(call.args[1]["alert_users"] for call in notify.call_args_list)
+    finally:
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+    assert before == {dt: frappe.db.count(dt) for dt in tracked}
+    result.append("rollback")
+    return result
+
+
+def _exercise(result, send):
+    ctx = next(iter(a.scoped().values()))
+    site = ctx.id
+    assert ctx.can["manage"] and ctx.can["patrol"] and ctx.can["live"]
+    for view in a.visible_routes():
+        response = api.board(site=site, view=view)
+        assert response["site"] == site and view in response["tabs"]
+    result.append("desk_views")
+    _no_access(api.board, site="missing-campus")
+    _no_access(capture.poll, "unregistered")
+    _no_access(capture.test_image, site, frames=[shape()])
+    _no_access(capture.test_image, site, frames=["invalid"], consent=capture.TEST_CONSENT)
+    _no_access(reports.compare, site, getdate(), getdate(), "学校之间比较")
+    _no_access(reports._question, "请给我电话和姓名", set())
+    result.append("scope")
+    nonce = frappe.generate_hash(length=12)
+    image = shape("green", nonce)
+    id0 = capture.test_image(site, [image], capture.TEST_CONSENT)
+    assert not api.detail(site, id0)["result"].get("alarms")
+    _no_access(api.detail, "other", id0)
+    _no_access(api.image, site, id0, "-1")
+    point = a.save_camera(site, "合成测试点位", "合成区", "patrol-test-" + nonce)
+    doc, config = a.get_policy(ctx.co, True)
+    assert doc
+    cfg = r.defaults()
+    cfg["cameras"][point] = dict(
+        r.camera_defaults(),
+        start="00:00",
+        end="00:00",
+        enabled=True,
+        masks=[[0, 0, 25, 100]],
+        crop=[0, 0, 90, 100],
+        motion=True,
+        interval=10,
+    )
+    _no_access(a.save_policy, site, cfg, doc.revision, 1, "")
+    current = a.save_policy(site, cfg, doc.revision, 1, "本校同意发送巡检图片至DeepSeek")
+    rev = current["revision"]
+    _no_access(a.save_policy, site, cfg, "obsolete-revision", 0)
+    jobs._run(id0)
+    assert api.detail(site, id0)["state"] == "已取消"
+    assert send.call_count == 0
+    result.append("consent_and_version")
+    with patch.object(a, "devices", return_value=[point]):
+        assert capture.poll(point)["active"]
+        _no_access(capture.poll, point + "x")
+        request = capture.request(site, point)
+        assert len(request["tasks"]) == 1
+        task = request["tasks"][0]
+        assert capture.poll(point)["jobs"] == [dict(id=task, review=False)]
+        assert not capture.request(site, point)["tasks"]
+        now = now_datetime().replace(tzinfo=ZoneInfo(get_system_timezone()))
+
+        def packet(uid, kind, offsets):
+            return dict(
+                id=uid,
+                kind=kind,
+                revision=rev,
+                at=[(now + timedelta(seconds=n)).isoformat(timespec="milliseconds") for n in offsets],
+                frames=[image] * len(offsets),
+            )
+
+        def analyze(task_id, statuses=None):
+            tests = json.loads(frappe.db.get_value(a.TASK, task_id, "rules"))
+            rows = [
+                dict(
+                    id=x["id"],
+                    status=(statuses or {}).get(x["id"], "正常"),
+                    reason="仅测试合成图卡",
+                    advice="测试",
+                )
+                for x in tests
+            ]
+            send.return_value = ((200, 10, 20), a.encode(dict(checks=rows)))
+            jobs._run(task_id)
+            return api.detail(site, task_id)
+
+        photo = packet(task, "手动", [0])
+        _no_access(capture.upload, point, dict(photo, revision="old"))
+        assert capture.upload(point, photo)["id"] == task
+        assert capture.upload(point, photo)["duplicate"]
+        raw = base64.b64decode(api.image(site, task, 0))
+        clean = Image.open(io.BytesIO(raw))
+        assert clean.size == (432, 270) and max(clean.getpixel((24, 90))) < 8
+        assert "file" not in api.detail(site, task)["frames"][0]
+        result.append("masked_manual_and_idempotency")
+        first = analyze(task, {"no_hat": "疑似", "rodent": "疑似"})
+        assert first["state"] == "待复拍", first
+        link = first["result"]["alarms"]
+        assert set(link) == {"rodent"}
+        jobs._run(task)
+        assert send.call_count == 1
+        assert capture.poll(point)["jobs"] == [dict(id=task, review=True)]
+        _no_access(capture.upload, point, packet(task, "复拍", [2, 2]))
+        review = packet(task, "复拍", [3, 6])
+        capture.upload(point, review)
+        actual = analyze(task, {"no_hat": "疑似", "rodent": "疑似"})
+        assert actual["state"] == "已预警", actual
+        assert len(actual["frames"]) == 3 and len(actual["costs"]) == 2
+        assert capture.upload(point, review)["duplicate"]
+        links = actual["result"]["alarms"]
+        assert set(links) == {"rodent", "no_hat"}
+        assert api.board(site, "alarms")["total"] >= 2
+        result.append("immediate_risk_and_two_rechecks")
+
+        auto = packet("auto-" + nonce, "定时", [7])
+        id1 = capture.upload(point, auto)["id"]
+        assert capture.upload(point, auto)["duplicate"]
+        _no_access(capture.upload, point, dict(auto, frames=[shape("red")]))
+        _no_access(capture.upload, point, packet("other-" + nonce, "定时", [8]))
+        first = analyze(id1, {"rodent": "疑似"})
+        assert first["result"]["alarms"]["rodent"] == links["rodent"]
+        assert alerts.detail(site, links["rodent"])["repeated"] == 1
+        capture.upload(point, packet(id1, "复拍", [10, 13]))
+        unsure = analyze(id1)
+        assert unsure["state"] == "待核查"
+        alerts.resolve(site, id1, unsure["version"], note="已人工核查合成图卡")
+        assert capture.upload(point, auto)["duplicate"]
+        result.append("dedup_and_human_check")
+        alarm = links["no_hat"]
+        row = alerts.detail(site, alarm)
+        assert row["status"] == "待确认"
+        assert alerts.picture(site, alarm, row["version"])
+        _no_access(alerts.handle, site, alarm, row["version"], "误报", "")
+        assert alerts.handle(site, alarm, row["version"], "误报", "仅测试图卡") == "误报"
+        _no_access(alerts.handle, site, alarm, row["version"], "确认")
+        assert alerts.detail(site, alarm)["status"] == "误报"
+        item = alerts.detail(site, links["rodent"])
+        assert alerts.handle(site, links["rodent"], item["version"], "确认") == "待下发"
+        result.append("false_alarm_and_confirmation")
+
+        id2 = capture.upload(point, packet("motion-" + nonce, "变化", [12]))["id"]
+        send.return_value = ((200, 10, 20), '{"checks":[]}')
+        jobs._run(id2)
+        detail = api.detail(site, id2)
+        assert detail["state"] == "失败" and detail["costs"][0].state == "已计量"
+        id3 = capture.upload(point, packet("normal-" + nonce, "定时", [20]))["id"]
+        assert analyze(id3)["state"] == "正常"
+        result.append("metered_invalid_output_and_normal")
+        id4 = capture.test_image(site, [image], capture.TEST_CONSENT)
+        test = analyze(id4, {"rodent": "疑似"})
+        assert test["state"] == "已完成" and not test["result"].get("alarms")
+        before = api.board(site, "stats")["analysis"]["summary"]
+        assert before["false"] >= 1 and before["confirmed"] >= 1
+        send.return_value = ((500, 0, 100), a.encode(dict(summary="合成测试报告")))
+        today = str(getdate())
+        report = reports.generate(site, "日报", today, today)
+        jobs._run(report)
+        assert api.detail(site, report)["result"]["summary"] == "合成测试报告"
+        assert report == reports.generate(site, "日报", today, today)
+        facts = api.detail(site, report)["result"]["facts"]
+        assert ctx.co not in a.encode(facts)
+        assert api.board(site, "stats")["analysis"]["summary"] == before
+        result.append("report_snapshot_and_test_isolation")
+
+        id5 = capture.test_image(site, [image], capture.TEST_CONSENT)
+        send.side_effect = provider.Unavailable("DeepSeek 503")
+        jobs._run(id5)
+        assert api.detail(site, id5)["costs"][0].state == "待核对"
+        rec = frappe.db.get_value(a.USAGE, dict(task=id5), "name")
+        budget.reconcile(site, rec, "0.00003", "合成测试")
+        _no_access(budget.reconcile, site, rec, "0.12", "重复核对")
+        assert budget.summary(ctx.co, cfg)["calls"] >= 7
+        id6 = capture.test_image(site, [image], capture.TEST_CONSENT)
+        count = send.call_count
+        with patch.object(budget, "totals", return_value=dict(daily=cfg["daily"] * r.UNIT, monthly=0)):
+            assert capture.poll(point)["paused"] == "预算暂停"
+            jobs._run(id6)
+        assert api.detail(site, id6)["state"] == "预算暂停" and send.call_count == count
+        result.append("reconciliation_and_budget")
+        a.save_policy(site, cfg, rev, 0)
+        assert not capture.poll(point)["active"]
+        _no_access(capture.upload, point, packet("revoked", "定时", [30]))
+        meta = json.loads(frappe.db.get_value(a.TASK, id6, "media"))[0]
+        assert media.available(meta)
+        _no_access(media.read, dict(meta, expires="2000-01-01"))
+        result.append("revocation_and_retention")

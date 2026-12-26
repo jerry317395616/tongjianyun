@@ -1,0 +1,56 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Patrol Policy",
+ "module": "Tongjianyun Patrol",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Link",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "enabled",
+   "label": "已授权云端巡检",
+   "fieldtype": "Check"
+  },
+  {
+   "fieldname": "revision",
+   "label": "策略版本",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "config",
+   "label": "学校策略",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  },
+  {
+   "fieldname": "notices",
+   "label": "已提醒",
+   "fieldtype": "Long Text"
+  }
+ ],
+ "field_order": [
+  "company",
+  "enabled",
+  "revision",
+  "config",
+  "notices"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1
+  }
+ ]
+}
