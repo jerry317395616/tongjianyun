@@ -14,7 +14,7 @@ from tongjianyun.tongjianyun_patrol import provider
 
 from . import access as a, meter, rules as r, sources, vision as v
 
-HEALTH = {"在线", "待机", "无画面", "标定缺失", "参考缺失", "画面异常", "上传失败"}
+HEALTH = {"在线", "待机", "无画面", "标定缺失", "参考缺失", "画面异常", "上传失败", "用途不符"}
 GAP = 6
 LEASE = 60
 
@@ -235,7 +235,8 @@ def _complete(ctx, name, camera, revision, kind, refs, metrics, answer, error, e
         data = {"note": "处理期间点位、策略或授权已改变。"}
     elif kind == r.STAFF and answer:
         i = data.pop("index")
-        row.employee = list(refs.values())[i - 1] if i else ""
+        # An uncertain guess must not name a person in a stored event or preselect a reviewer choice.
+        row.employee = list(refs.values())[i - 1] if i and data["score"] >= cfg["min_score"] else ""
     elif kind == r.MEAL and cfg["keep"]:
         row.evidence = diagram
     row.result = a.encode(data)

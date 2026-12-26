@@ -20,6 +20,7 @@ API = "/api/method/tongjianyun.tongjianyun_visual.capture."
 MEAL = "班级就餐"
 STAFF = "教职工"
 SIZE = (128, 96)
+PURPOSES = {"meal": MEAL, "staff": STAFF}
 
 
 class Edge(patrol.Client):
@@ -94,6 +95,8 @@ def gallery(base, refs):
         if not re.fullmatch(r"[a-f0-9]{24}", key):
             raise ValueError("参考缺失")
         out[key] = photo(_private_file(base / (key + ".jpg")), 224)
+    if len(set(out.values())) != len(out):
+        raise ValueError("参考重复")
     return out
 
 
@@ -153,7 +156,45 @@ class Trigger:
         return None
 
 
-def serve(origin, camera, source, token, empty_file, refs, threshold):
+def purpose(m):
+    if m not in PURPOSES:
+        raise ValueError("请将 VISUAL_SCENE 设为 meal 或 staff")
+    return PURPOSES[m]
+
+
+def allowed(scene, plan):
+    """A meal station can never be switched to uploading JPEGs by a remote setting."""
+    if scene == MEAL:
+        return plan.get("scene") == MEAL and plan.get("refs") == []
+    return scene == STAFF and plan.get("scene") == STAFF and bool(plan.get("refs"))
+
+
+def check_local(origin, camera, source, token, empty_file, refs, threshold, scene):
+    # Does not open a stream, call the server, or print any identifiers.
+    Edge(origin, camera, token).session.close()
+    if not source.startswith(("rtsp://", "rtsps://", "https://")) or not 8 <= threshold <= 100:
+        raise ValueError("请核对视频源格式和变化阈值")
+    try:
+        image = _private_file(empty_file)
+        plan = dict(area=[0, 0, 100, 100], masks=[])
+        if not visible(protect(image, plan), plan):
+            raise ValueError
+        zero, _ = foreground(mask_grid(image), image, plan, threshold)
+        if zero.any():
+            raise ValueError
+        stencil([zero] * 3)
+    except (ValueError, OSError, cv2.error):
+        raise ValueError("请检查空场标定文件、亮度和本地权限") from None
+    if scene == STAFF:
+        try:
+            if not refs.is_dir() or refs.is_symlink() or (os.name == "posix" and refs.stat().st_mode & 0o077):
+                raise ValueError
+            gallery(refs, [path.stem for path in refs.glob("*.jpg")])
+        except (ValueError, OSError, cv2.error):
+            raise ValueError("请检查参考目录和文件的命名、数量、内容及权限") from None
+
+
+def serve(origin, camera, source, token, empty_file, refs, threshold, scene):
     if not source.startswith(("rtsp://", "rtsps://", "https://")) or not 8 <= threshold <= 100:
         raise ValueError("请核对采样参数")
     edge = Edge(origin, camera, token)
@@ -179,6 +220,12 @@ def serve(origin, camera, source, token, empty_file, refs, threshold):
                         signature = plan = None
                         next_poll = time.monotonic() + 12
                         continue
+                    if not allowed(scene, received):
+                        reader.paused.set()
+                        health = "用途不符"
+                        signature = plan = None
+                        next_poll = time.monotonic() + 12
+                        continue
                     plan = received
                     expiry = now + min(60, plan["lease"])
                     due = time.monotonic() + plan["wait"]
@@ -192,6 +239,14 @@ def serve(origin, camera, source, token, empty_file, refs, threshold):
                             reader.paused.set()
                             plan = None
                             continue
+                        if scene == STAFF:
+                            try:
+                                gallery(refs, plan["refs"])
+                            except (ValueError, OSError, cv2.error):
+                                health = "参考缺失"
+                                reader.paused.set()
+                                plan = None
+                                continue
                         signature = sign
                         trigger = Trigger()
                     reader.paused.clear()
@@ -242,8 +297,11 @@ def serve(origin, camera, source, token, empty_file, refs, threshold):
             except PermissionError:
                 raise
             except ValueError:
+                reader.paused.set()
+                signature = plan = None
                 health = "画面异常"
-                time.sleep(0.6)
+                next_poll = 0
+                time.sleep(2)
             except Exception:
                 reader.paused.set()
                 signature = plan = None
@@ -256,8 +314,11 @@ def serve(origin, camera, source, token, empty_file, refs, threshold):
 
 
 def main():
+    local = sys.argv[1:] == ["--check-local"]
+    if sys.argv[1:] and not local:
+        sys.exit("支持的检查选项为 --check-local")
     try:
-        serve(
+        args = (
             os.environ["VISUAL_SITE"],
             os.environ["VISUAL_CAMERA"],
             os.environ["VISUAL_STREAM"],
@@ -265,9 +326,22 @@ def main():
             Path(os.environ["VISUAL_EMPTY"]),
             Path(os.getenv("VISUAL_REFS", "/nonexistent")),
             int(os.getenv("VISUAL_THRESHOLD", "30")),
+            purpose(os.getenv("VISUAL_SCENE", "meal")),
         )
+        if local:
+            check_local(*args)
+            print("本地检查通过。未打开摄像头，未发起网络请求。")
+        else:
+            serve(*args)
     except KeyboardInterrupt:
         return
+    except KeyError:
+        sys.exit("缺少采集配置，请检查环境变量。")
+    except ValueError as exc:
+        # Only pre-approved, local diagnostic text can leave this process.
+        if local and str(exc).startswith(("请检查空场", "请检查参考", "请核对视频源", "请将 VISUAL_SCENE")):
+            sys.exit(str(exc))
+        sys.exit("请检查站点地址、专用采集编号、凭据格式和采样参数。")
     except Exception:
         # Do not print network exceptions, stream URLs, credentials or reference IDs.
         sys.exit("采集已停止。请检查本站授权、专用通道和本地凭据。")

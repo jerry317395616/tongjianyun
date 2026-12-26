@@ -228,6 +228,8 @@ def attendance(window, marks, leave, now, grace, conflict=False):
     if last and max(t for t, d in marks if d == "入岗") > last:
         last = None
     if first > start + slack:
+        if now > end + slack and last and last < end - slack:
+            return result("迟到且早退待核", True)
         return result("迟到待核", True)
     if now > end + slack:
         if not last:
@@ -248,8 +250,10 @@ def consensus(samples, cfg):
     counts = [median_low(vals) for vals in by_camera.values() if len(vals) >= cfg["samples"]]
     if not counts:
         return None, "样本不足"
-    if any(max(vals) - min(vals) > cfg["spread"] for vals in by_camera.values()) or len(set(counts)) > 1:
+    if any(max(vals) - min(vals) > cfg["spread"] for vals in by_camera.values()):
         return None, "人数波动"
+    if len(set(counts)) > 1:
+        return None, "点位冲突"
     agreed = counts[0]
     if any(abs(v - agreed) > cfg["spread"] for vals in by_camera.values() for v in vals):
         return None, "点位冲突"

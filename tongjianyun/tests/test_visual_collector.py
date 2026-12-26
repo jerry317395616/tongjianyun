@@ -62,3 +62,58 @@ def test_no_cleartext_source_or_arbitrary_reference_paths(tmp_path):
     file.chmod(0o600)
     assert list(edge.gallery(tmp_path, [key])) == [key]
     file.chmod(0o644)
+
+
+def test_local_purpose_lock_cannot_turn_a_class_camera_into_a_photo_source():
+    meal = dict(scene=edge.MEAL, refs=[])
+    staff = dict(scene=edge.STAFF, refs=["1" * 24])
+    assert edge.allowed(edge.purpose("meal"), meal)
+    assert edge.allowed(edge.purpose("staff"), staff)
+    assert not edge.allowed(edge.MEAL, staff)
+    assert not edge.allowed(edge.MEAL, {**meal, "refs": staff["refs"]})
+    assert not edge.allowed(edge.STAFF, meal)
+    assert not edge.allowed(edge.STAFF, {**staff, "refs": []})
+    with pytest.raises(ValueError):
+        edge.purpose("auto")
+
+
+def test_local_preflight_does_not_connect_or_log_identifiers(tmp_path, monkeypatch, capsys):
+    def forbidden(*args, **kwargs):
+        pytest.fail("must stay offline")
+
+    monkeypatch.setattr(cv, "VideoCapture", forbidden)
+    monkeypatch.setattr(edge.patrol.requests.Session, "request", forbidden)
+    path = tmp_path / "empty.jpg"
+    room = np.full((300, 400, 3), 180, np.uint8)
+    cv.rectangle(room, (50, 50), (100, 100), (110, 60, 80), -1)
+    cv.imwrite(str(path), room)
+    path.chmod(0o600)
+    refs = tmp_path / "refs"
+    refs.mkdir(mode=0o700)
+    for k, v in dict(
+        SITE="https://school.example.org",
+        CAMERA="simulated",
+        STREAM="rtsp://do-not-print",
+        TOKEN="do-not:print",
+        EMPTY=str(path),
+        REFS=str(refs),
+        SCENE="meal",
+    ).items():
+        monkeypatch.setenv("VISUAL_" + k, v)
+    monkeypatch.setattr(edge.sys, "argv", ["collector.py", "--check-local"])
+    edge.main()
+    monkeypatch.setenv("VISUAL_SCENE", "staff")
+    with pytest.raises(SystemExit, match="请检查参考"):
+        edge.main()
+    first = refs / ("d" * 24 + ".jpg")
+    first.write_bytes(path.read_bytes())
+    first.chmod(0o600)
+    edge.main()
+    second = refs / ("e" * 24 + ".jpg")
+    second.write_bytes(first.read_bytes())
+    second.chmod(0o600)
+    with pytest.raises(SystemExit, match="请检查参考"):
+        edge.main()
+    text = capsys.readouterr().out
+    assert text.count("本地检查通过") == 2
+    assert "do-not" not in text and "simulated" not in text and "example.org" not in text

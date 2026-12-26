@@ -1,6 +1,8 @@
 """Read models for the independent AI visual desk."""
 
 import json
+from datetime import timedelta
+
 import frappe
 from frappe.utils import now_datetime, getdate
 
@@ -84,10 +86,37 @@ def _dashboard(ctx, cfg, doc):
     return flags
 
 
+def _recent(ctx, before):
+    """Only offer dates with visible sources. Never leak other classes or synthetic checks."""
+    floor = getdate() - timedelta(days=365)
+    if before <= floor:
+        return None
+    dates = ["between", [floor, before - timedelta(days=1)]]
+    visible = []
+
+    def add(dt, field, **filters):
+        match = frappe.db.get_value(
+            dt, {**ctx.filters, **filters, field: dates}, field, order_by=f"{field} desc"
+        )
+        if match:
+            visible.append(getdate(match))
+
+    if ctx.staff:
+        add(a.EVENT, "day", scene=r.STAFF)
+    groups = a.groups(ctx)
+    if groups:
+        batches = ["in", list(groups)]
+        add(a.EVENT, "day", scene=r.MEAL, batch=batches)
+        add(src.ops.FEEDBACK, "service_date", docstatus=1, student_group=batches, meal_type=["in", r.SLOTS])
+    return max(visible, default=None)
+
+
 def _records(ctx, tab, first, last):
     rows = l.build(ctx, first, last, staff=tab not in a.MEALS, meals=tab not in a.STAFF)
     if tab in a.DASH:
         rows.sort(key=_sort, reverse=True)
+    elif first < last and tab in ("staff", "meals", "gaps", "staff-issues"):
+        rows.sort(key=lambda row: row["day"], reverse=True)
     staff = [row for row in rows if row["scene"] == r.STAFF]
     passes = [row for row in rows if row["scene"] == l.PASS]
     meals = [row for row in rows if row["scene"] == r.MEAL]
@@ -131,6 +160,7 @@ def _records(ctx, tab, first, last):
         doc, cfg = a.policy(ctx)
         result.update(
             health=_dashboard(ctx, cfg, doc),
+            recent=None if rows else _recent(ctx, first),
             latest=rows[:6],
             meals=reports.meal_groups(meals, "slots", src.kitchen(ctx, first, last)),
         )

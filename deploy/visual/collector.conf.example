@@ -1,8 +1,11 @@
 # Each channel needs an independent installation with least privilege.
 VISUAL_SITE=https://school.example.org
+# Local purpose lock, meal or staff. A remote change cannot turn a meal station into a staff station.
+VISUAL_SCENE=meal
 VISUAL_CAMERA=
 VISUAL_STREAM=
 VISUAL_TOKEN=
 VISUAL_EMPTY=/etc/tjy-visual/calibration/empty.jpg
-VISUAL_REFS=/etc/tjy-visual/references
+# Only for a dedicated staff channel
+# VISUAL_REFS=/etc/tjy-visual/references
 VISUAL_THRESHOLD=30

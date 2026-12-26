@@ -482,7 +482,7 @@
         };
         const groupedMenu=shell===REGION||shell===INTEGRATIONS||shell===PATROL||shell===VISUAL||shell===MOBILE;
         surface.classList.toggle("ts-region",groupedMenu);
-        surface.classList.toggle("ts-integrations",shell===INTEGRATIONS||shell===MOBILE);
+        surface.classList.toggle("ts-integrations",shell===INTEGRATIONS||shell===MOBILE||shell===VISUAL);
         if(groupedMenu)return mountGroups(links,shell);
         const section=areas.find(a=>a.blocks.some(b=>b.rows.some(selected)));
         const area=section?.name||(shell===EDU?SCHOOL:WORK);

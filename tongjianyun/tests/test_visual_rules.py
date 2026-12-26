@@ -100,6 +100,8 @@ def test_attendance_belongs_to_shift_day_and_not_a_payroll_rule():
     assert r.attendance(w, [(b, "离岗")], False, b, 5)["issue"]
     assert r.attendance(w, [(a + timedelta(minutes=6), "入岗")], False, b, 5)["status"] == "迟到待核"
     assert r.attendance(w, marks[:2], False, b + timedelta(minutes=6), 5)["status"] == "早退待核"
+    both = [(a + timedelta(minutes=6), "入岗"), (b - timedelta(minutes=6), "离岗")]
+    assert r.attendance(w, both, False, b + timedelta(minutes=6), 5)["status"] == "迟到且早退待核"
 
 
 def samples(*counts, cam="A"):
@@ -116,6 +118,8 @@ def test_counts_never_add_cameras_or_guess_missing():
     assert r.meal_state([], cfg, 0)["detected"] is None
     assert r.meal_state(samples(0, 0, 0), cfg, 0)["difference"] == 0
     assert r.consensus(frames + samples(20, 20, 20, cam="B"), cfg) == (20, "")
+    assert r.consensus(frames + samples(19, 19, 19, cam="B"), cfg) == (None, "点位冲突")
+    assert r.consensus(samples(19, 21, 21), cfg) == (None, "人数波动")
     for rows in (
         samples(None, None, None),
         samples(3, 3),

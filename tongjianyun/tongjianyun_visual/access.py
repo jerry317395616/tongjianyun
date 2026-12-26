@@ -212,6 +212,33 @@ def settings(ctx):
     doc, cfg = policy(ctx)
     roster = employees(ctx)
     sources = points(ctx)
+    # The desk needs only a yes/no indicator. Do not reveal gateway accounts or another school's keys.
+    mapping = frappe.conf.get("tjy_visual_sources")
+    paired = {
+        code
+        for codes in (mapping.values() if isinstance(mapping, dict) else ())
+        if isinstance(codes, list)
+        for code in codes
+        if isinstance(code, str) and code in sources
+    }
+    today = getdate()
+    assigned = set()
+    if roster:
+        assigned = {
+            row.employee
+            for row in frappe.get_all(
+                "Shift Assignment",
+                filters=dict(
+                    company=ctx.co,
+                    employee=["in", list(roster)],
+                    docstatus=1,
+                    status="Active",
+                    start_date=["<=", today],
+                ),
+                fields=["employee", "end_date"],
+            )
+            if not row.end_date or getdate(row.end_date) >= today
+        }
     last = {
         row.camera: row
         for row in frappe.get_all(
@@ -231,7 +258,13 @@ def settings(ctx):
         revision=doc.revision if doc else "",
         approval=json.loads(doc.approval or "{}") if doc else {},
         people=[
-            dict(id=k, label=p.employee_name or k, duty=p.designation or "", shift=p.default_shift or "")
+            dict(
+                id=k,
+                label=p.employee_name or k,
+                duty=p.designation or "",
+                shift=p.default_shift or "",
+                assigned=k in assigned,
+            )
             for k, p in roster.items()
         ],
         groups=groups(ctx, getdate()),
@@ -241,6 +274,7 @@ def settings(ctx):
                 id=k,
                 label=p.point_label,
                 zone=p.zone,
+                paired=k in paired,
                 health=health(last.get(k)),
                 last=last[k].last_shot if k in last else None,
                 heartbeat=last[k].heartbeat if k in last else None,

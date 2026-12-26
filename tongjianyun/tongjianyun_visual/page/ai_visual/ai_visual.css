@@ -567,6 +567,42 @@ main.tjy-visual {
   margin: 0;
   max-width: 440px;
 }
+.tjy-visual .vv-slots .vv-empty {
+  min-height: 108px;
+  padding: 10px 0;
+}
+.tjy-visual .vv-records .vv-empty button {
+  margin-top: 6px;
+}
+.tjy-visual .vv-checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 298px), 1fr));
+  gap: 8px;
+}
+.tjy-visual .vv-checklist .vv-launch {
+  padding: 10px;
+  gap: 8px;
+}
+.tjy-visual .vv-checklist .vv-launch .vv-tag {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+@media (min-width: 1161px) and (max-height: 815px) {
+  .tjy-visual .vv-slots .vv-empty {
+    min-height: 72px;
+    padding: 4px 0;
+  }
+  .tjy-visual .vv-slots .vv-empty > span {
+    display: none;
+  }
+  .tjy-visual .vv-board .vv-launch {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .tjy-visual .vv-records .vv-empty {
+    padding: 15px;
+  }
+}
 .tjy-visual .vv-foot {
   text-align: right;
   padding: 10px 3px 0;

@@ -45,6 +45,8 @@
   ];
   const STAFF_VIEWS = ["staff", "events", "staff-issues", "staff-stats", "month"];
   const MEAL_VIEWS = ["meals", "classes", "slots", "meal-stats", "gaps"];
+  const detailedPeriod = (d) => ["staff", "meals"].includes(d.tab) && d.first !== d.last;
+  const showPeriod = (d) => PERIOD.includes(d.tab) || detailedPeriod(d);
   const FINAL = ["排除记录", "确认通行", "确认人数", "确认考勤", "无法判断"];
   const h = (v) =>
     String(v ?? "").replace(
@@ -77,7 +79,7 @@
   const ico = (name) => (name ? frappe.utils.icon(name, "sm") : "");
   const small = (txt) => `<small>${h(txt)}</small>`;
   const tone = (s) =>
-    /冲突|失败|不符|差异|离线|未见|已过期/.test(s)
+    /冲突|失败|不符|差异|离线|未见|已过期|已达预算|服务未就绪/.test(s)
       ? "red"
       : /待核|待复|请假有|不足|变化|核实无果|波动|未可靠|评分偏|依据已变|未到|进出不|待教师|重新|异常|非排班|无画面|缺失/.test(
             s,
@@ -255,7 +257,7 @@
     read: typeof key === "function" ? key : (r) => r[key],
     render,
   });
-  function columns(tab) {
+  function columns(tab, dates = false) {
     const date = col("日期", "day"),
       name = col("教职工", "label", (r) => `<b>${h(r.label)}</b>${small(r.duty || r.employee)}`),
       group = col("班级", "label", (r) => `<b>${h(r.label)}</b>`),
@@ -286,6 +288,7 @@
     if (tab === "staff" || tab === "month" || tab === "staff-stats") {
       if (tab === "staff")
         return [
+          ...(dates ? [date] : []),
           name,
           col(
             "班次",
@@ -325,7 +328,7 @@
       ];
     if (tab === "meals" || tab === "gaps")
       return [
-        ...(tab === "gaps" ? [date] : []),
+        ...(tab === "gaps" || dates ? [date] : []),
         group,
         slot,
         col("预计", "expected"),
@@ -389,6 +392,7 @@
         col("统计口径", "description"),
       ];
     return [
+      ...(dates ? [date] : []),
       col("类型", "scene", (r) => tag(labelScene(r.scene), r.scene === MEAL ? "blue" : "green")),
       who,
       col("核对依据", summaryText),
@@ -403,7 +407,7 @@
   }
   function table(d, rows, q) {
     const tab = d.tab,
-      cols = columns(tab);
+      cols = columns(tab, detailedPeriod(d));
     const offset = (q.page || 0) * q.size;
     const shown = rows.slice(offset, offset + q.size);
     const heading = cols.map((c) => c.header);
@@ -490,8 +494,8 @@
       ? panel(
           "接入状态",
           `<div class="vv-steps">
-   ${quick("usage", "DeepSeek 服务", b.provider ? "已连接配置 · 可做合成验证" : "请配置 Flow 服务", "sparkles")}
-   ${quick("cameras", "采集点位", `${b.points} 个可用 · ${b.linked} 个关联 · ${b.online} 个在线`, "camera")}
+   ${quick("usage", "DeepSeek 服务", b.provider ? "已配置 · 合成验证" : "请配置 Flow 服务", "sparkles")}
+   ${quick("cameras", "采集点位", `可用 ${b.points} · 关联 ${b.linked} · 在线 ${b.online}`, "camera")}
    ${quick("rules", "教职工授权", `${b.people} 名在职 · ${b.authorized} 人有效授权`, "user-check")}
    ${quick("privacy", "核验授权", b.expiry ? `有效期至 ${b.expiry}` : "开启前需审批与授权", "shield-check")}</div>`,
           tag(b.meals || b.staff ? "已启用" : "未启用"),
@@ -525,10 +529,15 @@
             btn("detail", r.issue ? "核实" : "查看", r.id, "vv-link", "chevron-right"),
           ]),
         )
-      : blank("本日暂无核验记录", "可以切换日期，或在有教师反馈后查看班级人数。", "calendar-days");
+      : blank(
+          "本日暂无核验记录",
+          d.recent ? "可回看上一次有记录的日期。" : "可切换日期，查看其他核验记录。",
+          "calendar-days",
+          d.recent ? btn("recent", "查看最近记录 · " + d.recent.slice(5), d.recent, "", "calendar-days") : "",
+        );
     const right = setup + slots;
     const jump = [
-      c.staff ? quick("events", "到离岗记录", "查看通行与匹配情况", "arrow-right-left") : "",
+      c.staff ? quick("events", "到离岗记录", "查看匹配情况", "arrow-right-left") : "",
       c.meals ? quick("classes", "班级核验明细", "按班级对照餐次", "school") : "",
       quick("history", "处理记录", "追溯每次调整", "history"),
     ].join("");
@@ -556,8 +565,8 @@
             "month",
             `aria-label="考勤月份" required max="${today.slice(0, 7)}"`,
           )
-        : PERIOD.includes(t)
-          ? `${entry("first", d.first, "开始日期")}<span>至</span>${entry("last", d.last, "结束日期")}${btn("dates", "查询")}`
+        : showPeriod(d)
+          ? `${entry("first", d.first, "开始日期")}<span>至</span>${entry("last", d.last, "结束日期")}${btn("dates", "查询")}${detailedPeriod(d) ? btn("today", "今天") : ""}`
           : `${btn("day", "前一天", -1, "vv-icon", "chevron-left", d.first <= day(today, -365))}${entry("first", d.first, "核验日期")}${btn("day", "后一天", 1, "vv-icon", "chevron-right", d.first >= today)}${btn("today", "今天", "", "", "", d.first === today)}`;
     const exportBtn =
       t && !SETTINGS.includes(t) && d.capabilities.manage
@@ -615,7 +624,7 @@
       const grant = f.roster[p.id];
       return [
         `<b>${h(p.label)}</b>${small(p.duty || p.id)}`,
-        h(p.shift || "—"),
+        h(p.assigned ? "今日有排班" : p.shift || (f.fallback ? "核验默认班" : "未设置")),
         grant ? tag(grant.until >= dt(d.now) ? "已授权" : "已过期") + small(grant.until) : tag("未授权"),
         grant
           ? btn("grant-info", "查看", p.id, "vv-link") + btn("withdraw", "撤回", p.id, "vv-danger vv-link")
@@ -626,7 +635,7 @@
       if (!s.people.some((p) => p.id === id))
         rows.push(["已非在职", "—", tag("待清理"), btn("withdraw", "撤回", id, "vv-danger vv-link")]);
     const roster = rows.length
-      ? lines(["在职员工", "默认班次", "授权状态", "操作"], rows)
+      ? lines(["在职员工", "班次来源", "授权状态", "操作"], rows)
       : blank("暂无在职人员", "请先维护本校员工档案。", "users");
     return `<div class="vv-split">${panel("考勤判断", form)}${panel("人员授权", roster, tag(Object.keys(f.roster).length + " 人登记"), "仅限自愿参与的教职工。登记或变更须重新确认开启。", "vv-roster")}</div>`;
   }
@@ -654,6 +663,80 @@
    ${panel("采样与比对", rules + head("供餐日") + weekdays("service_days", f.service_days) + hint("每个点位在本餐独立取样，须有过半相同且波动合规的有效计数。多镜头结果冲突时转人工处理，不叠加人数。"))}</div>`,
     );
   }
+  function readiness(s, d) {
+    const cfg = s.cfg,
+      today = dt(d.now);
+    const selected = s.cameras.filter((p) => cfg.cameras[p.id]?.enabled);
+    const gate = selected.filter((p) => cfg.cameras[p.id].scene === STAFF);
+    const meals = selected.filter((p) => cfg.cameras[p.id].scene === MEAL);
+    const shifts = s.people.filter((p) => p.shift || p.assigned).length;
+    const grants = s.people.filter((p) => cfg.roster[p.id]?.until >= today).length;
+    const missing = selected.filter((p) => !p.paired).length;
+    const directions = new Set(gate.map((p) => cfg.cameras[p.id].direction));
+    const row = (key, icon, title, value, good) =>
+      `<button type="button" class="vv-launch" data-act="go" data-arg="${key}">${ico(icon)}<div><b>${h(title)}</b>${small(value)}</div>${tag(good ? "已配置" : "待检查", good ? "green" : "amber")}</button>`;
+    const enabled = SLOTS.filter((slot) => cfg.times[slot].enabled);
+    return panel(
+      "启用前检查",
+      `<div class="vv-checklist">${
+        row(
+          "usage",
+          "sparkles",
+          "DeepSeek 服务",
+          s.ready ? "可用合成图形验证" : "请检查 Flow 配置",
+          s.ready,
+        ) +
+        row(
+          "cameras",
+          "camera",
+          "校内网关",
+          !selected.length
+            ? "先登记并关联点位"
+            : missing
+              ? `${missing} 个点位缺少采集账号绑定`
+              : `已绑定 ${selected.length} 个点位，在线状态见详情`,
+          selected.length && !missing,
+        ) +
+        row(
+          "rules",
+          "user-check",
+          "员工授权与班次",
+          `授权 ${grants}/${s.people.length} 人 · ${cfg.fallback ? "允许核验默认班" : "排班或默认班 " + shifts + " 人"}`,
+          grants &&
+            s.people
+              .filter((p) => cfg.roster[p.id]?.until >= today)
+              .every((p) => p.assigned || p.shift || cfg.fallback),
+        ) +
+        row(
+          "cameras",
+          "arrow-right-left",
+          "教职工通道",
+          directions.size
+            ? `已关联${[...directions].join("、")}${directions.size < 2 ? "，缺少另一方向" : ""}`
+            : "入岗、离岗分别关联",
+          directions.size === 2,
+        ) +
+        row(
+          "schedule",
+          "utensils",
+          "就餐时段",
+          enabled.length ? enabled.join("、") : "请选择核验餐次",
+          enabled.length,
+        ) +
+        row(
+          "cameras",
+          "school",
+          "班级就餐点位",
+          meals.length
+            ? `已关联 ${new Set(meals.map((p) => cfg.cameras[p.id].batch)).size} 个班级`
+            : "选择点位并指定班级",
+          meals.length,
+        )
+      }</div>`,
+      go("zones", "检查遮挡区域"),
+      "按需启用。只核对就餐人数时，可跳过员工授权和通道设置。",
+    );
+  }
   function privacy(s, d) {
     const f = s.cfg;
     const lock = panel(
@@ -675,7 +758,9 @@
       ) + hint("费用由本食堂独立控制，预计超限将暂停调用。当月账单保留去除人员与班级信息的费用记录。"),
       go("usage", "查看用量"),
     );
-    return openForm("privacy", `<div class="vv-split">${lock}${limits}</div>`, "保存并检查授权");
+    return (
+      readiness(s, d) + openForm("privacy", `<div class="vv-split">${lock}${limits}</div>`, "保存并检查授权")
+    );
   }
 
   function cameraRows(s) {
@@ -698,7 +783,8 @@
                 ? tag(p.scene, p.enabled ? "green" : "") + small(p.enabled ? "已关联" : "已暂停")
                 : tag("未关联"),
               h(p?.direction || s.groups[p?.batch] || "—"),
-              tag(c.health) + small(c.heartbeat ? tm(c.heartbeat, true) : ""),
+              (!c.paired && !c.missing ? tag("未绑定账号", "amber") : tag(c.health)) +
+                small(c.heartbeat ? tm(c.heartbeat, true) : ""),
               h(tm(c.last, true)),
               (!c.missing ? btn("bind", p ? "编辑" : "关联", c.id, "vv-link") : "") +
                 (p ? btn("unbind", "移除", c.id, "vv-link vv-danger") : ""),
@@ -719,7 +805,9 @@
         "复用本校已登记的设备。移除关联只解除本中心的配置。",
         "vv-records",
       ) +
-      hint("摄像头需要校内网关拉取策略。视频地址、设备密码及参考照片只在校内部署，不要在这里输入。") +
+      hint(
+        "请将表中的采集编号交给校内网关管理员绑定。视频地址和设备密码留在校内。教职工采样与编号参考照仅在授权后发送至 DeepSeek 比对。",
+      ) +
       `<div class="vv-inline">${go("zones", "设置检测区域")}${go("schedule", "设置餐次")}${go("privacy", "管理采集授权")}</div>`
     );
   }
@@ -1014,7 +1102,7 @@
     return f;
   }
   function exportCSV(d, rows) {
-    const cols = columns(d.tab);
+    const cols = columns(d.tab, true);
     const grid = [cols.map((c) => c.header), ...rows.map((r) => cols.map((c) => c.read(r)))];
     return "\uFEFF" + grid.map((line) => line.map(csvSafe).join(",")).join("\r\n");
   }
@@ -1156,7 +1244,7 @@
         end = query.last || start;
       if (t === "month") return monthRange(start.slice(0, 7), now);
       if (PERIOD.includes(t)) return [query.first || day(now, -6), query.last || now];
-      return [start, end];
+      return [start, ["staff", "meals"].includes(t) ? end : start];
     }
     async function refresh(silent = false) {
       if (!active()) return;
@@ -1445,6 +1533,8 @@
           return dates(day(d.first, +arg), day(d.first, +arg));
         case "today":
           return dates(today(), today());
+        case "recent":
+          return dates(arg, arg);
         case "dates":
           return dates(root.querySelector('[name="first"]').value, root.querySelector('[name="last"]').value);
         case "reset":
@@ -1605,7 +1695,7 @@
         return refresh();
       }
       if (name === "month") return dates(...monthRange(value, today()));
-      if (name === "first" && !PERIOD.includes(d.tab)) return dates(value, value);
+      if (name === "first" && !showPeriod(d)) return dates(value, value);
       if (name === "zoneCamera") {
         q.camera = value;
         return paint();

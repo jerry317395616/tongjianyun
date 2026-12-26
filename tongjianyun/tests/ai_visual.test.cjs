@@ -111,6 +111,20 @@ test("无管理权限的工作台不显示设备、费用和员工入口", () =>
     assert(!html.includes('data-arg="' + tab + '"'));
   assert(html.includes('data-arg="classes"'));
 });
+test("空白工作台仅在存在可见数据时提供最近日期", () => {
+  const d = { ...common, tab: "", rows: [], latest: [], recent: "2026-12-22" };
+  assert(ui.body(d, q).includes("查看最近记录 · 12-22"));
+  assert(!ui.body({ ...d, recent: null }, q).includes('data-act="recent"'));
+});
+test("跨日下钻展示起止日期，单日导出也保留日期", () => {
+  for (const tab of ["staff", "meals"]) {
+    const d = { ...common, tab, first: "2026-12-21" };
+    assert(ui.controls(d, now).includes("结束日期"));
+    assert(ui.table(d, d.rows, q).includes("日期"));
+    assert(!ui.controls({ ...d, first: now }, now).includes("结束日期"));
+    assert(ui.exportCSV({ ...d, first: now }, d.rows).includes("2026-12-25"));
+  }
+});
 test("只看本班的教师可以补充说明，不能直接改人数", () => {
   const form = ui.reviewForm(student);
   assert(form.includes("提交说明"));
@@ -123,6 +137,17 @@ test("只看本班的教师可以补充说明，不能直接改人数", () => {
   assert(
     !ui.reviewForm({ ...student, can_review: true, action: "确认人数", final: 0 }).includes('name="count"'),
   );
+});
+test("启用检查分别指出网关、授权、班次和单向通道的缺口", () => {
+  const d = { ...common, tab: "privacy", settings };
+  const html = ui.body(d, q);
+  assert(html.includes("启用前检查"));
+  assert(html.includes("1 个点位缺少采集账号绑定"));
+  assert(html.includes("授权 0/1 人"));
+  assert(html.includes("已关联 1 个班级"));
+  const staff = { ...cfg, cameras: { p: { scene: "教职工", enabled: true, direction: "入岗" } } };
+  const h = ui.body({ ...d, settings: { ...settings, cfg: staff } }, q);
+  assert(h.includes("缺少另一方向"));
 });
 test("查看到离岗依据、纠正通行时不呈现照片和未授权档案", () => {
   const pass = { ...student, scene: "通行", choices: [{ label: bad, id: "e" }], can_review: true };

@@ -137,16 +137,20 @@ def _staff(ctx, cfg, doc, first, last, now, log, items, detail):
             and e.data.get("score", 0) >= cfg["min_score"]
         )
         who = emp if usable else None
-        status = (
-            "候选通行" if usable else e.state if e.state != r.READY else "评分偏低" if emp else "未可靠匹配"
-        )
+        status = "未可靠匹配"
+        if usable:
+            status = "候选通行"
+        elif e.state != r.READY:
+            status = e.state
+        elif e.data.get("score"):
+            status = "评分偏低"
         row = dict(
             id=id_,
             scene=PASS,
             day=e.day,
             captured=e.captured,
-            label=title(emp),
-            employee=emp or "",
+            label=title(who),
+            employee=who or "",
             original=who,
             camera=names.get(e.camera, "历史点位"),
             direction=e.direction,

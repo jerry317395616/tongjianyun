@@ -121,6 +121,9 @@ def _suite(result, send):
             }
         )
         with patch.object(a, "scope", return_value={site: restricted}):
+            assert api._recent(restricted, getdate(reportday) + timedelta(days=1)) == getdate(reportday)
+            invisible = frappe._dict({**restricted, "allowed": {"other-school"}})
+            assert api._recent(invisible, today) is None
             visible = api.view(site, "meals", str(reportday), str(reportday))["rows"]
             assert visible and all(
                 row["batch"] in restricted.allowed and not row["can_review"] for row in visible
@@ -309,6 +312,12 @@ def _staff(result, send, site, employee, clock, camera, revision, ref):
     )
     reviews.review(site, ledger.PASS, day, item["id"], item["stamp"], ledger.SKIP, "模拟排除")
     assert reviews.detail(site, ledger.PASS, day, item["id"])["action"] == ledger.SKIP
+    clock[0] += timedelta(seconds=20)
+    send.return_value = ((501, 15, 10), json.dumps(dict(index=1, quality="清晰", score=35)))
+    capture.upload(camera, {**packet, **_packet(clock, revision, r.STAFF)})
+    low = api.view(site, "events", day, day)["rows"][0]
+    assert low["status"] == "评分偏低" and low["label"] == "未识别" and not low["employee"]
+    assert not frappe.db.get_value(a.EVENT, low["source"], "employee")
     assert api.view(site, "month", day, day)["rows"]
     assert api.view(site, "accuracy", day, day)["rows"]
     result.append("candidate / dedup / unknown / independent decisions")
