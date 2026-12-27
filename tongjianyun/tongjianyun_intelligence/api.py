@@ -23,7 +23,7 @@ READ = {
     "scenario": ["cost"],
     "trace": ["delivery"],
     "report": list(rules.BY_ID),
-    "risk": OVERVIEW + ["cost"],
+    "risk": OVERVIEW + ["cost", "buyer"],
     "abilities": list(rules.BY_ID),
 }
 HISTORY = {
@@ -146,10 +146,21 @@ def view(site="", tab="", day="", search=""):
             c.require(isinstance(search, str) and len(search) <= 100, "检索条件过长。")
             result["receipts"] = sources.trace(ctx, day, search.strip())
     if tab in HISTORY:
-        rows = records.fetch(ctx, HISTORY[tab], limit=0 if tab == "tasks" else 100)
+        if not tab:
+            rows = records.fetch(ctx, ["task"], "待跟进", 0) + records.fetch(
+                ctx, ["run"], limit=3
+            )
+        else:
+            rows = records.fetch(ctx, HISTORY[tab], limit=0 if tab == "tasks" else 100)
+        allowed = sources.accessible(ctx) if rows and tab in ("", "tasks") else set()
+        result["rows"] = []
         for row in rows:
             row.payload = json.loads(row.payload)
-        result.update(rows=rows)
+            if row.kind == "task" and row.payload["code"] not in allowed:
+                continue
+            if row.kind == "run":
+                row.payload.pop("snapshot", None)
+            result["rows"].append(row)
     if tab in ("", "services", "tools", "usage", "schedule"):
         from .setup import JOB
 
@@ -179,6 +190,20 @@ def change(site, action, args):
             isinstance(k, str) and (not k or k in rules.BY_ID), "请选择要运行的助手。"
         )
         return records.run(ctx, getdate(), [k] if k else None)
+    elif action == "snapshot":
+        doc = records.get_record(ctx, x.get("name"))
+        c.permission(doc.kind == "run")
+        old = json.loads(doc.payload).get("snapshot", {})
+        allowed = sources.accessible(ctx)
+        current = sources.metrics(
+            sources.collect(ctx, getdate(doc.day), [k for k in old if k in allowed])
+        )
+        # Do not reveal another operator's personal queue, removed fields or revoked metrics.
+        return {
+            k: dict(facts={a: b for a, b in fields.items() if a in current[k]})
+            for k, fields in old.items()
+            if k in current and (k != "director" or doc.actor == frappe.session.user)
+        }
     elif action == "submit":
         records.submit(ctx, x.get("kind"), x.get("label"), x.get("text"))
     elif action == "review":
@@ -202,5 +227,6 @@ def follow(site, name, note):
     c.permission(actual and name in {x["name"] for x in records.personal(actual)})
     ctx = frappe._dict(filters=dict(company=actual.company, canteen=actual.name))
     c.permission(records.get_record(ctx, name).kind == "task")
+    ctx.staff_follow = True
     records.review(ctx, name, "已跟进", note)
     return True

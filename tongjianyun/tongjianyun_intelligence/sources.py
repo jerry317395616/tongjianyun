@@ -31,7 +31,7 @@ def permitted(ctx, dt):
 
 
 def attach(ctx):
-    if ctx.regional:
+    if ctx.regional or ctx.get("school"):
         return
     ctx.school = school.context(ctx.co, ctx.id)
     for field, reader in (("visual", visual.scope), ("patrol", patrol.scoped)):
@@ -40,6 +40,30 @@ def attach(ctx):
             ctx[field] = x if x and x.co == ctx.co else None
         except frappe.PermissionError:
             ctx[field] = None
+
+
+def accessible(ctx):
+    """Recheck the source of historical reminders after permission changes."""
+    from tongjianyun.canteen_ops import briefing
+
+    attach(ctx)
+    topics = briefing.options()
+    result = {"director"}
+    if ctx.visual and ctx.visual.staff and ctx.visual.meals:
+        result.add("vision")
+    if ctx.patrol:
+        result.add("patrol")
+    for code, _, _, topic, _, _ in rules.PROFILES:
+        if (
+            topic in topics
+            and flow_tools.TOPIC_AREAS.get(topic) in ctx.school.areas
+            and all(
+                "DocType:" + dt not in ctx.school.denied
+                for dt in briefing.TOPICS[topic][1]
+            )
+        ):
+            result.add(code)
+    return result
 
 
 def check(ctx, day):
@@ -123,6 +147,12 @@ def topic(ctx, code, day):
     result = flow_tools._school(api, day, ctx.co, ctx.id)
     facts = result.get("工作台" if api == "overview" else "统计")
     if facts is not None:
+        if code == "funds" and all(
+            k in facts for k in ("应付金额", "应付未结", "累计已结")
+        ):
+            diff = round(facts["应付金额"] - facts["应付未结"] - facts["累计已结"], 2)
+            facts["票款勾稽差额"] = diff
+            facts["票款差额待复查"] = int(abs(diff) >= 0.01)
         return dict(
             facts=facts, links=result.get("单据", []), period=result.get("期间")
         )

@@ -1527,7 +1527,9 @@
     });
     wrapper.patrolShow = () => {
       if (frappe.tjyIntelligenceSource?.page === "ai-patrol") {
-        query = { site: frappe.tjyIntelligenceSource.site };
+        const { site, day } = frappe.tjyIntelligenceSource;
+        view = tab(frappe.get_route());
+        query = view === "alarms" ? { site, start: day, end: day } : { site };
         delete frappe.tjyIntelligenceSource;
       }
       frappe.realtime.off("tjy_patrol_refresh", refreshHint);

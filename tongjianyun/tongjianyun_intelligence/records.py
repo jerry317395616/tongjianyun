@@ -107,7 +107,7 @@ def fetch(ctx, kinds, state=None, limit=100):
 
 
 def run(ctx, day, codes=None, scheduled=False):
-    cfg, version, obj = policy(ctx, scheduled)
+    cfg, version, obj = policy(ctx)
     if scheduled and (
         not cfg["enabled"] or not obj or obj.actor != frappe.session.user
     ):
@@ -123,6 +123,10 @@ def run(ctx, day, codes=None, scheduled=False):
     found = rules.findings(numeric, cfg)
     lock(ctx)
     c.require(policy(ctx, True)[1] == version, "运行设置已更新，请重试。")
+    if run_id and frappe.db.get_value(
+        DT, dict(record_key=run_id), "name", for_update=True
+    ):
+        return
     created = 0
     for x in found:
         unique = [str(day), x["code"], x["label"]]
@@ -136,6 +140,7 @@ def run(ctx, day, codes=None, scheduled=False):
             created += 1
     label = "定时简报" if scheduled else "手动检查"
     info = dict(
+        snapshot=numeric,
         codes=codes,
         available=list(numeric),
         missing=[k for k in codes if k not in numeric],
@@ -173,6 +178,9 @@ def get_record(ctx, name):
 def review(ctx, name, state, reason):
     doc = get_record(ctx, name)
     if doc.kind == "task":
+        if not ctx.get("staff_follow"):
+            sources.attach(ctx)
+            c.permission(json.loads(doc.payload)["code"] in sources.accessible(ctx))
         c.require(doc.state == "待跟进" and state == "已跟进", "任务状态已更新。")
     else:
         c.permission(doc.kind in BOOKS and doc.actor != frappe.session.user)

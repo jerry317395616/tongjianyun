@@ -67,6 +67,7 @@
       ["当前未对账入库明细", "先核对入库票证和验收数量。"],
       ["暂缓对账明细", "复查退补货及暂缓原因。"],
       ["待开票明细", "核对发票和采购单。"],
+      ["票款差额待复查", "应付金额减未结、已结后仍有差额，请核对抵扣和舍入。"],
       ["应付未结", "按供应商核对已付、应付和付款审批，未结不等于逾期。"],
     ],
     cost: [
@@ -89,7 +90,7 @@
     const { tab, data = {}, config: cfg, profiles = [], rows = [] } = d;
     const profile = (k) => profiles.find((x) => x.code === k);
     const active = profiles.filter((x) => !cfg.disabled.includes(x.code));
-    const report = (k) => facts(k, data[k], profile(k)?.title || "巡检跟进");
+    const report = (k) => `<div data-section="${k}">${facts(k, data[k], profile(k)?.title || "巡检跟进")}</div>`;
     const metric = (code, name) => data[code]?.facts?.[name];
     const sources = `<div class="ac-links">${d.visual ? button("视觉核验", "source", "ai-visual/pending") : ""}${d.patrol || d.regional ? button("智能巡检", "source", "ai-patrol/alarms") : ""}${d.flow ? link("/flow", "原生 Flow") : ""}</div>`;
     const print = button("打印 / 存为 PDF", "print");
@@ -121,7 +122,12 @@
         ["领域", "需跟进", "数量", ""],
         (d.findings || [])
           .slice(0, limit)
-          .map((x) => [esc(profile(x.code).title), esc(x.label), badge(x.count, true), go(x.tab, "核对")]),
+          .map((x) => [
+            esc(profile(x.code).title),
+            esc(x.label),
+            badge(x.count, true),
+            tab === x.tab ? button("定位", "focus", x.code) : go(x.tab, "核对"),
+          ]),
         "当前规则未触发，请同时检查数据覆盖范围",
       );
     const missing = Object.keys(data).filter((k) => !data[k]?.facts);
@@ -159,7 +165,7 @@
         const tasks = rows.filter((r) => r.kind === "task" && r.state === "待跟进");
         const cards = [
           ["bot", "已启用助手", active.length + " / " + profiles.length, "agents"],
-          ["clipboard-list", "本人工作台待办", metric("director", "待办"), "tasks"],
+          ["clipboard-list", "待跟进提醒", tasks.length, "tasks"],
           ["scan-eye", "待人工核验", metric("vision", "待核验"), "check"],
           ["shield-check", "正式巡检已执行", metric("patrol", "已执行"), "risk"],
           ["triangle-alert", "规则触发项", d.findings.length, "risk"],
@@ -309,7 +315,7 @@
         return panel(
           "最近 100 次检查",
           table(
-            ["执行时间", "方式", "状态", "读取", "规则触发", "新增提醒", "缺数或未授权"],
+            ["执行时间", "方式", "状态", "读取", "规则触发", "新增提醒", "缺数或未授权", ""],
             rows.map((x) => [
               esc(x.creation.slice(0, 19)),
               esc(x.label),
@@ -318,6 +324,7 @@
               esc(x.payload.hits),
               esc(x.payload.created),
               esc(x.payload.missing.map((k) => profile(k).title).join("、") || "—"),
+              button("查看简报", "snapshot", x.name),
             ]),
           ),
         );
@@ -520,7 +527,19 @@
         );
       return Object.keys(data).map(report).join("");
     }
-    return head + page() + library;
+    const guide =
+      d.flow && ["report", "risk"].includes(tab)
+        ? panel(
+            "在原生 Flow 中继续分析",
+            tip(
+              "向童健云业务助手提问「请用 intelligence 查询 " +
+                d.day +
+                " 的多源风险简报，按责任岗位列出优先核对的三件事」。多校账号请在 Flow 中指定学校和食堂。",
+            ) + tip("打开 Flow 不会自动发起模型请求。"),
+            link("/flow", "打开 Flow"),
+          )
+        : "";
+    return head + page() + library + guide;
   }
 
   frappe.pages[PAGE].on_page_load = (wrapper) => {
@@ -561,6 +580,17 @@
         if (!active() || origin !== d || origin.tab !== tab()) return;
         if (action === "simulate") {
           root.querySelector("#ac-answer").innerHTML = metrics(result);
+          return;
+        }
+        if (action === "snapshot") {
+          const detail = Object.entries(result)
+            .map(([code, row]) => facts(code, row, d.profiles.find((x) => x.code === code).title))
+            .join("");
+          frappe.msgprint({
+            title: "执行时的可见汇总",
+            message: `<div class="tjy-ac">${detail || empty("没有可见汇总")}</div>`,
+            wide: true,
+          });
           return;
         }
         if (action === "run") {
@@ -604,11 +634,19 @@
         return tab() ? frappe.set_route(PAGE) : load();
       }
       if (cmd === "refresh") return load();
+      if (cmd === "focus") {
+        const section = root.querySelector('[data-section="' + id + '"]');
+        section?.scrollIntoView({ behavior: "smooth", block: "center" });
+        section?.animate([{ opacity: 0.4 }, { opacity: 1 }], 450);
+        return;
+      }
+      if (cmd === "snapshot") return change("snapshot", { name: id });
       if (cmd === "go") return frappe.set_route(PAGE, ...(id ? [id] : []));
       if (cmd === "source") {
         const route = id.split("/");
         frappe.tjyIntelligenceSource = { page: route[0], site: d.site, day: d.day };
-        return frappe.set_route(...route);
+        const shell = route[0] === "ai-visual" ? "AI 视觉核验中心" : "AI 智能巡检中心";
+        return frappe.set_route("/desk/" + frappe.router.shell_slug(shell) + "/" + id);
       }
       if (cmd === "print") return window.print();
       if (cmd === "search") {
