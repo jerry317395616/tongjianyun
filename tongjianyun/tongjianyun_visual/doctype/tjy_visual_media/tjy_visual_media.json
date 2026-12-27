@@ -75,7 +75,6 @@
    "fieldname": "sealed",
    "label": "密文",
    "fieldtype": "Long Text",
-   "reqd": 1,
    "hidden": 1
   }
  ],
