@@ -98,7 +98,25 @@ class AccessTests(TestCase):
             user.user_type = "System User"
             self.assertIsNone(n._target(user))
 
-    def test_portal_runs_cannot_be_looked_up_by_another_user(self):
+    def test_only_dedicated_shares_are_revoked_on_deactivation(self):
+        n = self.n
+        self.f.db.exists.return_value = "managed-share"
+        with patch.dict(sys.modules, {"frappe.share": Mock()}):
+            n._portal_access("b", False)
+        self.assertEqual(self.f.delete_doc.call_count, 2)
+        self.f.delete_doc.assert_called_with(
+            "DocShare",
+            "managed-share",
+            ignore_permissions=True,
+            flags={"ignore_share_permission": True},
+        )
+        for call, (dt, name) in zip(self.f.db.exists.call_args_list, n.RESOURCES):
+            self.assertEqual(
+                call.args,
+                ("DocShare", dict(share_doctype=dt, share_name=name, user="b")),
+            )
+
+    def test_portal_conversations_require_portal_entry_and_cannot_be_shared(self):
         self.assertTrue(self.n._internal("a"))
         self.f.db.get_value.return_value = self.n.PORTAL
         with self.assertRaises(PermissionError):

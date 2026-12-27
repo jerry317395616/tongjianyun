@@ -151,7 +151,14 @@ def _portal_access(user, grant):
                 flags={"ignore_share_permission": True},
             )
         elif share and not grant:
-            frappe.delete_doc("DocShare", share, ignore_permissions=True)
+            # Revoking this derived access must not require a school administrator
+            # to hold global sharing rights on Flow models or agents.
+            frappe.delete_doc(
+                "DocShare",
+                share,
+                ignore_permissions=True,
+                flags={"ignore_share_permission": True},
+            )
 
 
 def sync_user(doc, method=None):

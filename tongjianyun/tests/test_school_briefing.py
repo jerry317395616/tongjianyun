@@ -100,6 +100,15 @@ class SchoolBriefingTests(TestCase):
         board.school()
         return board
 
+    def test_class_summary_excludes_hr_even_with_employee_read_access(self):
+        self.site["class_only"] = True
+        ops = sys.modules["tongjianyun.canteen_ops"]
+        with patch.object(ops, "class_desk", NS(classes=lambda *args: []), create=True):
+            board = self.run_board()
+        self.assertEqual(board.facts["适用班级"], 0)
+        self.assertNotIn("当前在职教职工", board.facts)
+        self.assertNotIn("当前在职中当日有考勤人数", board.facts)
+
     def test_only_visible_and_matching_records_count_and_no_identities_leave(self):
         board = self.run_board()
         self.assertEqual(board.facts["当日可见在册学生"], 3)

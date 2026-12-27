@@ -209,6 +209,9 @@ def populate(board):
         board.lines.append("所选日期尚未到，暂不核对实际出勤与进餐反馈。")
         enrolled = Counter(roster.values())
         board.lines.extend(f"{label} · 预计在册 {enrolled[group]} 人" for group, label in groups.items())
-    _staff(board)
+    # A class teacher may have Employee read access to their own HR profile.
+    # That does not make a class summary a school-wide staff report.
+    if not getattr(board.site, "class_only", False):
+        _staff(board)
     board.note = ("仅统计本园当前可见归班档案，按所选日核对入离园日期，不能还原历史名册。"
                   "就餐人次只计本食堂已提交的班级反馈，按餐累计。未见记录不能推定缺勤或未就餐，人数差异请逐餐核实。")
