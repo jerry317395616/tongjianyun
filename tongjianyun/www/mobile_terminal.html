@@ -25,6 +25,10 @@
  <section id="config" hidden>
   <div id="planLine" hidden><strong id="boundDir"></strong><span id="period"></span></div>
   <div id="directions" class="segments"><button data-dir="入岗">入岗</button><button data-dir="离岗">离岗</button></div>
+  <div class="segments" id="videoActions" hidden>
+   <button id="editVideo" type="button">视频考勤设置</button>
+   <button id="tryLens" type="button">仅本机试镜</button>
+  </div>
   <div id="checks" hidden aria-live="polite">
    <div class="tp-check-head"><b id="checkTitle"></b><button type="button" id="recheck">重新检查</button></div>
    <ol id="issues"></ol>
@@ -33,7 +37,42 @@
   <label class="tp-confirm" id="approval" hidden><input type="checkbox" id="consent"><span>已核实授权和采集范围，已告知相关人员，现场有人值守。</span></label>
   <button id="start" class="primary" disabled>启动终端</button>
   <button id="fallback" class="primary" hidden>切换到扫码考勤</button>
-  <button id="tryLens" hidden>仅本机试镜</button>
+ </section>
+ <section id="videoSettings" hidden>
+  <div class="line"><h2 id="settingsTitle">视频考勤设置</h2><button type="button" id="quitSettings">返回考勤</button></div>
+  <p id="settingsInfo"></p>
+  <div class="segments">
+   <button id="grantTab" type="button">1　人员授权</button>
+   <button id="policyTab" type="button">2　时段与启用</button>
+  </div>
+  <div id="settingsNote" role="status" aria-live="polite" hidden></div>
+  <form class="tp-form" id="grantForm" autocomplete="off">
+   <p>仅为自愿参与的在职教职工登记。请先取得本人对人脸比对及向 DeepSeek 传输照片的单独同意。</p>
+   <label>选择本校教职工<select id="staffMember" required></select></label>
+   <div id="grantEntry">
+    <label>个人授权记录编号<input id="grantProof" required maxlength="80" placeholder="填写已有编号，不填证件号码"></label>
+    <label>个人授权有效至<input id="grantDate" required type="date"></label>
+    <label class="tp-confirm"><input type="checkbox" id="grantConfirm" required><span>已核实本人单独同意与云端传输授权，已告知用途、撤回方式和扫码替代方案。</span></label>
+    <p>新增或更新授权会暂停本食堂教职工比对，需在下一步重新启用。</p>
+    <button class="primary" id="grantSave" type="submit">登记授权并继续</button>
+   </div>
+   <button id="withdraw" type="button" hidden>撤回此人授权</button>
+   <button id="toPolicy" type="button">使用已有授权，下一步</button>
+  </form>
+  <form class="tp-form" id="policyForm" autocomplete="off" hidden>
+   <div id="staffSummary"></div>
+   <label>本终端方向<select id="staffDir" required><option value="">请选择</option><option>入岗</option><option>离岗</option></select></label>
+   <div class="segments"><label>开始时间<input type="time" id="staffFrom" required></label><label>结束时间<input type="time" id="staffTo" required></label></div>
+   <p id="timeHint"></p>
+   <details id="areaDetails"><summary>查看检测范围与遮挡区</summary><p id="staffArea"></p></details>
+   <p id="staffScope"></p>
+   <label>园方评估与授权备案编号<input id="policyProof" required maxlength="80" placeholder="填写已完成的评估与授权编号"></label>
+   <label>园方授权有效至<input id="policyDate" required type="date"></label>
+   <label class="tp-confirm"><input type="checkbox" id="policyConfirm" required><span>已完成影响评估、必要授权及场地告知，核实上述点位、用途、遮挡和网络传输范围。</span></label>
+   <label class="tp-confirm"><input type="checkbox" id="channelConfirm" required><span>专用通道仅供自愿参与的教职工使用，其他人员可绕行。已告知单帧及名单中所有授权参考照将发送至 DeepSeek 比对，并提供撤回和替代方式。</span></label>
+   <button class="primary" id="policySave" type="submit">确认并启用视频比对</button>
+   <p>保存后自动复查。还需在手机上核对照片、开镜，结果由负责人核实。</p>
+  </form>
  </section>
  <section id="self" hidden>
   <div id="badge" hidden><canvas id="qr"></canvas><strong id="digits"></strong><p id="expiry"></p></div>
@@ -50,8 +89,13 @@
    <button id="ready" class="primary" disabled>核对无误，开启镜头</button>
   </div>
   <div id="scene" hidden>
-   <video id="preview" playsinline muted autoplay disablepictureinpicture></video>
-   <div class="line"><span id="lens"></span><button id="flip">切换镜头</button></div>
+   <video id="preview" playsinline webkit-playsinline muted autoplay disablepictureinpicture></video>
+   <div id="reviewFrame" hidden>
+    <img id="still" alt="本次待发送的画面">
+    <p>请确认画面内仅有一名已授权的教职工。确认后将向 DeepSeek 发送此帧和本次授权参考照。</p>
+    <div class="segments"><button id="discard" type="button">放弃重拍</button><button id="sendFrame" class="primary" type="button">确认比对</button></div>
+   </div>
+   <div class="line" id="lensRow"><span id="lens"></span><button id="flip">切换镜头</button></div>
    <button id="capture" class="primary">采集</button>
   </div>
   <div id="manual" hidden>

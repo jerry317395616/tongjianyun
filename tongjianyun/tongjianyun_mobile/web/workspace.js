@@ -200,7 +200,7 @@ window.tjyWorkspace = function (ui) {
   function terminals(){
     const {desk,place}=get();
     if(!desk.terminal?.length) return "";
-    const labels={code:"启动考勤",self:"我的签到码",meal:"启动人数核验",patrol:"启动巡检"};
+    const labels={code:"扫码考勤",fixed:"视频考勤",self:"我的签到码",meal:"启动人数核验",patrol:"启动巡检"};
     return section("手机采集",`<div class="mw-terminals">${desk.terminal.map(mode=>`<a href="/mobile_terminal?${e(new URLSearchParams({site:place.canteen,company:place.company,mode}).toString())}">${e(labels[mode])} ${icon("next")}</a>`).join("")}</div>`);
   }
   function home() {

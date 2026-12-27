@@ -117,6 +117,9 @@ async function terminal(mode, issues = []) {
         this.children.push(child);
       },
       setAttribute() {},
+      removeAttribute(key) {
+        delete this[key];
+      },
       dataset: {},
       replaceChildren(...kids) {
         this.children = kids;
@@ -135,13 +138,38 @@ async function terminal(mode, issues = []) {
       handlers[name] = fn;
     },
   };
+  const setup = {
+    device: "Terminal",
+    revision: "v1",
+    today: "2026-01-01",
+    latest: "2027-01-01",
+    people: [{ id: "e1", label: "Employee", valid: false }],
+    direction: "离岗",
+    area: [0, 0, 100, 100],
+    masks: [],
+    shared: [],
+    daily: 5,
+    monthly: 100,
+    start: "06:00",
+    end: "21:00",
+    limit: 60,
+    service: true,
+  };
+  const plan = { refs: [], people: [], scene: "教职工", revision: "v1" };
   const context = {
     URLSearchParams,
     performance,
     location: { search: "?company=C&site=S&mode=" + mode },
     navigator: { onLine: true },
     document,
-    setInterval() {},
+    setInterval(fn, interval) {
+      handlers[interval] = fn;
+    },
+    setTimeout(fn, interval) {
+      handlers[interval] = fn;
+    },
+    clearTimeout() {},
+    crypto: require("node:crypto").webcrypto,
     clearInterval() {},
     addEventListener(name, fn) {
       handlers[name] = fn;
@@ -154,6 +182,13 @@ async function terminal(mode, issues = []) {
     fetch: async (url, req) => {
       const action = url.split(".").pop();
       calls.push({ action, body: JSON.parse(req.body) });
+      if (action === "configure_staff") {
+        const body = JSON.parse(req.body);
+        if (body.action === "grant") {
+          setup.people[0].valid = true;
+          setup.revision = "v2";
+        } else if (body.action === "enable") issues = [];
+      }
       const message =
         {
           personal_context: {
@@ -171,7 +206,11 @@ async function terminal(mode, issues = []) {
             JSON.parse(req.body).mode === "fixed"
               ? { issues, direction: "离岗", window: "06:00 – 21:00" }
               : { issues: [] },
-          start: { token: "mock", plan: { refs: [], people: [] } },
+          staff_setup: setup,
+          configure_staff: true,
+          start: { token: "mock", plan },
+          heartbeat: plan,
+          submit: { status: "已采集，候选待核实" },
           scan: { status: "待核实" },
         }[action] || {};
       return { ok: true, json: async () => ({ message }) };
@@ -180,7 +219,7 @@ async function terminal(mode, issues = []) {
   context.window = context;
   for (const name of ["camera", "terminal"]) vm.runInNewContext(read(name), context);
   await new Promise((resolve) => setImmediate(resolve));
-  return { node, calls, document, handlers, media: context.TjyPhoneCamera };
+  return { node, calls, document, handlers, plan, media: context.TjyPhoneCamera };
 }
 test("no detector falls back to manual code, no media is sent, background stops the session", async () => {
   const { node, calls, handlers, document } = await terminal("code");
@@ -230,8 +269,8 @@ test("blocked staff setup shows specific fixes, no consent prompt, and a working
   assert.equal(node("period").textContent, "06:00 – 21:00");
   const items = node("issues").children;
   assert.equal(items.length, 2);
-  assert.equal(items[0].children[1].href, "/desk/ai-visual/rules?terminal_site=S");
-  assert.equal(items[1].children[1].href, "/desk/ai-visual/privacy?terminal_site=S");
+  assert.equal(items[0].children[1].textContent, "登记授权 ›");
+  assert.equal(items[1].children[1].textContent, "授权设置 ›");
   await node("start").onclick();
   assert(!calls.some((c) => c.action === "start"));
   node("fallback").onclick();
@@ -280,4 +319,118 @@ test("server direction overrides local clock and device changes require fresh co
   await node("start").onclick();
   assert.equal(calls.at(-1).body.direction, "离岗");
   assert.equal(calls.at(-1).body.consent, 1);
+});
+
+test("a manager can register, review the updated roster and enable without leaving the phone page", async () => {
+  const { node, calls } = await terminal("fixed", [{ page: "rules", message: "未授权" }]);
+  await node("issues").children[0].children[1].onclick();
+  assert.equal(node("videoSettings").hidden, false);
+  assert.equal(node("grantForm").hidden, false);
+  assert.equal(node("policySave").disabled, true);
+  assert.equal(node("grantConfirm").checked, false);
+  node("staffMember").value = "e1";
+  node("staffMember").onchange();
+  node("grantProof").value = "grant-id";
+  node("grantDate").value = "2026-03-01";
+  node("grantConfirm").checked = true;
+  await node("grantForm").onsubmit({ preventDefault() {} });
+  assert.equal(node("policyForm").hidden, false);
+  assert.equal(node("policySave").disabled, false);
+  assert.equal(node("policyConfirm").checked, false);
+  assert.equal(node("grantProof").value, "");
+  assert.equal(node("staffTo").value, "21:00");
+  node("staffTo").value = "22:00";
+  node("policyDate").value = "2026-02-01";
+  node("policyProof").value = "ref";
+  node("policyConfirm").checked = node("channelConfirm").checked = true;
+  await node("policyForm").onsubmit({ preventDefault() {} });
+  assert.deepEqual(
+    calls.filter((c) => c.action === "configure_staff").map((c) => c.body),
+    [
+      {
+        site: "S",
+        device: "T",
+        revision: "v1",
+        action: "grant",
+        data: { employee: "e1", proof: "grant-id", until: "2026-03-01", confirm: true },
+      },
+      {
+        site: "S",
+        device: "T",
+        revision: "v2",
+        action: "enable",
+        data: {
+          direction: "离岗",
+          start: "06:00",
+          end: "22:00",
+          proof: "ref",
+          until: "2026-02-01",
+          approved: true,
+          staff: true,
+        },
+      },
+    ],
+  );
+  assert.equal(calls.at(-1).action, "preflight");
+  assert.equal(node("videoSettings").hidden, true);
+  assert.equal(node("staffMember").children.length, 0);
+  assert.equal(node("start").disabled, true);
+  assert(!calls.some((c) => c.action === "start"));
+});
+test("leaving phone settings discards personal details and consent without writes", async () => {
+  const { node, calls } = await terminal("fixed");
+  await node("editVideo").onclick();
+  node("grantProof").value = "proof";
+  node("grantConfirm").checked = true;
+  await node("quitSettings").onclick();
+  assert.equal(node("grantProof").value, "");
+  assert.equal(node("grantConfirm").checked, false);
+  assert.equal(node("config").hidden, false);
+  assert(!calls.some((c) => c.action === "configure_staff"));
+});
+test("a phone must confirm the single still, discard on timeout or background, and submit only once", async () => {
+  const { node, calls, handlers, media, document, plan } = await terminal("fixed");
+  plan.people = [{ ref: "r", id: "E", label: "Test" }];
+  plan.refs = ["r"];
+  media.open = async (video) => {
+    assert.equal(node("scene").hidden, false);
+    video.readyState = 3;
+    video.srcObject = { getTracks: () => [] };
+  };
+  media.reference = async () => "reference";
+  media.burst = async () => ({ shot: "still" });
+  media.frame = media.gray = () => ({});
+  media.movement = () => 0.2;
+  media.pause = async () => {};
+  node("consent").checked = true;
+  node("consent").onchange();
+  await node("start").onclick();
+  node("photos").files = [{ name: "E.jpg" }];
+  await node("photos").onchange();
+  await node("ready").onclick();
+  const trigger = async () => {
+    node("capture").onclick();
+    await handlers[420]();
+    assert.equal(node("reviewFrame").hidden, false);
+    assert.match(node("still").src, /still$/);
+  };
+  await trigger();
+  node("discard").onclick();
+  assert.equal(node("still").src, undefined);
+  await trigger();
+  handlers[30000]();
+  assert.equal(node("still").src, undefined);
+  await trigger();
+  assert.equal(calls.filter((c) => c.action === "submit").length, 0);
+  await node("sendFrame").onclick();
+  await node("sendFrame").onclick();
+  const sent = calls.filter((c) => c.action === "submit");
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].body.packet.gallery, { r: "reference" });
+  assert.equal(sent[0].body.packet.shot, "still");
+  assert.equal(node("still").src, undefined);
+  document.hidden = true;
+  handlers.visibilitychange();
+  assert.equal(node("live").hidden, true);
+  assert.equal(node("preview").srcObject, null);
 });

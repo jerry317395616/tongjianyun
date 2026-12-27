@@ -114,6 +114,8 @@
     });
     try {
       if (!valid()) throw Error("已暂停。");
+      video.muted = true;
+      video.playsInline = true;
       video.srcObject = stream;
       stream.getVideoTracks()[0].addEventListener("ended", ended, { once: true });
       await video.play();

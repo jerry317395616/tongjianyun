@@ -357,10 +357,79 @@ body {
 #tp #issues a:after {
   content: " ›";
 }
-#tp #tryLens {
+#tp #videoActions {
+  margin: 0 0 12px;
+}
+#tp #editVideo {
+  background: #e7f5ed;
+  border-color: #c4e7d2;
+  color: #10613e;
+}
+#tp #issues button {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: #116647;
+  font-size: inherit;
+}
+#tp #issues li:has(button) {
+  padding-block: 0;
+}
+#tp #videoSettings h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+  color: inherit;
+}
+#tp #videoSettings .segments {
+  margin: 8px 0;
+}
+#tp form.tp-form {
+  display: block;
+}
+#tp .tp-form .segments label {
+  min-width: 0;
+  margin: 0;
+}
+#tp .tp-form input[type="date"], #tp .tp-form input[type="time"] {
+  -webkit-appearance: none;
+  text-align: left;
+  max-width: 100%;
+}
+#tp .tp-form button {
+  width: 100%;
+  font-size: 15px;
+  white-space: normal;
+  min-height: 46px;
+}
+#tp #staffSummary, #tp #settingsNote {
+  padding: 10px;
+  background: #eff7f2;
+  color: #165c43;
   font-size: 14px;
-  color: #126044;
-  margin-bottom: 0;
+  border-radius: 9px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+#tp #staffSummary {
+  max-height: 100px;
+  overflow: auto;
+}
+#tp #settingsNote.warn, #tp #withdraw {
+  background: #fff3e4;
+  color: #8b4419;
+}
+#tp #still {
+  width: 100%;
+  height: auto;
+  max-height: 40dvh;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #10231e;
 }
 #tp #tip {
   margin: 9px 0 4px;

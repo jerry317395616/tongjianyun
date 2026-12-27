@@ -212,7 +212,7 @@ def shortcuts(ctx):
         try:
             visual = a.scope().get(ctx.id)
             if visual and visual.manage and visual.co == ctx.co:
-                modes.extend(["code", "meal"])
+                modes.extend(["code", "fixed", "meal"])
                 if _patrol(visual):
                     modes.append("patrol")
         except frappe.PermissionError:
@@ -250,6 +250,125 @@ def options(site):
         patrol=_patrol(ctx),
         clock=_clock(),
     )
+
+
+def _staff_target(site, device, *, edit=False):
+    if edit:
+        a.directory._locked()
+    ctx = a.context(site, "phone")
+    c.permission({"rules", "cameras", "privacy"}.issubset(ctx.tabs))
+    row = _device(ctx, device, lock=edit)
+    c.require(
+        not row.disabled and not _online(row, now_datetime()),
+        "请先暂停采集，选择空闲且已启用的终端。",
+    )
+    point = a.points(ctx).get(row.camera)
+    c.require(point and point.channel_id.startswith("PHONE-"), "请先核对手机点位。")
+    doc, cfg = a.policy(ctx, edit)
+    plan = cfg["cameras"].get(row.camera, {})
+    c.require(
+        not plan or plan["scene"] == r.STAFF,
+        "此点位已用于就餐核验，请另选教职工专用终端。",
+    )
+    return ctx, row, doc, cfg
+
+
+@frappe.whitelist(methods=["POST"])
+def staff_setup(site, device):
+    """Only fetch the school roster when a manager explicitly opens setup."""
+    _private()
+    ctx, row, doc, cfg = _staff_target(site, device)
+    day = now_datetime().date()
+    current = cfg["cameras"].get(row.camera, {})
+    valid = set(capture._refs(ctx, cfg, day).values())
+    people = [
+        dict(
+            id=emp,
+            label=p.employee_name or emp,
+            until=cfg["roster"].get(emp, {}).get("until", ""),
+            valid=emp in valid,
+        )
+        for emp, p in a.employees(ctx).items()
+        if sources.employed(p, day)
+    ]
+    points = a.points(ctx)
+    shared = [
+        f"{points[k].point_label}（{v['scene']}）"
+        for k, v in cfg["cameras"].items()
+        if k != row.camera
+        and k in points
+        and v["enabled"]
+        and (v["scene"] == r.STAFF or cfg["meal"])
+    ]
+    return dict(
+        device=row.terminal_label,
+        revision=doc.revision if doc else "",
+        today=str(day),
+        latest=str(day + timedelta(days=365)),
+        people=people,
+        limit=capture.v.MAX_REFS,
+        enabled=cfg["staff"],
+        shared=shared,
+        direction=current.get("direction", ""),
+        start=current.get("from_time", "06:00"),
+        end=current.get("to_time", "21:00"),
+        area=current.get("area", [0, 0, 100, 100]),
+        masks=current.get("masks", []),
+        daily=cfg["daily"],
+        monthly=cfg["monthly"],
+        service=capture.provider.ready(),
+    )
+
+
+@frappe.whitelist(methods=["POST"])
+def configure_staff(site, device, revision, action, data):
+    """Reuse Desk validation/audit. Mobile can change only this phone and the explicit staff approval."""
+    _private("data")
+    ctx, row, doc, cfg = _staff_target(site, device, edit=True)
+    c.require((doc.revision if doc else "") == revision, r.STALE)
+    values = a.parse(data, 2000)
+    if action in ("grant", "withdraw"):
+        emp = values.get("employee")
+        c.permission(
+            isinstance(emp, str)
+            and sources.employed(a.employees(ctx).get(emp), now_datetime().date())
+        )
+        if action == "withdraw":
+            c.require(values.get("withdraw") is True, "请确认撤回本人的授权。")
+            a.authorize(site, revision, emp, withdraw=1)
+        else:
+            c.require(
+                values.get("confirm") is True, "请先核实本人单独同意与云端传输授权。"
+            )
+            a.authorize(
+                site,
+                revision,
+                emp,
+                proof=values.get("proof"),
+                until=values.get("until"),
+                confirm="已核实本人单独同意与云端传输授权",
+            )
+    else:
+        c.require(action == "enable", "请核对设置操作。")
+        c.require(
+            1
+            <= len(capture._refs(ctx, cfg, now_datetime().date()))
+            <= capture.v.MAX_REFS,
+            "请先核实有效的在职教职工授权名单。",
+        )
+        old = cfg["cameras"].get(row.camera, {})
+        cfg["cameras"][row.camera] = dict(
+            scene=r.STAFF,
+            enabled=True,
+            direction=values.get("direction"),
+            from_time=values.get("start"),
+            to_time=values.get("end"),
+            area=old.get("area", [0, 0, 100, 100]),
+            masks=old.get("masks", []),
+        )
+        cfg["staff"] = True
+        a.save(site, revision, cfg, consent=values)
+    return True
 
 
 def _visual_check(ctx, camera, mode, now):
