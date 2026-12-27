@@ -78,7 +78,7 @@ def _pending(*, lock=False):
         return frappe.get_all(dt, filters=filters, fields=fields)
 
     assigned = rows("Has Role", {"parenttype": "User", "parent": user}, ["role"])
-    if ({r.role for r in assigned} != {TEACHER}
+    if ({r.role for r in assigned} - {"Flow User"} != {TEACHER}
             or not rows("Role", {"name": TEACHER, "disabled": 0}, ["name"])
             or rows("Employee", {"user_id": user}, ["name"])):
         return

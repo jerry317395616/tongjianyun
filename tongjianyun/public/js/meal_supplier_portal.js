@@ -64,6 +64,7 @@ function frame(content) {
     <main class="main">
       <header class="topbar">
         <div class="crumbs">${quoteTab ? `<a href="${safe(model.urls.work)}">工作台</a>${icon("chevron")}<strong>${safe(quote.name)}</strong>` : model.admission?"<strong>我的准入</strong>":model.supply?"<strong>我的供货价</strong>":"<strong>供应商工作台</strong>"}</div>
+        <button type="button" class="tjy-flow-open" data-tjy-flow="${safe(model.supplier)}">智能解读</button>
         <details class="account-menu">
           <summary class="account"><span class="avatar">供</span><span>${safe(supplier.supplier_name || supplier.name)}</span>${icon("down")}</summary>
           <div class="account-links">

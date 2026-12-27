@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const script = fs.readFileSync(path.join(__dirname, "../public/js/meal_home.js"), "utf8");
 
-async function desk(options) {
+async function desk(options, user) {
 	const events = {}, requests = [];
 	const board = {company: "测试园", companies: ["测试园"], canteen: "A",
 		sites: [{company: "测试园", name: "A", canteen_name: "食堂"}], days: [],
@@ -20,7 +20,7 @@ async function desk(options) {
 		root_element: {querySelector: () => root, host: {dataset: {}, closest: () => null}},
 		document: {getElementById: () => true},
 		ResizeObserver: observer, IntersectionObserver: observer,
-		frappe: {session: {user: "test"}, utils: {escape_html: String}, boot: {},
+		frappe: {session: {user: "test"}, user, utils: {escape_html: String}, boot: {},
 			call: async req => {
 				requests.push(req);
 				return {message: req.method.endsWith("dashboard") ? board : {rows: []}};
@@ -30,6 +30,12 @@ async function desk(options) {
 	assert.match(root.innerHTML, /class="mh-board"/);
 	return {root, requests, click: dataset => events.click({target: {closest: () => ({dataset, closest: () => null})}})};
 }
+
+test("只向已开通 Flow 的用户显示原生助手，角色未加载时工作台仍可用", async () => {
+	const {root} = await desk({}, {has_role: name => name === "Flow User"});
+	assert.match(root.innerHTML, /data-cmd="native-flow"/);
+	assert.doesNotMatch((await desk({})).root.innerHTML, /data-cmd="native-flow"/);
+});
 
 test("开园事项与同一单据只显示一次，等待其他人和历史排期分开统计", async () => {
 	const action = {kind: "form", doctype: "Tongjianyun Meal Term Project", name: "TERM-1", label: "审核"};

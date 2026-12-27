@@ -115,7 +115,7 @@ def _members(company, account=None):
     for name, row in people.items():
         limits = grants[name]
         policy = policies.get(name)
-        current = assigned[name]
+        current = assigned[name] - {"Flow User"}
         web = current & PORTAL
         restricted = (name == frappe.session.user or name in profiles or not current
                       or bool(current - set(p.MANAGED) - PORTAL)
@@ -370,7 +370,7 @@ def _persist(company, data, *, user=None, version=None, password=None):
     doc.set("roles", [{"role": role} for role in selected])
     _save_user(doc)
     p.require(doc.name == user and doc.username == username, "账号或用户名发生变化，请重新核对。")
-    p.require(set(selected) == {d.role for d in doc.roles}
+    p.require(set(selected) == {d.role for d in doc.roles} - {"Flow User"}
               and doc.user_type == ("Website User" if web else "System User"),
               "保存后的账号类型或岗位与所选不符，请联系系统管理员核对自动分配的角色。")
     grants = {dt: scope[key] for key, dt in p.SCOPE.items()}

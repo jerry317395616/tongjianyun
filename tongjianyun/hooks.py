@@ -439,6 +439,25 @@ extend_doctype_class = _combine_hooks(extend_doctype_class, {
 permission_query_conditions = _combine_hooks(permission_query_conditions, dict.fromkeys(
     _MENU_DOCTYPES, _menu_guard + "query"))
 has_permission = _combine_hooks(has_permission, dict.fromkeys(_MENU_DOCTYPES, _menu_guard + "document"))
+
+# Extend Frappe Flow in the app, retaining native permissions and session history.
+_flow = "tongjianyun.native_flow."
+flow_agents = [_flow + "agents"]
+after_install.append(_flow + "sync_installed")
+after_migrate.append(_flow + "sync_installed")
+_flow_records = ("Flow Agent", "Flow Model", "Flow Session", "Flow Run")
+permission_query_conditions = _combine_hooks(permission_query_conditions, dict.fromkeys(_flow_records, _flow + "condition"))
+has_permission = _combine_hooks(has_permission, dict.fromkeys(_flow_records, _flow + "permitted"))
+doc_events["User"] = _combine_hooks(doc_events["User"], {
+    "before_validate": _flow + "before_user",
+    "on_update": _flow + "sync_user",
+})
+for _record, _guard in (("Flow Session", "protect_session"), ("DocShare", "prevent_sharing"),
+                        ("Flow Trigger", "prevent_triggers")):
+    doc_events[_record] = _combine_hooks(doc_events.get(_record, {}), {"validate": _flow + _guard})
+for _api in ("frappe.flow.api.", "frappe.flow.api.api."):
+    override_whitelisted_methods[_api + "find_users"] = _flow + "find_users"
+    override_whitelisted_methods[_api + "boot"] = _flow + "boot"
 for _source in _MENU_DOCTYPES:
     doc_events[_source] = _combine_hooks(doc_events.get(_source, {}), {
         _event: _menu_guard + "enforce"

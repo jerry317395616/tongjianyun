@@ -362,7 +362,7 @@ def _save(plan):
         doc.send_welcome_email = 0
         doc.set("roles", [{"role": r} for r in selected])
         accounts._save_user(doc)
-        permission({r.role for r in doc.roles} == set(selected) and doc.user_type == "System User")
+        permission({r.role for r in doc.roles} - {"Flow User"} == set(selected) and doc.user_type == "System User")
     scope = plan["scope"]
     if any(set(scope[k]) != set(row[k]) for k in policy.SCOPE):
         accounts._scope_grants(row.name, {dt: scope[k] for k, dt in policy.SCOPE.items()}, row.limits)

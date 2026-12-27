@@ -1,0 +1,27 @@
+button.tjy-flow-open, .tjy-flow-dialog button {
+  white-space: nowrap; cursor: pointer; border: 1px solid #cce2d7;
+  color: #186846; font: inherit; font-size: 14px; font-weight: 600;
+  padding: 7px 12px; background: #f4faf6; border-radius: 8px;
+}
+.tjy-flow-open { margin-left: auto; }
+.tjy-flow-dialog {
+  position: fixed; inset: 0; margin: auto; border: 0; border-radius: 16px;
+  width: min(440px, 93vw); max-height: 85dvh; overflow: auto;
+  padding: 20px; box-sizing: border-box; background: white; color: #18332a;
+  box-shadow: 0 14px 50px #102e2226;
+}
+.tjy-flow-dialog::backdrop { background: #0d24195c; }
+.tjy-flow-dialog header,.tjy-flow-summary div {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.tjy-flow-dialog header button { padding: 2px 9px; font-size: 20px; }
+.tjy-flow-dialog h2 { margin: 0; font-size: 18px; }
+.tjy-flow-summary { margin: 15px 0; font-size: 14px; }
+.tjy-flow-summary div { padding: 9px 0; border-bottom: 1px solid #edf1ef; }
+.tjy-flow-dialog p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.7; color: #455e55; }
+.tjy-flow-dialog footer button { width: 100%; padding: 10px; color: white; background: #146b45; }
+.tjy-flow-dialog button:disabled { opacity: .55; cursor: wait; }
+@media(max-width: 520px) {
+  button.tjy-flow-open { font-size: 12px; padding: 6px 8px; }
+  .fm-brand:has(.tjy-flow-open),.topbar:has(.tjy-flow-open) { flex-wrap: wrap; gap: 6px; }
+}

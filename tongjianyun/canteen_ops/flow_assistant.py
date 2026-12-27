@@ -208,8 +208,7 @@ def generate(canteen, topic, date, fingerprint):
     return _launch(site, topic, date, report, fingerprint, briefing.prompt(report))
 
 
-def _launch(site, topic, date, report, fingerprint, prompt):
-    c.require(_configured(), "智能解读暂不可用，请管理员核对 Flow 配置。")
+def check_quota():
     limit = str(frappe.conf.get("tjy_flow_daily_limit", 50))
     c.require(limit.isdecimal() and len(limit) <= 9 and int(limit) > 0, "智能解读额度未启用，仍可查看业务依据。")
     key = _key("launch")
@@ -219,6 +218,11 @@ def _launch(site, topic, date, report, fingerprint, prompt):
     if used == 1:
         frappe.cache.expire(count_key, 86400)
     c.require(used <= int(limit), "今日智能解读次数已用完，仍可查看业务依据。")
+
+
+def _launch(site, topic, date, report, fingerprint, prompt):
+    c.require(_configured(), "智能解读暂不可用，请管理员核对 Flow 配置。")
+    check_quota()
 
     def launch():
         from frappe.flow.lib.session import new_session

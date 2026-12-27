@@ -32,7 +32,7 @@ SUPERVISION_ROLES = ("市级监管员", "区县监管员", "集团管理员", "�
 
 def supervision_role(assigned):
     # Suite adds its personal mail/calendar role before every native User insert.
-    roles = set(assigned) - {"All", "Guest", "Desk User", "Suite User"}
+    roles = set(assigned) - {"All", "Guest", "Desk User", "Suite User", "Flow User"}
     if len(roles) == 1:
         role = roles.pop()
         if role in SUPERVISION_ROLES:

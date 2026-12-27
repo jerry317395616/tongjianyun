@@ -653,7 +653,8 @@ function render() {
     <header class="mh-header"><h1>我的工作台</h1>${filters()}
       <div class="mh-identity">
         ${frappe.tjySuite?`<button type="button" class="mh-small" data-cmd="catalog" aria-label="全部功能">${icon("grid")}</button>`:""}
-        ${model.topics && model.canteen?`<button type="button" class="mh-row-btn mh-primary" data-cmd="assistant">${icon("spark")}园务助手</button>`:""}
+        ${frappe.user?.has_role?.("Flow User")?`<button type="button" class="mh-row-btn mh-primary" data-cmd="native-flow" title="使用 Flow 查询待办、进度与异常，请勿输入个人信息">${icon("spark")}Flow 助手</button>`:""}
+        ${model.topics && model.canteen?`<button type="button" class="mh-row-btn" data-cmd="assistant">业务速查</button>`:""}
         ${config?`<button type="button" class="mh-small" data-cmd="opening" aria-label="开园准备与岗位检查" title="开园准备与岗位检查">${icon("school")}</button>`:""}
         ${model.can_manage_accounts?`<button type="button" class="mh-row-btn" data-cmd="accounts" aria-label="用户管理">${icon("people")}用户管理</button>`:""}
         ${model.can_review_roles?`<button type="button" class="mh-small" data-cmd="roles" aria-label="岗位与权限管理" title="岗位与权限管理">${icon("people")}</button>`:""}
@@ -909,6 +910,7 @@ root.addEventListener("click",event=>{
     case "roles": return showRoles();
     case "health": return showHealth();
     case "campus": return openAssistant("campus",model.date);
+    case "native-flow": return window.open("/flow", "_blank", "noopener");
     case "assistant": return openAssistant();
     case "risk": return openAssistant("readiness",controlDay("readiness"));
     case "opening": return showOpening();

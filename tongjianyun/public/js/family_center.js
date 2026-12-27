@@ -382,7 +382,8 @@
     }
   }
   function draw() {
-    root.innerHTML = `<div class="fm-line fm-brand"><h1>${icon("inspect")}家长监督中心</h1>${btn(
+    root.innerHTML = `<div class="fm-line fm-brand"><h1>${icon("inspect")}家长监督中心</h1>
+      <button type="button" class="tjy-flow-open" data-tjy-flow="${esc(site)}" data-day="${esc(day)}">智能解读</button>${btn(
       "reload",
       icon("refresh") + "刷新",
       "fm-link"
