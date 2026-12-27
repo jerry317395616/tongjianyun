@@ -222,3 +222,5 @@ def test_reports_require_complete_denominators():
     assert stats.ratio(0, 0) is None
     event = {"verified": True, "base": "候选通行", "original": "e", "action": "排除记录", "final": None}
     assert stats.accuracy([], [event], [], True, False)[0]["rate"] == 0
+    manual = dict(event, manual=True)
+    assert all(row["rate"] is None for row in stats.accuracy([manual], [manual], [], True, False))

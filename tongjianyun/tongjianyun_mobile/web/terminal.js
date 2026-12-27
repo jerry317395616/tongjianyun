@@ -14,7 +14,20 @@
     patrol: "按智能巡检中心的规则定时采集并响应复拍。遮挡后的图片会上传、留存并交由模型分析。请避开私人区域。",
   };
   let mode = Object.hasOwn(modes, params.get("mode")) ? params.get("mode") : "code",
-    direction = new Date().getHours() < 12 ? "入岗" : "离岗";
+    direction = "入岗";
+  let sourceTime = null,
+    baseTick = 0;
+  function calibrate(clock, initial = false) {
+    if (!clock) return;
+    sourceTime = clock;
+    baseTick = performance.now();
+    if (initial) direction = clock.hour < 12 ? "入岗" : "离岗";
+    tick();
+  }
+  function siteMillis() {
+    if (!sourceTime) throw Error("尚未校准站点时间，请重新进入。");
+    return sourceTime.epoch + performance.now() - baseTick;
+  }
   let active = null,
     running = false,
     expiry = 0,
@@ -71,7 +84,9 @@
     $("qr").width = 0;
   }
   function tick() {
-    $("clock").textContent = new Date().toLocaleString("zh-CN", { hour12: false });
+    $("clock").textContent = sourceTime
+      ? new Date(siteMillis()).toLocaleString("zh-CN", { hour12: false, timeZone: sourceTime.zone })
+      : "正在校时";
     if (expiry) {
       const seconds = Math.ceil((expiry - Date.now()) / 1000);
       if (seconds <= 0) {
@@ -110,12 +125,15 @@
     if (!site || !company) throw Error("请从移动工作台选择学校和食堂后进入。");
     $("back").href = "/mobile_work?" + new URLSearchParams({ company, canteen: site });
     if (mode === "self") {
-      $("place").textContent = company + " · " + site;
+      const own = await api("personal_context", { company });
+      calibrate(own.clock, true);
+      $("place").textContent = company + " · " + own.title;
       document.querySelector("#tp h1").textContent = modes.self;
       config();
       return;
     }
     const data = await api("options");
+    calibrate(data.clock, !selected);
     if (company !== data.company) throw Error("学校不匹配，请从移动工作台重新进入。");
     $("place").textContent = company + " · " + data.title;
     if (mode === "patrol" && !data.patrol) mode = "code";
@@ -227,9 +245,16 @@
     s.gallery = {};
     $("photos").onchange = null;
     s.plan = null;
-    if (s.token) api("heartbeat", { ...session(s), stop: 1 }, true).catch(() => {});
+    if (s.token) {
+      api("heartbeat", { ...session(s), stop: 1 }, true)
+        .catch(() => {})
+        .finally(() => {
+          if (!active) $("start").disabled = !$("device").value;
+        });
+    }
     show("live", false);
     config();
+    if (s.token) $("start").disabled = true;
     note(reason, warn);
   }
   for (const event of ["pagehide", "offline"])
@@ -237,6 +262,12 @@
       stop(event === "offline" ? "已断网，已关闭镜头。请人工登记。" : "已离开页面，请重新启动。", true),
     );
   document.addEventListener("visibilitychange", () => {
+    // Some phones hide the page while the system file picker is open.
+    // During reference selection the camera has not been requested yet.
+    if (active && !$("reference").hidden && !video.srcObject && mode === "fixed") {
+      if (!document.hidden) heartbeat(active);
+      return;
+    }
     if (document.hidden) stop("页面已切到后台，采集已暂停。");
   });
   $("pause").onclick = () => stop();
@@ -248,6 +279,7 @@
       if (!valid(s)) return;
       if (next.revision !== s.plan.revision || JSON.stringify(next.refs) !== JSON.stringify(s.plan.refs))
         return stop("授权、策略或名单有变化，请重新核对。", true);
+      calibrate(next.clock);
       s.plan = next;
       if (next.wait != null) s.next = Date.now() + next.wait * 1000;
       if (next.motion_wait != null) s.afterMotion = Date.now() + next.motion_wait * 1000;
@@ -377,6 +409,7 @@
           api("heartbeat", { ...session(s), stop: 1 }).catch(() => {});
           return;
         }
+        calibrate(result.clock);
         s.plan = result.plan;
         s.afterMotion = Date.now() + (s.plan.motion_wait || 0) * 1000;
         s.next = Date.now() + (s.plan.wait || 0) * 1000;
@@ -406,6 +439,12 @@
     lock(async () => {
       const s = active;
       if (!s || !valid(s) || Object.keys(s.gallery).length !== s.plan.refs.length) return;
+      if (s.pinging) {
+        note("正在复核授权，请稍后再开启。");
+        return;
+      }
+      await heartbeat(s);
+      if (!valid(s)) return;
       show("reference", false);
       $("photos").value = "";
       $("people").replaceChildren();
@@ -496,7 +535,7 @@
     for (let i = 0; i < (job?.review ? 2 : 1); i++) {
       if (i) await media.pause(1250);
       if (!valid(s)) return;
-      at.push(new Date().toISOString());
+      at.push(new Date(siteMillis()).toISOString());
       frames.push((await media.burst(video, plan, () => valid(s))).shot);
     }
     await submit(s, { kind, frames, at, id: job?.id || id() });
@@ -556,7 +595,7 @@
           }
         }
       } else if (!s.empty || media.movement(s.empty, sample(s)) < 0.025) return;
-      const at = Math.floor(Date.now() / 1000);
+      const at = Math.floor(siteMillis() / 1000);
       const payload = await media.burst(video, s.plan, () => valid(s), s.empty);
       if (mode === "fixed") payload.gallery = s.gallery;
       await submit(s, { id: id(), at, request: s.plan.request || "", scene: s.plan.scene, ...payload });

@@ -169,6 +169,7 @@ def _staff(ctx, cfg, doc, first, last, now, log, items, detail):
             label=title(emp if manual else who),
             employee=(emp if manual else who) or "",
             original=emp if manual else who,
+            manual=manual,
             camera=("手机 · " + method) if manual else names.get(e.camera, "历史点位"),
             direction=e.direction,
             quality=e.data.get("quality") or "—",
@@ -254,6 +255,7 @@ def _staff(ctx, cfg, doc, first, last, now, log, items, detail):
                 shift=info.label,
                 window=info.window,
                 marks=len(passes),
+                manual=any(item.get("manual") for item in passes),
                 can_review=not own(emp),
                 **state,
             )

@@ -133,6 +133,7 @@ async function terminal(mode) {
   };
   const context = {
     URLSearchParams,
+    performance,
     location: { search: "?company=C&site=S&mode=" + mode },
     navigator: { onLine: true },
     document,
@@ -151,7 +152,17 @@ async function terminal(mode) {
       calls.push({ action, body: JSON.parse(req.body) });
       const message =
         {
-          options: { company: "C", title: "Dining", patrol: false, devices: [{ id: "T", label: "Terminal" }] },
+          personal_context: {
+            title: "Dining",
+            clock: { epoch: Date.UTC(2026, 0, 1, 1), zone: "Asia/Shanghai", hour: 9 },
+          },
+          options: {
+            clock: { epoch: Date.UTC(2026, 0, 1, 1), zone: "Asia/Shanghai", hour: 9 },
+            company: "C",
+            title: "Dining",
+            patrol: false,
+            devices: [{ id: "T", label: "Terminal" }],
+          },
           start: { token: "mock", plan: {} },
           scan: { status: "待核实" },
         }[action] || {};
@@ -191,6 +202,10 @@ test("video does not start without confirmation and self mode never loads device
     ["options"],
   );
   const self = await terminal("self");
-  assert.equal(self.calls.length, 0);
+  assert.deepEqual(
+    self.calls.map((x) => x.action),
+    ["personal_context"],
+  );
+  assert.match(self.node("clock").textContent, /09:00:0/);
   assert.equal(self.node("self").hidden, false);
 });

@@ -2,11 +2,12 @@
 
 import re
 import secrets
+import time
 from datetime import timedelta
 
 import frappe
 from frappe.rate_limiter import rate_limit
-from frappe.utils import get_datetime, now_datetime
+from frappe.utils import get_datetime, get_system_timezone, now_datetime
 
 from tongjianyun.canteen_ops import common as c
 from tongjianyun.tongjianyun_mobile import access as mobile
@@ -229,6 +230,16 @@ def _personal(company, site):
     return ctx, emp
 
 
+def _clock():
+    return dict(epoch=int(time.time() * 1000), zone=get_system_timezone(), hour=now_datetime().hour)
+
+
+@frappe.whitelist(methods=["POST"])
+def personal_context(company, site):
+    ctx, _ = _personal(company, site)
+    return dict(clock=_clock(), title=ctx.site.canteen_name or site)
+
+
 @frappe.whitelist(methods=["POST"])
 def options(site):
     ctx = a.context(site, "phone")
@@ -237,6 +248,7 @@ def options(site):
         company=ctx.co,
         devices=[d for d in _devices(ctx) if not d["disabled"]],
         patrol=_patrol(ctx),
+        clock=_clock(),
     )
 
 
@@ -327,7 +339,7 @@ def start(site, device, mode, direction="", consent=0):
     plan = _plan(ctx, row)
     row.save(ignore_permissions=True)
     a.audit(ctx, "启动" + MODES[mode], device, row.direction)
-    return dict(token=token, plan=plan)
+    return dict(token=token, plan=plan, clock=_clock())
 
 
 @frappe.whitelist(methods=["POST"])
@@ -342,7 +354,7 @@ def heartbeat(site, device, token, stop=0):
     plan = _plan(ctx, row)
     row.heartbeat = now_datetime()
     row.save(ignore_permissions=True)
-    return plan
+    return dict(**plan, clock=_clock())
 
 
 def _recent(ctx, emp, direction, now, cfg):
@@ -444,11 +456,20 @@ def submit(site, device, token, packet):
         c.permission(_patrol(ctx))
         c.require(data.get("kind") in ("定时", "变化", "复拍", "手动"), "巡检任务类型无效。")
         times = patrol_capture._times(data.get("at"), now_datetime())
-        c.require(now_datetime() - times[0] < timedelta(seconds=60), "采集已超时。")
+        c.require(
+            now_datetime() - times[0] < timedelta(seconds=60)
+            and times[0] >= get_datetime(row.started_at) - timedelta(seconds=1)
+            and times[-1] <= now_datetime(),
+            "采集时间已失效。",
+        )
         result = patrol_capture._upload(point, row.camera, data)
         return dict(status="巡检已接收，等待分析", repeat=result["duplicate"])
     _, cfg = a.policy(ctx, True)
     plan = cfg["cameras"].get(row.camera)
+    c.require(
+        capture._at(data.get("at"), now_datetime()) >= get_datetime(row.started_at) - timedelta(seconds=1),
+        "请重新采集本次会话的画面。",
+    )
     kind = r.STAFF if row.channel_mode == "fixed" else r.MEAL
     c.permission(
         plan

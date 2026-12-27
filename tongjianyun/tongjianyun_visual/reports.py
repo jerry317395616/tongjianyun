@@ -106,6 +106,9 @@ def staff_groups(rows, dimension):
 def accuracy(staff, passes, meals, can_staff, can_meals):
     groups = []
     if can_staff:
+        # A sign-in or QR confirmation cannot measure visual recognition accuracy.
+        passes = [row for row in passes if not row.get("manual")]
+        staff = [row for row in staff if not row.get("manual")]
         identified = [row for row in passes if row["base"] == "候选通行" and row["verified"]]
         groups.append(
             (
