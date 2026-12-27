@@ -5,6 +5,10 @@
     API = "tongjianyun.tongjianyun_visual.";
   const ROUTES = [
     ["", "核验工作台", "layout-dashboard"],
+    ["phone", "手机采集终端", "smartphone"],
+    ["devices", "终端设备管理", "monitor-smartphone"],
+    ["online", "在线状态", "activity"],
+    ["captures", "采集记录", "history"],
     ["staff", "今日考勤", "user-check"],
     ["events", "到离岗记录", "arrow-right-left"],
     ["staff-issues", "考勤异常", "clock-alert"],
@@ -32,6 +36,7 @@
   const SLOTS = ["早餐", "早点", "午餐", "午点", "晚餐"];
   const SETTINGS = ["cameras", "zones", "rules", "schedule", "privacy"];
   const PERIOD = [
+    "captures",
     "staff-stats",
     "month",
     "accuracy",
@@ -107,8 +112,7 @@
     `<label class="vv-check"><input name="${h(name)}" type="checkbox" ${on ? "checked" : ""} value="${h(value)}" ${extra}><span>${h(label)}</span></label>`;
   const field = (label, html, wide = false, note = "") =>
     `<label class="vv-field ${wide ? "vv-wide" : ""}"><span>${h(label)}</span>${html}${note ? small(note) : ""}</label>`;
-  const hint = (txt, style = "") =>
-    `<div class="vv-hint ${style}">${ico("info")}<span>${h(txt)}</span></div>`;
+  const hint = (txt, style = "") => `<div class="vv-hint ${style}">${ico("info")}<span>${h(txt)}</span></div>`;
   const note = () =>
     field(
       "核实说明",
@@ -199,14 +203,7 @@
       const u = d.usage;
       blocks.push(
         metric("今日预估用量", money(u.daily), `日限额 ${money(u.limits.daily)}`, "wallet", null),
-        metric(
-          "本月预估用量",
-          money(u.monthly),
-          `月限额 ${money(u.limits.monthly)}`,
-          "calendar",
-          null,
-          "blue",
-        ),
+        metric("本月预估用量", money(u.monthly), `月限额 ${money(u.limits.monthly)}`, "calendar", null, "blue"),
         metric("今日调用", u.calls, `统计区间内 ${d.rows.length} 次`, "activity", null, "violet"),
         metric("待核对金额", money(u.unknown), `分析中预占 ${money(u.held)}`, "timer", null, "amber"),
       );
@@ -401,9 +398,7 @@
   }
   function summaryText(row) {
     if (row.scene === MEAL) return `反馈 ${num(row.reported)} · 视觉 ${num(row.detected)}`;
-    return row.scene === PASS
-      ? tm(row.captured) + " · " + row.camera
-      : tm(row.arrival) + " – " + tm(row.departure);
+    return row.scene === PASS ? tm(row.captured) + " · " + row.camera : tm(row.arrival) + " – " + tm(row.departure);
   }
   function table(d, rows, q) {
     const tab = d.tab,
@@ -412,8 +407,7 @@
     const shown = rows.slice(offset, offset + q.size);
     const heading = cols.map((c) => c.header);
     const action = (r, i) => {
-      if (tab === "usage")
-        return r.accounted === "待核对" ? btn("reconcile", "核对", r.name, "vv-link") : "—";
+      if (tab === "usage") return r.accounted === "待核对" ? btn("reconcile", "核对", r.name, "vv-link") : "—";
       if (r.kind) return btn("drill", "查看明细", offset + i, "vv-link");
       return btn("detail", r.issue ? "去核实" : "查看", r.id, "vv-link", "chevron-right");
     };
@@ -469,12 +463,10 @@
     const f = [
       `<label class="vv-search">${ico("search")}${input("search", q.search || "", "search", 'placeholder="搜索名称、状态或记录" aria-label="搜索记录"')}</label>`,
     ];
-    if (choices("scene").length > 2)
-      f.push(select("scope", choices("scene", "全部类型"), q.scope, "核验类型"));
+    if (choices("scene").length > 2) f.push(select("scope", choices("scene", "全部类型"), q.scope, "核验类型"));
     if (batches.length) f.push(select("batch", [["", "全部班级"], ...batches], q.batch, "班级"));
     if (d.rows.some((r) => r.meal)) f.push(select("meal", [["", "全部餐次"], ...SLOTS], q.meal, "餐次"));
-    if (q.employee && staff.length)
-      f.push(select("employee", [["", "全部员工"], ...staff], q.employee, "员工"));
+    if (q.employee && staff.length) f.push(select("employee", [["", "全部员工"], ...staff], q.employee, "员工"));
     if (q.day) f.push(tag(q.day, "blue"));
     const statKey = d.tab === "usage" ? "accounted" : d.tab === "history" ? "action" : "status";
     if (d.rows.some((r) => r[statKey]))
@@ -556,25 +548,100 @@
     );
     const attr = `required min="${day(today, -365)}" max="${today}"`;
     const entry = (n, v, l) => input(n, v, "date", `${attr} aria-label="${l}"`);
-    const dates = SETTINGS.includes(t)
-      ? ""
-      : t === "month"
-        ? input(
-            "month",
-            d.first.slice(0, 7),
-            "month",
-            `aria-label="考勤月份" required max="${today.slice(0, 7)}"`,
-          )
-        : showPeriod(d)
-          ? `${entry("first", d.first, "开始日期")}<span>至</span>${entry("last", d.last, "结束日期")}${btn("dates", "查询")}${detailedPeriod(d) ? btn("today", "今天") : ""}`
-          : `${btn("day", "前一天", -1, "vv-icon", "chevron-left", d.first <= day(today, -365))}${entry("first", d.first, "核验日期")}${btn("day", "后一天", 1, "vv-icon", "chevron-right", d.first >= today)}${btn("today", "今天", "", "", "", d.first === today)}`;
+    const dates =
+      SETTINGS.includes(t) || (d.terminal && t !== "captures")
+        ? ""
+        : t === "month"
+          ? input(
+              "month",
+              d.first.slice(0, 7),
+              "month",
+              `aria-label="考勤月份" required max="${today.slice(0, 7)}"`,
+            )
+          : showPeriod(d)
+            ? `${entry("first", d.first, "开始日期")}<span>至</span>${entry("last", d.last, "结束日期")}${btn("dates", "查询")}${detailedPeriod(d) ? btn("today", "今天") : ""}`
+            : `${btn("day", "前一天", -1, "vv-icon", "chevron-left", d.first <= day(today, -365))}${entry("first", d.first, "核验日期")}${btn("day", "后一天", 1, "vv-icon", "chevron-right", d.first >= today)}${btn("today", "今天", "", "", "", d.first === today)}`;
     const exportBtn =
-      t && !SETTINGS.includes(t) && d.capabilities.manage
+      t && !d.terminal && !SETTINGS.includes(t) && d.capabilities.manage
         ? btn("export", "导出", "", "", "download", !d.rows?.length)
         : "";
     return `<header class="vv-top"><div class="vv-inline"><h2>${h(TITLE[t])}</h2>${site}</div><div class="vv-inline">${dates}${exportBtn}${btn("refresh", "刷新", "", "vv-icon", "refresh-cw")}</div></header>`;
   }
+  function terminals(d) {
+    const { devices, records, patrol, more } = d.terminal;
+    const register = btn("phone-register", "登记终端", "", "vv-primary", "plus");
+    const count = devices.filter((v) => v.online).length;
+    if (d.tab === "phone") {
+      const links = [
+        ["code", "扫码考勤", "动态码或手动核对，不使用人脸", "qr-code"],
+        ["fixed", "视频考勤", "授权名单比对，单人入镜", "scan-face"],
+        ["meal", "人数核验", "空场标定，仅发送黑白轮廓", "users"],
+      ];
+      if (patrol) links.push(["patrol", "现场巡检", "使用本校巡检策略与时段", "shield-check"]);
+      return (
+        panel(
+          "选择采集方式",
+          `<div class="vv-checklist">${links.map(([mode, title, desc, icon]) => `<a class="vv-launch" href="/mobile_terminal?${h(new URLSearchParams({ site: d.site, company: d.co, mode }))}" target="_blank" rel="noopener">${ico(icon)}<div><b>${title}</b>${small(desc)}</div>${ico("arrow-up-right")}</a>`).join("")}</div>`,
+          register,
+          "在手机浏览器登录后，从移动工作台打开。每台终端同一时间只能运行一种模式。",
+        ) +
+        panel(
+          "使用前准备",
+          hint(
+            "扫码只需登记终端。视频考勤请使用教职工专用区域，逐人确认同意。人数核验请固定机位并先拍空场。巡检需在智能巡检中心授权。",
+          ) +
+            `<div class="vv-inline">${go("devices", "终端设备 · " + devices.length)}${go("online", "当前在线 · " + count)}${go("cameras")}${go("zones")}${go("privacy")}${go("captures")}</div>`,
+        ) +
+        panel(
+          "核实结果",
+          hint(
+            "签到申请与视频候选均需人工核实，不自动写入正式考勤。手机离开前台即暂停，网络中断时请改用人工登记。",
+          ),
+          go("pending", "待人工核实"),
+        )
+      );
+    }
+    if (d.tab === "captures") {
+      return panel(
+        "采集记录",
+        records.length
+          ? lines(
+              ["采集时间", "来源", "用途", "方向", "采集结果"],
+              records.map((v) => [h(tm(v.at, true)), h(v.device), h(v.mode), h(v.direction || "—"), tag(v.state)]),
+            )
+          : blank("本期没有手机采集记录", "选择日期或检查终端运行状态"),
+        go("events", "到离岗核实"),
+        (more ? "仅展示最近 100 条。" : "") + "此处展示接收时的状态，最终结果请查看对应核验或巡检记录。",
+      );
+    }
+    return (
+      panel(
+        d.tab === "online" ? "在线 " + count + " / " + devices.length : "已登记 " + devices.length + " 台",
+        devices.length
+          ? lines(
+              ["终端名称", "状态", "最近模式", "最近心跳", "操作"],
+              devices.map((v) => [
+                h(v.label),
+                tag(v.disabled ? "已停用" : v.online ? "在线" : "离线"),
+                h([v.mode, v.direction].filter(Boolean).join(" · ") || "—"),
+                h(tm(v.last, true)),
+                (v.online ? btn("phone-stop", "中止采集", v.id, "vv-link") : "") +
+                  btn(v.disabled ? "phone-enable" : "phone-disable", v.disabled ? "启用" : "停用", v.id, "vv-link"),
+              ]),
+            )
+          : blank("尚未登记手机", "点击登记终端，填写名称和使用区域。无需采购外接摄像头。", "smartphone"),
+        register,
+        "每 20 秒更新心跳，超过 75 秒未收到心跳则离线。",
+      ) +
+      panel(
+        "关联手机点位",
+        hint("登记时会同时建立同名点位。开启视频前请选择用途、设置区域及遮挡。扫码考勤无需此步骤。"),
+        go("cameras", "配置点位"),
+      )
+    );
+  }
   function body(d, q) {
+    if (d.terminal) return terminals(d);
     if (d.settings) return settings(d, q);
     if (!d.tab) return dashboard(d);
     if (d.tab === "accuracy") return accuracy(d);
@@ -679,17 +746,11 @@
     return panel(
       "启用前检查",
       `<div class="vv-checklist">${
-        row(
-          "usage",
-          "sparkles",
-          "DeepSeek 服务",
-          s.ready ? "可用合成图形验证" : "请检查 Flow 配置",
-          s.ready,
-        ) +
+        row("usage", "sparkles", "DeepSeek 服务", s.ready ? "可用合成图形验证" : "请检查 Flow 配置", s.ready) +
         row(
           "cameras",
           "camera",
-          "校内网关",
+          "采集设备",
           !selected.length
             ? "先登记并关联点位"
             : missing
@@ -743,7 +804,7 @@
       "处理授权",
       `<div class="vv-options">
    ${check("staff", "开启教职工专用通道的候选匹配", f.staff)}${small("仅限授权人员经过的独立通道。非参与人员应可绕行。采样与参考照需经网络传至 DeepSeek，本站不存储人脸照片。")}
-   ${check("meal", "开启就餐区轮廓计数", f.meal)}${small("使用校内网关生成的单色前景图，与教师反馈比对。禁止采集或识别幼儿身份。")}
+   ${check("meal", "开启就餐区轮廓计数", f.meal)}${small("使用手机或网关生成的单色前景图，与教师反馈比对。禁止采集或识别幼儿身份。")}
    </div>${hint("仅限核验试运行。请先完成影响评估、告知与单独授权，提供撤回和非人脸替代方式。")}`,
       f.staff || f.meal ? btn("disable", "暂停全部", "", "vv-danger", "pause") : tag("采集未启用"),
       s.approval.until ? `备案 ${s.approval.proof} · 有效至 ${s.approval.until}` : "授权默认关闭",
@@ -758,9 +819,7 @@
       ) + hint("费用由本食堂独立控制，预计超限将暂停调用。当月账单保留去除人员与班级信息的费用记录。"),
       go("usage", "查看用量"),
     );
-    return (
-      readiness(s, d) + openForm("privacy", `<div class="vv-split">${lock}${limits}</div>`, "保存并检查授权")
-    );
+    return readiness(s, d) + openForm("privacy", `<div class="vv-split">${lock}${limits}</div>`, "保存并检查授权");
   }
 
   function cameraRows(s) {
@@ -773,17 +832,15 @@
     ];
     const html = cameras.length
       ? lines(
-          ["点位 / 采集编号", "区域", "用途", "通道 / 班级", "网关", "最近采样", "操作"],
+          ["点位 / 采集编号", "区域", "用途", "通道 / 班级", "采集端", "最近采样", "操作"],
           cameras.map((c) => {
             const p = plans[c.id];
             return [
               `<b>${h(c.label)}</b>${small(c.id)}`,
               h(c.zone || "—"),
-              p
-                ? tag(p.scene, p.enabled ? "green" : "") + small(p.enabled ? "已关联" : "已暂停")
-                : tag("未关联"),
+              p ? tag(p.scene, p.enabled ? "green" : "") + small(p.enabled ? "已关联" : "已暂停") : tag("未关联"),
               h(p?.direction || s.groups[p?.batch] || "—"),
-              (!c.paired && !c.missing ? tag("未绑定账号", "amber") : tag(c.health)) +
+              (c.phone ? tag("手机 · "+c.health) : !c.paired && !c.missing ? tag("未绑定账号", "amber") : tag(c.health)) +
                 small(c.heartbeat ? tm(c.heartbeat, true) : ""),
               h(tm(c.last, true)),
               (!c.missing ? btn("bind", p ? "编辑" : "关联", c.id, "vv-link") : "") +
@@ -806,7 +863,7 @@
         "vv-records",
       ) +
       hint(
-        "请将表中的采集编号交给校内网关管理员绑定。视频地址和设备密码留在校内。教职工采样与编号参考照仅在授权后发送至 DeepSeek 比对。",
+        "手机请从终端设备管理登记，无需网关。外接摄像头请用采集编号绑定校内网关。视频地址和设备密码留在校内。教职工采样与编号参考照仅在授权后发送至 DeepSeek 比对。",
       ) +
       `<div class="vv-inline">${go("zones", "设置检测区域")}${go("schedule", "设置餐次")}${go("privacy", "管理采集授权")}</div>`
     );
@@ -901,12 +958,7 @@
       ]) +
         field(
           "评估与授权备案编号",
-          input(
-            "proof",
-            s.approval.proof || "",
-            "text",
-            'required maxlength="80" placeholder="仅填写内部编号"',
-          ),
+          input("proof", s.approval.proof || "", "text", 'required maxlength="80" placeholder="仅填写内部编号"'),
         ) +
         field(
           "有效期至",
@@ -928,7 +980,7 @@
               "required",
             )
           : "") +
-        hint("确认后，已配置的校内网关可在授权时段开始采集，按实际接口调用计费。", "amber"),
+        hint("确认后，已配置的手机或校内网关可在授权时段开始采集，按实际接口调用计费。", "amber"),
       submit("确认授权并保存"),
       "approve",
     );
@@ -936,7 +988,7 @@
   function grantForm(p, today) {
     return drawer(
       "登记个人授权",
-      hint("请线下核实单独授权。参考照须由学校在专用网关本地登记。本次操作会暂停教职工采集。") +
+      hint("请线下核实单独授权。手机启动时临时选择授权照片，外接摄像头使用网关本地照片。本次操作会暂停教职工采集。") +
         field("授权记录编号", input("proof", "", "text", 'required maxlength="80"')) +
         field("授权有效期", input("until", "", "date", `required min="${today}" max="${day(today, 365)}"`)) +
         check("confirm", "已核实本人单独同意与云端传输授权", false, 1, "required"),
@@ -1021,11 +1073,7 @@
     } else {
       if (row.can_review) {
         actions.push(
-          ...(row.scene === STAFF
-            ? ["确认考勤"]
-            : row.scene === PASS
-              ? ["确认通行", "排除记录"]
-              : ["确认人数"]),
+          ...(row.scene === STAFF ? ["确认考勤"] : row.scene === PASS ? ["确认通行", "排除记录"] : ["确认人数"]),
           "无法判断",
         );
       }
@@ -1227,7 +1275,7 @@
       if (
         !d ||
         SETTINGS.includes(d.tab) ||
-        !["", "staff", "events", "meals", "pending"].includes(d.tab) ||
+        !["", "staff", "events", "meals", "pending", "online"].includes(d.tab) ||
         d.first !== today()
       )
         return;
@@ -1258,8 +1306,7 @@
       if (!silent) {
         close();
         root.setAttribute("aria-busy", "true");
-        if (d?.tab !== t || d?.site !== query.site)
-          root.innerHTML = blank("正在读取核验数据", "请稍候", "loader");
+        if (d?.tab !== t || d?.site !== query.site) root.innerHTML = blank("正在读取核验数据", "请稍候", "loader");
       }
       try {
         const [first, last] = scopePeriod(t);
@@ -1362,6 +1409,14 @@
       const s = d.settings,
         site = d.site;
       switch (form.dataset.form) {
+        case "register-phone":
+          return saved(
+            "terminal.manage",
+            { site, action: "register", ...obj },
+            "终端已登记，扫码可直接使用。视频采集需另行配置并授权。",
+          );
+        case "change-phone":
+          return saved("terminal.manage", { site, ...current }, "终端已更新。");
         case "rules":
         case "schedule":
         case "privacy":
@@ -1394,13 +1449,13 @@
               until: get("until"),
               confirm: "已核实本人单独同意与云端传输授权",
             },
-            "授权已登记，请查看参考编号并在校内网关登记照片。",
+            "授权已登记，请按参考编号在手机或校内网关核对照片。",
           );
         case "withdraw":
           return saved(
             "access.authorize",
             { ...common(), employee: current, withdraw: 1 },
-            "已撤回，请同步销毁网关上的参考照。",
+            "已撤回，请停止手机采集并销毁网关上的参考照。",
           );
         case "add-camera":
           return saved("access.register_camera", { site, ...obj }, "已登记点位，请继续关联用途。");
@@ -1491,14 +1546,7 @@
       form.querySelectorAll(".vv-box").forEach((el, i) => el.classList.toggle("selected", i === drawing));
     }
     function dates(first, last) {
-      if (
-        !first ||
-        !last ||
-        last < first ||
-        last > today() ||
-        first < day(today(), -365) ||
-        day(first, 30) < last
-      )
+      if (!first || !last || last < first || last > today() || first < day(today(), -365) || day(first, 30) < last)
         throw Error("请选择最近一年内、连续不超过 31 天的日期。");
       q = clean();
       query = { site: d.site, first, last };
@@ -1519,6 +1567,39 @@
         f = s?.cfg,
         record = () => d.rows.find((r) => r.id === arg) || d.latest?.find((r) => r.id === arg);
       switch (act) {
+        case "phone-stop":
+        case "phone-disable":
+        case "phone-enable": {
+          const action = act.slice(6);
+          const label = { stop: "中止采集", disable: "停用终端", enable: "启用终端" }[action];
+          return confirm(
+            label,
+            action === "enable"
+              ? "启用后仍需在手机上手动启动。"
+              : "立即拒绝新上传，手机将在下一次心跳时关闭镜头。已发送的请求无法撤回。",
+            "change-phone",
+            label,
+            { action, device: arg },
+          );
+        }
+        case "phone-register":
+          return swap(
+            drawer(
+              "登记手机终端",
+              fields(
+                field(
+                  "终端名称",
+                  input("label", "", "text", 'required maxlength="40" placeholder="例如 教工入口 01"'),
+                ) +
+                  field(
+                    "使用区域",
+                    input("zone", "", "text", 'required maxlength="32" placeholder="例如 教职工签到区"'),
+                  ),
+              ) + hint("同时创建手机专用点位。登记不会启用摄像头或 AI 分析。"),
+              submit("登记终端"),
+              "register-phone",
+            ),
+          );
         case "go":
           return navigate(
             arg,
@@ -1614,9 +1695,9 @@
                 ["有效至", g.until],
                 ["登记时间", tm(g.at, true)],
               ]) +
-                head("网关参考文件名") +
+                head("参考照片文件名") +
                 `<code>${h(g.ref)}.jpg</code>` +
-                hint("参考文件仅保存在校内网关。撤回后立即移除对应文件。"),
+                hint("手机临时选择文件，或使用校内网关本地文件。撤回后停止采集并移除对应文件。"),
               btn("withdraw", "撤回授权", arg, "vv-danger"),
             ),
           );
@@ -1644,10 +1725,7 @@
                   input("label", "", "text", 'required maxlength="45" placeholder="如 西门入岗通道"'),
                 ) +
                 field("所在区域", input("zone", "", "text", 'required maxlength="32"')) +
-                field(
-                  "通道编号",
-                  input("channel", "", "text", 'required maxlength="96" placeholder="如 CAM-01"'),
-                ),
+                field("通道编号", input("channel", "", "text", 'required maxlength="96" placeholder="如 CAM-01"')),
               submit("登记点位"),
               "add-camera",
               d.co,
@@ -1670,9 +1748,7 @@
         case "export": {
           const rows = filterRows(d.rows, q);
           if (!rows.length) throw Error("暂无可导出记录。");
-          const href = URL.createObjectURL(
-            new Blob([exportCSV(d, rows)], { type: "text/csv;charset=utf-8" }),
-          );
+          const href = URL.createObjectURL(new Blob([exportCSV(d, rows)], { type: "text/csv;charset=utf-8" }));
           const a = document.createElement("a");
           a.href = href;
           a.download = `核验_${TITLE[d.tab]}_${d.first}_${d.last}.csv`;
@@ -1732,10 +1808,7 @@
       if (!map || e.button !== 0 || busy) return;
       const bounds = map.getBoundingClientRect();
       const pct = (n, len) => Math.round(Math.min(100, Math.max(0, (n * 100) / len)));
-      const xy = (p) => [
-        pct(p.clientX - bounds.left, bounds.width),
-        pct(p.clientY - bounds.top, bounds.height),
-      ];
+      const xy = (p) => [pct(p.clientX - bounds.left, bounds.width), pct(p.clientY - bounds.top, bounds.height)];
       const [a, b] = xy(e);
       const fields = map.closest("form").querySelectorAll(`.vv-box[data-idx="${drawing}"] input`);
       map.setPointerCapture(e.pointerId);

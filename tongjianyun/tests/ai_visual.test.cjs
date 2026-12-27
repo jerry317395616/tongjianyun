@@ -85,19 +85,21 @@ const common = {
 test("导航、路由、页面权限一致", () => {
   assert.equal(page.name, "ai-visual");
   assert(!page.roles.some((r) => ["All", "Guest", "家长"].includes(r.role)));
-  assert.equal(ui.ROUTES.length, 20);
+  assert.equal(ui.ROUTES.length, 24);
   assert.deepEqual(
     ui.ROUTES.map((r) => r.slice(0, 2)),
     sidebar.items.map((r) => [r.route || "", r.label]),
   );
-  assert.equal(new Set(ui.ROUTES.map((r) => r[0])).size, 20);
+  assert.equal(new Set(ui.ROUTES.map((r) => r[0])).size, 24);
 });
 test("所有视图渲染受限内容且编码动态文字", () => {
   for (const [tab, title] of ui.ROUTES) {
     const d = { ...common, tab };
+    if (["devices", "captures", "phone", "online"].includes(tab))
+      d.terminal = {devices:[{id:bad,label:bad}],records:[{device:bad,state:bad}],patrol:true};
     if (["cameras", "zones", "rules", "schedule", "privacy"].includes(tab)) d.settings = settings;
     const html =
-      ui.controls(d, now) + ui.body(d, q) + (d.settings || tab === "accuracy" ? "" : ui.table(d, d.rows, q));
+      ui.controls(d, now) + ui.body(d, q) + (d.terminal || d.settings || tab === "accuracy" ? "" : ui.table(d, d.rows, q));
     assert(html.includes(title), tab);
     assert(!html.includes(bad), tab);
     assert(!html.includes('type="file"'));

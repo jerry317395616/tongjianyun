@@ -1,0 +1,60 @@
+{% extends "templates/base.html" %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block banner %}{% endblock %}
+{% block head_include %}{{ super() }}
+<meta name="theme-color" content="#125a45">
+<meta name="referrer" content="no-referrer">
+{% endblock %}
+{% block style %}{{ super() }}
+<link rel="stylesheet" href="{{ terminal_css | e }}">
+{% endblock %}
+{% block content %}
+<main id="tp">
+ <header><a id="back" href="/mobile_work">‹ 移动工作台</a><time id="clock"></time></header>
+ <h1>手机采集终端</h1><p id="place"></p>
+ <section id="setup" hidden>
+  <div id="modes" class="segments"></div>
+  <label>本校终端<select id="device"></select></label>
+  <details id="register"><summary>登记新终端</summary>
+   <label>终端名称<input id="label" placeholder="例如 教工入口 01" maxlength="40"></label>
+   <label>使用区域<input id="zone" placeholder="例如 教职工签到区" maxlength="32"></label>
+   <button id="add">登记并选用</button>
+  </details>
+ </section>
+ <section id="config" hidden>
+  <div id="directions" class="segments"><button data-dir="入岗">入岗</button><button data-dir="离岗">离岗</button></div>
+  <p id="tip"></p>
+  <label class="check" id="approval"><input type="checkbox" id="consent">已核实授权和采集范围，现场有人值守，已告知相关人员</label>
+  <button id="start" class="primary">启动终端</button>
+ </section>
+ <section id="self" hidden>
+  <div id="badge" hidden><canvas id="qr"></canvas><strong id="digits"></strong><p id="expiry"></p></div>
+  <button id="newcode" class="primary">出示动态码</button>
+  <button id="sign">本人签到，提交人工核实</button>
+  <p>请在现场使用。仅提交本账号关联员工的签到申请，不拍照、不自动记考勤。</p>
+ </section>
+ <section id="live" hidden>
+  <div class="line"><b id="caption"></b><button id="pause">暂停并退出</button></div>
+  <div id="reference" hidden>
+   <p>请按员工编号或参考编号选择对应的本人授权照片。照片仅在本次页面中临时使用，随关键帧交给服务端比对。</p>
+   <label>批量选择照片<input type="file" id="photos" accept="image/*" multiple></label>
+   <div id="people"></div>
+   <button id="ready" class="primary" disabled>核对无误，开启镜头</button>
+  </div>
+  <div id="scene" hidden>
+   <video id="preview" playsinline muted autoplay disablepictureinpicture></video>
+   <div class="line"><span id="lens"></span><button id="flip">切换镜头</button></div>
+   <button id="capture" class="primary">采集</button>
+  </div>
+  <div id="manual" hidden>
+   <form id="scan"><input id="code" placeholder="输入 10 位动态码" required maxlength="10" autocomplete="off" autocapitalize="characters"><button class="primary">核对</button></form>
+  </div>
+  <div class="line"><label class="check"><input id="voice" type="checkbox">语音提示</label><span id="counts"></span></div>
+ </section>
+ <div id="status" role="status" aria-live="polite">正在核对账号与食堂…</div>
+ <p id="foot"></p>
+</main>
+<script src="{{ camera_js | e }}" defer></script>
+<script src="{{ terminal_js | e }}" defer></script>
+{% endblock %}

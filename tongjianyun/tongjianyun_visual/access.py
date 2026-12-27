@@ -24,7 +24,8 @@ DASH = {"", "pending", "history", "accuracy"}
 STAFF = {"staff", "events", "staff-issues", "month", "staff-stats"}
 MEALS = {"meals", "classes", "slots", "gaps", "meal-stats"}
 SETTINGS = {"cameras", "zones", "rules", "schedule", "privacy"}
-ADMIN = SETTINGS | {"usage"}
+TERMINALS = {"phone", "devices", "online", "captures"}
+ADMIN = SETTINGS | {"usage"} | TERMINALS
 encode = patrol.encode
 key = patrol.key
 parse = patrol.data
@@ -212,6 +213,9 @@ def settings(ctx):
     doc, cfg = policy(ctx)
     roster = employees(ctx)
     sources = points(ctx)
+    phones = {row.camera: not row.disabled for row in frappe.get_all(
+        "Tjy Visual Terminal",filters=ctx.filters,fields=["camera","disabled"]
+    )}
     # The desk needs only a yes/no indicator. Do not reveal gateway accounts or another school's keys.
     mapping = frappe.conf.get("tjy_visual_sources")
     paired = {
@@ -274,8 +278,9 @@ def settings(ctx):
                 id=k,
                 label=p.point_label,
                 zone=p.zone,
-                paired=k in paired,
-                health=health(last.get(k)),
+                phone=k in phones,
+                paired=phones.get(k,k in paired),
+                health="终端停用" if k in phones and not phones[k] else health(last.get(k)),
                 last=last[k].last_shot if k in last else None,
                 heartbeat=last[k].heartbeat if k in last else None,
             )

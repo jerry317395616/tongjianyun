@@ -176,7 +176,11 @@ def view(site="", tab="", first="", last=""):
         site = next((s for s, scope in scoped.items() if tab in scope.tabs), "")
     ctx = a.context(site, tab, scoped)
     first, last = _period(first, last)
-    if tab in a.SETTINGS:
+    if tab in a.TERMINALS:
+        from .terminal import board
+
+        payload = dict(terminal=board(ctx, tab, first, last))
+    elif tab in a.SETTINGS:
         payload = dict(settings=a.settings(ctx))
     elif tab == "history":
         payload = dict(rows=_history(ctx, first, last))

@@ -41,7 +41,16 @@ def _select(ctx, dt, first, last, scenes, fields, order, groups):
 def decisions(ctx, first, last, groups, staff=True, meals=True):
     scenes = ([PASS, r.STAFF] if staff else []) + ([r.MEAL] if meals else [])
     out = defaultdict(list)
-    for d in _select(ctx, a.DECISION, first, last, scenes, D_FIELDS, "creation desc,name desc", groups):
+    for d in _select(
+        ctx,
+        a.DECISION,
+        first,
+        last,
+        scenes,
+        D_FIELDS,
+        "creation desc,name desc",
+        groups,
+    ):
         d.data = json.loads(d.detail)
         out[d.subject].append(d)
     return out
@@ -68,7 +77,11 @@ def _apply(row, fingerprint, log):
         row.update(changed=True, status=r.RETRY, issue=True)
         return
     if d.decision not in FINAL:
-        row.update(status="待复核" if d.decision == NOTE else REOPEN, issue=True, action=d.decision)
+        row.update(
+            status="待复核" if d.decision == NOTE else REOPEN,
+            issue=True,
+            action=d.decision,
+        )
         return
     row.update(
         verified=d.decision != NONE,
@@ -136,9 +149,13 @@ def _staff(ctx, cfg, doc, first, last, now, log, items, detail):
             and e.data.get("quality") == "清晰"
             and e.data.get("score", 0) >= cfg["min_score"]
         )
+        method = e.data.get("method")
+        manual = method in ("动态码", "本人签到")
         who = emp if usable else None
         status = "未可靠匹配"
-        if usable:
+        if manual:
+            status = method + "待核实"
+        elif usable:
             status = "候选通行"
         elif e.state != r.READY:
             status = e.state
@@ -149,10 +166,10 @@ def _staff(ctx, cfg, doc, first, last, now, log, items, detail):
             scene=PASS,
             day=e.day,
             captured=e.captured,
-            label=title(who),
-            employee=who or "",
-            original=who,
-            camera=names.get(e.camera, "历史点位"),
+            label=title(emp if manual else who),
+            employee=(emp if manual else who) or "",
+            original=emp if manual else who,
+            camera=("手机 · " + method) if manual else names.get(e.camera, "历史点位"),
             direction=e.direction,
             quality=e.data.get("quality") or "—",
             score=e.data.get("score"),
@@ -173,7 +190,10 @@ def _staff(ctx, cfg, doc, first, last, now, log, items, detail):
             who = None
         if who:
             when = r.staff_day(
-                e.captured, e.direction, window(who, e.day - timedelta(days=1)), window(who, e.day)
+                e.captured,
+                e.direction,
+                window(who, e.day - timedelta(days=1)),
+                window(who, e.day),
             )
             previous = seen.get(who)
             repeat = bool(
@@ -192,7 +212,12 @@ def _staff(ctx, cfg, doc, first, last, now, log, items, detail):
             row.update(
                 history=review_log(log[id_], ctx),
                 reason=e.data.get("note", ""),
-                choices=[dict(id=k, label=title(k)) for k in people if allowed(k, e.day) and not own(k)],
+                choices=[
+                    dict(id=k, label=title(k))
+                    for k in people
+                    if not own(k)
+                    and ((k == emp and src.employed(people[k], e.day)) if manual else allowed(k, e.day))
+                ],
             )
         if first <= e.day <= last:
             out.append(row)
@@ -388,7 +413,15 @@ def build(ctx, first, last, *, staff=True, meals=True, detail="", locked=False):
 
 def lookup(ctx, scene, day, subject, locked=False):
     a.c.permission((scene == r.MEAL and ctx.meals) or (scene in (r.STAFF, PASS) and ctx.staff))
-    rows = build(ctx, day, day, staff=scene != r.MEAL, meals=scene == r.MEAL, detail=subject, locked=locked)
+    rows = build(
+        ctx,
+        day,
+        day,
+        staff=scene != r.MEAL,
+        meals=scene == r.MEAL,
+        detail=subject,
+        locked=locked,
+    )
     for row in rows:
         if row["scene"] == scene and row["id"] == subject:
             return row

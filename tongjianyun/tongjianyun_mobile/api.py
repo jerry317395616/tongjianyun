@@ -167,12 +167,15 @@ def home(company, canteen, day=""):
     )
     from . import preferences
 
+    from tongjianyun.tongjianyun_visual.terminal import shortcuts
+
     tasks = pending(ctx) if not ctx.regional else []
     return dict(
         actions=ctx.actions,
         user=a.scoped_user(),
         features=ctx.features,
         personal=preferences.present(ctx, tasks),
+        terminal=shortcuts(ctx),
         regional=bool(ctx.regional),
         school_only=ctx.school_only,
         date=str(ctx.day),

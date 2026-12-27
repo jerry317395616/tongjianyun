@@ -106,7 +106,10 @@ def _plan(p, locked=False):
 def poll(camera, health="就绪"):
     """Short polling also acts as a heartbeat. Return only capture controls for this point."""
     c.require(health in ("就绪", "断流", "缓存已满", "启动中"), "采集状态无效。")
-    p = _source(camera)
+    return _poll(_source(camera), camera, health)
+
+
+def _poll(p, camera, health):
     doc, cfg, plan = _plan(p)
     channel = _channel(p)
     now = now_datetime()
@@ -188,7 +191,10 @@ def _decode(frames, count, plan=None):
 @frappe.whitelist(methods=["POST"])
 def upload(camera, packet):
     """The collector masks private areas first. Re-apply the school crop and masks before storage."""
-    p = _source(camera)
+    return _upload(_source(camera), camera, packet)
+
+
+def _upload(p, camera, packet):
     packet = a.data(packet, 6 * 1024 * 1024)
     eid = packet.get("id")
     kind = packet.get("kind")

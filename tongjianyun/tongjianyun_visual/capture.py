@@ -130,7 +130,10 @@ def _due(channel, now, interval):
 
 @frappe.whitelist(methods=["POST"])
 def poll(camera, health="待机"):
-    ctx = _source(camera)
+    return _poll(_source(camera), camera, health)
+
+
+def _poll(ctx, camera, health):
     a.c.require(health in HEALTH, "设备状态无效。")
     doc, cfg = a.policy(ctx, True)
     now = now_datetime()
@@ -248,7 +251,10 @@ def upload(camera, packet):
     """No persistent queue for sensitive media. Only opaque status is returned to the device."""
     if getattr(frappe.local, "form_dict", None):
         frappe.local.form_dict.pop("packet", None)
-    ctx = _source(camera)
+    return _upload(_source(camera), camera, packet)
+
+
+def _upload(ctx, camera, packet):
     payload = a.parse(packet, 6 * 1024 * 1024)
     nonce = payload.get("id")
     a.c.require(isinstance(nonce, str) and re.fullmatch(r"[0-9a-f]{24,64}", nonce), "采样标识无效。")

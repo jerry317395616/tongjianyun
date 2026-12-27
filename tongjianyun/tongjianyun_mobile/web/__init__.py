@@ -14,7 +14,7 @@ from tongjianyun.tongjianyun_mobile.access import schools, scoped_user
 
 no_cache = 1
 sitemap = 0
-BUILD = "20261227.mw3"
+BUILD = "20261228.phone1"
 ASSET = "/api/method/tongjianyun.tongjianyun_mobile.web.asset"
 JS = (
     "mobile_queue.js",
@@ -27,6 +27,7 @@ JS = (
     "mobile_work.js",
 )
 CSS = ("mobile_work.css", "workbench.css")
+TERMINAL = ("camera.js", "terminal.js", "terminal.css")
 
 
 def url(name):
@@ -117,7 +118,7 @@ def asset(file, v=""):
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=86400" if v == BUILD else "no-cache",
     }
-    if file in JS + CSS:
+    if file in JS + CSS + TERMINAL:
         body = Path(__file__).with_name(file).read_bytes()
         mime = "text/css" if file.endswith(".css") else "application/javascript"
     elif file == "worker.js":

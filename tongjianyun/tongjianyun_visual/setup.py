@@ -8,7 +8,7 @@ MODULE = "Tongjianyun Visual"
 SHELL = "AI 视觉核验中心"
 PAGE = "ai-visual"
 JOB = "tongjianyun.tongjianyun_visual.jobs.tick"
-TABLES = ("Policy", "Channel", "Event", "Decision")
+TABLES = ("Policy", "Channel", "Event", "Decision", "Terminal")
 
 
 def _owned(dt, name):

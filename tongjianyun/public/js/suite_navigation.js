@@ -374,6 +374,7 @@
             ["系统管理","settings",["services","tools","usage","audit"]],
         ]:shell===VISUAL?[
             ["首页","house",[""]],
+            ["采集终端","smartphone",["phone","devices","online","captures"]],
             ["教职工考勤","user-check",["staff","events","staff-issues","month"]],
             ["就餐人数核验","utensils",["meals","classes","slots","gaps"]],
             ["异常处理","clipboard-check",["pending","history"]],

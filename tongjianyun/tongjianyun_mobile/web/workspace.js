@@ -197,6 +197,12 @@ window.tjyWorkspace = function (ui) {
       more("查看流程", "open", "progress"),
     );
   }
+  function terminals(){
+    const {desk,place}=get();
+    if(!desk.terminal?.length) return "";
+    const labels={code:"启动考勤",self:"我的签到码",meal:"启动人数核验",patrol:"启动巡检"};
+    return section("手机采集",`<div class="mw-terminals">${desk.terminal.map(mode=>`<a href="/mobile_terminal?${e(new URLSearchParams({site:place.canteen,company:place.company,mode}).toString())}">${e(labels[mode])} ${icon("next")}</a>`).join("")}</div>`);
+  }
   function home() {
     const { desk, items } = get();
     const list = tasks()
@@ -217,7 +223,7 @@ window.tjyWorkspace = function (ui) {
       (items.some((x) => x.status !== "草稿")
         ? btn(icon("sync") + "存在待同步或需核对的本机记录" + icon("next"), "ws.open", "mw-note warning", "sync")
         : "") +
-      order.map((k) => blocks[k]).join("") +
+      order.map((k) => blocks[k]).join("") + terminals() +
       (desk.features?.assistant
         ? btn(
             icon("assistant") + "作业助手 · 单据识别与工作简报" + icon("next"),

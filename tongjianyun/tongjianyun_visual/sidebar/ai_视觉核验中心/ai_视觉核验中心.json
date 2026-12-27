@@ -13,6 +13,42 @@
   },
   {
    "type": "Link",
+   "label": "手机采集终端",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "smartphone",
+   "is_default_module": 1,
+   "route": "phone"
+  },
+  {
+   "type": "Link",
+   "label": "终端设备管理",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "monitor-smartphone",
+   "is_default_module": 1,
+   "route": "devices"
+  },
+  {
+   "type": "Link",
+   "label": "在线状态",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "activity",
+   "is_default_module": 1,
+   "route": "online"
+  },
+  {
+   "type": "Link",
+   "label": "采集记录",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "history",
+   "is_default_module": 1,
+   "route": "captures"
+  },
+  {
+   "type": "Link",
    "label": "今日考勤",
    "link_type": "Page",
    "link_to": "ai-visual",

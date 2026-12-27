@@ -1,0 +1,489 @@
+"""Authenticated, supervised phone collectors. Never issue device credentials to a browser."""
+
+import re
+import secrets
+from datetime import timedelta
+
+import frappe
+from frappe.rate_limiter import rate_limit
+from frappe.utils import get_datetime, now_datetime
+
+from tongjianyun.canteen_ops import common as c
+from tongjianyun.tongjianyun_mobile import access as mobile
+from tongjianyun.tongjianyun_patrol import capture as patrol_capture
+from . import access as a, capture, rules as r, sources
+
+DEVICE = "Tjy Visual Terminal"
+MODES = {
+    "code": "扫码考勤",
+    "fixed": "视频考勤",
+    "meal": "人数核验",
+    "patrol": "现场巡检",
+}
+DIRECTIONS = ("入岗", "离岗")
+TIMEOUT = timedelta(seconds=75)
+LIFETIME = timedelta(hours=4)
+PUBLIC_FIELDS = (
+    "name terminal_label camera disabled channel_mode direction heartbeat started_at session_digest"
+)
+
+
+def _private(*fields):
+    form = getattr(frappe.local, "form_dict", None)
+    if form:
+        for field in fields:
+            form.pop(field, None)
+    if getattr(frappe.local, "response_headers", None) is not None:
+        frappe.local.response_headers["Cache-Control"] = "private, no-store"
+
+
+def _online(row, now):
+    return bool(
+        not row.disabled
+        and row.session_digest
+        and row.heartbeat
+        and row.started_at
+        and now - get_datetime(row.heartbeat) < TIMEOUT
+        and now - get_datetime(row.started_at) < LIFETIME
+    )
+
+
+def _devices(ctx):
+    now = now_datetime()
+    rows = frappe.get_all(
+        DEVICE,
+        filters=ctx.filters,
+        fields=PUBLIC_FIELDS.split(),
+        order_by="terminal_label",
+    )
+    return [
+        dict(
+            id=v.name,
+            label=v.terminal_label,
+            camera=v.camera,
+            disabled=bool(v.disabled),
+            mode=MODES.get(v.channel_mode, ""),
+            direction=v.direction,
+            last=v.heartbeat,
+            online=_online(v, now),
+        )
+        for v in rows
+    ]
+
+
+def _patrol(ctx):
+    try:
+        p = a.patrol.context(ctx.id, "manage")
+        return p.co == ctx.co and p.can["patrol"] and p.can["video"]
+    except frappe.PermissionError:
+        return False
+
+
+def board(ctx, tab, first, last):
+    c.permission(ctx.manage)
+    devices = _devices(ctx)
+    records = []
+    can_patrol = _patrol(ctx)
+    if tab == "captures":
+        names = {v["camera"]: v["label"] for v in devices if v["camera"]}
+        names.update({v["id"]: v["label"] for v in devices})
+        names["self"] = "本人手机"
+        filters = dict(**ctx.filters, day=["between", [first, last]], camera=["in", list(names)])
+        for e in frappe.get_all(
+            a.EVENT,
+            filters=filters,
+            fields=["captured", "scene", "camera", "direction", "state", "employee"],
+            order_by="captured desc",
+            limit_page_length=101,
+        ):
+            state = (
+                "待核实"
+                if e.state == r.READY and e.scene == r.STAFF and e.employee
+                else ("未匹配" if e.state == r.READY and e.scene == r.STAFF else e.state)
+            )
+            records.append(
+                dict(
+                    at=str(e.captured),
+                    device=names[e.camera],
+                    mode=e.scene,
+                    direction=e.direction,
+                    state=state,
+                )
+            )
+        if can_patrol and devices:
+            for task in frappe.get_all(
+                a.patrol.TASK,
+                filters=filters,
+                fields=["occurred_at", "camera", "state"],
+                order_by="occurred_at desc",
+                limit_page_length=101,
+            ):
+                records.append(
+                    dict(
+                        at=str(task.occurred_at),
+                        device=names[task.camera],
+                        mode="巡检",
+                        direction="",
+                        state=task.state,
+                    )
+                )
+        records.sort(key=lambda row: row["at"], reverse=True)
+    return dict(
+        devices=devices,
+        patrol=can_patrol,
+        records=records[:100],
+        more=len(records) > 100,
+    )
+
+
+def _device(ctx, device):
+    c.permission(isinstance(device, str) and 0 < len(device) <= 140)
+    name = frappe.db.get_value(DEVICE, dict(**ctx.filters, name=device), "name", for_update=True)
+    c.permission(name, "请重新选择本校终端。")
+    return frappe.get_doc(DEVICE, name, for_update=True)
+
+
+def _close(row):
+    row.update(dict(session_digest="", gallery_digest=""))
+    row.save(ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def manage(site, action, label="", zone="", device=""):
+    a.directory._locked()
+    ctx = a.context(site, "devices")
+    if action == "register":
+        c.require(
+            isinstance(label, str) and re.fullmatch(r"[\w ·（）()\-.]{1,40}", label) and label.strip(),
+            "请填写终端名称。",
+        )
+        c.require(
+            not frappe.db.exists(DEVICE, dict(**ctx.filters, terminal_label=label.strip())),
+            "本食堂已有同名终端。",
+        )
+        camera = a.register_camera(site, label.strip(), zone, "PHONE-" + secrets.token_hex(12))
+        row = frappe.get_doc(
+            dict(
+                doctype=DEVICE,
+                **ctx.filters,
+                terminal_label=label.strip(),
+                camera=camera,
+            )
+        )
+        row.insert(ignore_permissions=True)
+    else:
+        c.require(action in ("disable", "enable", "stop"), "请检查终端操作。")
+        row = _device(ctx, device)
+        if action != "stop":
+            row.disabled = int(action == "disable")
+        _close(row)
+    a.audit(
+        ctx,
+        {
+            "register": "登记手机",
+            "disable": "停用手机",
+            "enable": "启用手机",
+            "stop": "中止采集",
+        }[action],
+        row.name,
+    )
+    return row.name
+
+
+def _employee(ctx, user):
+    if not user or user in ("Administrator", "Guest"):
+        return None
+    people = frappe.get_all(
+        "Employee",
+        filters=dict(user_id=user, company=ctx.co, status="Active"),
+        fields=["name", "date_of_joining", "relieving_date"],
+        limit_page_length=2,
+    )
+    if len(people) == 1 and sources.employed(people[0], now_datetime().date()):
+        return people[0].name
+
+
+def shortcuts(ctx):
+    if ctx.regional or ctx.school_only or not frappe.db.table_exists(DEVICE):
+        return []
+    modes = []
+    if ctx.manager:
+        try:
+            visual = a.scope().get(ctx.id)
+            if visual and visual.manage and visual.co == ctx.co:
+                modes.extend(["code", "meal"])
+                if _patrol(visual):
+                    modes.append("patrol")
+        except frappe.PermissionError:
+            pass
+    if _employee(ctx, frappe.session.user):
+        modes.append("self")
+    return modes
+
+
+def _personal(company, site):
+    ctx = mobile.context(company, site)
+    c.permission(not ctx.regional and not ctx.school_only)
+    emp = _employee(ctx, frappe.session.user)
+    c.permission(emp, "请先关联本校唯一有效的在职员工档案。")
+    return ctx, emp
+
+
+@frappe.whitelist(methods=["POST"])
+def options(site):
+    ctx = a.context(site, "phone")
+    return dict(
+        title=ctx.title,
+        company=ctx.co,
+        devices=[d for d in _devices(ctx) if not d["disabled"]],
+        patrol=_patrol(ctx),
+    )
+
+
+def _plan(ctx, row):
+    if row.channel_mode == "code":
+        return {}
+    p = a.patrol.valid_point(row.camera, True)
+    c.permission(p.company == ctx.co and p.canteen == ctx.id and p.channel_id.startswith("PHONE-"))
+    if row.channel_mode == "patrol":
+        c.permission(_patrol(ctx))
+        info = patrol_capture._poll(p, row.camera, "就绪")
+        c.require(
+            info.get("active") and not info["paused"],
+            "请检查智能巡检中心的点位策略、时段和预算。",
+        )
+        channel = patrol_capture._channel(p)
+        now = now_datetime()
+        for field, key, spacing in (
+            ("periodic_at", "wait", "interval"),
+            ("motion_at", "motion_wait", "motion_gap"),
+        ):
+            last = channel.get(field)
+            info[key] = (
+                max(0, int(info["plan"][spacing] - (now - get_datetime(last)).total_seconds() + 0.999))
+                if last
+                else 0
+            )
+        return info
+    _, cfg = a.policy(ctx, True)
+    plan = cfg["cameras"].get(row.camera)
+    scene = r.STAFF if row.channel_mode == "fixed" else r.MEAL
+    c.require(
+        plan and plan["scene"] == scene and plan["enabled"],
+        "请在视觉核验中心为该手机点位配置并启用对应场景。",
+    )
+    if scene == r.STAFF:
+        c.require(
+            row.direction == plan["direction"],
+            "当前点位仅允许" + plan["direction"] + "，请切换方向或点位。",
+        )
+    info = capture._poll(ctx, row.camera, "在线")
+    c.require(info["enabled"], "当前不能采集，请核对授权、名单、时段、服务和预算。")
+    if scene == r.STAFF:
+        refs = capture._refs(ctx, cfg, now_datetime().date())
+        people = a.employees(ctx)
+        info["people"] = [dict(ref=k, id=refs[k], label=people[refs[k]].employee_name) for k in info["refs"]]
+    return info
+
+
+def _session(ctx, device, token):
+    row = _device(ctx, device)
+    c.permission(
+        _online(row, now_datetime())
+        and row.actor == ctx.user
+        and isinstance(token, str)
+        and secrets.compare_digest(row.session_digest, a.key(token, frappe.session.sid)),
+        "终端已停止、超时或停用，请重新启动。",
+    )
+    return row
+
+
+@frappe.whitelist(methods=["POST"])
+def start(site, device, mode, direction="", consent=0):
+    _private()
+    ctx = a.context(site, "phone")
+    c.require(isinstance(mode, str) and mode in MODES, "请选择采集模式。")
+    c.require(mode == "code" or str(consent) == "1", "请先确认采集范围、告知和授权。")
+    row = _device(ctx, device)
+    now = now_datetime()
+    c.permission(
+        not row.disabled and not _online(row, now),
+        "终端正在使用或已停用，请先在设备管理中确认状态。",
+    )
+    if mode in ("code", "fixed"):
+        c.require(direction in DIRECTIONS, "请指定入岗或离岗。")
+    token = secrets.token_hex(32)
+    row.update(
+        dict(
+            actor=ctx.user,
+            channel_mode=mode,
+            direction=direction if mode in ("fixed", "code") else "",
+            heartbeat=now,
+            started_at=now,
+            session_digest=a.key(token, frappe.session.sid),
+            gallery_digest="",
+        )
+    )
+    plan = _plan(ctx, row)
+    row.save(ignore_permissions=True)
+    a.audit(ctx, "启动" + MODES[mode], device, row.direction)
+    return dict(token=token, plan=plan)
+
+
+@frappe.whitelist(methods=["POST"])
+def heartbeat(site, device, token, stop=0):
+    _private("token")
+    ctx = a.context(site, "phone")
+    row = _session(ctx, device, token)
+    if str(stop) == "1":
+        _close(row)
+        a.audit(ctx, "暂停采集", device)
+        return {}
+    plan = _plan(ctx, row)
+    row.heartbeat = now_datetime()
+    row.save(ignore_permissions=True)
+    return plan
+
+
+def _recent(ctx, emp, direction, now, cfg):
+    return frappe.db.exists(
+        a.EVENT,
+        dict(
+            **ctx.filters,
+            scene=r.STAFF,
+            employee=emp,
+            direction=direction,
+            state=r.READY,
+            captured=[">=", now - timedelta(seconds=cfg["debounce"])],
+        ),
+    )
+
+
+def _record(ctx, emp, direction, method, device, nonce):
+    _, cfg = a.policy(ctx, True)
+    now = now_datetime()
+    key = a.key(ctx.co, ctx.id, method, nonce)
+    if frappe.db.exists(a.EVENT, dict(request_id=key)) or _recent(ctx, emp, direction, now, cfg):
+        return dict(status="刚刚已登记，请勿重复操作", repeat=True)
+    frappe.get_doc(
+        dict(
+            doctype=a.EVENT,
+            **ctx.filters,
+            request_id=key,
+            day=now.date(),
+            scene=r.STAFF,
+            camera=device,
+            employee=emp,
+            direction=direction,
+            captured=now,
+            state=r.READY,
+            result=a.encode(dict(method=method, note="仅为签到申请，须由其他负责人核实。")),
+        )
+    ).insert(ignore_permissions=True)
+    return dict(status="已登记，待负责人核实")
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=180, seconds=60)
+def personal(company, site, direction, action):
+    _private()
+    ctx, emp = _personal(company, site)
+    c.require(direction in DIRECTIONS and action in ("code", "sign"), "请选择签到方式及方向。")
+    if action == "sign":
+        return _record(ctx, emp, direction, "本人签到", "self", secrets.token_hex(16))
+    import pyqrcode
+
+    a.policy(ctx, True)
+    code = secrets.token_hex(5).upper()
+    key = "tjy-code:" + a.key(ctx.co, site, direction, code)
+    current = "tjy-card:" + a.key(ctx.co, site, emp)
+    frappe.cache.set_value(key, (emp, frappe.session.user), expires_in_sec=60)
+    frappe.cache.set_value(current, key, expires_in_sec=60)
+    return dict(code=code, matrix=pyqrcode.create("TJY-" + code, error="M").code, ttl=60)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=90, seconds=60)
+def scan(site, device, token, code):
+    _private("token", "code")
+    ctx = a.context(site, "phone")
+    row = _session(ctx, device, token)
+    c.permission(row.channel_mode == "code")
+    c.require(isinstance(code, str) and re.fullmatch("[A-F0-9]{10}", code), "请核对动态码。")
+    a.policy(ctx, True)
+    key = "tjy-code:" + a.key(ctx.co, site, row.direction, code)
+    identity = frappe.cache.get_value(key, use_local_cache=False)
+    error = "动态码无效、已使用或已过期，请检查学校和入离岗方向。"
+    c.require(identity, error)
+    emp, user = identity
+    current = "tjy-card:" + a.key(ctx.co, site, emp)
+    c.require(
+        frappe.cache.get_value(current, use_local_cache=False) == key
+        and _employee(ctx, user) == emp
+        and frappe.db.get_value("User", user, "enabled"),
+        error,
+    )
+    result = _record(ctx, emp, row.direction, "动态码", row.name, key)
+    frappe.cache.delete_value(key)
+    frappe.cache.delete_value(current)
+    return result
+
+
+@frappe.whitelist(methods=["POST"])
+def submit(site, device, token, packet):
+    _private("token", "packet")
+    ctx = a.context(site, "phone")
+    row = _session(ctx, device, token)
+    c.permission(row.channel_mode != "code")
+    data = a.parse(packet, 6 * 1024 * 1024)
+    point = a.patrol.valid_point(row.camera, True)
+    c.permission(
+        point.company == ctx.co and point.canteen == ctx.id and point.channel_id.startswith("PHONE-")
+    )
+    if row.channel_mode == "patrol":
+        c.permission(_patrol(ctx))
+        c.require(data.get("kind") in ("定时", "变化", "复拍", "手动"), "巡检任务类型无效。")
+        times = patrol_capture._times(data.get("at"), now_datetime())
+        c.require(now_datetime() - times[0] < timedelta(seconds=60), "采集已超时。")
+        result = patrol_capture._upload(point, row.camera, data)
+        return dict(status="巡检已接收，等待分析", repeat=result["duplicate"])
+    _, cfg = a.policy(ctx, True)
+    plan = cfg["cameras"].get(row.camera)
+    kind = r.STAFF if row.channel_mode == "fixed" else r.MEAL
+    c.permission(
+        plan
+        and plan["scene"] == kind
+        and data.get("scene") == kind
+        and (kind == r.MEAL or row.direction == plan["direction"])
+    )
+    if kind == r.STAFF:
+        gallery = data.get("gallery")
+        c.require(
+            isinstance(gallery, dict)
+            and 0 < len(gallery) <= 60
+            and all(isinstance(v, str) and len(v) <= 80000 for v in gallery.values()),
+            "参考清单无效。",
+        )
+        fingerprint = a.key(sorted(gallery.items()))
+        if row.gallery_digest:
+            c.permission(row.gallery_digest == fingerprint, "参考照片已变化，请重启终端。")
+        else:
+            row.gallery_digest = fingerprint
+            row.save(ignore_permissions=True)
+    result = capture._upload(ctx, row.camera, data)
+    if result["repeated"]:
+        return dict(status="本次已采集", repeat=True)
+    key = a.key(ctx.co, ctx.id, row.camera, data["id"])
+    event = frappe.db.get_value(
+        a.EVENT,
+        dict(**ctx.filters, request_id=key),
+        ["state", "employee", "captured", "result"],
+        as_dict=True,
+    )
+    if not event or event.state != r.READY:
+        return dict(status="分析未完成，请人工核对", issue=True)
+    if kind == r.MEAL:
+        return dict(status="轮廓已分析，请核实人数")
+    if not event.employee or frappe.parse_json(event.result).get("quality") != "清晰":
+        return dict(status="未可靠匹配，请走扫码或人工核实", issue=True)
+    return dict(status="已采集，候选待核实")

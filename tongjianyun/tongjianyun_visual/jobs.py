@@ -61,6 +61,7 @@ def _prune(filters, cfg, now):
         update_modified=False,
     )
     frappe.db.delete(a.EVENT, {**expired, "billed_on": ["<", month]})
+    frappe.db.delete(a.EVENT, {**expired, "billed_on": ["is", "not set"]})
 
 
 def tick():
@@ -71,7 +72,9 @@ def tick():
         a.EVENT,
         dict(accounted=meter.HOLD, creation=["<", now - timedelta(minutes=5)]),
         dict(
-            state=meter.FAIL, accounted=meter.CHECK, result=a.encode({"note": "接口中断，请核对本次用量。"})
+            state=meter.FAIL,
+            accounted=meter.CHECK,
+            result=a.encode({"note": "接口中断，请核对本次用量。"}),
         ),
     )
     frappe.db.set_value(
@@ -81,8 +84,10 @@ def tick():
         None,
         update_modified=False,
     )
+    configured = set()
     for row in frappe.get_all(a.POLICY, fields=["name", "company", "canteen"]):
         doc = frappe.get_doc(a.POLICY, row.name, for_update=True)
+        configured.add((row.company, row.canteen))
         cfg = json.loads(doc.config)
         grant = json.loads(doc.approval or "{}")
         today = str(now.date())
@@ -95,7 +100,23 @@ def tick():
             if grant.get("until", "") < today:
                 grant = {}
                 cfg.update(staff=False, meal=False)
-            a.persist(frappe._dict(co=row.company, id=row.canteen), doc, cfg, grant, "清理过期授权")
+            a.persist(
+                frappe._dict(co=row.company, id=row.canteen),
+                doc,
+                cfg,
+                grant,
+                "清理过期授权",
+            )
         _prune(dict(company=row.company, canteen=row.canteen), cfg, now)
+    # A non-biometric phone check-in needs no AI policy.
+    for school in frappe.get_all(
+        a.EVENT,
+        filters={"scene": r.STAFF, "billed_on": ["is", "not set"]},
+        fields=["company", "canteen"],
+        distinct=True,
+        order_by="",
+    ):
+        if (school.company, school.canteen) not in configured:
+            _prune(dict(company=school.company, canteen=school.canteen), r.defaults(), now)
     # Synthetic requests can exist before an operator saves a policy.
     frappe.db.delete(a.EVENT, dict(scene=r.TRIAL, billed_on=["<", now.date() - timedelta(days=90)]))

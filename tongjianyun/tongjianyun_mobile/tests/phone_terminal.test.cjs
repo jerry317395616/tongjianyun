@@ -1,0 +1,196 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const path = require("node:path");
+const read = (name) => fs.readFileSync(path.join(__dirname, "../web", name + ".js"), "utf8");
+function camera(extra = {}) {
+  const window = { isSecureContext: true };
+  vm.runInNewContext(read("camera"), { window, btoa, ...extra });
+  return window.TjyPhoneCamera;
+}
+test("meal transmits only a majority voted 128 x 96 bitmap in PIL bit order", () => {
+  const c = camera(),
+    bg = new Uint8Array(128 * 96),
+    frames = [bg.slice(), bg.slice(), bg.slice()];
+  frames[0][0] = frames[1][0] = 80;
+  frames[2][1] = 100;
+  frames[0][7] = frames[2][7] = 110;
+  frames[0][9] = frames[2][9] = 45;
+  const packed = Buffer.from(c.silhouette(bg, frames), "base64");
+  assert.equal(packed.length, 1536);
+  assert.equal(packed[0], 129);
+  assert.equal(packed[1], 64);
+  assert.equal(packed.slice(2).some(Boolean), false);
+  assert.throws(() => c.silhouette(bg, [bg]));
+  assert.equal(c.movement(bg, bg), 0);
+  assert.equal(c.movement(bg, bg.slice().fill(48)), 1);
+  assert.equal(c.clarity(bg), 0);
+});
+test("camera is video only, stops all tracks even if permission arrives after pause", async () => {
+  let requested,
+    count = 0;
+  const stream = {
+    getTracks: () => [
+      {
+        stop() {
+          count++;
+        },
+      },
+    ],
+    getVideoTracks: () => [{ addEventListener() {} }],
+  };
+  const c = camera({
+    navigator: {
+      mediaDevices: {
+        getUserMedia(args) {
+          requested = args;
+          return stream;
+        },
+      },
+    },
+  });
+  const el = { play: async () => {} };
+  await assert.rejects(
+    c.open(
+      el,
+      "user",
+      () => false,
+      () => {},
+    ),
+  );
+  assert.equal(count, 1);
+  assert.equal(requested.audio, false);
+  await c.open(
+    el,
+    "environment",
+    () => true,
+    () => {},
+  );
+  assert.equal(requested.video.facingMode.ideal, "environment");
+  c.close(el);
+  assert.equal(count, 2);
+  assert.equal(el.srcObject, null);
+});
+test("crop and mask use the proper coordinate systems for each center", () => {
+  const boxes = [];
+  const c = camera({
+    document: {
+      createElement() {
+        return {
+          getContext() {
+            return {
+              canvas: this,
+              save() {},
+              restore() {},
+              clip() {},
+              beginPath() {},
+              rect(...r) {
+                boxes.push(r);
+              },
+              fillRect(...r) {
+                boxes.push(r);
+              },
+              drawImage() {},
+            };
+          },
+        };
+      },
+    },
+  });
+  c.frame({ width: 400, height: 200 }, { area: [10, 20, 50, 70], masks: [[10, 5, 25, 15]] });
+  c.frame({ width: 400, height: 200 }, { crop: [10, 20, 60, 90], masks: [[10, 5, 35, 20]] });
+  assert.deepEqual(boxes.slice(0, 3), boxes.slice(3));
+  assert.deepEqual(boxes[1], [40, 40, 200, 140]);
+});
+async function terminal(mode) {
+  const nodes = {},
+    calls = [],
+    handlers = {};
+  function node(id) {
+    return (nodes[id] ??= {
+      hidden: true,
+      value: "",
+      classList: { toggle() {} },
+      append() {},
+      setAttribute() {},
+      dataset: {},
+      replaceChildren(...kids) {
+        if (kids[0]) this.value = kids[0].value;
+      },
+      scrollIntoView() {},
+    });
+  }
+  const document = {
+    getElementById: node,
+    hidden: false,
+    querySelectorAll: () => [],
+    querySelector: node,
+    createElement: () => node(Math.random()),
+    addEventListener(name, fn) {
+      handlers[name] = fn;
+    },
+  };
+  const context = {
+    URLSearchParams,
+    location: { search: "?company=C&site=S&mode=" + mode },
+    navigator: { onLine: true },
+    document,
+    setInterval() {},
+    clearInterval() {},
+    addEventListener(name, fn) {
+      handlers[name] = fn;
+    },
+    Option: class {
+      constructor(label, value) {
+        this.value = value;
+      }
+    },
+    fetch: async (url, req) => {
+      const action = url.split(".").pop();
+      calls.push({ action, body: JSON.parse(req.body) });
+      const message =
+        {
+          options: { company: "C", title: "Dining", patrol: false, devices: [{ id: "T", label: "Terminal" }] },
+          start: { token: "mock", plan: {} },
+          scan: { status: "待核实" },
+        }[action] || {};
+      return { ok: true, json: async () => ({ message }) };
+    },
+  };
+  context.window = context;
+  for (const name of ["camera", "terminal"]) vm.runInNewContext(read(name), context);
+  await new Promise((resolve) => setImmediate(resolve));
+  return { node, calls, document, handlers };
+}
+test("no detector falls back to manual code, no media is sent, background stops the session", async () => {
+  const { node, calls, handlers, document } = await terminal("code");
+  assert.deepEqual(
+    calls.map((x) => x.action),
+    ["options"],
+  );
+  await node("start").onclick();
+  assert.equal(node("manual").hidden, false);
+  node("code").value = "012345ABCD";
+  node("scan").onsubmit({ preventDefault() {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(calls.at(-1), {
+    action: "scan",
+    body: { site: "S", device: "T", token: "mock", code: "012345ABCD" },
+  });
+  document.hidden = true;
+  handlers.visibilitychange();
+  assert.equal(calls.at(-1).body.stop, 1);
+  assert.equal(node("live").hidden, true);
+});
+test("video does not start without confirmation and self mode never loads device details", async () => {
+  const fixed = await terminal("fixed");
+  await fixed.node("start").onclick();
+  assert.deepEqual(
+    fixed.calls.map((x) => x.action),
+    ["options"],
+  );
+  const self = await terminal("self");
+  assert.equal(self.calls.length, 0);
+  assert.equal(self.node("self").hidden, false);
+});

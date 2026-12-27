@@ -982,3 +982,7 @@ body:has(#mobile-work) {
     display: block;
   }
 }
+
+.mw-terminals {display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:8px}
+.mw-terminals a {display:flex;align-items:center;justify-content:space-between;padding:12px;color:#116344;background:#ecf7ef;border-radius:12px;font-weight:600}
+.mw-terminals svg {width:16px;height:16px}

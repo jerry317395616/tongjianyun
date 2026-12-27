@@ -1,0 +1,91 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Visual Terminal",
+ "module": "Tongjianyun Visual",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "terminal_label",
+   "label": "终端名称",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "camera",
+   "label": "关联点位",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "disabled",
+   "label": "停用",
+   "fieldtype": "Check"
+  },
+  {
+   "fieldname": "actor",
+   "label": "操作人",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "channel_mode",
+   "label": "采集模式",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "direction",
+   "label": "方向",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "heartbeat",
+   "label": "最近心跳",
+   "fieldtype": "Datetime"
+  },
+  {
+   "fieldname": "session_digest",
+   "label": "会话摘要",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "gallery_digest",
+   "label": "参考清单摘要",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "started_at",
+   "label": "开始时间",
+   "fieldtype": "Datetime"
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "terminal_label",
+  "camera",
+  "disabled",
+  "actor",
+  "channel_mode",
+  "direction",
+  "heartbeat",
+  "session_digest",
+  "gallery_digest",
+  "started_at"
+ ],
+ "permissions": []
+}
