@@ -478,6 +478,9 @@ def _plan(ctx, row):
     if scene == r.STAFF:
         refs = capture._refs(ctx, cfg, now_datetime().date())
         people = a.employees(ctx)
+        from .media import choices
+
+        info["retention"] = choices(cfg, refs.values(), now_datetime().date())
         info["people"] = [dict(ref=k, id=refs[k], label=people[refs[k]].employee_name) for k in info["refs"]]
     return info
 
@@ -662,6 +665,9 @@ def submit(site, device, token, packet):
         and (kind == r.MEAL or row.direction == plan["direction"])
     )
     if kind == r.STAFF:
+        from . import media
+
+        mode, frames = media.validate(data, ctx, cfg)
         gallery = data.get("gallery")
         c.require(
             isinstance(gallery, dict)
@@ -682,7 +688,7 @@ def submit(site, device, token, packet):
     event = frappe.db.get_value(
         a.EVENT,
         dict(**ctx.filters, request_id=key),
-        ["state", "employee", "captured", "result"],
+        ["name", "revision", "camera", "state", "employee", "captured", "result"],
         as_dict=True,
     )
     if not event or event.state != r.READY:
@@ -691,4 +697,52 @@ def submit(site, device, token, packet):
         return dict(status="轮廓已分析，请核实人数")
     if not event.employee or frappe.parse_json(event.result).get("quality") != "清晰":
         return dict(status="未可靠匹配，请走扫码或人工核实", issue=True)
-    return dict(status="已采集，候选待核实")
+    people = a.employees(ctx)
+    person = people.get(event.employee)
+    score = frappe.parse_json(event.result).get("score")
+    now = now_datetime()
+    recent = frappe.db.exists(
+        a.EVENT,
+        dict(
+            **ctx.filters,
+            scene=r.STAFF,
+            employee=event.employee,
+            direction=row.direction,
+            state=r.READY,
+            name=["!=", event.name],
+            captured=[
+                "between",
+                [get_datetime(event.captured) - timedelta(seconds=cfg["debounce"]), event.captured],
+            ],
+        ),
+    )
+    saved = "仅结果"
+    failed = False
+    if mode != "off" and not recent:
+        frappe.db.savepoint("keep_evidence")
+        try:
+            if media.keep(ctx, event, data, mode, frames):
+                saved = "照片及视频已保存" if frames else "照片已保存"
+            else:
+                failed = True
+        except Exception:
+            frappe.db.rollback(save_point="keep_evidence")
+            failed = True
+        if failed:
+            saved = "影像未保存，请核对授权及存储"
+    today = frappe.get_all(
+        a.EVENT,
+        filters=dict(**ctx.filters, scene=r.STAFF, state=r.READY, day=now.date(), employee=["is", "set"]),
+        fields=["employee"],
+        distinct=True,
+        order_by="",
+    )
+    return dict(
+        status="重复通行，未重复保存" if recent else "已采集，候选待核实 · " + saved,
+        repeat=bool(recent),
+        issue=failed,
+        label=person.employee_name if person else "",
+        captured=str(event.captured)[:19],
+        score=score,
+        total=len(today),
+    )

@@ -155,6 +155,10 @@ def _records(ctx, tab, first, last):
             "meals": meals,
             "gaps": [x for x in meals if x["difference"] not in (None, 0) or x["issue"]],
         }[tab]
+    if tab == "events":
+        issues = {(x.get("employee"), x["day"]) for x in staff if x["issue"]}
+        for row in passes:
+            row["attendance_issue"] = (row.get("employee"), row.get("work_day")) in issues
     result = dict(rows=results, summary=sums)
     if not tab:
         doc, cfg = a.policy(ctx)
@@ -176,7 +180,11 @@ def view(site="", tab="", first="", last=""):
         site = next((s for s, scope in scoped.items() if tab in scope.tabs), "")
     ctx = a.context(site, tab, scoped)
     first, last = _period(first, last)
-    if tab in a.TERMINALS:
+    if tab == "storage":
+        from .media import storage
+
+        payload = dict(storage=storage(ctx))
+    elif tab in a.TERMINALS:
         from .terminal import board
 
         payload = dict(terminal=board(ctx, tab, first, last))
@@ -189,7 +197,30 @@ def view(site="", tab="", first="", last=""):
 
         payload = usage(ctx, first, last)
     else:
-        payload = _records(ctx, tab, first, last)
+        payload = _records(ctx, "events" if tab in a.MEDIA else tab, first, last)
+        if tab == "events" or tab in a.MEDIA:
+            from .media import annotate
+
+            annotate(ctx, payload["rows"], first, last)
+            if tab in a.MEDIA:
+                payload["rows"] = [
+                    row
+                    for row in payload["rows"]
+                    if row.get("media")
+                    and (
+                        tab == "photos"
+                        or (tab == "videos" and "video" in row["media"])
+                        or (
+                            tab == "exceptions"
+                            and (
+                                row["issue"]
+                                or row.get("repeat")
+                                or row["action"] in (l.NONE, l.SKIP, l.REOPEN)
+                                or row.get("attendance_issue")
+                            )
+                        )
+                    )
+                ]
     return dict(
         site=ctx.id,
         co=ctx.co,

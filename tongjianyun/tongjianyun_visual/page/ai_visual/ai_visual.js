@@ -11,6 +11,10 @@
     ["captures", "采集记录", "history"],
     ["staff", "今日考勤", "user-check"],
     ["events", "到离岗记录", "arrow-right-left"],
+    ["photos", "抓拍照片", "image"],
+    ["videos", "视频回放", "video"],
+    ["exceptions", "异常影像", "triangle-alert"],
+    ["storage", "影像存储管理", "hard-drive"],
     ["staff-issues", "考勤异常", "clock-alert"],
     ["month", "月度考勤报表", "calendar-days"],
     ["meals", "今日就餐核验", "utensils"],
@@ -34,8 +38,10 @@
     PASS = "通行",
     MEAL = "班级就餐";
   const SLOTS = ["早餐", "早点", "午餐", "午点", "晚餐"];
-  const SETTINGS = ["cameras", "zones", "rules", "schedule", "privacy"];
+  const MEDIA = ["photos", "videos", "exceptions"];
+  const SETTINGS = ["storage", "cameras", "zones", "rules", "schedule", "privacy"];
   const PERIOD = [
+    ...MEDIA,
     "captures",
     "staff-stats",
     "month",
@@ -112,7 +118,8 @@
     `<label class="vv-check"><input name="${h(name)}" type="checkbox" ${on ? "checked" : ""} value="${h(value)}" ${extra}><span>${h(label)}</span></label>`;
   const field = (label, html, wide = false, note = "") =>
     `<label class="vv-field ${wide ? "vv-wide" : ""}"><span>${h(label)}</span>${html}${note ? small(note) : ""}</label>`;
-  const hint = (txt, style = "") => `<div class="vv-hint ${style}">${ico("info")}<span>${h(txt)}</span></div>`;
+  const hint = (txt, style = "") =>
+    `<div class="vv-hint ${style}">${ico("info")}<span>${h(txt)}</span></div>`;
   const note = () =>
     field(
       "核实说明",
@@ -203,7 +210,14 @@
       const u = d.usage;
       blocks.push(
         metric("今日预估用量", money(u.daily), `日限额 ${money(u.limits.daily)}`, "wallet", null),
-        metric("本月预估用量", money(u.monthly), `月限额 ${money(u.limits.monthly)}`, "calendar", null, "blue"),
+        metric(
+          "本月预估用量",
+          money(u.monthly),
+          `月限额 ${money(u.limits.monthly)}`,
+          "calendar",
+          null,
+          "blue",
+        ),
         metric("今日调用", u.calls, `统计区间内 ${d.rows.length} 次`, "activity", null, "violet"),
         metric("待核对金额", money(u.unknown), `分析中预占 ${money(u.held)}`, "timer", null, "amber"),
       );
@@ -313,7 +327,7 @@
         problems,
       ];
     }
-    if (tab === "events")
+    if (tab === "events" || MEDIA.includes(tab))
       return [
         col("采样时间", "captured", (r) => h(tm(r.captured, true))),
         col("教职工", "label"),
@@ -321,6 +335,11 @@
         col("点位", "camera"),
         col("质量", "quality"),
         col("匹配评分", "score"),
+        col(
+          "留存影像",
+          (r) => (r.media?.video ? "照片及视频" : r.media?.photo ? "照片" : "—"),
+          (r) => mediaButtons(r) || "—",
+        ),
         status,
       ];
     if (tab === "meals" || tab === "gaps")
@@ -398,7 +417,9 @@
   }
   function summaryText(row) {
     if (row.scene === MEAL) return `反馈 ${num(row.reported)} · 视觉 ${num(row.detected)}`;
-    return row.scene === PASS ? tm(row.captured) + " · " + row.camera : tm(row.arrival) + " – " + tm(row.departure);
+    return row.scene === PASS
+      ? tm(row.captured) + " · " + row.camera
+      : tm(row.arrival) + " – " + tm(row.departure);
   }
   function table(d, rows, q) {
     const tab = d.tab,
@@ -407,7 +428,8 @@
     const shown = rows.slice(offset, offset + q.size);
     const heading = cols.map((c) => c.header);
     const action = (r, i) => {
-      if (tab === "usage") return r.accounted === "待核对" ? btn("reconcile", "核对", r.name, "vv-link") : "—";
+      if (tab === "usage")
+        return r.accounted === "待核对" ? btn("reconcile", "核对", r.name, "vv-link") : "—";
       if (r.kind) return btn("drill", "查看明细", offset + i, "vv-link");
       return btn("detail", r.issue ? "去核实" : "查看", r.id, "vv-link", "chevron-right");
     };
@@ -417,6 +439,9 @@
         : {
             staff: "本日暂无考勤核验",
             events: "暂无到离岗记录",
+            photos: "所选日期没有留存照片",
+            videos: "所选日期没有可回放的短视频",
+            exceptions: "所选日期没有留存的异常影像",
             meals: "本日暂无就餐核验",
             history: "尚无处理记录",
             usage: "这段时间没有调用记录",
@@ -428,11 +453,13 @@
         ? "请调整搜索关键字或筛选条件。"
         : tab === "usage"
           ? "可先用合成图形验证接口。"
-          : STAFF_VIEWS.includes(tab)
-            ? "仅统计已授权人员和已有通行记录，未排班不会判为缺勤。"
-            : MEAL_VIEWS.includes(tab)
-              ? "提交班级进餐反馈或进入已配置的核验时段后，这里会显示记录。"
-              : "可切换日期查看其他记录。";
+          : MEDIA.includes(tab)
+            ? "仅展示有效期内的授权影像。历史记录不能补录，未匹配画面不会留存。"
+            : STAFF_VIEWS.includes(tab)
+              ? "仅统计已授权人员和已有通行记录，未排班不会判为缺勤。"
+              : MEAL_VIEWS.includes(tab)
+                ? "提交班级进餐反馈或进入已配置的核验时段后，这里会显示记录。"
+                : "可切换日期查看其他记录。";
       return blank(
         empty,
         msg,
@@ -463,10 +490,12 @@
     const f = [
       `<label class="vv-search">${ico("search")}${input("search", q.search || "", "search", 'placeholder="搜索名称、状态或记录" aria-label="搜索记录"')}</label>`,
     ];
-    if (choices("scene").length > 2) f.push(select("scope", choices("scene", "全部类型"), q.scope, "核验类型"));
+    if (choices("scene").length > 2)
+      f.push(select("scope", choices("scene", "全部类型"), q.scope, "核验类型"));
     if (batches.length) f.push(select("batch", [["", "全部班级"], ...batches], q.batch, "班级"));
     if (d.rows.some((r) => r.meal)) f.push(select("meal", [["", "全部餐次"], ...SLOTS], q.meal, "餐次"));
-    if (q.employee && staff.length) f.push(select("employee", [["", "全部员工"], ...staff], q.employee, "员工"));
+    if (q.employee && staff.length)
+      f.push(select("employee", [["", "全部员工"], ...staff], q.employee, "员工"));
     if (q.day) f.push(tag(q.day, "blue"));
     const statKey = d.tab === "usage" ? "accounted" : d.tab === "history" ? "action" : "status";
     if (d.rows.some((r) => r[statKey]))
@@ -561,11 +590,15 @@
           : showPeriod(d)
             ? `${entry("first", d.first, "开始日期")}<span>至</span>${entry("last", d.last, "结束日期")}${btn("dates", "查询")}${detailedPeriod(d) ? btn("today", "今天") : ""}`
             : `${btn("day", "前一天", -1, "vv-icon", "chevron-left", d.first <= day(today, -365))}${entry("first", d.first, "核验日期")}${btn("day", "后一天", 1, "vv-icon", "chevron-right", d.first >= today)}${btn("today", "今天", "", "", "", d.first === today)}`;
+    const preview =
+      [...MEDIA, "events"].includes(t) && d.capabilities.manage && d.rows?.some((r) => r.media)
+        ? btn("thumbs", "本页缩略图", "", "", "image")
+        : "";
     const exportBtn =
       t && !d.terminal && !SETTINGS.includes(t) && d.capabilities.manage
         ? btn("export", "导出", "", "", "download", !d.rows?.length)
         : "";
-    return `<header class="vv-top"><div class="vv-inline"><h2>${h(TITLE[t])}</h2>${site}</div><div class="vv-inline">${dates}${exportBtn}${btn("refresh", "刷新", "", "vv-icon", "refresh-cw")}</div></header>`;
+    return `<header class="vv-top"><div class="vv-inline"><h2>${h(TITLE[t])}</h2>${site}</div><div class="vv-inline">${dates}${preview}${exportBtn}${btn("refresh", "刷新", "", "vv-icon", "refresh-cw")}</div></header>`;
   }
   function terminals(d) {
     const { devices, records, patrol, more } = d.terminal;
@@ -607,7 +640,13 @@
         records.length
           ? lines(
               ["采集时间", "来源", "用途", "方向", "采集结果"],
-              records.map((v) => [h(tm(v.at, true)), h(v.device), h(v.mode), h(v.direction || "—"), tag(v.state)]),
+              records.map((v) => [
+                h(tm(v.at, true)),
+                h(v.device),
+                h(v.mode),
+                h(v.direction || "—"),
+                tag(v.state),
+              ]),
             )
           : blank("本期没有手机采集记录", "选择日期或检查终端运行状态"),
         go("events", "到离岗核实"),
@@ -626,7 +665,12 @@
                 h([v.mode, v.direction].filter(Boolean).join(" · ") || "—"),
                 h(tm(v.last, true)),
                 (v.online ? btn("phone-stop", "中止采集", v.id, "vv-link") : "") +
-                  btn(v.disabled ? "phone-enable" : "phone-disable", v.disabled ? "启用" : "停用", v.id, "vv-link"),
+                  btn(
+                    v.disabled ? "phone-enable" : "phone-disable",
+                    v.disabled ? "启用" : "停用",
+                    v.id,
+                    "vv-link",
+                  ),
               ]),
             )
           : blank("尚未登记手机", "点击登记终端，填写名称和使用区域。无需采购外接摄像头。", "smartphone"),
@@ -640,7 +684,126 @@
       )
     );
   }
+  const mediaNames = { off: "仅结果", photo: "照片", video: "照片和 3 秒视频" };
+  const mediaButtons = (row) =>
+    row.media?.photo
+      ? btn("show-photo", "照片", row.id, "vv-link", "image") +
+        (row.media.video ? btn("show-video", "回放", row.id, "vv-link", "play") : "")
+      : "";
+  function player(row) {
+    return `<section class="vv-player">${head("现场影像", mediaButtons(row))}
+      <div data-preview>${small("打开后仅在本页短时显示，访问将记录在操作日志。")}</div>
+      ${small("照片到期 " + row.media.photo + (row.media.video ? " · 视频到期 " + row.media.video : ""))}
+      </section>`;
+  }
+  function modeText(p) {
+    return (
+      mediaNames[p.mode] +
+      (p.mode !== "off" ? " " + p.photo + " 天" : "") +
+      (p.mode === "video" ? " / 视频 " + p.video + " 天" : "") +
+      (p.automatic ? " · 连续" : " · 逐次")
+    );
+  }
+  function storage(d) {
+    const s = d.storage;
+    if (!s) return "";
+    const cfg = s.policy;
+    const reason =
+      !s.supported && cfg.mode === "video"
+        ? "视频编码组件不可用"
+        : s.ready.missing
+          ? "有 " + s.ready.missing + " 人未覆盖当前设置"
+          : !s.people.length
+            ? "无有效的在职授权人员"
+            : "";
+    const list = s.people.map((p) => [
+      h(p.label) + small(p.id),
+      h(p.until),
+      p.extra
+        ? tag(modeText(p.extra), p.extra.until >= dt(d.now) ? "green" : "amber") +
+          small("至 " + p.extra.until + " · " + p.extra.proof)
+        : tag("未登记"),
+      p.extra
+        ? btn("remove-media", "撤回", p.id, "vv-link vv-danger")
+        : btn("grant-media", "登记单独授权", p.id, "vv-link", "shield-check"),
+    ]);
+    return (
+      panel(
+        "手机考勤影像",
+        info([
+          ["本食堂设置", modeText(cfg)],
+          ["当前可用", modeText(s.ready)],
+          ["留存数量", s.stats.photo + " 张照片 · " + s.stats.video + " 段视频"],
+          ["影像大小", (s.size / 1048576).toFixed(2) + " MB"],
+        ]) +
+          hint(
+            reason
+              ? reason + "，暂按逐次确认、仅结果运行。"
+              : "仅保存清晰匹配且未重复的现场影像。到期自动清理。参考照不入库。",
+            reason ? "amber" : "",
+          ),
+        btn("retention", "设置留存方式", "", "vv-primary", "settings", !s.revision),
+        cfg.proof ? "园方备案 " + cfg.proof : "默认关闭 · 按食堂设置",
+      ) +
+      panel(
+        "教职工单独授权",
+        list.length
+          ? lines(["人员", "比对授权至", "新增授权范围", "操作"], list)
+          : blank("先登记教职工比对授权", "比对授权与影像留存分开管理。", "shield-check", go("rules")),
+        go("rules", "考勤规则"),
+        "先配置园方策略，再按实际同意范围逐人登记。全员满足后可在手机选择开启。",
+      )
+    );
+  }
+  function retentionForm(s, person, today) {
+    const cfg = s.policy;
+    return drawer(
+      person ? "登记单独授权" : "手机考勤影像设置",
+      hint(
+        person
+          ? "仅填写已核实的授权。撤回后将同时清除本人的留存影像。"
+          : "关闭会清除已存影像，缩短期限将立即清理过期内容。延长设置不会延长旧记录。",
+        "amber",
+      ) +
+        field("保存方式", select("mode", Object.entries(mediaNames), cfg.mode, "保存方式")) +
+        fields(
+          field("照片保留天数", integer("photo", cfg.photo, 1, 7), false, "1–7 天") +
+            field("视频保留天数", integer("video", cfg.video, 1, 3), false, "1–3 天，不能超过照片"),
+        ) +
+        check("automatic", "允许专人值守连续采集，倒计时后自动发送", cfg.automatic) +
+        field(
+          person ? "本人单独授权编号" : "影响评估与园方备案编号",
+          input("proof", "", "text", 'maxlength="80" placeholder="启用时必填，只填内部编号"'),
+        ) +
+        (person
+          ? field("有效期至", input("until", "", "date", `required min="${today}" max="${h(person.until)}"`))
+          : "") +
+        check(
+          "confirm",
+          person
+            ? "已核实本人对上述采集、传输、留存期限与查看范围的单独同意，已告知撤回方式。"
+            : "已完成必要性评估和园方审批，限定教职工专用通道，现场有人值守并提供扫码替代。",
+        ) +
+        hint("仅结果且关闭连续模式时，无需新增授权。短视频只用于本园核实，不发送至模型。"),
+      submit(person ? "确认登记" : "核对并保存"),
+      "media-settings",
+      person?.label || "校内访问 · 加密保存",
+    );
+  }
   function body(d, q) {
+    if (d.tab === "storage") return storage(d);
+    if (MEDIA.includes(d.tab)) {
+      const description =
+        d.tab === "exceptions"
+          ? "只列出有影像的通行异常、排除记录及考勤异常。未匹配的画面不留存。"
+          : "按需查看，访问与下载均留痕。到期或撤回授权后不可回放。";
+      return panel(
+        TITLE[d.tab] + " · " + d.rows.length,
+        filters(d, q) + "<div data-table></div>",
+        go("storage", "影像存储管理", "", "settings"),
+        description,
+      );
+    }
     if (d.terminal) return terminals(d);
     if (d.settings) return settings(d, q);
     if (!d.tab) return dashboard(d);
@@ -746,7 +909,13 @@
     return panel(
       "启用前检查",
       `<div class="vv-checklist">${
-        row("usage", "sparkles", "DeepSeek 服务", s.ready ? "可用合成图形验证" : "请检查 Flow 配置", s.ready) +
+        row(
+          "usage",
+          "sparkles",
+          "DeepSeek 服务",
+          s.ready ? "可用合成图形验证" : "请检查 Flow 配置",
+          s.ready,
+        ) +
         row(
           "cameras",
           "camera",
@@ -803,7 +972,7 @@
     const lock = panel(
       "处理授权",
       `<div class="vv-options">
-   ${check("staff", "开启教职工专用通道的候选匹配", f.staff)}${small("仅限授权人员经过的独立通道。非参与人员应可绕行。采样与参考照需经网络传至 DeepSeek，本站不存储人脸照片。")}
+   ${check("staff", "开启教职工专用通道的候选匹配", f.staff)}${small("仅限授权人员经过的独立通道。非参与人员应可绕行。采样与参考照需经网络传至 DeepSeek，参考照仅作比对，手机现场影像按单独授权留存。")}
    ${check("meal", "开启就餐区轮廓计数", f.meal)}${small("使用手机或网关生成的单色前景图，与教师反馈比对。禁止采集或识别幼儿身份。")}
    </div>${hint("仅限核验试运行。请先完成影响评估、告知与单独授权，提供撤回和非人脸替代方式。")}`,
       f.staff || f.meal ? btn("disable", "暂停全部", "", "vv-danger", "pause") : tag("采集未启用"),
@@ -819,7 +988,9 @@
       ) + hint("费用由本食堂独立控制，预计超限将暂停调用。当月账单保留去除人员与班级信息的费用记录。"),
       go("usage", "查看用量"),
     );
-    return readiness(s, d) + openForm("privacy", `<div class="vv-split">${lock}${limits}</div>`, "保存并检查授权");
+    return (
+      readiness(s, d) + openForm("privacy", `<div class="vv-split">${lock}${limits}</div>`, "保存并检查授权")
+    );
   }
 
   function cameraRows(s) {
@@ -838,10 +1009,15 @@
             return [
               `<b>${h(c.label)}</b>${small(c.id)}`,
               h(c.zone || "—"),
-              p ? tag(p.scene, p.enabled ? "green" : "") + small(p.enabled ? "已关联" : "已暂停") : tag("未关联"),
+              p
+                ? tag(p.scene, p.enabled ? "green" : "") + small(p.enabled ? "已关联" : "已暂停")
+                : tag("未关联"),
               h(p?.direction || s.groups[p?.batch] || "—"),
-              (c.phone ? tag("手机 · "+c.health) : !c.paired && !c.missing ? tag("未绑定账号", "amber") : tag(c.health)) +
-                small(c.heartbeat ? tm(c.heartbeat, true) : ""),
+              (c.phone
+                ? tag("手机 · " + c.health)
+                : !c.paired && !c.missing
+                  ? tag("未绑定账号", "amber")
+                  : tag(c.health)) + small(c.heartbeat ? tm(c.heartbeat, true) : ""),
               h(tm(c.last, true)),
               (!c.missing ? btn("bind", p ? "编辑" : "关联", c.id, "vv-link") : "") +
                 (p ? btn("unbind", "移除", c.id, "vv-link vv-danger") : ""),
@@ -958,7 +1134,12 @@
       ]) +
         field(
           "评估与授权备案编号",
-          input("proof", s.approval.proof || "", "text", 'required maxlength="80" placeholder="仅填写内部编号"'),
+          input(
+            "proof",
+            s.approval.proof || "",
+            "text",
+            'required maxlength="80" placeholder="仅填写内部编号"',
+          ),
         ) +
         field(
           "有效期至",
@@ -988,7 +1169,9 @@
   function grantForm(p, today) {
     return drawer(
       "登记个人授权",
-      hint("请线下核实单独授权。手机启动时临时选择授权照片，外接摄像头使用网关本地照片。本次操作会暂停教职工采集。") +
+      hint(
+        "请线下核实单独授权。手机启动时临时选择授权照片，外接摄像头使用网关本地照片。本次操作会暂停教职工采集。",
+      ) +
         field("授权记录编号", input("proof", "", "text", 'required maxlength="80"')) +
         field("授权有效期", input("until", "", "date", `required min="${today}" max="${day(today, 365)}"`)) +
         check("confirm", "已核实本人单独同意与云端传输授权", false, 1, "required"),
@@ -1073,7 +1256,11 @@
     } else {
       if (row.can_review) {
         actions.push(
-          ...(row.scene === STAFF ? ["确认考勤"] : row.scene === PASS ? ["确认通行", "排除记录"] : ["确认人数"]),
+          ...(row.scene === STAFF
+            ? ["确认考勤"]
+            : row.scene === PASS
+              ? ["确认通行", "排除记录"]
+              : ["确认人数"]),
           "无法判断",
         );
       }
@@ -1107,7 +1294,7 @@
     }
     return drawer(
       TITLE[row.scene === MEAL ? "meals" : row.scene === PASS ? "events" : "staff"],
-      evidence(row) + form,
+      evidence(row) + (row.media ? player(row) : "") + form,
       actions.length ? submit("保存处理结果") : "",
       "review",
       sub,
@@ -1225,13 +1412,108 @@
         dialog.querySelector(".vv-error").textContent = text;
       } else frappe.show_alert({ message: h(text), indicator: bad ? "orange" : "green" }, 5);
     }
+    let mediaTimer,
+      mediaUrl,
+      thumbSeq = 0;
+    function clearThumbs() {
+      thumbSeq++;
+      root.querySelectorAll(".vv-thumb").forEach((image) => image.remove());
+    }
+    async function thumbnails() {
+      if (root.querySelector(".vv-thumb")) return clearThumbs();
+      const controls = [...root.querySelectorAll('[data-table] [data-act="show-photo"]')];
+      if (!controls.length) return toast("本页没有可查看的照片。");
+      if (controls.length > 20) return toast("请切换为每页 10 或 20 条后查看缩略图。");
+      const seq = ++thumbSeq;
+      for (const el of controls) {
+        if (document.hidden || seq !== thumbSeq || !active()) break;
+        const row = d.rows.find((x) => x.id === el.dataset.arg);
+        const result = await api("media.read", {
+          site: d.site,
+          source: row.source,
+          kind: "photo",
+          purpose: "thumb",
+        });
+        if (document.hidden || seq !== thumbSeq || !active()) break;
+        const img = document.createElement("img");
+        img.className = "vv-thumb";
+        img.alt = "现场缩略图";
+        img.src = "data:image/jpeg;base64," + result.data;
+        el.prepend(img);
+        setTimeout(() => img.remove(), result.ttl * 1000);
+      }
+    }
+    function clearPlayer() {
+      clearTimeout(mediaTimer);
+      if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+      mediaUrl = null;
+      const el = dialog.querySelector("[data-preview]");
+      if (el) el.textContent = "预览已关闭";
+    }
+    async function openMedia(row, kind, download) {
+      if (!row?.media?.[kind]) return;
+      const before = serial;
+      if (download && !window.confirm("仅限授权用途。下载将留痕，导出副本需自行妥善保管并按期清理。")) return;
+      const result = await api("media.read", {
+        site: d.site,
+        source: row.source,
+        kind,
+        purpose: download ? "download" : "view",
+      });
+      if (before !== serial || !active() || document.hidden) return;
+      const video = kind === "video";
+      const blob = new Blob([Uint8Array.from(atob(result.data), (c) => c.charCodeAt(0))], {
+        type: video ? "video/mp4" : "image/jpeg",
+      });
+      if (download) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "attendance-" + row.source + (video ? ".mp4" : ".jpg");
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+        return;
+      }
+      if (!dialog.open)
+        swap(
+          drawer(
+            row.label + " · " + row.direction,
+            player(row) +
+              info([
+                ["时间", row.captured],
+                ["点位", row.camera],
+                ["评分", row.score],
+                ["结果", row.status],
+              ]),
+            btn("detail", "核实详情", row.id, "vv-primary"),
+          ),
+          row,
+        );
+      clearPlayer();
+      mediaUrl = URL.createObjectURL(blob);
+      const el = dialog.querySelector("[data-preview]");
+      el.innerHTML =
+        (video
+          ? '<video controls playsinline muted controlslist="nodownload" disablepictureinpicture></video>'
+          : '<img alt="现场授权照片">') +
+        btn("download-" + kind, video ? "下载视频" : "下载照片", row.id, "vv-link", "download");
+      el.firstChild.src = mediaUrl;
+      mediaTimer = setTimeout(clearPlayer, result.ttl * 1000);
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        clearThumbs();
+        if (mediaUrl) clearPlayer();
+      }
+    });
     function close() {
+      clearPlayer();
       if (dialog.open) dialog.close();
       dialog.replaceChildren();
       current = null;
       pendingConfig = null;
     }
     function swap(html, data = null) {
+      clearPlayer();
       current = data;
       dialog.innerHTML = html;
       if (!dialog.open) dialog.showModal();
@@ -1256,6 +1538,7 @@
           .forEach((el) => (el.disabled = ["请假", "休息", "未在岗"].includes(result.value)));
     }
     function drawTable() {
+      clearThumbs();
       const node = root.querySelector("[data-table]");
       if (!node) return;
       const rows = filterRows(d.rows, q);
@@ -1306,7 +1589,8 @@
       if (!silent) {
         close();
         root.setAttribute("aria-busy", "true");
-        if (d?.tab !== t || d?.site !== query.site) root.innerHTML = blank("正在读取核验数据", "请稍候", "loader");
+        if (d?.tab !== t || d?.site !== query.site)
+          root.innerHTML = blank("正在读取核验数据", "请稍候", "loader");
       }
       try {
         const [first, last] = scopePeriod(t);
@@ -1409,6 +1693,36 @@
       const s = d.settings,
         site = d.site;
       switch (form.dataset.form) {
+        case "media-settings":
+        case "withdraw-media": {
+          const action =
+            form.dataset.form === "withdraw-media" ? "withdraw" : current?.id ? "grant" : "policy";
+          if (
+            action === "policy" &&
+            d.storage.policy.mode !== "off" &&
+            !window.confirm("变更后将立即清理不再符合授权或期限的影像，无法恢复。确认继续？")
+          )
+            return;
+          return saved(
+            "media.configure",
+            {
+              site,
+              revision: d.storage.revision,
+              action,
+              values: JSON.stringify({
+                employee: current?.id,
+                mode: get("mode"),
+                automatic: v.has("automatic"),
+                photo: Number(get("photo")),
+                video: Number(get("video")),
+                until: get("until"),
+                proof: get("proof"),
+                confirm: v.has("confirm"),
+              }),
+            },
+            "设置已更新，请重新开启采集会话。",
+          );
+        }
         case "register-phone":
           return saved(
             "terminal.manage",
@@ -1546,7 +1860,14 @@
       form.querySelectorAll(".vv-box").forEach((el, i) => el.classList.toggle("selected", i === drawing));
     }
     function dates(first, last) {
-      if (!first || !last || last < first || last > today() || first < day(today(), -365) || day(first, 30) < last)
+      if (
+        !first ||
+        !last ||
+        last < first ||
+        last > today() ||
+        first < day(today(), -365) ||
+        day(first, 30) < last
+      )
         throw Error("请选择最近一年内、连续不超过 31 天的日期。");
       q = clean();
       query = { site: d.site, first, last };
@@ -1567,6 +1888,32 @@
         f = s?.cfg,
         record = () => d.rows.find((r) => r.id === arg) || d.latest?.find((r) => r.id === arg);
       switch (act) {
+        case "thumbs":
+          return thumbnails();
+        case "retention":
+          return swap(retentionForm(d.storage, null, today()));
+        case "grant-media": {
+          const person = d.storage.people.find((p) => p.id === arg);
+          return swap(retentionForm(d.storage, person, today()), person);
+        }
+        case "remove-media":
+          return confirm(
+            "撤回影像授权",
+            "将停止新增用途并立即清除该员工的留存影像。原比对授权保持不变。",
+            "withdraw-media",
+            "确认撤回",
+            { id: arg },
+            "vv-danger",
+          );
+        case "show-photo":
+        case "show-video":
+        case "download-photo":
+        case "download-video":
+          return openMedia(
+            current?.id === arg ? current : record(),
+            act.split("-")[1],
+            act.startsWith("download-"),
+          );
         case "phone-stop":
         case "phone-disable":
         case "phone-enable": {
@@ -1725,7 +2072,10 @@
                   input("label", "", "text", 'required maxlength="45" placeholder="如 西门入岗通道"'),
                 ) +
                 field("所在区域", input("zone", "", "text", 'required maxlength="32"')) +
-                field("通道编号", input("channel", "", "text", 'required maxlength="96" placeholder="如 CAM-01"')),
+                field(
+                  "通道编号",
+                  input("channel", "", "text", 'required maxlength="96" placeholder="如 CAM-01"'),
+                ),
               submit("登记点位"),
               "add-camera",
               d.co,
@@ -1748,7 +2098,9 @@
         case "export": {
           const rows = filterRows(d.rows, q);
           if (!rows.length) throw Error("暂无可导出记录。");
-          const href = URL.createObjectURL(new Blob([exportCSV(d, rows)], { type: "text/csv;charset=utf-8" }));
+          const href = URL.createObjectURL(
+            new Blob([exportCSV(d, rows)], { type: "text/csv;charset=utf-8" }),
+          );
           const a = document.createElement("a");
           a.href = href;
           a.download = `核验_${TITLE[d.tab]}_${d.first}_${d.last}.csv`;
@@ -1808,7 +2160,10 @@
       if (!map || e.button !== 0 || busy) return;
       const bounds = map.getBoundingClientRect();
       const pct = (n, len) => Math.round(Math.min(100, Math.max(0, (n * 100) / len)));
-      const xy = (p) => [pct(p.clientX - bounds.left, bounds.width), pct(p.clientY - bounds.top, bounds.height)];
+      const xy = (p) => [
+        pct(p.clientX - bounds.left, bounds.width),
+        pct(p.clientY - bounds.top, bounds.height),
+      ];
       const [a, b] = xy(e);
       const fields = map.closest("form").querySelectorAll(`.vv-box[data-idx="${drawing}"] input`);
       map.setPointerCapture(e.pointerId);
@@ -1834,7 +2189,8 @@
     }
     wrapper.visualShow = () => {
       const terminalSite = new URLSearchParams(location.search).get("terminal_site");
-      if (terminalSite && !d && !forward) forward = {key:route(),query:{site:terminalSite},q:clean()};
+      if (terminalSite && !d && !forward)
+        forward = { key: route(), query: { site: terminalSite }, q: clean() };
       if (frappe.tjyIntelligenceSource?.page === "ai-visual") {
         const { site, day } = frappe.tjyIntelligenceSource;
         forward = { key: route(), query: { site, first: day, last: day }, q: clean() };
@@ -1862,6 +2218,7 @@
       q = clean();
       query = {};
       dirty = false;
+      clearThumbs();
       root.replaceChildren();
       frappe.realtime.off("tjy_visual_update", hintRefresh);
     });

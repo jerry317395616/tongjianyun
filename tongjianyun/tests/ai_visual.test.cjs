@@ -85,21 +85,27 @@ const common = {
 test("导航、路由、页面权限一致", () => {
   assert.equal(page.name, "ai-visual");
   assert(!page.roles.some((r) => ["All", "Guest", "家长"].includes(r.role)));
-  assert.equal(ui.ROUTES.length, 24);
+  assert.equal(ui.ROUTES.length, 28);
   assert.deepEqual(
     ui.ROUTES.map((r) => r.slice(0, 2)),
     sidebar.items.map((r) => [r.route || "", r.label]),
   );
-  assert.equal(new Set(ui.ROUTES.map((r) => r[0])).size, 24);
+  assert.equal(new Set(ui.ROUTES.map((r) => r[0])).size, 28);
 });
 test("所有视图渲染受限内容且编码动态文字", () => {
   for (const [tab, title] of ui.ROUTES) {
     const d = { ...common, tab };
     if (["devices", "captures", "phone", "online"].includes(tab))
-      d.terminal = {devices:[{id:bad,label:bad}],records:[{device:bad,state:bad}],patrol:true};
+      d.terminal = {
+        devices: [{ id: bad, label: bad }],
+        records: [{ device: bad, state: bad }],
+        patrol: true,
+      };
     if (["cameras", "zones", "rules", "schedule", "privacy"].includes(tab)) d.settings = settings;
     const html =
-      ui.controls(d, now) + ui.body(d, q) + (d.terminal || d.settings || tab === "accuracy" ? "" : ui.table(d, d.rows, q));
+      ui.controls(d, now) +
+      ui.body(d, q) +
+      (d.terminal || d.settings || tab === "accuracy" ? "" : ui.table(d, d.rows, q));
     assert(html.includes(title), tab);
     assert(!html.includes(bad), tab);
     assert(!html.includes('type="file"'));
@@ -188,4 +194,41 @@ test("百分比区域不可越界或为空", () => {
     [10.7, 10, 3, 4],
   ])
     assert.throws(() => ui.box(b));
+});
+
+test("影像按需加载，管理页及通行抽屉不内嵌内容，转义授权名单", () => {
+  const row = {
+    ...student,
+    scene: "通行",
+    id: "eid",
+    source: "source",
+    label: bad,
+    choices: [],
+    can_review: true,
+    media: { photo: "2026-12-26 00:00", video: "2026-12-26 00:00" },
+  };
+  const view = ui.table({ ...common, tab: "events" }, [row], q) + ui.reviewForm(row);
+  assert.match(view, /show-video/);
+  assert.match(view, /show-photo/);
+  assert.doesNotMatch(view, /base64/);
+  assert(!view.includes(bad));
+  const policy = { mode: "video", automatic: true, photo: 2, video: 1 };
+  const html = ui.body(
+    {
+      ...common,
+      tab: "storage",
+      storage: {
+        policy,
+        ready: { ...policy, missing: 1 },
+        people: [{ label: bad, id: "p" }],
+        supported: true,
+        stats: { photo: 2, video: 1 },
+        size: 50,
+      },
+    },
+    q,
+  );
+  assert.match(html, /1 人未覆盖/);
+  assert.match(html, /登记单独授权/);
+  assert(!html.includes(bad));
 });

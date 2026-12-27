@@ -1015,3 +1015,10 @@ main.tjy-visual {
     grid-template-columns: 62px repeat(4, minmax(32px, 1fr)) 34px;
   }
 }
+
+.tjy-visual .vv-player { border: 1px solid var(--border-color); padding: 14px; border-radius: 12px; margin: 12px 0; }
+.tjy-visual .vv-player :is(img,video) { display:block; width:100%; max-height:44dvh; background:#10231e; object-fit:contain; border-radius:10px; margin:10px 0; }
+.tjy-visual .vv-player [data-preview] { text-align:center; }
+
+.tjy-visual button:has(.vv-thumb) { height:auto; }
+.tjy-visual .vv-thumb { width:46px; height:46px; object-fit:contain; border-radius:7px; background:#10231e; }

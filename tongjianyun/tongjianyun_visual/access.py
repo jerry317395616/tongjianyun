@@ -25,7 +25,8 @@ STAFF = {"staff", "events", "staff-issues", "month", "staff-stats"}
 MEALS = {"meals", "classes", "slots", "gaps", "meal-stats"}
 SETTINGS = {"cameras", "zones", "rules", "schedule", "privacy"}
 TERMINALS = {"phone", "devices", "online", "captures"}
-ADMIN = SETTINGS | {"usage"} | TERMINALS
+MEDIA = {"photos", "videos", "exceptions"}
+ADMIN = MEDIA | {"storage"} | SETTINGS | {"usage"} | TERMINALS
 encode = patrol.encode
 key = patrol.key
 parse = patrol.data
@@ -301,6 +302,9 @@ def persist(ctx, doc, cfg, approval, action):
         )
     )
     doc.save(ignore_permissions=True)
+    from .media import prune
+
+    prune(dict(company=ctx.co, canteen=ctx.id), cfg, approval, now_datetime())
     audit(
         ctx, action, doc.name, f"策略 {doc.revision} · 教职工 {int(cfg['staff'])} · 就餐 {int(cfg['meal'])}"
     )
@@ -313,7 +317,11 @@ def save(site, revision, config, consent=""):
     ctx = context(site, "privacy")
     doc, old = policy(ctx, True)
     c.require((doc.revision if doc else "") == revision, r.STALE)
-    cfg = guard(r.policy, parse(config, 160000), points(ctx), groups(ctx))
+    raw = dict(parse(config, 160000))
+    raw.pop("archive", None)
+    cfg = guard(r.policy, raw, points(ctx), groups(ctx))
+    if "archive" in old:
+        cfg["archive"] = old["archive"]
     cfg["roster"] = old["roster"]
     approval = json.loads(doc.approval or "{}") if doc else {}
     if cfg["staff"] or cfg["meal"]:

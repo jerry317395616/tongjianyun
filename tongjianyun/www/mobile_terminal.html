@@ -33,6 +33,7 @@
    <div class="tp-check-head"><b id="checkTitle"></b><button type="button" id="recheck">重新检查</button></div>
    <ol id="issues"></ol>
   </div>
+  <a id="storeLink" hidden>影像授权与存储设置 ›</a>
   <p id="tip"></p>
   <label class="tp-confirm" id="approval" hidden><input type="checkbox" id="consent"><span>已核实授权和采集范围，已告知相关人员，现场有人值守。</span></label>
   <button id="start" class="primary" disabled>启动终端</button>
@@ -76,6 +77,9 @@
  </section>
  <section id="self" hidden>
   <div id="badge" hidden><canvas id="qr"></canvas><strong id="digits"></strong><p id="expiry"></p></div>
+  <button type="button" id="mine">查看本人已核实影像</button>
+  <div id="mineList" hidden></div>
+  <div id="myPlayer" hidden></div>
   <button id="newcode" class="primary">出示动态码</button>
   <button id="sign">本人签到，提交人工核实</button>
   <p>请在现场使用。仅提交本账号关联员工的签到申请，不拍照、不自动记考勤。</p>
@@ -86,13 +90,19 @@
    <p>请按员工编号或参考编号选择对应的本人授权照片。照片仅在本次页面中临时使用，随关键帧交给服务端比对。</p>
    <label>批量选择照片<input type="file" id="photos" accept="image/*" multiple></label>
    <div id="people"></div>
+   <div id="archiveChoices">
+    <p id="retention"></p>
+    <label class="tp-confirm" id="saveChoice" hidden><input type="checkbox" id="retain"><span id="retainText"></span></label>
+    <label class="tp-confirm" id="autoChoice" hidden><input type="checkbox" id="automatic"><span>本次连续采集。仅限已授权人员逐人通过，我会全程值守。预览 3 秒后将自动提交，请及时取消误拍。</span></label>
+   </div>
    <button id="ready" class="primary" disabled>核对无误，开启镜头</button>
   </div>
   <div id="scene" hidden>
+   <div id="sessionInfo" hidden></div>
    <video id="preview" playsinline webkit-playsinline muted autoplay disablepictureinpicture></video>
    <div id="reviewFrame" hidden>
     <img id="still" alt="本次待发送的画面">
-    <p>请确认画面内仅有一名已授权的教职工。确认后将向 DeepSeek 发送此帧和本次授权参考照。</p>
+    <p id="sendHint">请确认画面内仅有一名已授权的教职工。确认后将向 DeepSeek 发送此帧和本次授权参考照。</p>
     <div class="segments"><button id="discard" type="button">放弃重拍</button><button id="sendFrame" class="primary" type="button">确认比对</button></div>
    </div>
    <div class="line" id="lensRow"><span id="lens"></span><button id="flip">切换镜头</button></div>
@@ -101,6 +111,7 @@
   <div id="manual" hidden>
    <form id="scan"><input id="code" placeholder="输入 10 位动态码" required maxlength="10" autocomplete="off" autocapitalize="characters"><button class="primary">核对</button></form>
   </div>
+  <div id="lastReceipt" hidden></div>
   <div class="line" id="liveInfo"><label class="tp-confirm"><input id="voice" type="checkbox"><span>语音提示</span></label><span id="counts"></span></div>
  </section>
  <div id="status" role="status" aria-live="polite">正在核对账号与食堂…</div>

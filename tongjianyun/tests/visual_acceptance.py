@@ -80,12 +80,12 @@ def _suite(result, send):
     today = getdate()
     first = last = str(today)
     tabs = a.visible_routes()
-    assert len(tabs) == 20
+    assert len(tabs) == 28
     for tab in sorted(tabs):
         payload = api.view(site, tab, first, last)
         assert payload["tab"] == tab and payload["site"] == site
         a.encode(payload)
-    result.append("20 scoped desk routes")
+    result.append("28 scoped desk routes")
     reject(api.view, "other-school")
     reject(api.view, site, "nonexistent")
     reject(api.view, site, "", str(today - timedelta(days=35)), last)

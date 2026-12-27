@@ -68,6 +68,10 @@ def tick():
     if not frappe.db.table_exists(a.EVENT):
         return
     now = now_datetime()
+    from . import media
+
+    if frappe.db.table_exists(media.TABLE):
+        frappe.db.delete(media.TABLE, {"expires": ["<=", now]})
     frappe.db.set_value(
         a.EVENT,
         dict(accounted=meter.HOLD, creation=["<", now - timedelta(minutes=5)]),
@@ -107,6 +111,8 @@ def tick():
                 grant,
                 "清理过期授权",
             )
+        else:
+            media.prune(dict(company=row.company, canteen=row.canteen), cfg, grant, now)
         _prune(dict(company=row.company, canteen=row.canteen), cfg, now)
     # A non-biometric phone check-in needs no AI policy.
     for school in frappe.get_all(

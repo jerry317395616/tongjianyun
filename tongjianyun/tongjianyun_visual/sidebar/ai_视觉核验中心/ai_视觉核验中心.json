@@ -67,6 +67,42 @@
   },
   {
    "type": "Link",
+   "label": "抓拍照片",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "image",
+   "is_default_module": 1,
+   "route": "photos"
+  },
+  {
+   "type": "Link",
+   "label": "视频回放",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "video",
+   "is_default_module": 1,
+   "route": "videos"
+  },
+  {
+   "type": "Link",
+   "label": "异常影像",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "triangle-alert",
+   "is_default_module": 1,
+   "route": "exceptions"
+  },
+  {
+   "type": "Link",
+   "label": "影像存储管理",
+   "link_type": "Page",
+   "link_to": "ai-visual",
+   "icon": "hard-drive",
+   "is_default_module": 1,
+   "route": "storage"
+  },
+  {
+   "type": "Link",
    "label": "考勤异常",
    "link_type": "Page",
    "link_to": "ai-visual",

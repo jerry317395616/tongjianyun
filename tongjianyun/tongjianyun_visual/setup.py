@@ -8,7 +8,7 @@ MODULE = "Tongjianyun Visual"
 SHELL = "AI 视觉核验中心"
 PAGE = "ai-visual"
 JOB = "tongjianyun.tongjianyun_visual.jobs.tick"
-TABLES = ("Policy", "Channel", "Event", "Decision", "Terminal")
+TABLES = ("Policy", "Channel", "Event", "Decision", "Terminal", "Media")
 
 
 def _owned(dt, name):
@@ -52,6 +52,9 @@ def install():
         ("Event", ["camera", "captured"]),
         ("Decision", ["company", "canteen", "day", "scene"]),
         ("Decision", ["subject", "creation"]),
+        ("Media", ["company", "canteen", "captured"]),
+        ("Media", ["event_id", "kind"]),
+        ("Media", ["expires"]),
     ]:
         frappe.db.add_index("Tjy Visual " + dt, fields)
     sync_site_dock(SHELL)

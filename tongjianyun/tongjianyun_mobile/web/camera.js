@@ -18,11 +18,19 @@
       height = g.canvas.height;
     g.fillStyle = "black";
     g.fillRect(0, 0, width, height);
-    const box = ([x, y, a, b]) => [(x * width) / 100, (y * height) / 100, (a * width) / 100, (b * height) / 100];
+    const box = ([x, y, a, b]) => [
+      (x * width) / 100,
+      (y * height) / 100,
+      (a * width) / 100,
+      (b * height) / 100,
+    ];
     const area = plan.area ||
-      (plan.crop && [plan.crop[0], plan.crop[1], plan.crop[2] - plan.crop[0], plan.crop[3] - plan.crop[1]]) || [
-        0, 0, 100, 100,
-      ];
+      (plan.crop && [
+        plan.crop[0],
+        plan.crop[1],
+        plan.crop[2] - plan.crop[0],
+        plan.crop[3] - plan.crop[1],
+      ]) || [0, 0, 100, 100];
     g.save();
     g.beginPath();
     g.rect(...box(area));
@@ -105,6 +113,25 @@
     if (score < 1.6) throw Error("画面过暗或模糊，请改善光线并重新采集。");
     return { shot: jpeg(best) };
   }
+  // A bounded silent sequence works in WebViews without canvas MediaRecorder support.
+  async function clip(video, plan, valid) {
+    const frames = [],
+      start = performance.now();
+    for (let i = 0; i < 24; i++) {
+      if (i) await pause(Math.max(0, start + i * 125 - performance.now()));
+      if (!valid() || video.readyState < 2 || performance.now() > start + 3500)
+        throw Error("采集已中断，片段已丢弃。");
+      const pic = frame(video, plan, 480);
+      if (i % 6 === 0 && "FaceDetector" in window) {
+        const faces = await new FaceDetector({ maxDetectedFaces: 2 }).detect(pic);
+        if (faces.length !== 1) return null;
+      }
+      const encoded = jpeg(pic, 0.68);
+      if (encoded.length > 72000) throw Error("画面过大，请简化背景或关闭视频留存。");
+      frames.push(encoded);
+    }
+    return valid() ? frames : null;
+  }
   async function open(video, facing, valid, ended) {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
       throw Error("请用支持摄像头的 HTTPS 手机浏览器。");
@@ -129,5 +156,17 @@
     video.srcObject?.getTracks().forEach((t) => t.stop());
     video.srcObject = null;
   }
-  window.TjyPhoneCamera = { frame, gray, reference, burst, open, close, movement, clarity, silhouette, pause };
+  window.TjyPhoneCamera = {
+    frame,
+    gray,
+    reference,
+    burst,
+    clip,
+    open,
+    close,
+    movement,
+    clarity,
+    silhouette,
+    pause,
+  };
 })();

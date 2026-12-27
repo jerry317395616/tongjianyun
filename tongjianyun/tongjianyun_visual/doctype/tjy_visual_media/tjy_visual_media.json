@@ -1,0 +1,95 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Visual Media",
+ "module": "Tongjianyun Visual",
+ "engine": "InnoDB",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "show_name_in_global_search": 0,
+ "index_web_pages_for_search": 0,
+ "fields": [
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "hidden": 0
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "hidden": 0
+  },
+  {
+   "fieldname": "event_id",
+   "label": "核验事件",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "hidden": 0
+  },
+  {
+   "fieldname": "employee",
+   "label": "授权员工",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "hidden": 0
+  },
+  {
+   "fieldname": "grant_id",
+   "label": "授权版本",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "hidden": 0
+  },
+  {
+   "fieldname": "captured",
+   "label": "采集时间",
+   "fieldtype": "Datetime",
+   "reqd": 1,
+   "hidden": 0
+  },
+  {
+   "fieldname": "kind",
+   "label": "影像类型",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "hidden": 0
+  },
+  {
+   "fieldname": "expires",
+   "label": "失效时间",
+   "fieldtype": "Datetime",
+   "reqd": 1,
+   "hidden": 0
+  },
+  {
+   "fieldname": "size_bytes",
+   "label": "原始字节",
+   "fieldtype": "Int",
+   "reqd": 1,
+   "hidden": 0
+  },
+  {
+   "fieldname": "sealed",
+   "label": "密文",
+   "fieldtype": "Long Text",
+   "reqd": 1,
+   "hidden": 1
+  }
+ ],
+ "field_order": [
+  "company",
+  "canteen",
+  "event_id",
+  "employee",
+  "grant_id",
+  "captured",
+  "kind",
+  "expires",
+  "size_bytes",
+  "sealed"
+ ],
+ "permissions": []
+}

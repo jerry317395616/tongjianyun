@@ -14,7 +14,7 @@ from tongjianyun.tongjianyun_mobile.access import schools, scoped_user
 
 no_cache = 1
 sitemap = 0
-BUILD = "20261228.phone4"
+BUILD = "20261228.phone5"
 ASSET = "/api/method/tongjianyun.tongjianyun_mobile.web.asset"
 JS = (
     "mobile_queue.js",

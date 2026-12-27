@@ -462,3 +462,16 @@ body {
     font-size: 13px;
   }
 }
+
+#tp #archiveChoices, #tp #lastReceipt, #tp #sessionInfo, #tp #mineList {
+  padding: 10px 12px; margin: 10px 0; background: #e9f5ef; border-radius: 12px;
+  color: #165a43; font-size: 14px; overflow-wrap: anywhere;
+}
+#tp #storeLink { display: block; padding: 9px 0; color: #12684c; font-weight:600; }
+#tp #storeLink[hidden] { display:none; }
+#tp #myPlayer :is(img,video) { width: 100%; max-height:42dvh; object-fit:contain; background:#10231e; border-radius:10px; }
+#tp #mineList { max-height:34dvh; overflow:auto; }
+#tp #mineList > div { border-bottom:1px solid #c8dfd5; padding:6px 0; }
+#tp #mineList button { width:auto; margin-left:5px; padding:4px 9px; font-size:14px; }
+#tp #scene:not([hidden]) #preview { max-height: 36dvh; }
+#tp #lastReceipt { font-variant-numeric:tabular-nums; font-weight:600; }

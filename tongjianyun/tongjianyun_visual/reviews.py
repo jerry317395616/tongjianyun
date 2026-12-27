@@ -90,6 +90,11 @@ def write(ctx, row, action, note, data):
         )
     )
     doc.insert(ignore_permissions=True)
+    if row["scene"] == l.PASS and action == l.TRACK and emp != row.get("original"):
+        from .media import TABLE
+
+        # Authorization for the original candidate cannot be reassigned.
+        frappe.db.delete(TABLE, dict(**ctx.filters, event_id=row["source"]))
     a.audit(ctx, action, doc.name, f"{row['day']} · {row['scene']} · {row['id'][:12]}")
     a.signal()
     return dict(action=action, record=doc.name)
@@ -114,6 +119,10 @@ def review(site, scene, day, subject, stamp, action, note, data=None):
 def detail(site, scene, day, subject):
     ctx = a.context(site)
     row = l.lookup(ctx, scene, date_in_scope(day), subject)
+    if scene == l.PASS and ctx.manage:
+        from .media import annotate
+
+        annotate(ctx, [row], row["day"], row["day"])
     if scene == r.MEAL and row["can_view"]:
         ids = [s["source"] for s in row["evidence"]]
         if ids:
