@@ -1526,6 +1526,10 @@
       else if (active()) refreshHint();
     });
     wrapper.patrolShow = () => {
+      if (frappe.tjyIntelligenceSource?.page === "ai-patrol") {
+        query = { site: frappe.tjyIntelligenceSource.site };
+        delete frappe.tjyIntelligenceSource;
+      }
       frappe.realtime.off("tjy_patrol_refresh", refreshHint);
       frappe.realtime.on("tjy_patrol_refresh", refreshHint);
       refresh();

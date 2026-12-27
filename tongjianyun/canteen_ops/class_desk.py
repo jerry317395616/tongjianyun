@@ -116,6 +116,8 @@ def dashboard(company, canteen, selected, today, dates):
             result["class_note"] += " · " + summary
         result["class_actions"].insert(0, dict(kind="list", doctype="Student Attendance", label="核对班级考勤",
             filters={"date": str(selected), "student_batch": ["in", groups], "docstatus": ["<", 2]}))
+    from tongjianyun.tongjianyun_intelligence.records import reminders
+    reminders(queue, site)
     result.update(queue.result())
     result["completed"].sort(key=lambda row: row["at"], reverse=True)
     return result

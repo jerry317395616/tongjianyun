@@ -1,0 +1,226 @@
+{
+ "app": "tongjianyun",
+ "doctype": "Sidebar",
+ "header_icon": "bot",
+ "items": [
+  {
+   "type": "Link",
+   "label": "智能总览",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "layout-dashboard",
+   "is_default_module": 1
+  },
+  {
+   "type": "Link",
+   "label": "数字员工管理",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "bot",
+   "is_default_module": 1,
+   "route": "agents"
+  },
+  {
+   "type": "Link",
+   "label": "岗位与能力",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "contact",
+   "is_default_module": 1,
+   "route": "abilities"
+  },
+  {
+   "type": "Link",
+   "label": "智能任务",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "clipboard-list",
+   "is_default_module": 1,
+   "route": "tasks"
+  },
+  {
+   "type": "Link",
+   "label": "执行记录",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "history",
+   "is_default_module": 1,
+   "route": "runs"
+  },
+  {
+   "type": "Link",
+   "label": "业务推演",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "calculator",
+   "is_default_module": 1,
+   "route": "scenario"
+  },
+  {
+   "type": "Link",
+   "label": "食谱优化",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "utensils",
+   "is_default_module": 1,
+   "route": "menu"
+  },
+  {
+   "type": "Link",
+   "label": "采购与库存优化",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "package",
+   "is_default_module": 1,
+   "route": "stock"
+  },
+  {
+   "type": "Link",
+   "label": "经营与成本分析",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "chart-line",
+   "is_default_module": 1,
+   "route": "cost"
+  },
+  {
+   "type": "Link",
+   "label": "多源数据核验",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "scan-eye",
+   "is_default_module": 1,
+   "route": "check"
+  },
+  {
+   "type": "Link",
+   "label": "膳食经费审计",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "wallet",
+   "is_default_module": 1,
+   "route": "funds"
+  },
+  {
+   "type": "Link",
+   "label": "综合风险分析",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "triangle-alert",
+   "is_default_module": 1,
+   "route": "risk"
+  },
+  {
+   "type": "Link",
+   "label": "应急事件追溯",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "route",
+   "is_default_module": 1,
+   "route": "trace"
+  },
+  {
+   "type": "Link",
+   "label": "智能监管报告",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "file-text",
+   "is_default_module": 1,
+   "route": "report"
+  },
+  {
+   "type": "Link",
+   "label": "知识库",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "book",
+   "is_default_module": 1,
+   "route": "knowledge"
+  },
+  {
+   "type": "Link",
+   "label": "业务经验库",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "notebook",
+   "is_default_module": 1,
+   "route": "experience"
+  },
+  {
+   "type": "Link",
+   "label": "持续优化建议",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "message-circle",
+   "is_default_module": 1,
+   "route": "feedback"
+  },
+  {
+   "type": "Link",
+   "label": "自动化场景",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "workflow",
+   "is_default_module": 1,
+   "route": "scenes"
+  },
+  {
+   "type": "Link",
+   "label": "定时任务",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "calendar",
+   "is_default_module": 1,
+   "route": "schedule"
+  },
+  {
+   "type": "Link",
+   "label": "触发规则",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "list-checks",
+   "is_default_module": 1,
+   "route": "rules"
+  },
+  {
+   "type": "Link",
+   "label": "AI 服务配置",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "settings",
+   "is_default_module": 1,
+   "route": "services"
+  },
+  {
+   "type": "Link",
+   "label": "工具与权限",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "wrench",
+   "is_default_module": 1,
+   "route": "tools"
+  },
+  {
+   "type": "Link",
+   "label": "用量与费用",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "chart-pie",
+   "is_default_module": 1,
+   "route": "usage"
+  },
+  {
+   "type": "Link",
+   "label": "授权与审计",
+   "link_type": "Page",
+   "link_to": "ai-center",
+   "icon": "shield-check",
+   "is_default_module": 1,
+   "route": "audit"
+  }
+ ],
+ "module": "Tongjianyun Intelligence",
+ "name": "AI 智能管理中心",
+ "standard": 1,
+ "title": "AI 智能管理中心"
+}

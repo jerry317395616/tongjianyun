@@ -231,6 +231,9 @@ def query(topic="overview", day="", company="", canteen=""):
         )
     except ValueError:
         return {"提示": "请使用 YYYY-MM-DD 日期。"}
+    if topic == "intelligence":
+        from tongjianyun.tongjianyun_intelligence.api import flow_brief
+        return flow_brief(company, canteen, selected)
     return _school(topic, selected, company, canteen)
 
 
@@ -243,7 +246,7 @@ def school_brief(
     *,
     ctx: ToolContext,
 ) -> dict:
-    """查询本人权限内的童健云业务。overview 概览、today 待办、week 周进度、issues 异常、menu 食谱、stock 备料、buy 采购、delivery 验收、safety 食安、school 班级、kitchen 日结、accounts 对账、cost 成本、regional 监管。日期留空为今天，或传明天、昨天、上周、本周、下周或 YYYY-MM-DD。学校和食堂没指定请留空。"""
+    """查询本人权限内的童健云业务。overview 概览、today 待办、week 周进度、issues 异常、menu 食谱、stock 备料、buy 采购、delivery 验收、safety 食安、school 班级、kitchen 日结、accounts 对账、cost 成本、intelligence 园长多源风险简报、regional 监管。日期留空为今天，或传明天、昨天、上周、本周、下周或 YYYY-MM-DD。学校和食堂没指定请留空。"""
     try:
         if ctx.user != frappe.session.user or ctx.agent != AGENT:
             raise frappe.PermissionError

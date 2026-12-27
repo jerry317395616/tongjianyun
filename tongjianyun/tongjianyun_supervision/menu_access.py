@@ -170,6 +170,9 @@ class SchoolPage:
         if self.name == "ai-patrol":
             from tongjianyun.tongjianyun_patrol.access import visible_routes
             return bool(visible_routes())
+        if self.name == "ai-center":
+            from tongjianyun.tongjianyun_intelligence.access import visible_routes
+            return bool(visible_routes())
         if self.name == "ai-visual":
             from tongjianyun.tongjianyun_visual.access import visible_routes
             return bool(visible_routes())
@@ -388,6 +391,8 @@ def boot(bootinfo):
     filter_boot(bootinfo)
     from tongjianyun.tongjianyun_visual.access import filter_boot as filter_visual
     filter_visual(bootinfo)
+    from tongjianyun.tongjianyun_intelligence.access import filter_boot as filter_intelligence
+    filter_intelligence(bootinfo)
     from tongjianyun.tongjianyun_mobile.access import filter_boot as mobile_boot
     mobile_boot(bootinfo)
     side = (bootinfo.get("module_sidebars") or {}).get("膳食与食堂")

@@ -8,3 +8,4 @@ Tongjianyun Supplier
 Tongjianyun Integrations
 Tongjianyun Patrol
 Tongjianyun Visual
+Tongjianyun Intelligence

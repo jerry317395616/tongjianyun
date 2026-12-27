@@ -30,6 +30,9 @@ def serve_once(site):
         from tongjianyun.tongjianyun_visual import jobs as visual
 
         visual.fallback()
+        from tongjianyun.tongjianyun_intelligence import jobs as intelligence
+
+        intelligence.fallback()
     finally:
         frappe.destroy()
 

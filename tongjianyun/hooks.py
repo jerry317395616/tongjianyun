@@ -25,7 +25,7 @@ page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
 app_include_js = ["/assets/tongjianyun/js/teacher_self.js?v=20261226.teachers.js",
                   "/assets/tongjianyun/js/provision_loader.js?v=20261227.integration.js",
                   "/assets/tongjianyun/js/kitchen_context.js?v=20261225.1.js",
-                  "/assets/tongjianyun/js/suite_navigation.js?v=20261227.visual2.js",
+                  "/assets/tongjianyun/js/suite_navigation.js?v=20261228.intelligence.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261225.handoff.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261225.handoff.js"]
 app_include_css = ["/assets/tongjianyun/css/school_center.css?v=20261224.org2.css",
@@ -84,6 +84,7 @@ after_migrate = [
     "tongjianyun.tongjianyun_integrations.setup.install",
     "tongjianyun.tongjianyun_patrol.setup.install",
     "tongjianyun.tongjianyun_visual.setup.install",
+    "tongjianyun.tongjianyun_intelligence.setup.install",
     "tongjianyun.canteen_ops.warehouse_setup.install",
 ]
 _clean_item_groups = "tongjianyun.item_group_cleanup.remove_unused_presets"
@@ -319,6 +320,7 @@ scheduler_events["cron"] = {
     **scheduler_events.get("cron", {}),
     "*/10 * * * *": [*scheduler_events.get("cron", {}).get("*/10 * * * *", []),
                      "tongjianyun.tongjianyun_visual.jobs.tick",
+                     "tongjianyun.tongjianyun_intelligence.jobs.tick",
                      "tongjianyun.tongjianyun_integrations.directory.dispatch_due",
                      "tongjianyun.tongjianyun_mobile.notifications.dispatch"],
     "* * * * *": [*scheduler_events.get("cron", {}).get("* * * * *", []),

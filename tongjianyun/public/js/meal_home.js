@@ -758,6 +758,13 @@ function openClassDialog(company) {
   return dialog.show();
 }
 async function act(a) {
+  if(a.kind==="intelligence") {
+    return frappe.prompt([{fieldname:"note",fieldtype:"Small Text",label:"跟进说明（仅登记提醒，不改变原单）",reqd:1}],async ({note})=>{
+      await frappe.call({method:"tongjianyun.tongjianyun_intelligence.api.follow",type:"POST",
+        args:{site:a.canteen,name:a.name,note},freeze:true});
+      await choose(model.date);
+    },"登记跟进","保存");
+  }
   if(a.kind==="provision" && model.can_manage_accounts) return frappe.tjyOpenProvisioning(a.company,{refresh:()=>load({company:model.company,canteen:model.canteen,service_date:model.date},false,null,true)});
   if(a.kind==="control") return openControl(a.view,a.date,a.tab);
   if(a.kind==="week-flow") return frappe.tjyMealDesk.openServiceFlow({...a,act});

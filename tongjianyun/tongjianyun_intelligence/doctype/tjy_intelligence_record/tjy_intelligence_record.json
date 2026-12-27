@@ -1,0 +1,79 @@
+{
+ "doctype": "DocType",
+ "name": "Tjy Intelligence Record",
+ "module": "Tongjianyun Intelligence",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "fields": [
+  {
+   "fieldname": "record_key",
+   "label": "记录键",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "company",
+   "label": "学校",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "canteen",
+   "label": "食堂",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "kind",
+   "label": "类别",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "day",
+   "label": "业务日期",
+   "fieldtype": "Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "state",
+   "label": "状态",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "label",
+   "label": "摘要",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "actor",
+   "label": "经办",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "payload",
+   "label": "详情",
+   "fieldtype": "Long Text",
+   "reqd": 1
+  }
+ ],
+ "field_order": [
+  "record_key",
+  "company",
+  "canteen",
+  "kind",
+  "day",
+  "state",
+  "label",
+  "actor",
+  "payload"
+ ],
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 0
+}

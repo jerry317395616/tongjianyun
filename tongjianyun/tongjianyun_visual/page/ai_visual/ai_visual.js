@@ -1760,6 +1760,11 @@
         refresh(true);
     }
     wrapper.visualShow = () => {
+      if (frappe.tjyIntelligenceSource?.page === "ai-visual") {
+        const { site, day } = frappe.tjyIntelligenceSource;
+        forward = { key: route(), query: { site, first: day, last: day }, q: clean() };
+        delete frappe.tjyIntelligenceSource;
+      }
       const key = route();
       if (forward?.key === key) {
         query = forward.query;

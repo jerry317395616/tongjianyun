@@ -306,6 +306,8 @@ def personal_work(site, today, meals, *, weeks=None, certificates=None, opening_
     home_tasks.personal_drafts(q,site)
     from tongjianyun.canteen_ops.week_preparation import preparation_tasks
     preparation_tasks(q, site, weeks)
+    from tongjianyun.tongjianyun_intelligence.records import reminders
+    reminders(q, site)
     return q.result()
 
 
