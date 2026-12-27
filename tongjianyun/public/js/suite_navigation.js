@@ -376,6 +376,7 @@
             ["首页","house",[""]],
             ["采集终端","smartphone",["phone","devices","online","captures"]],
             ["教职工考勤","user-check",["staff","events","staff-issues","month"]],
+            ["影像管理","film",["photos","videos","exceptions","storage"]],
             ["就餐人数核验","utensils",["meals","classes","slots","gaps"]],
             ["异常处理","clipboard-check",["pending","history"]],
             ["统计分析","chart-bar",["staff-stats","meal-stats","accuracy","usage"]],

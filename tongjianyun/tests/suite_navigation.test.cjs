@@ -107,3 +107,16 @@ test("驾驶舱独立导航仅展示授权页面",()=>{
     assert.deepEqual(Array.from(areas,x=>x.name),[name]);
     assert.deepEqual(Array.from(areas[0].blocks[0].rows,x=>x.label),["驾驶舱总览"]);
 });
+
+test("视觉核验每个授权入口只出现一次，影像菜单跟随权限",()=>{
+    const {integrationGroups}=context.module.exports;
+    const {items}=require("../tongjianyun_visual/sidebar/ai_视觉核验中心/ai_视觉核验中心.json");
+    const groups=list=>integrationGroups(list,route,"AI 视觉核验中心");
+    const all=groups(items).flatMap(group=>group.rows.map(row=>row.tab));
+    assert.equal(all.length,items.length);
+    assert.equal(new Set(all).size,items.length);
+    const media=groups(items).find(group=>group.title==="影像管理");
+    assert.equal(media.rows.map(row=>row.tab).join(","),"photos,videos,exceptions,storage");
+    const limited=items.filter(item=>!media.rows.some(row=>row.tab===item.route));
+    assert(!groups(limited).some(group=>group.title==="影像管理"));
+});
