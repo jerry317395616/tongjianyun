@@ -103,7 +103,7 @@ test("crop and mask use the proper coordinate systems for each center", () => {
   assert.deepEqual(boxes.slice(0, 3), boxes.slice(3));
   assert.deepEqual(boxes[1], [40, 40, 200, 140]);
 });
-async function terminal(mode) {
+async function terminal(mode, issues = []) {
   const nodes = {},
     calls = [],
     handlers = {};
@@ -112,10 +112,14 @@ async function terminal(mode) {
       hidden: true,
       value: "",
       classList: { toggle() {} },
-      append() {},
+      children: [],
+      append(child) {
+        this.children.push(child);
+      },
       setAttribute() {},
       dataset: {},
       replaceChildren(...kids) {
+        this.children = kids;
         if (kids[0]) this.value = kids[0].value;
       },
       scrollIntoView() {},
@@ -163,7 +167,11 @@ async function terminal(mode) {
             patrol: false,
             devices: [{ id: "T", label: "Terminal" }],
           },
-          start: { token: "mock", plan: {} },
+          preflight:
+            JSON.parse(req.body).mode === "fixed"
+              ? { issues, direction: "离岗", window: "06:00 – 21:00" }
+              : { issues: [] },
+          start: { token: "mock", plan: { refs: [], people: [] } },
           scan: { status: "待核实" },
         }[action] || {};
       return { ok: true, json: async () => ({ message }) };
@@ -172,13 +180,13 @@ async function terminal(mode) {
   context.window = context;
   for (const name of ["camera", "terminal"]) vm.runInNewContext(read(name), context);
   await new Promise((resolve) => setImmediate(resolve));
-  return { node, calls, document, handlers };
+  return { node, calls, document, handlers, media: context.TjyPhoneCamera };
 }
 test("no detector falls back to manual code, no media is sent, background stops the session", async () => {
   const { node, calls, handlers, document } = await terminal("code");
   assert.deepEqual(
     calls.map((x) => x.action),
-    ["options"],
+    ["options", "preflight"],
   );
   await node("start").onclick();
   assert.equal(node("manual").hidden, false);
@@ -199,7 +207,7 @@ test("video does not start without confirmation and self mode never loads device
   await fixed.node("start").onclick();
   assert.deepEqual(
     fixed.calls.map((x) => x.action),
-    ["options"],
+    ["options", "preflight"],
   );
   const self = await terminal("self");
   assert.deepEqual(
@@ -208,4 +216,68 @@ test("video does not start without confirmation and self mode never loads device
   );
   assert.match(self.node("clock").textContent, /09:00:0/);
   assert.equal(self.node("self").hidden, false);
+});
+
+test("blocked staff setup shows specific fixes, no consent prompt, and a working QR alternative", async () => {
+  const { node, calls } = await terminal("fixed", [
+    { page: "rules", message: "未授权" },
+    { page: "privacy", message: "未开启" },
+  ]);
+  assert.equal(node("start").hidden, true);
+  assert.equal(node("approval").hidden, true);
+  assert.equal(node("directions").hidden, true);
+  assert.equal(node("boundDir").textContent, "仅离岗");
+  assert.equal(node("period").textContent, "06:00 – 21:00");
+  const items = node("issues").children;
+  assert.equal(items.length, 2);
+  assert.equal(items[0].children[1].href, "/desk/ai-visual/rules?terminal_site=S");
+  assert.equal(items[1].children[1].href, "/desk/ai-visual/privacy?terminal_site=S");
+  await node("start").onclick();
+  assert(!calls.some((c) => c.action === "start"));
+  node("fallback").onclick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(node("directions").hidden, false);
+  assert.equal(node("start").disabled, false);
+  await node("start").onclick();
+  assert.equal(calls.at(-1).body.mode, "code");
+  assert.equal(calls.at(-1).body.direction, "离岗");
+});
+test("local preview uses only the device camera and releases it on exit without starting a session", async () => {
+  const { node, media, calls } = await terminal("fixed", [{ page: "privacy", message: "未启用" }]);
+  let opened = 0;
+  media.open = async (video) => {
+    opened++;
+    video.srcObject = {
+      getTracks: () => [
+        {
+          stop() {
+            opened--;
+          },
+        },
+      ],
+    };
+  };
+  await node("tryLens").onclick();
+  assert.equal(opened, 1);
+  assert.equal(node("capture").hidden, true);
+  assert.equal(node("liveInfo").hidden, true);
+  node("pause").onclick();
+  assert.equal(opened, 0);
+  assert(calls.every((c) => ["options", "preflight"].includes(c.action)));
+});
+test("server direction overrides local clock and device changes require fresh confirmation", async () => {
+  const { node, calls } = await terminal("fixed");
+  assert.equal(node("start").disabled, true);
+  assert.equal(node("approval").hidden, false);
+  node("consent").checked = true;
+  node("consent").onchange();
+  assert.equal(node("start").disabled, false);
+  node("device").onchange();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(node("consent").checked, false);
+  node("consent").checked = true;
+  node("consent").onchange();
+  await node("start").onclick();
+  assert.equal(calls.at(-1).body.direction, "离岗");
+  assert.equal(calls.at(-1).body.consent, 1);
 });

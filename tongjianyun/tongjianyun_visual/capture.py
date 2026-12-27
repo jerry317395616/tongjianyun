@@ -76,34 +76,64 @@ def _refs(ctx, cfg, day):
     return {allowed[p.name]["ref"]: p.name for p in employees if sources.employed(p, day)}
 
 
+def _eligibility(ctx, doc, cfg, camera, at):
+    """Return either a usable plan or safe explanations. No meter reservation or heartbeat."""
+    plan = cfg["cameras"].get(camera)
+    if not plan or not plan["enabled"]:
+        return None, [("cameras", "该点位尚未关联或未启用")]
+    issues = []
+    staff = plan["scene"] == r.STAFF
+    slot = ""
+    refs = {}
+    if staff:
+        refs = _refs(ctx, cfg, at.date())
+        if not refs:
+            issues.append(
+                (
+                    "rules",
+                    "暂无已授权的在职教职工" if not cfg["roster"] else "授权名单中没有当前有效的在职教职工",
+                )
+            )
+        elif len(refs) > v.MAX_REFS:
+            issues.append(("rules", f"有效授权名单超过 {v.MAX_REFS} 人"))
+    grant = json.loads(doc.approval or "{}") if doc else {}
+    if not doc or not doc.enabled or not cfg["staff" if staff else "meal"]:
+        issues.append(("privacy", "食堂尚未开启教职工视频比对" if staff else "食堂尚未开启就餐人数核验"))
+    elif not grant.get("at") or get_datetime(grant["at"]) > at:
+        issues.append(("privacy", "食堂的采集授权尚未生效"))
+    elif grant.get("until", "") < str(at.date()):
+        issues.append(("privacy", "食堂的采集授权已过期"))
+    if staff:
+        if not r.in_window(plan["from_time"], plan["to_time"], at):
+            issues.append(
+                ("cameras", f"未到采集时段或已结束，允许时段为 {plan['from_time']} 至 {plan['to_time']}")
+            )
+    elif plan["scene"] == r.MEAL:
+        slot = r.slot_at(cfg, at)
+        if not slot:
+            issues.append(("schedule", "当前不在已设置的就餐核验时段内"))
+        elif plan["batch"] not in a.groups(ctx, at.date()):
+            issues.append(("cameras", "该点位关联的班级当前不可用"))
+        elif term_schedule.off_service_day(ctx.site, at.date()):
+            issues.append(("schedule", "今天为停供日"))
+    else:
+        issues.append(("cameras", "请重新设置点位用途"))
+    if issues:
+        return None, issues
+    return (plan, slot, dict(sorted(refs.items()))), []
+
+
 def _active(ctx, doc, cfg, camera, at):
     """This check is authoritative on pull, upload and after the provider responds."""
     if not doc or not doc.enabled:
         return None
-    grant = json.loads(doc.approval or "{}")
-    plan = cfg["cameras"].get(camera)
-    if (
-        not plan
-        or not plan["enabled"]
-        or grant.get("until", "") < str(at.date())
-        or not grant.get("at")
-        or get_datetime(grant["at"]) > at
-    ):
-        return None
-    if plan["scene"] == r.MEAL:
-        slot = r.slot_at(cfg, at)
-        if (
-            cfg["meal"]
-            and slot
-            and plan["batch"] in a.groups(ctx, at.date())
-            and not term_schedule.off_service_day(ctx.site, at.date())
-        ):
-            return plan, slot, {}
-    elif cfg["staff"] and r.in_window(plan["from_time"], plan["to_time"], at):
-        refs = _refs(ctx, cfg, at.date())
-        if 0 < len(refs) <= v.MAX_REFS:
-            return plan, "", dict(sorted(refs.items()))
-    return None
+    return _eligibility(ctx, doc, cfg, camera, at)[0]
+
+
+def _estimate(slot, refs):
+    if slot:
+        return meter.estimate(v.COUNT, 1)
+    return meter.estimate(v.MATCH + "编号范围 1 至 60。", 1 + (len(refs) + 11) // 12)
 
 
 def _pending(channel, revision, slot, now):
@@ -144,11 +174,7 @@ def _poll(ctx, camera, health):
         plan, slot, refs = active
         manual = _pending(channel, doc.revision, slot, now)
         delay = _due(channel, now, _interval(plan["scene"], cfg, manual))
-        budget = (
-            meter.estimate(v.COUNT, 1)
-            if slot
-            else meter.estimate(v.MATCH + "编号范围 1 至 60。", 1 + (len(refs) + 11) // 12)
-        )
+        budget = _estimate(slot, refs)
         if meter.available(cfg, meter.totals(ctx, now), budget):
             data.update(
                 enabled=True,

@@ -1833,6 +1833,8 @@
         refresh(true);
     }
     wrapper.visualShow = () => {
+      const terminalSite = new URLSearchParams(location.search).get("terminal_site");
+      if (terminalSite && !d && !forward) forward = {key:route(),query:{site:terminalSite},q:clean()};
       if (frappe.tjyIntelligenceSource?.page === "ai-visual") {
         const { site, day } = frappe.tjyIntelligenceSource;
         forward = { key: route(), query: { site, first: day, last: day }, q: clean() };

@@ -1526,6 +1526,8 @@
       else if (active()) refreshHint();
     });
     wrapper.patrolShow = () => {
+      const terminalSite = new URLSearchParams(location.search).get("terminal_site");
+      if (terminalSite && !query.site) query = {site:terminalSite};
       if (frappe.tjyIntelligenceSource?.page === "ai-patrol") {
         const { site, day } = frappe.tjyIntelligenceSource;
         view = tab(frappe.get_route());

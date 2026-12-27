@@ -14,8 +14,8 @@
  <header><a id="back" href="/mobile_work">‹ 移动工作台</a><time id="clock"></time></header>
  <h1>手机采集终端</h1><p id="place"></p>
  <section id="setup" hidden>
-  <div id="modes" class="segments"></div>
-  <label>本校终端<select id="device"></select></label>
+  <div id="modes" aria-label="采集方式"></div>
+  <div class="tp-device"><label for="device">本校终端</label><select id="device"></select></div>
   <details id="register"><summary>登记新终端</summary>
    <label>终端名称<input id="label" placeholder="例如 教工入口 01" maxlength="40"></label>
    <label>使用区域<input id="zone" placeholder="例如 教职工签到区" maxlength="32"></label>
@@ -23,10 +23,17 @@
   </details>
  </section>
  <section id="config" hidden>
+  <div id="planLine" hidden><strong id="boundDir"></strong><span id="period"></span></div>
   <div id="directions" class="segments"><button data-dir="入岗">入岗</button><button data-dir="离岗">离岗</button></div>
+  <div id="checks" hidden aria-live="polite">
+   <div class="tp-check-head"><b id="checkTitle"></b><button type="button" id="recheck">重新检查</button></div>
+   <ol id="issues"></ol>
+  </div>
   <p id="tip"></p>
-  <label class="check" id="approval"><input type="checkbox" id="consent">已核实授权和采集范围，现场有人值守，已告知相关人员</label>
-  <button id="start" class="primary">启动终端</button>
+  <label class="tp-confirm" id="approval" hidden><input type="checkbox" id="consent"><span>已核实授权和采集范围，已告知相关人员，现场有人值守。</span></label>
+  <button id="start" class="primary" disabled>启动终端</button>
+  <button id="fallback" class="primary" hidden>切换到扫码考勤</button>
+  <button id="tryLens" hidden>仅本机试镜</button>
  </section>
  <section id="self" hidden>
   <div id="badge" hidden><canvas id="qr"></canvas><strong id="digits"></strong><p id="expiry"></p></div>
@@ -50,7 +57,7 @@
   <div id="manual" hidden>
    <form id="scan"><input id="code" placeholder="输入 10 位动态码" required maxlength="10" autocomplete="off" autocapitalize="characters"><button class="primary">核对</button></form>
   </div>
-  <div class="line"><label class="check"><input id="voice" type="checkbox">语音提示</label><span id="counts"></span></div>
+  <div class="line" id="liveInfo"><label class="tp-confirm"><input id="voice" type="checkbox"><span>语音提示</span></label><span id="counts"></span></div>
  </section>
  <div id="status" role="status" aria-live="polite">正在核对账号与食堂…</div>
  <p id="foot"></p>

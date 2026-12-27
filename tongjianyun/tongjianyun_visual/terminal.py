@@ -137,11 +137,11 @@ def board(ctx, tab, first, last):
     )
 
 
-def _device(ctx, device):
+def _device(ctx, device, lock=True):
     c.permission(isinstance(device, str) and 0 < len(device) <= 140)
-    name = frappe.db.get_value(DEVICE, dict(**ctx.filters, name=device), "name", for_update=True)
+    name = frappe.db.get_value(DEVICE, dict(**ctx.filters, name=device), "name", for_update=lock)
     c.permission(name, "请重新选择本校终端。")
-    return frappe.get_doc(DEVICE, name, for_update=True)
+    return frappe.get_doc(DEVICE, name, for_update=lock)
 
 
 def _close(row):
@@ -252,6 +252,69 @@ def options(site):
     )
 
 
+def _visual_check(ctx, camera, mode, now):
+    doc, cfg = a.policy(ctx)
+    scene = r.STAFF if mode == "fixed" else r.MEAL
+    plan = cfg["cameras"].get(camera)
+    if not plan or plan["scene"] != scene:
+        use = "教职工" if mode == "fixed" else "班级就餐"
+        return {}, [("cameras", f"请为该终端关联「{use}」用途")]
+    summary = {}
+    if scene == r.STAFF:
+        summary.update(direction=plan["direction"], window=plan["from_time"] + " – " + plan["to_time"])
+    active, issues = capture._eligibility(ctx, doc, cfg, camera, now)
+    if active:
+        _, slot, refs = active
+        if not capture.provider.ready():
+            issues.append(("usage", "DeepSeek 服务尚未就绪，请联系管理员检查配置"))
+        else:
+            cost = capture._estimate(slot, refs)
+            stats = capture.meter.totals(ctx, now)
+            if not capture.meter.available(cfg, stats, cost):
+                issues.append(("privacy", "剩余核验预算不足以完成本次采集"))
+    return summary, issues
+
+
+def _patrol_check(ctx, point, now):
+    c.permission(_patrol(ctx))
+    policy, cfg, plan = patrol_capture._plan(point)
+    if not policy:
+        return [("patrol", "请在智能巡检中心为该点位启用巡检策略和检查规则")]
+    if not patrol_capture.r.in_hours(plan, now):
+        return [("patrol", "当前不在巡检时段内")]
+    if not patrol_capture.budget.affordable(
+        cfg,
+        patrol_capture.budget.totals(ctx.co, now),
+        patrol_capture.r.for_point(cfg, point.name, point.zone),
+    ):
+        return [("patrol", "当前巡检预算不足")]
+    if not capture.provider.ready():
+        return [("patrol", "巡检分析服务尚未就绪")]
+    return []
+
+
+@frappe.whitelist(methods=["POST"])
+def preflight(site, device, mode):
+    """Explain setup before activating a camera. Never return people, references or credentials here."""
+    ctx = a.context(site, "phone")
+    c.require(isinstance(mode, str) and mode in MODES, "请选择采集模式。")
+    row = _device(ctx, device, lock=False)
+    now = now_datetime()
+    summary = {}
+    issues = []
+    if row.disabled or _online(row, now):
+        issues.append(("devices", "终端已停用" if row.disabled else "终端正在使用，请先暂停原会话或更换终端"))
+    elif mode != "code":
+        point = a.points(ctx).get(row.camera)
+        if not point or not point.channel_id.startswith("PHONE-"):
+            issues.append(("devices", "终端点位已停用或关联失效"))
+        elif mode == "patrol":
+            issues = _patrol_check(ctx, point, now)
+        else:
+            summary, issues = _visual_check(ctx, row.camera, mode, now)
+    return dict(**summary, clock=_clock(), issues=[dict(page=k, message=v) for k, v in issues])
+
+
 def _plan(ctx, row):
     if row.channel_mode == "code":
         return {}
@@ -290,7 +353,9 @@ def _plan(ctx, row):
             "当前点位仅允许" + plan["direction"] + "，请切换方向或点位。",
         )
     info = capture._poll(ctx, row.camera, "在线")
-    c.require(info["enabled"], "当前不能采集，请核对授权、名单、时段、服务和预算。")
+    if not info["enabled"]:
+        _, issues = _visual_check(ctx, row.camera, row.channel_mode, now_datetime())
+        frappe.throw("。".join(message for _, message in issues) or "点位状态发生变化，请重新检查。")
     if scene == r.STAFF:
         refs = capture._refs(ctx, cfg, now_datetime().date())
         people = a.employees(ctx)

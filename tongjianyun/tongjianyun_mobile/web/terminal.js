@@ -37,6 +37,7 @@
     $(key).hidden = !on;
   }
   function note(text, warn = false, speak = false) {
+    show("status", Boolean(text));
     $("status").textContent = text;
     $("status").classList.toggle("warn", warn);
     if (speak && $("voice").checked && "speechSynthesis" in window) {
@@ -95,32 +96,129 @@
       } else $("expiry").textContent = direction + " · " + seconds + " 秒后失效 · 仅用一次";
     }
   }
+  const icons = {
+    code: "M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M3 12h18M8 7v2M12 7v2M16 7v2M8 15v2M12 15v2M16 15v2",
+    fixed: "M4 6h11v12H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM15 10l7-4v12l-7-4",
+    meal: "M14 8a4 4 0 1 1-8 0a4 4 0 1 1 8 0ZM2 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2M17 4a4 4 0 0 1 0 8M19 15q3 1 3 6",
+    patrol: "M12 2l9 4v6q-1 7-9 10Q4 19 3 12V6ZM8 12l3 3 5-6",
+  };
+  const fixes = {
+    rules: "登记授权",
+    privacy: "授权设置",
+    cameras: "设置点位",
+    usage: "服务状态",
+    devices: "管理终端",
+    schedule: "核验时段",
+    patrol: "巡检策略",
+  };
+  let checkId = 0,
+    ready = false,
+    fixedDirection = "",
+    closing = false;
+  const selectedDirection = () => (mode === "fixed" ? fixedDirection : direction);
+  function updateStart() {
+    $("start").disabled = closing || !ready || !$("device").value || (mode !== "code" && !$("consent").checked);
+  }
+  function listIssues(items) {
+    $("issues").replaceChildren();
+    show("checks", items.length > 0);
+    if (!items.length) return;
+    $("checkTitle").textContent = modes[mode] + "暂不可用";
+    for (const issue of items) {
+      const li = document.createElement("li"),
+        description = document.createElement("span");
+      description.textContent = issue.message;
+      li.append(description);
+      if (Object.hasOwn(fixes, issue.page)) {
+        const link = document.createElement("a");
+        const route = issue.page === "patrol" ? "ai-patrol/policy" : "ai-visual/" + issue.page;
+        link.href = "/desk/" + route + "?terminal_site=" + encodeURIComponent(site);
+        link.textContent = fixes[issue.page];
+        link.target = "_blank";
+        link.rel = "noopener";
+        li.append(link);
+      }
+      $("issues").append(li);
+    }
+  }
+  async function preflight() {
+    const seq = ++checkId,
+      device = $("device").value;
+    ready = false;
+    fixedDirection = "";
+    $("consent").checked = false;
+    for (const k of ["checks", "fallback", "start", "planLine", "approval"]) show(k, false);
+    show("tryLens", mode === "fixed");
+    show("directions", mode === "code" || mode === "self");
+    updateStart();
+    if (mode === "self") return;
+    if (closing) {
+      $("tip").textContent = "正在关闭原会话…";
+      return;
+    }
+    if (!device) {
+      $("tip").textContent = "登记终端后可以使用扫码考勤。视频功能需要单独配置。";
+      return;
+    }
+    $("tip").textContent = "正在检查终端…";
+    let result;
+    try {
+      result = await api("preflight", { device, mode });
+    } catch (err) {
+      result = { issues: [{ message: err.message }] };
+    }
+    if (seq !== checkId || active || device !== $("device").value) return;
+    if (!Array.isArray(result?.issues)) result = { issues: [{ message: "未能确认点位状态，请重新检查。" }] };
+    calibrate(result.clock);
+    if (mode === "fixed" && !result.direction && !result.issues.length)
+      result.issues.push({ message: "请先指定入岗或离岗方向", page: "cameras" });
+    if (mode === "fixed" && result.direction) {
+      fixedDirection = result.direction;
+      $("boundDir").textContent = "仅" + fixedDirection;
+      $("period").textContent = result.window;
+      show("planLine", true);
+    }
+    listIssues(result.issues);
+    ready = !result.issues.length;
+    show("approval", ready && mode !== "code");
+    show("start", ready);
+    show("fallback", !ready && mode === "fixed" && !result.issues.some((v) => v.page === "devices"));
+    $("tip").textContent = ready
+      ? tips[mode]
+      : mode === "fixed" && !$("fallback").hidden
+        ? "今天可先扫码考勤，无需人脸授权。"
+        : "修改设置后请重新检查。";
+    updateStart();
+  }
   function config() {
     clearBadge();
     show("config", true);
     show("self", mode === "self");
     show("setup", mode !== "self");
-    show("directions", ["self", "code", "fixed"].includes(mode));
-    show("approval", !["self", "code"].includes(mode));
-    $("consent").checked = false;
-    $("tip").textContent = tips[mode] || "请核对学校、食堂和签到方向。";
     for (const el of document.querySelectorAll("[data-dir]"))
       el.setAttribute("aria-pressed", el.dataset.dir === direction);
     for (const el of document.querySelectorAll("[data-mode]"))
       el.setAttribute("aria-pressed", el.dataset.mode === mode);
-    show("start", mode !== "self");
     $("start").textContent = mode === "fixed" ? "核对授权名单" : "启动" + modes[mode];
-    $("start").disabled = !$("device").value;
-    $("foot").textContent =
-      mode === "self" ? "由其他负责人核实后生效。" : "仅前台运行 · 不录音 · 不缓存视频 · 网络中断请人工登记";
-    note(
-      mode === "self"
-        ? "动态码与当前学校、食堂和方向绑定。"
-        : $("device").value
-          ? "镜头未开启"
-          : "请先登记本校终端。",
-    );
+    $("tip").textContent = "请核对学校、食堂和签到方向。";
+    $("foot").textContent = mode === "self" ? "由其他负责人核实后生效。" : "仅前台运行 · 不录音 · 不缓存视频";
+    note(mode === "self" ? "动态码与当前学校、食堂和方向绑定。" : "");
+    return preflight();
   }
+  $("consent").onchange = updateStart;
+  $("device").onchange = () => {
+    if (!active) config();
+  };
+  $("recheck").onclick = () => {
+    if (!active && !running) config();
+  };
+  $("fallback").onclick = () => {
+    if (!active && !running) {
+      if (fixedDirection) direction = fixedDirection;
+      mode = "code";
+      config();
+    }
+  };
   async function load(selected) {
     if (!site || !company) throw Error("请从移动工作台选择学校和食堂后进入。");
     $("back").href = "/mobile_work?" + new URLSearchParams({ company, canteen: site });
@@ -141,7 +239,12 @@
     for (const [key, title] of Object.entries(modes)) {
       if (key === "self" || (key === "patrol" && !data.patrol)) continue;
       const b = document.createElement("button");
-      b.textContent = title;
+      b.innerHTML =
+        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+        icons[key] +
+        '"/></svg><span>' +
+        title +
+        "</span>";
       b.dataset.mode = key;
       b.onclick = () => {
         if (!running && !active) {
@@ -155,8 +258,9 @@
       ...data.devices.map((d) => new Option(d.label + (d.online ? " · 使用中" : ""), d.id)),
     );
     if (selected) $("device").value = selected;
+    else if (data.devices.some((d) => !d.online)) $("device").value = data.devices.find((d) => !d.online).id;
     $("register").open = !data.devices.length;
-    config();
+    await config();
   }
   async function lock(fn) {
     if (running) return;
@@ -185,7 +289,7 @@
       });
       $("label").value = $("zone").value = "";
       await load(id);
-      note("已登记。扫码可直接使用，视频请先配置点位。");
+      if (mode === "code") note("已登记，可以启动扫码考勤。");
     });
   $("newcode").onclick = () =>
     lock(async () => {
@@ -246,15 +350,16 @@
     $("photos").onchange = null;
     s.plan = null;
     if (s.token) {
+      closing = true;
       api("heartbeat", { ...session(s), stop: 1 }, true)
         .catch(() => {})
         .finally(() => {
-          if (!active) $("start").disabled = !$("device").value;
+          closing = false;
+          if (!active) preflight();
         });
     }
     show("live", false);
     config();
-    if (s.token) $("start").disabled = true;
     note(reason, warn);
   }
   for (const event of ["pagehide", "offline"])
@@ -269,8 +374,9 @@
       return;
     }
     if (document.hidden) stop("页面已切到后台，采集已暂停。");
+    else if (!active && !running && mode !== "self" && !$("setup").hidden) config();
   });
-  $("pause").onclick = () => stop();
+  $("pause").onclick = () => stop(active?.localOnly ? "试镜已结束，镜头已关闭。" : undefined);
   async function heartbeat(s) {
     if (!valid(s) || s.pinging) return;
     s.pinging = true;
@@ -351,7 +457,7 @@
     const turn = s.lens,
       ok = () => valid(s) && turn === s.lens;
     show("manual", mode === "code");
-    if (mode === "code") {
+    if (mode === "code" && !s.localOnly) {
       try {
         if (!(await BarcodeDetector.getSupportedFormats()).includes("qr_code")) throw Error();
         s.detector = new BarcodeDetector({ formats: ["qr_code"] });
@@ -367,7 +473,11 @@
       if (!ok()) return;
       show("scene", true);
       $("lens").textContent = "镜头开启 · 无录音" + (s.wake ? " · 常亮" : "");
-      show("capture", mode !== "code" && mode !== "patrol");
+      show("capture", !s.localOnly && mode !== "code" && mode !== "patrol");
+      if (s.localOnly) {
+        note("仅在本机预览。不会拍照、上传或登记考勤。");
+        return;
+      }
       $("capture").textContent = mode === "meal" ? "无人入镜，标定空场" : "已核实单人授权，等候入镜";
       note(
         {
@@ -389,9 +499,25 @@
       else stop(msg, true);
     }
   }
+  $("tryLens").onclick = () =>
+    lock(async () => {
+      if (active || document.hidden || mode !== "fixed") return;
+      if (!navigator.onLine) throw Error("当前网络不可用，请恢复连接后试镜。");
+      ++checkId;
+      const s = (active = { localOnly: true, facing: "user", lens: 0 });
+      show("setup", false);
+      show("config", false);
+      show("live", true);
+      show("liveInfo", false);
+      show("reference", false);
+      $("caption").textContent = "本机试镜 · 不上传";
+      $("pause").textContent = "结束试镜";
+      note("请将镜头对准空场，检查画面范围。");
+      await camera(s);
+    });
   $("start").onclick = () =>
     lock(async () => {
-      if (active || document.hidden) return;
+      if (active || document.hidden || !ready || closing) return;
       if (!navigator.onLine) throw Error("网络不可用，请改用人工登记。");
       if (mode !== "code" && !$("consent").checked) throw Error("请先核对告知、授权和采集范围。");
       const s = (active = {
@@ -403,7 +529,12 @@
         lens: 0,
       });
       try {
-        const result = await api("start", { device: s.device, mode, direction, consent: +$("consent").checked });
+        const result = await api("start", {
+          device: s.device,
+          mode,
+          direction: selectedDirection(),
+          consent: +$("consent").checked,
+        });
         s.token = result.token;
         if (!valid(s)) {
           api("heartbeat", { ...session(s), stop: 1 }).catch(() => {});
@@ -418,7 +549,10 @@
         show("live", true);
         show("manual", false);
         show("reference", false);
-        $("caption").textContent = modes[mode] + (["fixed", "code"].includes(mode) ? " · " + direction : "");
+        show("liveInfo", true);
+        $("pause").textContent = "暂停并退出";
+        $("caption").textContent =
+          modes[mode] + (["fixed", "code"].includes(mode) ? " · " + selectedDirection() : "");
         refreshCounts(s);
         s.beat = setInterval(() => heartbeat(s), 20000);
         s.timer = setInterval(() => work(s), 420);
@@ -504,7 +638,7 @@
     }
   };
   async function submit(s, data) {
-    if (!valid(s)) return;
+    if (s.localOnly || !valid(s)) return;
     note("正在处理，请稍候…");
     const result = await api("submit", { ...session(s), packet: { revision: s.plan.revision, ...data } });
     if (!valid(s)) return;
@@ -545,7 +679,7 @@
     }
   }
   async function work(s) {
-    if (!valid(s) || s.busy || running || !video.srcObject || video.readyState < 2) return;
+    if (s.localOnly || !valid(s) || s.busy || running || !video.srcObject || video.readyState < 2) return;
     s.busy = true;
     try {
       if (mode === "code") {
