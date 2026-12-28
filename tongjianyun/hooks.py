@@ -132,6 +132,7 @@ doctype_js = {
                                       "public/js/meal_term_project.js"],
 }
 doctype_list_js = {"Student": "public/js/meal_rollcall.js", "Student Attendance": "public/js/meal_rollcall.js",
+                   "Department": "public/js/department_list.js",
                    "Meal Kitchen Day": "public/js/kitchen_day_board.js",
                    "Tongjianyun Canteen Delivery": "public/js/delivery_board.js",
                    "Purchase Order": "public/js/meal_purchase_order_list.js",
