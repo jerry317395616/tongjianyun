@@ -25,7 +25,7 @@ page_renderer = ["tongjianyun.meal_supplier_portal.SupplierPortalRedirect"]
 app_include_js = ["/assets/tongjianyun/js/teacher_self.js?v=20261226.teachers.js",
                   "/assets/tongjianyun/js/provision_loader.js?v=20261227.integration.js",
                   "/assets/tongjianyun/js/kitchen_context.js?v=20261225.1.js",
-                  "/assets/tongjianyun/js/suite_navigation.js?v=20261228.setup1.js",
+                  "/assets/tongjianyun/js/suite_navigation.js?v=20261228.flow2.js",
                   "/assets/tongjianyun/js/meal_workflow_profiles.js?v=20261207.canteen", "/assets/tongjianyun/js/meal_workflow_ui.js?v=20261128.4", "/assets/tongjianyun/js/meal_overview.js?v=20261209.staffing", "/assets/tongjianyun/js/meal_list_filters.js?v=20261124.7", "/assets/tongjianyun/js/meal_desk.js?v=20261225.handoff.js",
                   "/assets/tongjianyun/js/weekly_meal_service.js?v=20261225.handoff.js"]
 app_include_css = ["/assets/tongjianyun/css/school_center.css?v=20261224.org2.css",
@@ -445,6 +445,7 @@ has_permission = _combine_hooks(has_permission, dict.fromkeys(_MENU_DOCTYPES, _m
 
 # Extend Frappe Flow in the app, retaining native permissions and session history.
 _flow = "tongjianyun.native_flow."
+extend_bootinfo.append("tongjianyun.flow_setup.boot")
 flow_agents = [_flow + "agents"]
 after_install.append(_flow + "sync_installed")
 after_migrate.append(_flow + "sync_installed")

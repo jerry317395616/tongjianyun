@@ -11,6 +11,37 @@ const meal="膳食与食堂", edu="Education";
 const item=(label,link_to,extra={})=>({label,type:"Link",link_type:"DocType",link_to,...extra});
 const route=(link,editing,shell)=>link.link_to?"/desk/"+shell+"/"+link.link_to:undefined;
 
+test("初次配置 Flow 仅在确认后向本站提交，复用密钥时不再收集密码",async()=>{
+    for(const mode of ["new","reuse"]){
+        const requests=[],notices=[];
+        let dialog,reloads=0,cleared=false;
+        const frappe={boot:{tjy_flow_setup:mode},csrf_token:"csrf",msgprint:x=>notices.push(x),
+            utils:{escape_html:String},ui:{Dialog:class {
+                constructor(opts){dialog=opts;this.fields_dict={password:{set_value:v=>cleared=v===""}};}
+                show(){} hide(){dialog.onhide();} disable_primary_action(){} enable_primary_action(){}
+            }}};
+        const ctx={frappe,location:{reload:()=>reloads++},fetch:async (url,opts)=>{
+            requests.push({url,opts});
+            return {ok:true,json:async()=>({message:{ready:requests.length>1,problem:"核对密钥"}})};
+        }};
+        vm.runInNewContext(script,ctx);
+        frappe.tjySuite.configureFlow();
+        assert.equal(requests.length,0);
+        assert.equal(dialog.fields.some(f=>f.fieldtype==="Password"),mode==="new");
+        await dialog.primary_action({password:"placeholder"});
+        assert.equal(reloads,0);
+        assert.deepEqual(notices,["核对密钥"]);
+        const {url,opts}=requests[0];
+        assert.equal(url,"/api/method/tongjianyun.flow_setup.configure");
+        assert.equal(opts.method,"POST");
+        assert.equal(opts.headers["X-Frappe-CSRF-Token"],"csrf");
+        assert.deepEqual(JSON.parse(opts.body),mode==="new"?{password:"placeholder"}:{});
+        await dialog.primary_action({password:"placeholder"});
+        assert.equal(reloads,1);
+        assert.ok(cleared);
+    }
+});
+
 test("工作区与驾驶舱入口图标互不重复，模块图标与侧栏一致",()=>{
     const cockpit=require("../tongjianyun_cockpit/sidebar/智慧食堂驾驶舱/智慧食堂驾驶舱.json");
     const region=require("../tongjianyun_supervision/sidebar/区域监管中心/区域监管中心.json");

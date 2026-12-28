@@ -37,6 +37,12 @@ bench --site school.example.test list-apps
 
 这些依赖只提供处理能力。摄像头需要 HTTPS 和终端权限，正式采集还需核定点位、时段、用途及授权。参见[视觉核验](ai-visual.md)和[移动工作台](mobile-work.md)。使用钉钉、Flow 或外部模型前分别核对[第三方集成](dingtalk-school-sync.md)和[智能管理](ai-center.md)的配置与数据范围。请将密钥保存在受控环境，公开仓库和问题报告只用占位符。
 
+## 首次启用原生 Flow（可选）
+
+使用站点系统管理员账号进入「膳食与食堂 → 我的工作台」，点击「配置 Flow」。也可从「AI 智能管理中心」顶部进入，无需先建食堂。输入 DeepSeek API Key，点击「验证并启用」。系统向 DeepSeek 官方接口查询可用模型，验证通过后将密钥保存到 Flow Provider 的密码字段，并初始化童健云业务模型与助手。请勿将密钥写入源码、安装脚本或截图。
+
+页面刷新后，具备使用权限的内部账号可在左侧 Dock 的通知图标下方打开 Flow。已经登录的其他用户需刷新页面。家长和供应商仍在各自门户中使用解读功能。对话按服务商规则计费，视频采集和巡检授权需要另行配置。参见[工作台与 Flow 使用说明](desk-operations.md#可选的-frappe-flow)。
+
 ## 建立可交互的演示站点
 
 以下操作使用 `develop` 源码。脚本会创建 `$HOME/tjy-demo-bench`，该目录必须尚不存在。请将演示数据与业务站点隔离。在 Linux 上准备 Git、Python 3.14（含 `venv`）、MariaDB 客户端、Redis、Node.js 24 和 Yarn 1。准备一个专用于演示的 MariaDB 库服务和 Redis 实例，默认地址为本机 3306 和 6379。

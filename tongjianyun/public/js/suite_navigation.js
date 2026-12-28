@@ -540,6 +540,51 @@
         frappe.show_alert({message:"当前学校的岗位菜单未开放此功能。",indicator:"orange"});
         frappe.set_route("Workspaces",MEAL);
     }
+    function configureFlow(){
+        const mode=frappe.boot?.tjy_flow_setup;
+        if(!mode)return;
+        if(mode==="provider"){
+            return frappe.msgprint({
+                title:"检查 DeepSeek 服务商",
+                message:"已有服务商处于停用状态或使用其他地址。请核对服务商档案，确认使用 https://api.deepseek.com 后启用并刷新页面。原有设置不会被自动替换。",
+                primary_action:{label:"查看服务商",action:()=>frappe.set_route("Form","Flow Provider","deepseek")},
+            });
+        }
+        const reuse=mode==="reuse";
+        const dialog=new frappe.ui.Dialog({
+            title:"配置童健云 Flow",
+            fields:[
+                {fieldtype:"HTML",options:`<p>DeepSeek · deepseek-flash</p>
+                    <p>${reuse?"使用站点已保存的 DeepSeek 密钥。":"密钥将保存在站点的 Flow 服务商密码字段。"}仅向 api.deepseek.com 请求模型列表进行验证。</p>
+                    <p>启用后，内部岗位可从左侧 Dock 打开业务助手。家长和供应商仅使用各自门户的解读功能。使用模型会按服务商规则计费。</p>`},
+                ...(reuse?[]:[{fieldname:"password",fieldtype:"Password",label:"DeepSeek API Key",reqd:1}]),
+            ],
+            primary_action_label:"验证并启用",
+            async primary_action(values){
+                dialog.disable_primary_action();
+                try{
+                    // Keep credentials out of the generic RPC client's argument history and diagnostics.
+                    const response=await fetch("/api/method/tongjianyun.flow_setup.configure",{
+                        method:"POST",credentials:"same-origin",redirect:"error",cache:"no-store",
+                        headers:{"Content-Type":"application/json","X-Frappe-CSRF-Token":frappe.csrf_token},
+                        body:JSON.stringify(reuse?{}:{password:values.password.trim()}),
+                    });
+                    if(!response.ok)return frappe.msgprint("未能启用 Flow，请刷新页面后核对系统权限和服务商配置。");
+                    const {message}=await response.json();
+                    if(!message?.ready)return frappe.msgprint(esc(message?.problem||"未能验证 DeepSeek 服务。"));
+                    dialog.hide();
+                    location.reload();
+                }catch{
+                    frappe.msgprint("未收到配置结果，请刷新页面确认状态。");
+                }finally{
+                    dialog.enable_primary_action();
+                }
+            },
+            onhide(){dialog.fields_dict.password?.set_value("");},
+        });
+        dialog.fields_dict.password?.$input?.attr("autocomplete","new-password");
+        dialog.show();
+    }
     // The server only publishes these pages when an administrator has no usable scope.
     // Leave normal page initialization (including timers, camera access and RPCs) dormant.
     let canteenSaved=false;
@@ -639,7 +684,7 @@
            request.user===frappe.session.user&&request.until>Date.now())return request.filters;
     }
     frappe.tjySuite={
-        regionalJump,takeRegional,setupGuide,
+        regionalJump,takeRegional,setupGuide,configureFlow,
         schoolLinks:()=>grouped().flatMap(a=>a.blocks.flatMap(b=>b.rows)).filter(r=>r.shell!==REGION&&!r.plugin),
         explain,
         regionalLinks:()=>grouped().find(area=>area.name===REGION)?.blocks.flatMap(b=>b.rows)||[],

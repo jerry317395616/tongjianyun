@@ -97,10 +97,11 @@ def boot():
     from frappe.flow.api import boot as native_boot
 
     data = native_boot()
-    if _internal(frappe.session.user):
+    internal = _internal(frappe.session.user)
+    if internal:
         data["permissions"]["Flow Trigger"] = []
-        if any(a["name"] == AGENT for a in data["agents"]):
-            data["default_agent"] = AGENT
+    if (internal or not data.get("default_agent")) and any(a["name"] == AGENT for a in data["agents"]):
+        data["default_agent"] = AGENT
     return data
 
 

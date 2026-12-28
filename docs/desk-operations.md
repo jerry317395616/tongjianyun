@@ -77,7 +77,13 @@
 
 ## 可选的 Frappe Flow
 
-未配置模型仍可使用本地查询。站点管理员在 Frappe Flow 中配置名为 `deepseek` 的 Flow Provider。地址为 `https://api.deepseek.com`，密钥只填入受保护的密码字段。启用提供方并确认 Flow 服务运行后，在 Bench 中执行下列命令，将站点名换成实际值。
+未配置模型仍可使用本地查询。首次使用时，站点系统管理员在「我的工作台」或「AI 智能管理中心」点击「配置 Flow」，填写密钥并选择「验证并启用」。已有启用的 `deepseek` 服务商且地址为 `https://api.deepseek.com` 时，向导可复用已保存的密钥。其他地址和停用状态需在原生服务商档案中核对。向导不会替换既有密钥。
+
+开通后请刷新工作台，从左侧 Dock 或「Flow 助手」进入原生会话。内部岗位按权限使用「童健云业务助手」，仅可查看自己的会话。外部账号通过家长或供应商门户使用「门户解读」。密钥轮换请在 Flow Provider 的密码字段中完成，并在上游撤销已替换的密钥。
+
+### 单独配置园务汇总解读（可选）
+
+下列命令仅用于单独部署专用园务汇总助手。原生 Flow 首次启用无需执行。请确认服务商已启用并将站点名换成实际值。
 
 ```bash
 bench --site <站点名> execute tongjianyun.canteen_ops.flow_assistant.provision
