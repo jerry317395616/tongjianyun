@@ -462,7 +462,7 @@
 		const name = frm.doc.name;
 		const current = () => window.cur_frm === frm && frm.doc.name === name && frm.doc.docstatus === 1 && !frm.is_dirty();
 		if (!current() || frm.__meal_action_running) return;
-		if (action.kind === "warehouse") return configureKitchen(frm, button, action.default);
+		if (action.kind === "warehouse") return configureKitchen(frm, button);
 		if (action.kind === "preview") {
 			return runAction(frm, button, previewMethod, {week_name: name}, data => openProcurementPreview(frm, data));
 		}
@@ -486,19 +486,23 @@
 		}, "GET");
 	};
 
-	function configureKitchen(frm, button, suggested) {
+	function configureKitchen(frm, button) {
 		const week = frm.doc.name;
-		frappe.prompt([{ fieldname: "kitchen_warehouse", fieldtype: "Link", options: "Warehouse",
-			label: __("厨房仓库"), reqd: 1, default: frm.doc.kitchen_warehouse || suggested,
-			get_query: () => ({ filters: { company: frm.doc.company, is_group: 0, disabled: 0,
-				name: ["!=", frm.doc.raw_material_warehouse] } }) }], (values) =>
-			window.cur_frm === frm && frm.doc.name === week &&
-			runAction(frm, button, "tongjianyun.meal_kitchen.configure_kitchen_warehouse", {
-				week_name: week, kitchen_warehouse: values.kitchen_warehouse,
-			}, async () => {
-				frappe.show_alert({indicator: "green", message: "厨房仓库已配置"});
-				await frm.reload_doc();
-			}), __("配置厨房仓库"), __("保存配置"));
+		return runAction(frm, button, "tongjianyun.meal_kitchen.kitchen_warehouse_options", {week_name: week}, data => {
+			if (window.cur_frm !== frm || frm.doc.name !== week) return;
+			if (!data?.options?.length) return frappe.msgprint(__("没有可用的厨房仓库，请先核对食堂仓库配置及权限。"));
+			frappe.prompt([{
+				fieldname: "kitchen_warehouse", fieldtype: "Select", label: __("厨房仓库"), reqd: 1,
+				options: data.default ? data.options : ["", ...data.options], default: data.default,
+				description: __("用于本周厨房领料和耗用，已排除原料源仓和隔离仓。"),
+			}], values => window.cur_frm === frm && frm.doc.name === week &&
+				runAction(frm, button, "tongjianyun.meal_kitchen.configure_kitchen_warehouse", {
+					week_name: week, kitchen_warehouse: values.kitchen_warehouse,
+				}, async () => {
+					frappe.show_alert({indicator: "green", message: "厨房仓库已配置"});
+					await frm.reload_doc();
+				}), __("配置厨房仓库"), __("保存配置"));
+		}, "GET");
 	}
 
 	function openKitchenDay(frm, button) {

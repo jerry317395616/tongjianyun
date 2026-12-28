@@ -114,6 +114,11 @@ def _progress(ctx):
                 deadline=bool(task.get("deadline")),
             )
             if row["ref"]:
+                if dt == c.DAY and target == "kitchen":
+                    row["category"] = action.get("view") or task["title"]
+                    if action.get("view") == "meals" and action.get("slot") in service.SLOTS:
+                        row["meal_slot"] = action["slot"]
+                        row["stop"] = action.get("label") == "确认停供"
                 if (
                     target == "supply"
                     and dt == "Request for Quotation"
@@ -208,11 +213,12 @@ def _warnings(ctx):
                         channel="stock",
                         title=item["name"],
                         code=r.item_code,
-                        info=f"{store} · {float(qty):g} {item['unit']} · {due} 到期",
+                        info=f"{store} · 账面 {float(qty):g} {item['unit']} · {due} 到期",
+                        warning="供餐可用量为零，请实盘并核对隔离去向" if due < ctx.today else "",
                         ref=a.digest(store, lot, origin)[:16],
                         day=str(due),
                         alert=due <= ctx.today,
-                        state="已到期" if due <= ctx.today else "临期",
+                        state="已过期" if due < ctx.today else "今日到期" if due == ctx.today else "临期",
                     )
                 )
     return sorted(rows, key=lambda x: x["day"])
@@ -240,6 +246,37 @@ def alarms(ctx, include_closed=False):
         for row in rows
         if include_closed or row["status"] not in ("误报", "已闭环", "已处理")
     ]
+
+
+def _meal_tasks(values):
+    """Keep the original actions on the weekly timeline, combine only daily inbox rows."""
+    groups = {}
+    result = []
+    for row in values:
+        if row.get("kind") != "kitchen" or not row.get("meal_slot"):
+            result.append(row)
+            continue
+        key = (row["ref"], row["day"], row["waiting"])
+        if key not in groups:
+            summary = dict(row)
+            groups[key] = (summary, {})
+            result.append(summary)
+        summary, slots = groups[key]
+        slots[row["meal_slot"]] = row["stop"]
+        summary["alert"] |= row["alert"]
+        summary["deadline"] |= row["deadline"]
+    for summary, slots in groups.values():
+        summary.pop("meal_slot")
+        summary.pop("stop")
+        pending = [k for k in service.SLOTS if k in slots and not slots[k]]
+        stopped = [k for k in service.SLOTS if slots.get(k)]
+        summary["title"] = "逐餐供餐核对" if pending else "确认停供"
+        summary["info"] = " · ".join(
+            label + " " + "、".join(items)
+            for label, items in (("待填人数", pending), ("待确认停供", stopped)) if items
+        )
+        summary["version"] = a.digest(pending, stopped, summary["waiting"])
+    return result
 
 
 def _events(ctx, values):
@@ -353,6 +390,7 @@ def build(ctx, base=None):
                     if not section:
                         continue
                     urgent = sum(bool(x["alert"]) for x in section)
+                    expired = sum(x["day"] < str(ctx.today) for x in section)
                     values.append(
                         dict(
                             kind="warnings",
@@ -362,7 +400,7 @@ def build(ctx, base=None):
                             day=section[0]["day"],
                             alert=bool(urgent),
                             state="需核对" if urgent else "即将到期",
-                            info=f"{len(section)} 项 · 已到期或今日到期 {urgent} 项",
+                            info=f"{len(section)} 项 · 已过期 {expired} 项 · 今日到期 {urgent - expired} 项",
                             version=a.digest(
                                 [(x["ref"], x["day"], x["state"]) for x in section]
                             ),
@@ -385,7 +423,7 @@ def build(ctx, base=None):
     return dict(
         now=str(ctx.now)[:19],
         week=progress,
-        rows=_events(ctx, values),
+        rows=_events(ctx, _meal_tasks(values)),
         incomplete=incomplete,
     )
 

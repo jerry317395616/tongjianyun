@@ -53,17 +53,36 @@ def alerts(ctx):
     ]
 
 
+def _supply_state(line):
+    if line["shortage"]:
+        return "有缺口", f"缺 {line['shortage']:g} {line['uom']}"
+    if line["requested"]:
+        return "待下单", "已申请待下单"
+    if line["expected"]:
+        if line.get("unconfirmed", line["expected"]):
+            return "待到货", "待确认配送"
+        if line.get("arrived", 0) >= line["expected"]:
+            return "待到货", "到货待验收"
+        if line.get("transit"):
+            return "待到货", "配送中"
+        return "待到货", "已安排配送"
+    return "实物已备", "已领用" if line.get("issued", 0) >= line["required"] else "现货可用"
+
+
 def forecast(ctx):
     if not ctx.stores or ctx.site.raw_warehouse not in ctx.stores:
         return dict(rows=[], note="请确认当前食堂的原料仓及查看权限。")
     weeks, items = _outlook(ctx)
     missing = [x for x in items if x["shortage"] > 0]
+    today = [x for x in items if x["date"] == str(ctx.today)]
+    incoming = sum(bool(x["expected"]) for x in today)
     rows = []
     for x in sorted(
         items, key=lambda x: (not x["shortage"], x["date"], x["item_name"])
     ):
         unit = x["uom"]
         need = x["shortage"]
+        group, state = _supply_state(x)
         parts = [
             f"{label} {x[key]:g}"
             for key, label in [
@@ -78,9 +97,9 @@ def forecast(ctx):
             dict(
                 title=x["item_name"],
                 code=x["item_code"],
-                group="有缺口" if need else "已覆盖",
+                group=group,
                 detail=x["date"] + " · " + " · ".join(parts) + " " + unit,
-                state=f"缺 {need:g} {unit}" if need else "已覆盖",
+                state=state,
                 info=(
                     "单位待核对"
                     if x["review"]
@@ -102,12 +121,15 @@ def forecast(ctx):
         rows=rows,
         drafts=drafts,
         links=["inventory", "request", "supply"],
-        note=f"{ctx.today} 至 {ctx.today + timedelta(days=6)} · 按已审核食谱、可用批次、预计到货和已提交申请抵扣，预计到货不计入实物。"
+        notes=[f"今日需用 {len(today)} 种食材，其中 {incoming} 种依赖预计到货，备餐前请核实到货和验收。"]
+        if incoming else [],
+        note=f"{ctx.today} 至 {ctx.today + timedelta(days=6)} · 同一天的同种食材合并为一行。预计到货和已提交申请均不计入现货。"
         if weeks
         else "未来 7 天暂无可核算的已审核食谱。",
         metrics={
             "缺口品种": len({x["item_code"] for x in missing}),
             "缺口天数": len({x["date"] for x in missing}),
+            "依赖到货行": sum(bool(x["expected"]) for x in items),
             "需求行": len(items),
         },
     )

@@ -3,7 +3,7 @@
 import json
 
 import frappe
-from frappe.utils import getdate
+from frappe.utils import getdate, get_datetime, now_datetime
 from tongjianyun import business_roles as roles
 from tongjianyun.canteen_ops import common as c
 from tongjianyun.tongjianyun_patrol.access import encode, key
@@ -201,6 +201,41 @@ def review(ctx, name, state, reason):
     )
 
 
+def sample_reminder_status(company, canteen, tasks):
+    """Project pending snapshots against visible, still due samples without writing review history."""
+    matches = [
+        row for row in tasks
+        if row.kind == "task" and row.state == "待跟进"
+        and row.label == "当前到期待处置" and row.payload.get("code") == "safety"
+    ]
+    if not matches:
+        return {}
+    if not frappe.has_permission(c.SAMPLE, "read"):
+        return {x.name: "无权核对" for x in matches}
+    now = now_datetime()
+    due = frappe.get_list(
+        c.SAMPLE,
+        filters=dict(company=company, canteen=canteen, docstatus=1,
+                     disposed_at=["is", "not set"], dispose_after=["<=", now]),
+        fields=["creation", "dispose_after"], limit_page_length=0,
+    )
+    # A newly entered or newly due sample must not revive an older reminder.
+    earliest = min(
+        (max(get_datetime(s.creation), get_datetime(s.dispose_after)) for s in due),
+        default=None,
+    )
+    status = {}
+    current = None
+    for row in sorted(matches, key=lambda r: get_datetime(r.creation), reverse=True):
+        if earliest is None or earliest > get_datetime(row.creation):
+            status[row.name] = "原提醒已解除"
+        elif current:
+            status[row.name] = "已有更新提醒"
+        else:
+            current = row.name
+    return status
+
+
 def personal(site):
     """Workbench reminders never include managers' totals, notes or student information."""
     if not frappe.db.table_exists(DT):
@@ -240,15 +275,18 @@ def personal(site):
         except frappe.PermissionError:
             return False
 
-    result = []
+    candidates = []
     for x in rows:
-        code = json.loads(x.payload)["code"]
+        x.payload = json.loads(x.payload)
+        code = x.payload["code"]
         profile = rules.BY_ID[code]
         if getattr(roles, profile[1]) in assigned and allowed(profile[3]):
-            result.append(
-                dict(name=x.name, title=profile[2] + " · " + x.label, day=str(x.day))
-            )
-    return result
+            candidates.append(x)
+    inactive = sample_reminder_status(site.company, site.name, candidates)
+    return [
+        dict(name=x.name, title=rules.BY_ID[x.payload["code"]][2] + " · " + x.label, day=str(x.day))
+        for x in candidates if x.name not in inactive
+    ]
 
 
 def reminders(queue, site):

@@ -244,7 +244,9 @@ class Brief:
                 self.link("Material Request", frappe._dict(name=week.material_request), "查看已有申请与到货进度")
             rows = [r for r in data["rows"] if str(r["meal_date"]) == str(self.day) and r["status"] != "kitchen_water"]
             gaps = {r["item_code"]: r["item_name"] for r in rows if flt(r["purchase_qty"]) > 0}
-            self.facts.update({"当日需求行": len(rows), "需采购覆盖品种": len(gaps),
+            self.facts.update({"当日需求行": len(rows), "当日食材品种": len({r["item_code"] for r in rows}),
+                               "依赖预计到货品种": len({r["item_code"] for r in rows if flt(r["expected_receipt_qty"]) > 0}),
+                               "需采购覆盖品种": len(gaps),
                                "待核对行": sum(r["status"] != "purchase" for r in rows),
                                "依赖预计到货行": sum(flt(r["expected_receipt_qty"]) > 0 for r in rows),
                                "依赖已申请数量行": sum(flt(r["already_requested_qty"]) > 0 for r in rows)})
@@ -254,7 +256,7 @@ class Brief:
         self.facts.update({"当前临期批次": sum(r["stage"] == "临期" for r in lots),
                            "当前已过期批次": sum(r["stage"] == "已过期" for r in lots)})
         self.report("Tongjianyun Canteen Inventory Batches", "查库存与效期", filters)
-        self.note = "按选定日需求和当前库存推算。需采购覆盖的食材可能已在本周申请中，请核对原单，避免重复申购。已申请和预计到货均非实收。"
+        self.note = "需求行按餐次统计，品种按当日食材去重。请核对原单，避免重复申购。已申请和预计到货均非实收。"
 
     def buy(self):
         from tongjianyun.canteen_ops import request_progress as rp

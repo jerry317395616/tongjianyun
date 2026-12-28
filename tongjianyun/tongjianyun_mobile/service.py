@@ -87,6 +87,25 @@ def menu(ctx):
     )
 
 
+def _meal_row(item, menu):
+    actual = item.actual_headcount if item.actual_confirmed else None
+    stopped = bool(menu.get("suspended"))
+    state = "待确认停供" if stopped else "待填报"
+    if actual is not None:
+        state = "已确认停供" if actual == 0 else "已确认"
+    return dict(
+        title=item.meal_type,
+        planned=item.planned_headcount,
+        suspended=stopped,
+        stop_reason=(menu.get("reason") or "").strip() if stopped else "",
+        actual=actual,
+        state=state,
+        reason=item.reason or "",
+        detail=("计划停供" if stopped else f"计划 {item.planned_headcount} 人")
+        + (f" · 实际 {actual} 人" if actual is not None else ""),
+    )
+
+
 def kitchen_panel(ctx):
     week = _week(ctx)
     if not week or week.docstatus != 1:
@@ -126,18 +145,7 @@ def kitchen_panel(ctx):
     detail = kitchen.detail(doc.name)
     c.permission(detail["canteen"] == ctx.id and doc.company == ctx.co)
     for item in doc.meals:
-        actual = item.actual_headcount if item.actual_confirmed else None
-        result["rows"].append(
-            dict(
-                title=item.meal_type,
-                planned=item.planned_headcount,
-                actual=actual,
-                state="已确认" if actual is not None else "待填报",
-                reason=item.reason or "",
-                detail=f"计划 {item.planned_headcount} 人"
-                + (f" · 实际 {actual} 人" if actual is not None else ""),
-            )
-        )
+        result["rows"].append(_meal_row(item, detail["menus"].get(item.meal_type, {})))
     result.update(
         key=doc.name,
         version=detail["modified"],
@@ -147,7 +155,7 @@ def kitchen_panel(ctx):
         notes=detail["blockers"] if not doc.docstatus else [],
         note="已日结归档"
         if doc.docstatus
-        else "只填写已核实的餐次，人数为零时请注明原因。",
+        else "只登记已核实的餐次。计划停供须单独确认，未确认的餐次保持空白。",
     )
     return result
 
@@ -191,7 +199,7 @@ def change_kitchen(ctx, d):
     return dict(
         id=entry["name"],
         type=c.DAY,
-        state="实供人数已确认" if op == "counts" else "日结已完成",
+        state="所选餐次已确认" if op == "counts" else "日结已完成",
     )
 
 

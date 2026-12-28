@@ -684,6 +684,17 @@ body:has(#mobile-work) {
 .mw .mw-kv b {
   font-weight: 550;
 }
+.mw label.mw-stop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--pine);
+}
+.mw label.mw-stop input {
+  flex: 0 0 21px;
+  margin: 0;
+}
 .mw .mw-duo {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

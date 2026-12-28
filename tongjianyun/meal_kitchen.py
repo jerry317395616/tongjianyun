@@ -196,6 +196,37 @@ def _refresh_day_plan(doc, week):
 	return True
 
 
+def _exclude_quarantine(company, warehouse):
+	from tongjianyun.canteen_ops.common import CANTEEN
+
+	if warehouse and frappe.db.exists(CANTEEN, {"company": company, "quarantine_warehouse": warehouse}):
+		_fail("隔离仓不能作为厨房仓库，请选择本食堂的厨房仓库。")
+
+
+@frappe.whitelist(methods=["GET"])
+def kitchen_warehouse_options(week_name):
+	"""Limit the picker to readable, enabled stores and rank the canteen default first."""
+	from tongjianyun.canteen_ops import common as c
+	from tongjianyun.canteen_ops.service_flow import _menu_scope
+
+	week = _week(week_name)
+	_role(week.company, manager=True)
+	site = c.linked(c.CANTEEN, _menu_scope(week)[0])
+	c.permission(site.company == week.company)
+	excluded = {week.raw_material_warehouse}
+	excluded.update(frappe.get_all(c.CANTEEN, filters={"company": week.company}, pluck="quarantine_warehouse"))
+	options = frappe.get_list(
+		"Warehouse", filters={"company": week.company, "is_group": 0, "disabled": 0},
+		pluck="name", order_by="name asc", limit_page_length=0,
+	)
+	options = [name for name in options if name not in excluded]
+	default = next((k for k in (week.kitchen_warehouse, site.kitchen_warehouse) if k in options), "")
+	if default:
+		options.remove(default)
+		options.insert(0, default)
+	return {"options": options, "default": default}
+
+
 def _warehouses(day, week):
 	if day.company != week.company or day.source_warehouse != week.raw_material_warehouse:
 		_fail("厨房公司或源仓与周食谱不一致。")
@@ -214,6 +245,8 @@ def configure_kitchen_warehouse(week_name, kitchen_warehouse):
 	_role(week.company, manager=True)
 	if not isinstance(kitchen_warehouse, str) or not kitchen_warehouse:
 		_fail("请选择有效的厨房实际仓库。")
+	_exclude_quarantine(week.company, kitchen_warehouse)
+	frappe.get_doc("Warehouse", kitchen_warehouse).check_permission("read")
 	_warehouses(
 		frappe._dict(
 			company=week.company,
@@ -388,6 +421,7 @@ def validate_day(doc, method=None):
 			if str(doc.get(field) or "") != str(old.get(field) or ""):
 				_fail("厨房业务来源、审批和核销依据由系统维护。")
 		if doc.kitchen_warehouse != old.kitchen_warehouse:
+			_exclude_quarantine(doc.company, doc.kitchen_warehouse)
 			if any(entry.docstatus < 2 for entry in _read_entries(doc.name, lock=True)):
 				_fail("已经建立库存流水后不能更换厨房仓库。")
 	if _item_signature(doc.items) != _item_signature(expected):
@@ -464,6 +498,7 @@ def get_kitchen_day(week_name, meal_date, kitchen_warehouse=None):
 	meals, items = _effective_day(week, meal_date, lock=True, kitchen_day=doc)
 	if all(row.service_suspended for row in meals):
 		_fail("该日已全部停供，无需建立厨房日结。")
+	_exclude_quarantine(week.company, doc.kitchen_warehouse)
 	doc.set("items", items)
 	doc.set("meals", [
 		{"meal_type": row.meal_type, "planned_headcount": row.planned_headcount,
@@ -1128,10 +1163,24 @@ def _service_menus(day):
 	return menus
 
 
+def _pending_meal_checks(meals, menus):
+	pending = [m.meal_type for m in meals if not m.actual_confirmed]
+	if not pending:
+		return []
+	if not menus:
+		return ["仍有餐次未确认，请核对实供人数或确认停供。"]
+	stops = [slot for slot in pending if menus.get(slot, {}).get("suspended")]
+	served = [slot for slot in pending if slot not in stops]
+	return [f"{'、'.join(slots)}{label}。" for slots, label in (
+		(served, "待确认实供人数"), (stops, "待确认停供")
+	) if slots]
+
+
 @frappe.whitelist()
 def get_kitchen_ledger(day_name, include_menu=False, include_gaps=False):
 	day = _day(day_name)
 	facts = _ledger(day, verify_sle=True)
+	menus = _service_menus(day) if str(include_menu).lower() in ("1", "true") else None
 	blockers = []
 	if facts["drafts"]:
 		blockers.append("仍有未提交库存草稿，请在库存流水中核对办理条件。")
@@ -1140,8 +1189,8 @@ def get_kitchen_ledger(day_name, include_menu=False, include_gaps=False):
 		blockers.append("厨房正余料尚未按当前流水逐项实盘确认留存。")
 	if len(day.meals) != len(SLOTS) or {row.meal_type for row in day.meals} != set(SLOTS):
 		blockers.append("日结缺少完整五餐记录，请核对周食谱和每日执行单。")
-	elif not all(row.actual_confirmed for row in day.meals):
-		blockers.append("五餐实际供餐人数尚未全部确认。")
+	else:
+		blockers.extend(_pending_meal_checks(day.meals, menus))
 	positive_meals = any(_decimal(row.actual_headcount) > ZERO for row in day.meals)
 	consumed = any(values["consumed_qty"] > ZERO for values in facts["totals"].values())
 	if positive_meals and not consumed:
@@ -1204,7 +1253,7 @@ def get_kitchen_ledger(day_name, include_menu=False, include_gaps=False):
 		"day_name": day.name,
 		"meal_date": str(_date(day.meal_date)),
 		"evidence": evidence,
-		**({"menus": _service_menus(day)} if str(include_menu).lower() in ("1", "true") else {}),
+		**({"menus": menus} if menus is not None else {}),
 		"rows": rows,
 		"stock_entries": [
 			_stock_entry_summary(day, entry, facts, include_menu=str(include_menu).lower() in ("1", "true"), hold=stock_hold)
@@ -1867,7 +1916,7 @@ def _day_execution(day, lock=False):
 	for row in sorted(day.meals, key=lambda row: SLOTS.index(row.meal_type)):
 		actual = _decimal(row.actual_headcount)
 		if not row.actual_confirmed or actual < ZERO or actual != actual.to_integral_value():
-			_fail("五餐实际供餐人数必须逐餐明确确认，不能用默认零代替。")
+			_fail("请逐餐确认实供人数或停供，不能用默认零代替确认。")
 		if (actual == ZERO or actual != _decimal(row.planned_headcount)) and not str(
 			row.reason or ""
 		).strip():

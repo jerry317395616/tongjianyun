@@ -188,6 +188,18 @@ window.tjyMobileTools = function (ui) {
       }</section>`
     );
   }
+  function kitchenFields(r, i) {
+    if (!r.suspended || r.actual > 0) {
+      return `<div class="mw-duo">${num("实际人数 · 计划 " + r.planned + " 人", "actual-" + i, r.actual)}${inp("差异或停供原因", "reason-" + i, r.reason, "text", 'maxlength="200"')}</div>`;
+    }
+    const reason = r.reason || r.stop_reason || "";
+    const confirmation = r.actual === 0
+      ? hint(reason || "已确认停供")
+      : `<label class="mw-stop"><input type="checkbox" data-val="stop-${i}"><span>确认${e(r.title)}停供（0 人）</span></label>
+         ${inp("停供原因", "reason-" + i, reason, "text", 'maxlength="200"')}`;
+    return confirmation + `<details class="mw-fold"><summary>实际有供餐</summary>
+      <div class="mw-duo">${num("实际人数", "actual-" + i, "")}${inp("变更原因", "change-" + i, "", "text", 'maxlength="200"')}</div></details>`;
+  }
   function kitchen(p) {
     if (!p.key)
       return (
@@ -203,8 +215,8 @@ window.tjyMobileTools = function (ui) {
             (r, i) => `<article><h3>${e(r.title)}${pill(r.state)}</h3>
       ${
         p.can_write
-          ? `<div class="mw-duo">${num("实际人数 · 计划 " + r.planned + " 人", "actual-" + i, r.actual)}${inp("差异或停供原因", "reason-" + i, r.reason, "text", 'maxlength="200"')}</div>`
-          : hint(r.detail) + (r.reason ? hint(r.reason) : "")
+          ? kitchenFields(r, i)
+          : hint(r.detail) + (r.reason || r.stop_reason ? hint(r.reason || r.stop_reason) : "")
       }</article>`,
           )
           .join(""),
@@ -221,7 +233,7 @@ window.tjyMobileTools = function (ui) {
           ),
       ) +
       dock(
-        (p.can_write ? action("保存已填人数", "kitchen", "counts", p.can_close ? "" : "primary") : "") +
+        (p.can_write ? action("保存已核对餐次", "kitchen", "counts", p.can_close ? "" : "primary") : "") +
           (p.can_close ? action("确认日结", "kitchen", "close", "primary") : ""),
       )
     );
@@ -491,16 +503,31 @@ window.tjyMobileTools = function (ui) {
         if (!p.can_write) return;
         const actual = asNum("actual-" + i),
           reason = val("reason-" + i);
+        if (r.suspended && !(r.actual > 0)) {
+          const stop = q(`[data-val="stop-${i}"]`)?.checked;
+          const change = val("change-" + i);
+          if (stop) {
+            if (actual !== null || change) fail(r.title + "不能同时确认停供和实际供餐。");
+            if (!reason) fail("请填写" + r.title + "停供原因。");
+            meals.push({ slot: r.title, actual: 0, reason });
+          } else if (actual !== null || change) {
+            if (!Number.isInteger(actual) || actual <= 0 || !change) fail("请填写" + r.title + "实际人数和变更原因。");
+            meals.push({ slot: r.title, actual, reason: change });
+          } else if (r.actual == null && reason !== (r.reason || r.stop_reason || "").trim()) {
+            fail("请勾选确认" + r.title + "停供。");
+          }
+          return;
+        }
         if (actual === r.actual && reason === r.reason) return;
         if (actual == null && r.actual == null && !reason) return;
         if (!Number.isInteger(actual) || actual < 0) fail("请核对 " + r.title + " 实际人数。");
         meals.push({ slot: r.title, actual, reason });
       });
-      if (id === "counts" && !meals.length) fail("请先填写或修改实供人数。");
-      if (id === "close" && meals.length) fail("有未保存的人数，请先保存。");
+      if (id === "counts" && !meals.length) fail("请填写实供人数或勾选确认停供。");
+      if (id === "close" && meals.length) fail("有未保存的餐次，请先保存。");
       const caption =
         id === "counts"
-          ? meals.map((r) => r.slot + " " + r.actual + " 人").join(" · ")
+          ? meals.map((r) => r.slot + (r.actual ? " " + r.actual + " 人" : " 停供")).join(" · ")
           : id === "close"
             ? "日结后原单将生效"
             : "创建当日供餐记录";

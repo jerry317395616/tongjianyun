@@ -489,7 +489,7 @@ window.tjyWorkspace = function (ui) {
       day:
         ["publication", "closure", "today_menu"].includes(r.kind) && r.day
           ? r.day
-          : r.kind === "orders" && !r.waiting && r.day && r.day <= get().opt.today
+          : ["orders", "kitchen"].includes(r.kind) && !r.waiting && r.day && r.day <= get().opt.today
             ? r.day
             : undefined,
     });

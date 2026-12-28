@@ -161,6 +161,13 @@ def view(site="", tab="", day="", search=""):
             if row.kind == "run":
                 row.payload.pop("snapshot", None)
             result["rows"].append(row)
+        if tab in ("", "tasks"):
+            inactive = records.sample_reminder_status(ctx.co, ctx.id, result["rows"])
+            for row in result["rows"]:
+                if row.name in inactive:
+                    row.state = inactive[row.name]
+            if not tab:
+                result["rows"] = [r for r in result["rows"] if r.name not in inactive]
     if tab in ("", "services", "tools", "usage", "schedule"):
         from .setup import JOB
 
