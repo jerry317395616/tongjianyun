@@ -238,6 +238,8 @@ def journal_rows(ctx, k):
                 for line in result["lines"]
             ):
                 out["fields"]["盘点结果"] = "账实相符，无需调整"
+                from . import quarantine
+                quarantine.offer(ctx, row, result, out)
             elif (
                 ctx.day == ctx.today
                 and row.actor != ctx.actor
@@ -383,7 +385,9 @@ def entries(ctx, k):
                 and not v["stock"]
             ):
                 actions = ["生成损耗出库"]
-        if k in ("issue", "loss") and v["values"]["库房"] not in ctx.stores:
+        if k in ("issue", "loss") and v["values"]["库房"] not in (
+            ctx.loss_stores if k == "loss" else ctx.stores
+        ):
             continue
         rows.append(
             dict(
@@ -638,7 +642,7 @@ def view(ctx, k, key=""):
             choices = {}
             choices.update(
                 food={code: item["name"] for code, item in result["foods"].items()},
-                store=ctx.stores,
+                store=ctx.loss_stores,
             )
             result.update(spec=registers.spec(k), options=choices)
         elif k not in ("issue", "dispatch"):
@@ -755,6 +759,9 @@ def image(company, canteen, kind, key, day=""):
 
 def save(ctx, k, d):
     c.require(ctx.day <= ctx.today, "不可提前登记作业")
+    if k == "count" and d.get("op") == "隔离过期批次":
+        from . import quarantine
+        return quarantine.transfer(ctx, d)
     if k == "in" and d.get("op") == "补全批次":
         return stock.approve(ctx, k, d)
     if k in ("request", *a.MOVES) and d.get("op") in ("复核提交", "生成调整草稿"):

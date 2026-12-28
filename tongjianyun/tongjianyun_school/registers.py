@@ -188,9 +188,12 @@ def options(ctx, kind):
         }
     if "store" in types:
         allowed = set(c.allowed_values("Warehouse")) if not ctx.admin else set()
+        stores = [ctx.site.raw_warehouse, ctx.site.kitchen_warehouse]
+        if kind == "loss" and ctx.site.get("quarantine_warehouse"):
+            stores.append(ctx.site.quarantine_warehouse)
         result["store"] = {
             w: w
-            for w in [ctx.site.raw_warehouse, ctx.site.kitchen_warehouse]
+            for w in stores
             if w
             and (not allowed or w in allowed)
             and frappe.db.exists(
@@ -680,7 +683,11 @@ def stock_draft(company, canteen, kind, key, version):
         ),
     )
     stock.set_missing_values()
-    stock.insert()
+    if kind == "loss" and store == ctx.site.get("quarantine_warehouse"):
+        from tongjianyun.tongjianyun_mobile.quarantine import insert_loss
+        insert_loss(ctx, doc, stock)
+    else:
+        stock.insert()
     c.require(
         stock.docstatus == 0
         and stock.company == company

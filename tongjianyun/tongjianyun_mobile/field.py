@@ -23,7 +23,7 @@ def register(ctx, k, d):
         )
     else:
         if k == "loss":
-            c.permission(d["fields"].get("库房") in ctx.stores)
+            c.permission(d["fields"].get("库房") in ctx.loss_stores)
         key = registers.save(*args, str(ctx.day), d["fields"], image=d.get("photo", ""))
         if k == "loss":
             registers.change(

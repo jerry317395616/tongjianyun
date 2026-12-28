@@ -109,7 +109,7 @@ def schools():
     for site in board._rows(
         c.CANTEEN,
         dict(company=board._inside(companies), disabled=0),
-        "name company canteen_name service_mode raw_warehouse kitchen_warehouse",
+        "name company canteen_name service_mode raw_warehouse kitchen_warehouse quarantine_warehouse",
     ):
         if not restricted or site.name in restricted:
             options[site.company][site.name] = site

@@ -669,6 +669,7 @@ def orders(ctx, *, start=None):
 
 def history(ctx):
     out = []
+    visible = set(ctx.stores) | set(ctx.get("loss_stores") or {})
     for dt in (a.PR, a.ST, a.SC):
         if "DocType:" + dt in ctx.denied or not frappe.has_permission(dt, "read"):
             continue
@@ -685,7 +686,10 @@ def history(ctx):
                 else "盘点"
                 if dt == a.SC
                 else {
-                    "Material Issue": "出库",
+                    "Material Issue": (
+                        "隔离报损" if doc.items and doc.items[0].s_warehouse
+                        and doc.items[0].s_warehouse == ctx.site.get("quarantine_warehouse") else "出库"
+                    ),
                     "Material Receipt": "入库",
                     "Material Transfer": "调拨",
                 }.get(doc.purpose, doc.purpose)
@@ -697,7 +701,7 @@ def history(ctx):
                     if dt == a.ST
                     else {row.warehouse}
                 )
-                if not stores.intersection(ctx.stores):
+                if not stores.intersection(visible):
                     continue
                 rows.append(
                     dict(
@@ -705,7 +709,7 @@ def history(ctx):
                         code=row.item_code,
                         qty=row.qty,
                         unit=row.get("uom") or row.get("stock_uom"),
-                        store="、".join(sorted(stores.intersection(ctx.stores))),
+                        store="、".join(sorted(stores.intersection(visible))),
                         line=row.name,
                     )
                 )

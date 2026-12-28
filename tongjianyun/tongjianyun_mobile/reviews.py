@@ -170,7 +170,7 @@ def _pending(ctx, k):
             if (
                 r["state"] == "待审核"
                 and not r["self_review"]
-                and r["values"].get("库房") in ctx.stores
+                and r["values"].get("库房") in (ctx.loss_stores if k == "loss" else ctx.stores)
             ):
                 v = r["values"]
                 yield _queue_item(
@@ -178,7 +178,7 @@ def _pending(ctx, k):
                     r["key"],
                     v["食材"],
                     r["day"],
-                    f"{v.get('数量', '')} · {v['库房']}",
+                    f"{v.get('损耗量' if k == 'loss' else '申请量', '')} {v.get('单位', '')} · {v['库房']}",
                     version=r["version"],
                 )
         return

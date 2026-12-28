@@ -38,10 +38,17 @@ def proof(row, company, kinds):
         rule = f"{location} IN (kitchen.raw_warehouse,kitchen.kitchen_warehouse)"
         if dt == "Stock Entry":
             src, dst = warehouses
-            rule += (
+            normal = rule + (
                 f" AND ((mobile.kind='in' AND COALESCE({src},'')='' AND {row.field('purpose')}='Material Receipt')"
                 f" OR (mobile.kind='out' AND COALESCE({dst},'')='' AND {row.field('purpose')}='Material Issue'))"
             )
+            isolated = (
+                f"(mobile.kind='isolate' AND {src}=kitchen.raw_warehouse "
+                f"AND {dst}=kitchen.quarantine_warehouse AND {row.field('purpose')}='Material Transfer')"
+                f" OR (mobile.kind='isolated_loss' AND {src}=kitchen.quarantine_warehouse "
+                f"AND COALESCE({dst},'')='' AND {row.field('purpose')}='Material Issue')"
+            )
+            rule = f"(({normal}) OR {isolated})"
         return f"({rule} AND {_meal_item(item)})"
 
     lines = row.every_row("items", child, ("item_code", *stores), valid)

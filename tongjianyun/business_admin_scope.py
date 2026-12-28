@@ -469,7 +469,7 @@ def _local(rule, row, companies, *, writable=False):
         return "1=0"
     predicate = _business_proof(rule, row, company)
     if rule == "Stock Entry":
-        mobile = mobile_proofs.proof(row, company, "'in','out'")
+        mobile = mobile_proofs.proof(row, company, "'in','out','isolate','isolated_loss'")
         predicate = f"({predicate}) OR ({mobile})"
     return f"({company} IN ({authorized}) AND ({predicate}))"
 

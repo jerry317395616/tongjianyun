@@ -150,7 +150,7 @@ def site_warehouses(company):
     return result
 
 
-def _stock_allocations(doc, *, lock, posting_date=None, service_date=None):
+def _stock_allocations(doc, *, lock, posting_date=None, service_date=None, isolation=None):
     if not frappe.db.table_exists(LOT_MOVEMENT):
         return
     mapping = site_warehouses(doc.company)
@@ -200,7 +200,8 @@ def _stock_allocations(doc, *, lock, posting_date=None, service_date=None):
         # Native kitchen transaction rows reference the receipt of their original kitchen issue.
         ref = row.get("custom_meal_source_detail") or row.get("custom_meal_issue_detail")
         allowed = source_rows.get(ref, set()) if ref else None
-        permit_expired = kitchen_action in ("退料", "损耗") or bool(destination and destination[1] == "隔离仓")
+        approved_loss = bool(isolation and isolation[:2] == ("isolated_loss", origin) and label == "隔离仓")
+        permit_expired = approved_loss or kitchen_action in ("退料", "损耗") or bool(destination and destination[1] == "隔离仓")
         quantity = decimal(row.transfer_qty)
         picks, missing = allocate(balances, lots, row.s_warehouse, row.item_code, quantity, day,
                                   allowed=allowed, permit_expired=permit_expired, valid_through=valid_through)
@@ -229,11 +230,18 @@ def consumption_lot_warnings(doc, posting_date=None, service_date=None):
 
 
 def check_stock_entry(doc, method=None):
-    for row, origin, picks, warning in _stock_allocations(doc, lock=True):
+    from tongjianyun.tongjianyun_mobile import quarantine
+    isolation = quarantine.authorize(doc)
+    actual = []
+    for row, origin, picks, warning in _stock_allocations(doc, lock=True, isolation=isolation):
         if warning:
             frappe.throw(escape(f"{row.item_name or row.item_code}：{warning}"))
         for lot, qty in picks:
+            if isolation:
+                actual.append((lot.item_code, lot.lot_key, lot.receiving or lot.supplement, qty, getdate(lot.expires_on)))
             _append(doc.company, origin, lot, doc, row.name, qty, row.s_warehouse, row.t_warehouse)
+    if isolation:
+        quarantine.verify_lots(isolation, actual, getdate(doc.posting_date))
 
 
 def on_purchase_return(doc, method=None):

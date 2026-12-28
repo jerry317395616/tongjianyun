@@ -365,6 +365,7 @@ def context(company, canteen, kind=None, day=None):
             isinstance(kind, str) and kind in ctx.actions, "请核对当前岗位和菜单权限"
         )
     ctx.stores = {}
+    ctx.loss_stores = {}
     if ctx.actions.keys() & {
         "request",
         "issue",
@@ -377,6 +378,9 @@ def context(company, canteen, kind=None, day=None):
         stores = registers.options(ctx, "issue")["store"]
         mapping = inventory.site_warehouses(ctx.co)
         ctx.stores = {w: w for w in stores if mapping.get(w, (None,))[0] == ctx.id}
+        if "loss" in ctx.actions:
+            ctx.loss_stores = {w: w for w in registers.options(ctx, "loss")["store"]
+                               if mapping.get(w, (None,))[0] == ctx.id}
     return ctx
 
 
