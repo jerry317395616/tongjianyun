@@ -461,6 +461,9 @@ def panel(
         return office.statement(ctx, text(key, 170, True))
     if kind == "classes":
         return service.classes(ctx, text(group), text(slot))
+    if kind == "credential":
+        from tongjianyun.canteen_ops.credential_scan import choices
+        return choices(ctx.co)
     if kind == "warnings":
         return dict(
             rows=_warnings(ctx),

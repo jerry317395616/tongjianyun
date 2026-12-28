@@ -43,7 +43,7 @@
 		"食堂证照与健康证": {
 			icon:"badge-check", purpose:"按食堂、员工或供应商登记证照原件和有效期，供验收核验、到期提醒和续证使用。",
 			lookup:["credential_number","查证号"],
-			sections:{section_company:"先选证照归属，再选择持证员工或供应商。",section_credential_type:"对照原件录入证号、发证机构和有效起止日期。",section_evidence:"保存后上传证照原件，说明资质范围或适用岗位。"}
+			sections:{section_company:"先选园所与食堂，再核对持证人或供应商。",section_credential_type:"对照原件核对证号、发证单位和有效期。",section_evidence:"可先选择原件识别，核对后保存私有草稿。"}
 		},
 		"食堂岗位配置": {
 			icon:"users", purpose:"为值勤地点和班次规定最低在岗人数，让人员配置分析能识别缺岗时段。",

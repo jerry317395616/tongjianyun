@@ -3,8 +3,9 @@
 	const credential = "Tongjianyun Canteen Credential";
 	const contextMethod = "tongjianyun.canteen_ops.credential.get_canteen_context";
 	const subjects = ["食堂", "从业人员", "供应商"];
-	const stepLabels = ["填写信息", "上传证件", "提交完成"];
-	const maxBytes = 10 * 1024 * 1024;
+	const stepLabels = ["上传识别", "核对信息", "提交备案"];
+	const scans = new WeakMap();
+	const touched = new WeakSet();
 	const placeholders = {
 		credential_type: "请输入证照名称",
 		credential_number: "请输入证照编号",
@@ -35,6 +36,9 @@
 	}
 
 	function saveDraft(frm, btn, done) {
+		const reader = scans.get(frm.doc);
+		if (reader?.busy) return;
+		if (reader?.file) return reader.save();
 		if (!frm.is_new() && !frm.is_dirty()) return done?.();
 		return frm.save("Save", (result) => {
 			if (!result?.exc && done) f.after_ajax(() => {
@@ -43,32 +47,53 @@
 		}, btn);
 	}
 
-	async function retainUpload(frm, docname, file) {
-		if (cur_frm !== frm || frm.doc.name !== docname || !canEdit(frm)) return;
-		if (!file?.file_url?.startsWith("/private/files/")) {
-			f.msgprint("请选择私有证照原件。");
+	function readerFor(frm, panel) {
+		const doc = frm.doc;
+		let reader = scans.get(doc);
+		if (reader && reader.v.host === panel) {
+			reader.draw();
 			return;
 		}
-		await frm.fields_dict.evidence.on_upload_complete(file);
+		const scope = () => ({
+			company: doc.company, canteen: doc.canteen, document: frm.is_new() ? "" : doc.name,
+		});
+		reader = new window.TjyCredentialScan({
+			host: panel, scope, revision: () => ({modified:doc.modified, amended_from:doc.amended_from}),
+			fixed: !frm.is_new(), defaultSubject: () => !touched.has(doc),
+			evidence: () => doc.evidence, live: () => cur_frm === frm && doc === frm.doc && canEdit(frm),
+			read: () => doc, dirty: () => frm.dirty(),
+			async write(values) {
+				if (!Object.keys(values).length) return;
+				await frm.set_value(values);
+				if (values.credential_scope) frm.fields_dict.credential_scope.$wrapper.closest("details").prop("open", true);
+			},
+			update(state) {
+				for (const key of ["employee", "credential_type", "credential_number", "issuer", "from_date", "to_date", "credential_scope"]) {
+					const value = state.result?.values[key];
+					const control = frm.fields_dict[key].$wrapper;
+					control.toggleClass("scan-invalid", !!state.report?.warning_fields.includes(key));
+					control.toggleClass("scan-required", !!state.result && key !== "credential_scope" &&
+						(!doc[key] || (!!value && value !== doc[key])));
+					control.toggleClass("scan-filled", !!value && doc[key] === value);
+				}
+				renderTop(frm, frm.layout.wrapper.children(".form-page").first(), state);
+			},
+			saving(active) {
+				if (active) f.dom.freeze("正在保存证照草稿");
+				else f.dom.unfreeze();
+			},
+			saved(name) {
+				doc.__unsaved = 0;
+				scans.delete(doc);
+				f.show_alert({message:"草稿与私有原件已保存，请复核后提交。",indicator:"green"});
+				if (frm.is_new()) f.set_route("Form", credential, name);
+				else frm.reload_doc();
+			},
+		});
+		scans.set(doc, reader);
 	}
 
-	function selectFile(frm, btn) {
-		const launch = () => {
-			const docname = frm.doc.name;
-			new f.ui.FileUploader({
-				doctype: credential, docname, fieldname: "evidence", frm,
-				dialog_title: "上传证照原件",
-				allow_multiple: false, make_attachments_public: 0, allow_toggle_private: false,
-				allow_web_link: false, allow_google_drive: false, disable_file_browser: true,
-				allow_toggle_optimize: false,
-				restrictions: { max_file_size: maxBytes, allowed_file_types: [".jpg", ".jpeg", ".png", ".pdf"] },
-				on_success: (file) => retainUpload(frm, docname, file),
-			});
-		};
-		if (canEdit(frm)) saveDraft(frm, btn, launch);
-	}
-
-	function renderTop(frm, page) {
+	function renderTop(frm, page, reader = scans.get(frm.doc)) {
 		let top = page.children(".tjy-credential-top");
 		if (!top.length) {
 			top = $('<header class="tjy-credential-top">').prependTo(page);
@@ -84,10 +109,10 @@
 		top.find("h2").text(frm.is_new() ? "新增食堂证照 / 健康证" : "食堂证照与健康证");
 		const submitted = frm.doc.docstatus === 1;
 		top.find(".tjy-credential-heading p").text(submitted ? "证照已提交备案，可查看原件。"
-			: frm.doc.docstatus === 2 ? "这份证照已取消。" : "录入证照信息，上传证件原件，提交后完成备案。");
+			: frm.doc.docstatus === 2 ? "这份证照已取消。" : "先选原件识别，核对信息后保存草稿，再提交备案。");
 
 		const steps = top.children(".tjy-credential-steps").empty();
-		const current = submitted ? 2 : frm.is_new() ? 0 : 1;
+		const current = submitted ? 2 : (reader?.file || frm.doc.evidence) ? 1 : 0;
 		stepLabels.forEach((label, index) => {
 			const item = $("<li>").appendTo(steps);
 			const number = $('<span class="tjy-credential-step-number">').appendTo(item);
@@ -103,13 +128,11 @@
 		frm.$wrapper.toggleClass("tjy-guided-credential", guided);
 		button(actions, editable ? "取消" : "返回列表", "tjy-credential-secondary", () => leave(frm));
 		if (!editable) return;
-		button(actions, "保存草稿", "tjy-credential-secondary", (btn) => saveDraft(frm, btn));
-		if (frm.is_new()) {
-			button(actions, "下一步", "tjy-credential-primary", (btn) => saveDraft(frm, btn, () => {
-				page.find(".tjy-credential-upload .tjy-credential-button")[0]?.focus();
-			})).append(icon("chevron-right"));
-		} else if (!frm.doc.evidence) {
-			button(actions, "上传证件", "tjy-credential-primary", (btn) => selectFile(frm, btn));
+		if (reader?.busy) return;
+		button(actions, "保存草稿", reader?.file ? "tjy-credential-primary" : "tjy-credential-secondary", (btn) => saveDraft(frm, btn));
+		if (reader?.file) return;
+		if (!frm.doc.evidence) {
+			button(actions, "上传识别", "tjy-credential-primary", () => reader?.pick());
 		} else if (canSubmit(frm)) {
 			button(actions, "提交备案", "tjy-credential-primary", (btn) => {
 				saveDraft(frm, btn, () => frm.savesubmit(btn));
@@ -130,7 +153,11 @@
 				$('<input type="radio" name="tjy-credential-subject" required>').val(kind).appendTo(label);
 				$("<span>").append(icon("circle-check"), $("<span>").text(kind)).appendTo(label);
 			}
-			fieldset.on("change", "input", (e) => frm.set_value("subject_kind", e.target.value));
+			fieldset.on("change", "input", (e) => {
+				touched.add(frm.doc);
+				frm.set_value("subject_kind", e.target.value);
+			});
+			fieldset.on("click", "input", () => touched.add(frm.doc));
 		}
 		fieldset.find("input").prop("disabled", !canEdit(frm)).each((_, input) => {
 			input.checked = input.value === frm.doc.subject_kind;
@@ -142,24 +169,14 @@
 		const body = section.children(".section-body");
 		let panel = body.children(".tjy-credential-upload");
 		if (!panel.length) panel = $('<div class="tjy-credential-upload">').prependTo(body);
+		if (canEdit(frm)) return readerFor(frm, panel[0]);
 		panel.empty();
 		const evidence = frm.doc.evidence;
-		const editable = canEdit(frm);
 		panel.append(icon(evidence ? "file-check" : "file-plus").addClass("tjy-credential-upload-icon"));
-		$("<strong>").text(evidence ? "证照原件" : editable ? "上传证照原件" : "暂无证照原件").appendTo(panel);
-
+		$("<strong>").text(evidence ? "证照原件" : "暂无证照原件").appendTo(panel);
 		if (evidence?.startsWith("/private/files/")) {
-			const filename = evidence.split("/").at(-1);
 			$('<a class="tjy-credential-evidence-link" target="_blank" rel="noopener">').attr("href", evidence)
-				.text(filename).appendTo(panel);
-		} else if (editable) {
-			$("<p>").text("支持 JPG、PNG、PDF，单个不超过 10 MB").appendTo(panel);
-		}
-		if (editable) {
-			button(panel, evidence ? "更换文件" : "选择文件", "tjy-credential-outline", (btn) => selectFile(frm, btn));
-		}
-		if (editable && evidence && !canSubmit(frm)) {
-			$("<p>").text("请由有提交权限的人员复核提交。").appendTo(panel);
+				.text("查看私有原件").appendTo(panel);
 		}
 	}
 
@@ -245,12 +262,26 @@
 			loadCanteen(frm);
 		},
 		company(frm, _doctype, _name, previousCompany) {
+			scans.get(frm.doc)?.reset();
 			if (canEdit(frm) && previousCompany && previousCompany !== frm.doc.company && frm.doc.canteen) {
 				return frm.set_value("canteen", null);
 			}
 			return loadCanteen(frm);
 		},
-		canteen: loadCanteen,
+		canteen(frm) {
+			scans.get(frm.doc)?.reset();
+			return loadCanteen(frm);
+		},
+		validate(frm) {
+			const reader = scans.get(frm.doc);
+			if (reader?.file || reader?.busy) f.throw("请在证照页面点击「保存草稿」，将所选原件一并保存。");
+		},
+		before_submit(frm) {
+			const reader = scans.get(frm.doc);
+			if (reader?.file || reader?.busy) f.throw("请先保存并核对证照原件。");
+		},
+		...Object.fromEntries(["employee", "supplier", "credential_type", "credential_number", "issuer", "from_date", "to_date"]
+			.map(key => [key, frm => scans.get(frm.doc)?.changed()])),
 		async subject_kind(frm) {
 			const kind = frm.doc.subject_kind;
 			const clear = {};
@@ -260,6 +291,7 @@
 			frm.layout.refresh_dependency();
 			frm.layout.refresh_sections();
 			showSubjects(frm);
+			scans.get(frm.doc)?.changed();
 		},
 		evidence: render,
 	});

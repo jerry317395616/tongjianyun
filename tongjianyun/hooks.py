@@ -42,7 +42,7 @@ app_include_css = ["/assets/tongjianyun/css/school_center.css?v=20261224.org2.cs
                    "/assets/tongjianyun/css/regional_pricing.css?v=20261219.1.css",
                    "/assets/tongjianyun/css/regional_trade.css?v=20261218.2.css",
                    "/assets/tongjianyun/css/suite_navigation.css?v=20261228.setup1.css",
-                   "/assets/tongjianyun/css/meal_desk.css?v=20261202.archive", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261207.design3", "/assets/tongjianyun/css/canteen_staffing.css?v=20261209.design", "/assets/tongjianyun/css/canteen_profile.css?v=20261207.design2", "/assets/tongjianyun/css/canteen_credential.css?v=20261207.2", "/assets/tongjianyun/css/meal_term_project.css?v=20261207.3", "/assets/tongjianyun/css/meal_term_calendar.css?v=20261207", "/assets/tongjianyun/css/canteen_delivery.css?v=20261202.arrival", "/assets/tongjianyun/css/canteen_reconciliation.css?v=20261202.payment", "/assets/tongjianyun/css/canteen_receiving.css?v=20261202.bulk-check1", "/assets/tongjianyun/css/kitchen_day.css?v=20261225.handoff"]
+                   "/assets/tongjianyun/css/meal_desk.css?v=20261202.archive", "/assets/tongjianyun/css/meal_workflow.css?v=20261128.4", "/assets/tongjianyun/css/canteen_policy.css?v=20261207.design3", "/assets/tongjianyun/css/canteen_staffing.css?v=20261209.design", "/assets/tongjianyun/css/canteen_profile.css?v=20261207.design2", "/assets/tongjianyun/css/canteen_credential.css?v=20261228.ocr1", "/assets/tongjianyun/css/credential_scan.css?v=20261228.ocr1", "/assets/tongjianyun/css/meal_term_project.css?v=20261207.3", "/assets/tongjianyun/css/meal_term_calendar.css?v=20261207", "/assets/tongjianyun/css/canteen_delivery.css?v=20261202.arrival", "/assets/tongjianyun/css/canteen_reconciliation.css?v=20261202.payment", "/assets/tongjianyun/css/canteen_receiving.css?v=20261202.bulk-check1", "/assets/tongjianyun/css/kitchen_day.css?v=20261225.handoff"]
 app_home = "/desk/膳食与食堂"
 app_logo_url = "/assets/tongjianyun/images/tongjianyun-logo-20261029.svg"
 add_to_apps_screen = [{"name": app_name, "title": app_title, "route": app_home, "logo": app_logo_url}]
@@ -122,7 +122,7 @@ doctype_js = {
                              "public/js/canteen_forms.js"],
     **{doctype: "public/js/canteen_forms.js" for doctype in (*_CANTEEN_DOCTYPES, "Meal Kitchen Day",
                                                            "Request for Quotation")},
-    "Tongjianyun Canteen Credential": "public/js/canteen_credential.js",
+    "Tongjianyun Canteen Credential": ["public/js/credential_scan.js", "public/js/canteen_credential.js"],
     "Tongjianyun Canteen Delivery": ["public/js/canteen_forms.js", "public/js/delivery_lots.js",
                                      "public/js/delivery_lots_bulk.js"],
     "Tongjianyun Canteen Purchase Dispatch": ["public/js/canteen_forms.js", "public/js/canteen_dispatch.js"],

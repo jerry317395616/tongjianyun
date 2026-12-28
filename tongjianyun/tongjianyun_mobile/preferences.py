@@ -39,6 +39,7 @@ FEATURES = {
     "funds": "财务核对",
     "alarms": "巡检预警",
     "warnings": "证照与库存提醒",
+    "credential": "证照识别",
     "office": "学校事务",
     "assistant": "作业助手",
     "places": "场所检查",

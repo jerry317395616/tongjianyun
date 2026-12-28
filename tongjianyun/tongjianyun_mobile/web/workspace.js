@@ -82,7 +82,7 @@ window.tjyWorkspace = function (ui) {
       ["餐食与留样", ["sample", "visit", "mealphoto", "test"]],
       [
         "食安巡查",
-        ["daily", "weekly", "monthly", "places", "alarms", "fix", "warnings", "checks", "training", "exam"],
+        ["daily", "weekly", "monthly", "places", "alarms", "fix", "warnings", "credential", "checks", "training", "exam"],
       ],
       ["财务核对", ["funds"]],
     ];

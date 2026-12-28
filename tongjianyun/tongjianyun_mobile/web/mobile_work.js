@@ -130,7 +130,7 @@
       paths[k] ||
       paths[
         {
-          kitchen:"mealphoto", sync:"refresh", log:"history", regional:"office", fix:"reviews", orders: "request",
+          kitchen:"mealphoto", sync:"refresh", log:"history", regional:"office", fix:"reviews", orders: "request", credential:"checks",
           inventory: "stock",
           in: "stock",
           out: "issue",
@@ -851,6 +851,7 @@
   }
   function content() {
     if(Object.hasOwn(ui.ws.special,kind))return ui.ws.specialView(kind);
+    if(kind==="credential")return '<div id="mw-credential"></div>';
     if(desk.features?.[kind])return ui.tools.view(kind,panel);
     if (draft.op && kind !== "accept") return actionForm();
     if (kind === "devices") return devices();
@@ -911,6 +912,7 @@
     ${kind==="daily"&&draft.place?hint("检查点 · "+(draft.placeTitle||"已选")):""}
     ${kind?content():ui.ws.dashboard()}
     ${kind?"":ui.ws.nav()}`;
+    if(kind==="credential")window.tjyMobileCredential(q("#mw-credential"),place,panel,value=>{dirty=value;});
   }
   function syncText() {
     return (

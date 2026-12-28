@@ -273,6 +273,8 @@ def features(ctx):
             keys.add("staff")
         if can([r.HEALTH, r.SAFETY, r.STOCK, r.BUYER, r.RECEIVER, r.KITCHEN]):
             keys.update(("warnings", "assistant"))
+        if can([r.HEALTH, r.SAFETY], "DocType:" + c.CREDENTIAL) and frappe.has_permission(c.CREDENTIAL, "create"):
+            keys.add("credential")
         if can([r.SAFETY, r.HEALTH]) and "daily" in ctx.actions:
             keys.add("places")
         if can(

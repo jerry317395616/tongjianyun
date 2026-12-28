@@ -14,7 +14,7 @@ from tongjianyun.tongjianyun_mobile.access import schools, scoped_user
 
 no_cache = 1
 sitemap = 0
-BUILD = "20261228.meals1"
+BUILD = "20261228.credential1"
 ASSET = "/api/method/tongjianyun.tongjianyun_mobile.web.asset"
 JS = (
     "mobile_queue.js",
@@ -24,6 +24,7 @@ JS = (
     "office.js",
     "tools.js",
     "assistant.js",
+    "credential.js",
     "mobile_work.js",
 )
 CSS = ("mobile_work.css", "workbench.css")
@@ -53,8 +54,8 @@ def get_context(context):
             no_cache=1,
             show_sidebar=False,
             mobile_user=scoped_user(),
-            scripts_mobile=[url(x) for x in JS],
-            styles_mobile=[url(x) for x in CSS],
+            scripts_mobile=["/assets/tongjianyun/js/credential_scan.js?v=" + BUILD, *map(url, JS)],
+            styles_mobile=[*map(url, CSS), "/assets/tongjianyun/css/credential_scan.css?v=" + BUILD],
             worker_mobile=url("worker.js"),
             manifest_mobile=url("manifest.webmanifest"),
             touch_mobile=url("icon-192.png"),
