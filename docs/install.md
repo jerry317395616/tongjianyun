@@ -2,15 +2,46 @@
 
 ## 环境
 
-膳食与食堂的可复现环境使用 Linux、Python 3.14、Node.js 24、Yarn 1、MariaDB 11.8 和 Redis。Frappe 与 ERPNext 使用 17 开发基线，Education 提供在园名册。三个上游版本固定在 [引导脚本](../scripts/bootstrap-bench.sh)。请用同一组提交在独立站点验证升级。
+项目持续集成的验证环境使用 Linux、Python 3.14、Node.js 24、Yarn 1、MariaDB 11.8 和 Redis。Frappe 与 ERPNext 使用 17 开发基线，Education 提供在园名册。三个上游版本固定在 [引导脚本](../scripts/bootstrap-bench.sh)。请用同一组提交在独立站点验证升级。
 
 生产部署可以使用自己的 Bench 或 [Frappe Docker 自定义镜像](https://github.com/frappe/frappe_docker/blob/main/docs/02-setup/02-build-setup.md)。请把 Frappe、ERPNext、Education 和童健云一起构建，并使用生产环境的数据库、队列、HTTPS、备份和访问控制。
 
+## 安装到已有 Bench
+
+本页对应 `develop`。如需复现旧演示，请使用 [v2.0.1 的安装文档](https://github.com/jerry317395616/tongjianyun/blob/v2.0.1/docs/install.md)。开发分支会继续变化，部署前请记录各应用的提交号。已有童健云的站点直接看[升级、备份和恢复](#升级备份和恢复)。
+
+新站请先安装 ERPNext 并完成基础初始化，确认有根客户组和在途仓库类型，再安装 Education 和童健云。若先装 Education，部分版本会将 Student 建成唯一的根节点，随后初始化客户组会失败。已有业务的站点请先备份并在副本核对客户组树，保留已有客户和分组。
+
+在 Bench 根目录执行。把 `school.example.test` 换成已创建的站点。先用 `list-apps` 确认 ERPNext 已安装。使用班级名册、在读人数或演示数据时，请一并安装匹配版本的 Education。若 Bench 已有童健云源码，可跳过 `get-app`。
+
+```bash
+bench --site school.example.test list-apps
+bench get-app --branch develop https://github.com/jerry317395616/tongjianyun.git
+bench --site school.example.test install-app tongjianyun
+bench build --app tongjianyun
+bench --site school.example.test list-apps
+```
+
+确认列表中出现 `tongjianyun`，重新登录 Desk。在「学校管理中心」核对学校和人员，在「膳食与食堂」核对食堂、仓库、学年和供餐人数。用不同岗位检查[业务权限](business-access.md)，参阅[首次开园与初始化](#首次开园与初始化)，再按[运营检查指南](operations-checks.md)逐项验证。菜单按账号权限显示。
+
+### 可选能力
+
+按需安装下面的 Python 依赖。只运行所需的一行，随后按部署方式重启应用进程。
+
+```bash
+# 视频处理
+./env/bin/python -m pip install -e './apps/tongjianyun[visual-video]'
+# 手机端相关的服务端文字识别
+./env/bin/python -m pip install -e './apps/tongjianyun[mobile-ocr]'
+```
+
+这些依赖只提供处理能力。摄像头需要 HTTPS 和终端权限，正式采集还需核定点位、时段、用途及授权。参见[视觉核验](ai-visual.md)和[移动工作台](mobile-work.md)。使用钉钉、Flow 或外部模型前分别核对[第三方集成](dingtalk-school-sync.md)和[智能管理](ai-center.md)的配置与数据范围。请将密钥保存在受控环境，公开仓库和问题报告只用占位符。
+
 ## 建立可交互的演示站点
 
-从 [Releases](https://github.com/jerry317395616/tongjianyun/releases) 取得童健云代码。在 Linux 上准备 Git、Python 3.14（含 `venv`）、MariaDB 客户端、Redis、Node.js 24 和 Yarn 1。准备一个专用于演示的 MariaDB 库服务和 Redis 实例，默认地址为本机 3306 和 6379。
+以下操作使用 `develop` 源码。脚本会创建 `$HOME/tjy-demo-bench`，该目录必须尚不存在。请将演示数据与业务站点隔离。在 Linux 上准备 Git、Python 3.14（含 `venv`）、MariaDB 客户端、Redis、Node.js 24 和 Yarn 1。准备一个专用于演示的 MariaDB 库服务和 Redis 实例，默认地址为本机 3306 和 6379。
 
-在童健云源码目录运行以下命令。脚本会创建 Bench 目录、安装固定版本的依赖、生成演示站点和虚构业务数据。
+确认 `python --version` 指向 Python 3.14。在童健云源码目录运行以下命令。脚本会创建 Bench 目录、安装固定版本的依赖、生成演示站点和虚构业务数据。
 
 ```bash
 bash scripts/bootstrap-bench.sh "$HOME/tjy-demo-bench"
@@ -26,6 +57,7 @@ unset TJY_DB_PASSWORD
 ```bash
 cd "$HOME/tjy-demo-bench"
 bench --site tjy-demo.test set-admin-password
+bench setup requirements --node
 bench build
 bench use tjy-demo.test
 bench --site tjy-demo.test serve --port 8000
@@ -33,19 +65,11 @@ bench --site tjy-demo.test serve --port 8000
 
 在启动 Bench 的机器上打开 `http://127.0.0.1:8000/desk`，以 `Administrator` 登录，按[十分钟演示](meal-demo.md)查看业务。演示初始化是显式启用的，且只允许在没有其他公司数据的站点执行。
 
-## 安装到已有 Bench
-
-先核对 Frappe、ERPNext 与 Education 版本。新站请先安装 ERPNext 并完成基础初始化，确认有根客户组和在途仓库类型，再安装 Education 和童健云。若先装 Education，部分版本会将 Student 建成唯一的根节点，随后初始化客户组会失败。已有业务的站点请先备份并在副本核对客户组树，保留已有客户和分组。
+## 首次开园与初始化
 
 园所建档、岗位检查、供应商报价与可选的 Frappe Flow 设置见[工作台与园务助手](desk-operations.md)。
 
-```bash
-bench get-app --branch <童健云版本标签> https://github.com/jerry317395616/tongjianyun.git
-bench --site <站点名> install-app tongjianyun
-bench build --app tongjianyun
-```
-
-先在 ERPNext 中设置园所公司、库存单位和采购基础资料。在 Education 中核对校历、在读班级和学生的归班信息。在童健云中建立「食堂资质与场所档案」，把公司和仓库绑定到食堂，再开始编排周食谱。账户按园所和岗位分配角色及 User Permission。中英文界面依站点语言显示。
+先在 ERPNext 中设置园所公司、库存单位和采购基础资料。在 Education 中核对校历、在读班级和学生的归班信息。在童健云中建立「食堂资质与场所档案」，把公司和仓库绑定到食堂，再开始编排周食谱。账户按园所和岗位分配角色及 User Permission。
 
 安装 Education 后，童健云在安装、升级、完成设置向导和新建园所时自动补齐园所校历及小一班、中一班和大一班。无校历时，学年从 9 月 1 日至次年 7 月 1 日，秋季学期至次年 1 月 31 日，春季学期为 3 月 1 日至 7 月 1 日。暑假期间初始化下一学年。已有本园或共用校历时复用已有记录，并在该学年内补齐与已有学期不重叠的默认学期。
 
@@ -100,7 +124,7 @@ bench build --app tongjianyun
 已有站点补齐资料后，用以下命令同步。命令会列出成功创建、提交和待核对的项目。
 
 ```bash
-bench --site <站点名> execute tongjianyun.setup.education_fee_templates.submit_configured
+bench --site school.example.test execute tongjianyun.setup.education_fee_templates.submit_configured
 ```
 
 ### 内置标准食材与营养数据
@@ -109,18 +133,18 @@ bench --site <站点名> execute tongjianyun.setup.education_fee_templates.submi
 
 分类保留官网首页的 20 个大类、91 个子类。官网另有菊花和枸杞子两条记录只标为「其它」，新站将它们放在「其它（官网补充分类） → 未分亚类（官网其它）」。
 
-在食材的「营养成分」页可以核对营养档案和来源链接。配方按每 100 克可食部的营养值和配方净用量计算。未提供和计量口径不匹配的指标保留原始记载，核算中显示为缺值。
+在食材的「营养成分」页可以核对营养档案和来源链接。配方按每 100 克可食部的营养值和配方净用量计算。使用相近食材估算的指标须核对估算标识与来源。仍缺值或计量口径不匹配的项目要单独核实，不能当作零。
 
-已有站点升级时，执行 `bench --site <站点名> migrate` 即可同步这批数据。每种食材按官网编号匹配，同名的不同食品可各自建档。已有的 USDA 五条试点数据继续保留。管理员可以手动重跑标准食材导入，查看结果中 `review` 列出的冲突及原因。
+已有站点升级时，执行 `bench --site school.example.test migrate` 即可同步这批数据。每种食材按官网编号匹配，同名的不同食品可各自建档。已有的 USDA 五条试点数据继续保留。管理员可以手动重跑标准食材导入，查看结果中 `review` 列出的冲突及原因。
 
 ```bash
-bench --site <站点名> execute tongjianyun.food_reference_import.install_reference_foods
+bench --site school.example.test execute tongjianyun.food_reference_import.install_reference_foods
 ```
 
 ## 升级、备份和恢复
 
-1. 记录四个应用的当前提交，使用 `bench --site <站点名> backup --with-files` 备份数据库和公私文件，单独保管站点配置、加密密钥、外部存储配置和自定义部署文件。
-2. 把备份恢复到独立站点，切换童健云到目标发布标签，重建静态资源，再执行 `bench --site <站点名> migrate`。用测试账号复查周报、采购、台账和园所访问权限。
+1. 记录站点所有已安装应用的当前提交，使用 `bench --site school.example.test backup --with-files` 备份数据库和公私文件，单独保管站点配置、加密密钥、外部存储配置和自定义部署文件。
+2. 把备份恢复到独立站点，切换童健云到目标发布标签或已核对的提交，重建静态资源，再执行 `bench --site school.example.test migrate`。用测试账号复查周报、采购、台账和园所访问权限。
 3. 核对记录数量和关键业务状态后，再安排生产升级。遇到需要回退的故障，切回旧版应用及固定依赖，使用该版本对应的升级前备份恢复。保留失败现场日志以便排查。
 4. 如果旧站点仍装有 IONE Core，按 [迁移说明](meal-reports.md) 先转移模块归属并验证原单据。之后由管理员在已备份的站点卸载旧应用。
 

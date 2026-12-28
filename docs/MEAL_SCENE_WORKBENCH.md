@@ -131,7 +131,7 @@ node apps/tongjianyun/tongjianyun/tests/test_meal_scene_state.mjs
 node apps/tongjianyun/deploy/meal_scene/check_browser.cjs
 env/bin/python apps/tongjianyun/deploy/meal_scene/check_live.py
 env/bin/python apps/tongjianyun/deploy/meal_scene/check_http.py
-MEAL_SCENE_TEST_BASE=https://child.myyr.top env/bin/python apps/tongjianyun/deploy/meal_scene/check_http.py
+MEAL_SCENE_TEST_BASE=https://school.example.org env/bin/python apps/tongjianyun/deploy/meal_scene/check_http.py
 ```
 
 隔离工作树可用 `MEAL_SCENE_SOURCE` 在 Frappe 初始化之前指定本期源码。

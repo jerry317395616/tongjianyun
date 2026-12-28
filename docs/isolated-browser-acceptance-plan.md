@@ -100,7 +100,7 @@
 2. 用新建的专用启动器重复生命周期脚本的全部隔离守卫，并验证 `frappe`/Tongjianyun 加载路径；清除继承的 DB/Redis 环境覆盖，设隔离 `FRAPPE_BENCH_ROOT`，候选源码在 sys.path 首位。以固定 `site='unified-business-acceptance.localhost'`、精确 sites_path、`bind_addr='127.0.0.1'`、`port=23380`、`no_reload=True`、`no_threading=True` 启动 `frappe.app.serve`。不要使用 `bench start`，不启用 worker/scheduler/debugger/proxy，也不改生产 supervisor/nginx。
 3. 如需局部 host_name 配置，仅在已验证的隔离站点设置测试 loopback URL；不写生产配置、不放宽 CSRF/CORS。应用启动前应再次确认有效 DB/Redis 与标记；启动后验证监听地址恰好 `127.0.0.1:23380`。
 4. Windows 侧仅开本地转发：`ssh -N -L 127.0.0.1:23380:127.0.0.1:23380 -o ExitOnForwardFailure=yes frappe-harness`。后台进程须隐藏窗口并记录精确 PID，仅关闭本次 PID。不能用 ngrok、0.0.0.0、公网代理或修改防火墙；转发失败不改用公开监听。
-5. 浏览器使用独立临时会话，以 `http://unified-business-acceptance.localhost:23380` 访问（localhost 子域解析到 loopback，先做只读解析检查）。不要复用 `child.myyr.top` 标签、cookies、localStorage、production sid/API key。若浏览器不支持该 localhost 子域，先确定一个独立本地测试域方案，不通过 hosts 把生产域导向测试服务。
+5. 浏览器使用独立临时会话，以 `http://unified-business-acceptance.localhost:23380` 访问（localhost 子域解析到 loopback，先做只读解析检查）。不要复用已有演示站点的标签页、cookies、localStorage、production sid/API key。若浏览器不支持该 localhost 子域，先确定一个独立本地测试域方案，不通过 hosts 把生产域导向测试服务。
 6. 给本次合成教师设置一次性强口令，只存隔离 root 的 0600 私有文件，由获授权的浏览器控制流程使用；不回显口令、sid 或 CSRF token。不要重置 Administrator 或真实用户密码，不复制生产 cookie。完成后可禁用这名单独合成浏览器账号并使其测试会话失效，保留业务证据。
 
 ## 角色和页面必须分别验证

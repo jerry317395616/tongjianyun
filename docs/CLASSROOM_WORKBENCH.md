@@ -402,7 +402,7 @@ env/bin/python apps/tongjianyun/deploy/teacher_entry/make_browser_fixtures.py
 node apps/tongjianyun/deploy/teacher_entry/check_browser.cjs
 node apps/tongjianyun/deploy/classroom/check_browser.cjs
 env/bin/python apps/tongjianyun/deploy/teacher_entry/check_http.py
-CLASSROOM_TEST_BASE=https://child.myyr.top env/bin/python apps/tongjianyun/deploy/teacher_entry/check_http.py
+CLASSROOM_TEST_BASE=https://school.example.org env/bin/python apps/tongjianyun/deploy/teacher_entry/check_http.py
 ```
 
 入口浏览器用例由真实控制器/模板、合成账号解析结果生成。测试浏览器仅连接临时 localhost 服务，

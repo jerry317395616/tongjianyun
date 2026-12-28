@@ -1,6 +1,6 @@
 # AI 智能巡检中心
 
-[打开 child 巡检工作台](https://child.myyr.top/desk/ai-patrol) · [图片智能检测](https://child.myyr.top/desk/ai-patrol/test) · [视频网关](video-gateway.md)
+巡检工作台 `/desk/ai-patrol` · 图片智能检测 `/desk/ai-patrol/test` · [视频网关](video-gateway.md)
 
 学校食堂可以定时抓拍、在画面变化时抓拍、手动检查或连续复拍。学校采集端读取授权视频，只用像素变化决定采集时机。服务端将检查区域的静态图和规则交给 DeepSeek Flash。违规识别、前后对比、报告和问答都只调用 DeepSeek。值班人员负责确认、派发、复核。
 
@@ -79,7 +79,7 @@ sudoedit /etc/tjy-patrol/point01.conf
 
 | 本地变量 | 填写方式 |
 | --- | --- |
-| `TJY_SITE` | 站点 HTTPS 根地址，如 `https://child.myyr.top` |
+| `TJY_SITE` | 站点 HTTPS 根地址，如 `https://school.example.org` |
 | `TJY_CAMERA` | 摄像头管理中的点位 ID |
 | `TJY_VIDEO_SOURCE` | 现场内网已授权且本机 FFmpeg 能解码的 RTSPS、RTSP 或 HTTPS 视频源。优先加密通道，明文 RTSP 仅限受控隔离网段 |
 | `TJY_COLLECTOR_TOKEN` | 专用采集账号的 Frappe API Key 与 API Secret，中间用英文冒号分隔 |
