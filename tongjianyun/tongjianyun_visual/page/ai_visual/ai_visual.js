@@ -1364,6 +1364,11 @@
 
   function setup(wrapper) {
     const page = frappe.ui.make_app_page({ parent: wrapper, title: "AI 视觉核验中心", single_column: true });
+    const guide = frappe.tjySuite?.setupGuide?.(page, PAGE);
+    if (guide) {
+      wrapper.visualShow = guide;
+      return;
+    }
     const root = document.createElement("main"),
       dialog = document.createElement("dialog");
     root.className = "tjy-visual";

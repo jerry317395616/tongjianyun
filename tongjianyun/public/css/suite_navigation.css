@@ -1,4 +1,4 @@
-.ts-side,.ts-window {
+.ts-side,.ts-window,.ts-setup {
     --ts-ink:light-dark(#1a3229,#dfeedf); --ts-dim:light-dark(#597169,#c3d1ca);
     --ts-panel:var(--card-bg,#fff); --ts-line:light-dark(#dfe9e3,#404c45);
     --ts-deep:light-dark(#146741,#a0e7bb); --ts-tint:light-dark(#eaf6ef,#193e2a);
@@ -110,3 +110,22 @@
 .ts-integrations .ts-home > svg {width:16px;height:16px;margin:0}
 .ts-integrations .ts-home > span {margin:0}
 .ts-region .ts-no-match {color:var(--ts-dim);text-align:center;padding:16px 0;font-size:13px}
+.ts-setup {
+    max-width:560px; margin:clamp(20px,8vh,100px) auto; padding:clamp(20px,4vw,42px);
+    border:1px solid var(--ts-line); border-radius:16px; text-align:center;
+    background:linear-gradient(180deg,var(--ts-soft),var(--ts-panel) 55%);
+}
+.ts-setup-icon {display:grid;place-items:center;width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:var(--ts-tint)}
+.ts-setup-icon svg {width:28px;height:28px;--icon-stroke:var(--ts-deep);color:var(--ts-deep)}
+.ts-setup h2 {font-size:21px;font-weight:650;color:var(--ts-ink);margin:0 0 10px}
+.ts-setup p,.ts-setup small {color:var(--ts-dim);line-height:1.65}
+.ts-setup p {margin:0 0 20px}
+.ts-setup strong {display:block;overflow-wrap:anywhere}
+.ts-setup label {display:flex;gap:10px;align-items:center;justify-content:center}
+.ts-setup select,.ts-setup button {min-height:38px;padding:7px 14px;border-radius:8px;background:var(--ts-panel);border:1px solid var(--ts-line);color:var(--ts-ink)}
+.ts-setup select {min-width:0;max-width:70%}
+.ts-setup-actions {display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0 12px}
+.ts-setup button {cursor:pointer;font-weight:550}
+.ts-setup button:is([data-new],[data-school]) {background:#176c46;border-color:#176c46;color:white}
+.ts-setup button:hover {border-color:var(--ts-deep);filter:brightness(.95)}
+.ts-setup button[data-check] {background:transparent;border-color:transparent;color:var(--ts-deep)}

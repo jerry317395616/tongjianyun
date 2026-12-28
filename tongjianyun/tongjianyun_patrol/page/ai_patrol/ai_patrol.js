@@ -836,6 +836,11 @@
 
   function setup(wrapper) {
     const page = frappe.ui.make_app_page({ parent: wrapper, title: "AI 智能巡检中心", single_column: true });
+    const guide = frappe.tjySuite?.setupGuide?.(page, PAGE);
+    if (guide) {
+      wrapper.patrolShow = guide;
+      return;
+    }
     const root = document.createElement("main");
     root.className = "tjy-patrol";
     const dialog = document.createElement("dialog");

@@ -164,6 +164,11 @@
     }</header>${content}</section>`;
   frappe.pages[route].on_page_load = (wrapper) => {
     const page = frappe.ui.make_app_page({ parent: wrapper, title: "智慧食堂驾驶舱", single_column: true });
+    const guide = frappe.tjySuite?.setupGuide?.(page, route);
+    if (guide) {
+      wrapper.ckShow = guide;
+      return;
+    }
     const root = document.createElement("div");
     root.className = "tjy-ck";
     page.main.empty().append(root);

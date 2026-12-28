@@ -139,6 +139,53 @@ def _student_pages():
     return {key for key in set(STUDENT_ROUTES.values()) if menus.can_manage(frappe.session.user, key)}
 
 
+_CANTEEN_PAGES = ("canteen-cockpit", "ai-patrol", "ai-visual", "ai-center")
+_SCHOOL_PAGES = ("school-center", "mobile-work", "integration-center")
+
+
+def _setup_pages(schools):
+    """Only a landing page is usable during setup. Never fabricate an operational scope."""
+    if any(schools.values()) or frappe.flags.in_install or frappe.flags.in_migrate:
+        return ()
+    from tongjianyun.tongjianyun_school.access import identity
+
+    if not identity()[1]:
+        return ()
+    return _CANTEEN_PAGES if schools else _CANTEEN_PAGES + _SCHOOL_PAGES
+
+
+def _setup_allowed(page):
+    from frappe.utils.modules import is_module_visible
+    from tongjianyun.tongjianyun_school.access import schools
+
+    user = frappe.session.user
+    return (
+        (user == "Administrator" or roles.is_app_admin(user))
+        and is_module_visible(page.module)
+        and page.name in _setup_pages(schools())
+    )
+
+
+def _hide_empty_school_modules(bootinfo):
+    """Do not send staff to an empty module when its last page is out of scope."""
+    sidebars = bootinfo.get("module_sidebars") or {}
+    empty = {
+        shell for shell in ("学校管理中心", "智慧食堂驾驶舱")
+        if shell in sidebars and not any(
+            r.get("type") == "Link" and not r.get("hidden") for r in sidebars[shell].get("items", [])
+        )
+    }
+    dock = bootinfo.get("dock") or {}
+    if empty and "tongjianyun" in dock:
+        bootinfo["dock"] = {
+            **dock,
+            "tongjianyun": [
+                row for row in dock["tongjianyun"]
+                if row.get("link_type") != "Sidebar" or row.get("link_to") not in empty
+            ],
+        }
+
+
 class SchoolPage:
     def is_permitted(self):
         if not super().is_permitted():
@@ -157,7 +204,7 @@ class SchoolPage:
             return bool(reviewers())
         if self.name == "mobile-work":
             from tongjianyun.tongjianyun_mobile.access import visible_routes
-            return bool(visible_routes())
+            return bool(visible_routes()) or _setup_allowed(self)
         if self.name == "family-publishing":
             from tongjianyun.tongjianyun_family.access import managed
             return bool(managed())
@@ -166,18 +213,18 @@ class SchoolPage:
             return can_open()
         if self.name == "school-center":
             from tongjianyun.tongjianyun_school.access import schools
-            return bool(schools())
+            return bool(schools()) or _setup_allowed(self)
         if self.name == "ai-patrol":
             from tongjianyun.tongjianyun_patrol.access import visible_routes
-            return bool(visible_routes())
+            return bool(visible_routes()) or _setup_allowed(self)
         if self.name == "ai-center":
             from tongjianyun.tongjianyun_intelligence.access import visible_routes
-            return bool(visible_routes())
+            return bool(visible_routes()) or _setup_allowed(self)
         if self.name == "ai-visual":
             from tongjianyun.tongjianyun_visual.access import visible_routes
-            return bool(visible_routes())
+            return bool(visible_routes()) or _setup_allowed(self)
         if self.name == "canteen-cockpit":
-            return _cockpit_allowed()
+            return _cockpit_allowed() or _setup_allowed(self)
         if self.name == "regional-complaints":
             return menus.can_manage(frappe.session.user, "complaints")
         if self.name == "school-complaints":
@@ -279,8 +326,6 @@ def _cockpit_allowed():
 def boot(bootinfo):
     denied, _ = restrictions()
     hidden = {k for k in denied if unavailable(k)}
-    if not _cockpit_allowed():
-        hidden.add("Page:canteen-cockpit")
     if not menus.can_manage(frappe.session.user, "vendors"):
         hidden.add("Page:regional-vendors")
     if not menus.can_manage(frappe.session.user, "tickets"):
@@ -348,10 +393,29 @@ def boot(bootinfo):
     from tongjianyun.tongjianyun_integrations import access as integrations
     if (bootinfo.get("module_sidebars") or {}).get("第三方集成中心") and not integrations.can_open():
         hidden.add("Page:integration-center")
-    school_areas=set()
-    if not (frappe.flags.in_install or frappe.flags.in_migrate) and (bootinfo.get("module_sidebars") or {}).get("学校管理中心") and school_access.schools():
-        school_areas=set(school_access.areas(*school_access.identity()))
+    school_areas = set()
+    setup_pages = ()
+    if not (frappe.flags.in_install or frappe.flags.in_migrate) and (
+        admin or (bootinfo.get("module_sidebars") or {}).get("学校管理中心")
+    ):
+        schools = school_access.schools()
+        if schools:
+            school_areas = set(school_access.areas(*school_access.identity()))
+        if admin:
+            setup_pages = _setup_pages(schools)
+            if setup_pages:
+                bootinfo["tjy_module_setup"] = {
+                    "pages": setup_pages,
+                    "schools": sorted(schools),
+                    "can_create": bool(schools and frappe.has_permission("Tongjianyun Canteen", "create")),
+                    "can_read": bool(schools and frappe.has_permission("Tongjianyun Canteen", "read")),
+                }
+    if "canteen-cockpit" not in setup_pages and not _cockpit_allowed():
+        hidden.add("Page:canteen-cockpit")
+
     def visible(row):
+        if row.get("link_type") == "Page" and row.get("link_to") in setup_pages:
+            return not row.get("route") and _link_key(row) not in hidden
         if row.get("link_to") == "integration-center":
             return "Page:integration-center" not in hidden and (admin or row.get("route") in (None, "", "dingtalk"))
         if row.get("link_to")=="school-center":
@@ -380,21 +444,25 @@ def boot(bootinfo):
             return False
         return _link_key(row) not in hidden
 
-    if hidden or not admin or (bootinfo.get("module_sidebars") or {}).get("学校管理中心"):
+    if setup_pages or hidden or not admin or (bootinfo.get("module_sidebars") or {}).get("学校管理中心"):
         # Do not mutate Frappe's cached or shared sidebar entries.
         bootinfo["module_sidebars"] = {
             key: frappe._dict({**sidebar, "items": [r for r in sidebar.get("items", []) if visible(r)]})
             for key, sidebar in (bootinfo.get("module_sidebars") or {}).items()
         }
     integrations.filter_dock(bootinfo)
-    from tongjianyun.tongjianyun_patrol.access import filter_boot
-    filter_boot(bootinfo)
-    from tongjianyun.tongjianyun_visual.access import filter_boot as filter_visual
-    filter_visual(bootinfo)
-    from tongjianyun.tongjianyun_intelligence.access import filter_boot as filter_intelligence
-    filter_intelligence(bootinfo)
-    from tongjianyun.tongjianyun_mobile.access import filter_boot as mobile_boot
-    mobile_boot(bootinfo)
+    if not admin:
+        _hide_empty_school_modules(bootinfo)
+    if not setup_pages:
+        from tongjianyun.tongjianyun_patrol.access import filter_boot
+        from tongjianyun.tongjianyun_visual.access import filter_boot as filter_visual
+        from tongjianyun.tongjianyun_intelligence.access import filter_boot as filter_intelligence
+        filter_boot(bootinfo)
+        filter_visual(bootinfo)
+        filter_intelligence(bootinfo)
+    if "mobile-work" not in setup_pages:
+        from tongjianyun.tongjianyun_mobile.access import filter_boot as mobile_boot
+        mobile_boot(bootinfo)
     side = (bootinfo.get("module_sidebars") or {}).get("膳食与食堂")
     if side and "Page:school-nutrition-reports" not in hidden and not frappe.flags.in_migrate and not frappe.flags.in_install:
         from tongjianyun.tongjianyun_supervision.regional_nutrition_reports import local

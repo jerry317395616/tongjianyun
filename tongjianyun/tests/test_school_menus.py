@@ -144,3 +144,78 @@ class MenuPolicyTests(TestCase):
         self.assertTrue(set(gate.RPC.values()) <= gate.ENTRIES.keys())
         self.assertNotIn(roles.ADMIN, api.MANAGED)
         self.assertTrue(set(roles.PORTAL_ROLES).isdisjoint(api.MANAGED))
+
+
+class AdminDockSetupTests(TestCase):
+    def test_setup_is_limited_to_admins_without_an_active_site(self):
+        from tongjianyun.tongjianyun_school import access as school
+
+        with patch.object(school, "identity", return_value=({roles.ADMIN}, True)):
+            self.assertEqual(set(gate._setup_pages({"甲": {}})), {
+                "ai-visual", "ai-center", "ai-patrol", "canteen-cockpit",
+            })
+            self.assertIn("mobile-work", gate._setup_pages({}))
+            self.assertFalse(gate._setup_pages({"甲": {}, "乙": {"食堂": {}}}))
+        with patch.object(school, "identity", return_value=({roles.DIRECTOR}, False)):
+            self.assertFalse(gate._setup_pages({"甲": {}}))
+            self.assertFalse(gate._setup_pages({}))
+
+    def test_guide_keeps_home_links_and_does_not_mutate_shared_sidebars(self):
+        from tongjianyun.setup.module_dock import ICONS
+        from tongjianyun.tongjianyun_school import access as school
+
+        shells = {
+            "AI 智能巡检中心": "ai-patrol", "AI 视觉核验中心": "ai-visual",
+            "AI 智能管理中心": "ai-center", "智慧食堂驾驶舱": "canteen-cockpit",
+            "学校管理中心": "school-center", "移动工作台": "mobile-work",
+            "第三方集成中心": "integration-center",
+        }
+        rows = [dict(link_type="Sidebar", link_to=s) for s in ICONS]
+        originals = {
+            s: {"items": [dict(type="Link", link_type="Page", link_to=p, route=route)
+                          for route in (None, "details")]}
+            for s, p in shells.items()
+        }
+        info = {"dock": {"tongjianyun": rows}, "module_sidebars": originals}
+        with (
+            patch.object(school, "schools", return_value={}),
+            patch.object(school, "identity", return_value=({roles.ADMIN}, True)),
+            patch.object(gate.roles, "is_app_admin", return_value=True),
+            patch.object(gate, "restrictions", return_value=({}, set())),
+            patch.object(api, "can_manage", return_value=True),
+        ):
+            gate.boot(info)
+        self.assertEqual(info["dock"]["tongjianyun"], rows)
+        self.assertEqual(set(info["tjy_module_setup"]["pages"]), set(shells.values()))
+        self.assertNotIn("Page:canteen-cockpit", info["tjy_hidden_menus"])
+        for shell in shells:
+            self.assertEqual(len(originals[shell]["items"]), 2)
+            self.assertEqual(info["module_sidebars"][shell]["items"], originals[shell]["items"][:1])
+
+    def test_native_page_denial_still_wins(self):
+        class Native:
+            def is_permitted(self):
+                return False
+
+        class Page(gate.SchoolPage, Native):
+            name = "ai-visual"
+
+        with patch.object(gate, "_setup_allowed", return_value=True) as fallback:
+            self.assertFalse(Page().is_permitted())
+            fallback.assert_not_called()
+
+    def test_staff_dock_omits_only_empty_sidebars_for_this_session(self):
+        rows = [
+            dict(link_type="Sidebar", link_to="智慧食堂驾驶舱"),
+            dict(link_type="Sidebar", link_to="学校管理中心"),
+            dict(link_type="Workspace", link_to="智慧食堂驾驶舱"),
+        ]
+        original = {"tongjianyun": rows, "other": rows}
+        info = {"dock": original, "module_sidebars": {
+            "智慧食堂驾驶舱": {"items": [{"type": "Section Break"}, {"type": "Link", "hidden": 1}]},
+            "学校管理中心": {"items": [{"type": "Link", "link_to": "school-center"}]},
+        }}
+        gate._hide_empty_school_modules(info)
+        self.assertEqual(info["dock"]["tongjianyun"], rows[1:])
+        self.assertIs(info["dock"]["other"], rows)
+        self.assertEqual(len(original["tongjianyun"]), 3)

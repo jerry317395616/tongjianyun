@@ -272,6 +272,11 @@
 
   function setup(wrapper) {
     const page=frappe.ui.make_app_page({parent:wrapper,title:"第三方集成中心",single_column:true});
+    const guide = frappe.tjySuite?.setupGuide?.(page, PAGE);
+    if (guide) {
+      wrapper.integrationShow = guide;
+      return;
+    }
     const root=document.createElement("main");
     root.className="tjy-integrations";
     page.main.empty().append(root);

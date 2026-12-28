@@ -55,6 +55,11 @@
   const status = (message, indicator = "green") => frappe.show_alert({ message, indicator });
   frappe.pages[PAGE].on_page_load = (wrapper) => {
     const page = frappe.ui.make_app_page({ parent: wrapper, title: SHELL, single_column: true });
+    const guide = frappe.tjySuite?.setupGuide?.(page, PAGE);
+    if (guide) {
+      wrapper.mwdShow = guide;
+      return;
+    }
     const root = document.createElement("div");
     root.className = "mwd";
     page.main.empty().append(root);

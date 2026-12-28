@@ -540,8 +540,62 @@
         frappe.show_alert({message:"当前学校的岗位菜单未开放此功能。",indicator:"orange"});
         frappe.set_route("Workspaces",MEAL);
     }
+    // The server only publishes these pages when an administrator has no usable scope.
+    // Leave normal page initialization (including timers, camera access and RPCs) dormant.
+    let canteenSaved=false;
+    function setupGuide(page,key){
+        const guide=frappe.boot?.tjy_module_setup;
+        if(!guide?.pages.includes(key))return;
+        const messages={
+            "canteen-cockpit":["gauge","查看就餐人数、经费和设备运行情况"],
+            "ai-patrol":["scan","配置巡检点位、检查规则和预警处理人"],
+            "ai-visual":["scan-eye","配置核验点位、人员授权和采集时段"],
+            "ai-center":["bot","查看经营分析、风险提醒和智能任务"],
+            "mobile-work":["smartphone","设置移动工作台和岗位入口"],
+            "school-center":["graduation-cap","管理部门、教职工和学生"],
+            "integration-center":["puzzle","配置钉钉接入和同步范围"],
+        };
+        const [symbol,benefit]=messages[key];
+        const schools=guide.schools, hasSchool=schools.length>0;
+        const dt="Tongjianyun Canteen";
+        const needsCanteen=["canteen-cockpit","ai-center","ai-patrol","ai-visual"].includes(key);
+        const step=hasSchool?"启用食堂":needsCanteen?"关联学校并启用食堂":"在学校管理中关联并启用学校";
+        const card=document.createElement("section");
+        card.className="ts-setup";
+        const choose=schools.length>1?`<label>所属学校<select>${schools.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join("")}</select></label>`:
+            hasSchool?`<strong>${esc(schools[0])}</strong>`:"";
+        card.innerHTML=`<div class="ts-setup-icon">${icon(symbol)}</div>
+            <h2>${hasSchool?"请先建立食堂档案":"请先设置学校"}</h2>
+            <p>${step}后，即可${benefit}。</p>
+            ${choose}
+            <div class="ts-setup-actions">
+                ${!hasSchool?'<button type="button" data-school>前往学校管理</button>':
+                    guide.can_create?'<button type="button" data-new>建立食堂档案</button>':""}
+                ${guide.can_read?'<button type="button" data-list>查看已有档案</button>':""}
+                <button type="button" data-check>重新检查</button>
+            </div>
+            <small>${guide.can_read?"已有食堂可在档案中检查启用状态。":"设置完成后，请重新检查。"}</small>`;
+        const company=()=>card.querySelector("select")?.value||schools[0];
+        const bind=(selector,action)=>{
+            const button=card.querySelector(selector);
+            if(button)button.onclick=action;
+        };
+        bind("[data-school]",()=>frappe.set_route("school-directory"));
+        bind("[data-new]",()=>frappe.new_doc(dt,{company:company()}));
+        bind("[data-list]",()=>frappe.set_route("List",dt,{company:company()}));
+        bind("[data-check]",()=>location.reload());
+        page.main.empty().append(card);
+        // Refresh the boot menus on return, without interrupting an in-progress form.
+        return ()=>{if(canteenSaved)location.reload();};
+    }
     function setup(){
         if(!frappe.router||!frappe.boot||!document.body)return;
+        const guide=frappe.boot.tjy_module_setup;
+        if(guide?.schools.length){
+            frappe.ui.form.on("Tongjianyun Canteen",{after_save(frm){
+                if(!Number(frm.doc.disabled)&&guide.schools.includes(frm.doc.company))canteenSaved=true;
+            }});
+        }
         frappe.router.on("change",()=>{
             activeModal?.close();
             checkMenuRoute();
@@ -585,7 +639,7 @@
            request.user===frappe.session.user&&request.until>Date.now())return request.filters;
     }
     frappe.tjySuite={
-        regionalJump,takeRegional,
+        regionalJump,takeRegional,setupGuide,
         schoolLinks:()=>grouped().flatMap(a=>a.blocks.flatMap(b=>b.rows)).filter(r=>r.shell!==REGION&&!r.plugin),
         explain,
         regionalLinks:()=>grouped().find(area=>area.name===REGION)?.blocks.flatMap(b=>b.rows)||[],
