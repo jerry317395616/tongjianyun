@@ -17,6 +17,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/features.md">Feature guide</a> ·
   <a href="docs/gallery.md">Screenshots</a> ·
+  <a href="docs/marketing/">Brochures (Chinese)</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 

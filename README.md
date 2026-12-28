@@ -17,6 +17,7 @@
   <a href="#快速安装">快速安装</a> ·
   <a href="docs/features.md">功能清单</a> ·
   <a href="docs/gallery.md">界面图集</a> ·
+  <a href="docs/marketing/">宣传资料</a> ·
   <a href="CHANGELOG.md">版本记录</a>
 </p>
 

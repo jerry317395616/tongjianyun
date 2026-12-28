@@ -1,0 +1,13 @@
+童健云画册素材说明
+
+内容参考童健云 develop 分支，版本 3ffb76b。
+https://github.com/jerry317395616/tongjianyun
+https://github.com/jerry317395616/tongjianyun/blob/develop/docs/day-in-the-kitchen.md
+https://github.com/jerry317395616/tongjianyun/blob/develop/docs/meal-demo.md
+
+封面餐盘、校园、示意午餐与后厨巡检场景为本次制作的 AI 插图，分别为 cover.png、campus.png、meal.png 和 patrol.png。插图仅用于解释流程。
+驾驶舱图 cockpit.png 由项目的驾驶舱组件和三维场景离线渲染。点位、读数和业务指标均为演示用例。其余界面、图标和场景素材取自项目文档及内置资源。项目许可见本目录项目许可证.txt。
+30 人供餐日、12 人配方案例及多校监管看板使用独立的演示数据。费用用于说明验收与领用的区别。不要将这些数值用作实际付款、收费标准或客户业绩。
+qr.png 对应 GitHub 项目主页。demo.png 对应下方的 v2.0.1 版本发布页，提供早期 90 秒演示。
+https://github.com/jerry317395616/tongjianyun/releases/tag/v2.0.1
+图片内不嵌入学校业务站点、销售电话或个人联系方式。

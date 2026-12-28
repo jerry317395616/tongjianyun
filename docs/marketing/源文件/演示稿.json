@@ -1,0 +1,403 @@
+{
+  "width": 1280,
+  "height": 720,
+  "fontFamily": "Microsoft YaHei",
+  "slides": [
+    {
+      "background": "#DEF6ED",
+      "elements": [
+        {"x":560,"y":0,"width":720,"height":720,"image":"assets/cover.png"},
+        {"x":64,"y":65,"width":58,"height":58,"image":"assets/logo.png"},
+        {"x":138,"y":62,"width":142,"height":60,"text":"童健云","fontSizePt":24,"color":"#0E4F3A","bold":true,"align":"left","role":"品牌"},
+        {"x":261,"y":72,"width":255,"height":46,"text":"TONGJIANYUN","fontSizePt":14,"color":"#18674B","bold":true,"align":"left","role":"英文品牌"},
+        {"x":60,"y":219,"width":523,"height":168,"text":"校园食品安全与\n营养膳食智慧管理平台","fontSizePt":36,"color":"#0B402F","bold":true,"align":"left","role":"Title"},
+        {"x":63,"y":441,"width":482,"height":100,"text":"让每一餐都有据可查，\n让每一个孩子吃得更安心。","fontSizePt":21,"color":"#166947","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "请大家想一想，如果明天要核查今天的一顿午餐，最先会向谁要哪张单据？下面以示范园的记录说明怎样查找。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/README.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"校园食堂的一天","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"示范园午餐情景示意","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"02","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"一顿午餐，谁能说清每个环节？","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"校长要核对成本，家长关心餐食，监管人员要找到留样记录。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/meal.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"开餐前","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":63,"text":"班级更新了就餐人数，\n采购员怎么知道还缺多少食材？","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"供餐时","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":63,"text":"一批食材出现问题，能查到供应商、\n配送批次和验收记录吗？","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"日结后","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":63,"text":"收货金额和厨房耗用成本有差额，\n财务该从哪张单据查起？","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "请现场负责人选一个最常遇到的问题，后面用同一日的记录回答。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/day-in-the-kitchen.md"
+    },
+    {
+      "background": "#EFF9F3",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"童健云解决方案","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"2026 年 12 月 28 日示范园业务演练","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"03","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"一份带量食谱怎样连起一天的工作","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"以示范园 30 名孩子的一天为例，看看各岗位如何交接。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":58,"y":221,"width":361,"height":82,"text":"30 人","fontSizePt":34,"color":"#106749","bold":true,"align":"left","role":"正文"},
+        {"x":60,"y":302,"width":363,"height":64,"text":"3 个班，每班 10 人","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":453,"y":221,"width":361,"height":82,"text":"120 人餐","fontSizePt":34,"color":"#106749","bold":true,"align":"left","role":"正文"},
+        {"x":455,"y":302,"width":363,"height":64,"text":"4 餐各供 30 人","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":848,"y":221,"width":361,"height":82,"text":"12 条","fontSizePt":34,"color":"#106749","bold":true,"align":"left","role":"正文"},
+        {"x":850,"y":302,"width":363,"height":64,"text":"班级餐后反馈","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":60,"y":428,"width":547,"height":37,"text":"开餐前","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":60,"y":474,"width":547,"height":122,"text":"按人数和配方算出用量，\n扣除可用库存后再采购。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":652,"y":428,"width":547,"height":37,"text":"开餐后","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":652,"y":474,"width":547,"height":122,"text":"留样和陪餐分别登记，园方复核日结，\n财务按验收记录对账。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "30 名孩子参加四餐，对应 120 人餐。请分别用在园人数和实际供餐人次核算两个成本口径。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/day-in-the-kitchen.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"平台架构","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"校园协作场景示意","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"04","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"11 个模块，各岗位按职责协作","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"单校从食谱和采购开始，教育主管部门可按管辖范围查看多校记录。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":59,"y":206,"width":616,"height":414,"image":"assets/campus.png"},
+        {"x":713,"y":210,"width":505,"height":36,"text":"区域监管与展示","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":713,"y":249,"width":515,"height":54,"text":"区域监管中心、智慧食堂驾驶舱","fontSizePt":16,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":713,"y":314,"width":505,"height":36,"text":"校内业务","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":713,"y":353,"width":515,"height":54,"text":"学校管理中心、膳食与食堂、移动工作台","fontSizePt":16,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":713,"y":418,"width":505,"height":36,"text":"智能辅助","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":713,"y":457,"width":515,"height":54,"text":"AI 智能管理中心、AI 智能巡检中心、\nAI 视觉核验中心","fontSizePt":16,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":713,"y":522,"width":505,"height":36,"text":"对外协作与接入","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":713,"y":561,"width":515,"height":54,"text":"供应商协同中心、家长监督中心、第三方集成中心","fontSizePt":16,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "从家长、供应商和学校三个身份演示各自的入口，并核对同一笔采购各方可见的字段。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/features.md"
+    },
+    {
+      "background": "#081D32",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"智慧食堂驾驶舱","fontSizePt":15,"color":"#70E1B7","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"实时数据取决于设备接入、网关和采集时间。","fontSizePt":11,"color":"#C6DFE1","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"05","fontSizePt":14,"color":"#70E1B7","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"从三维食堂定位现场设备","fontSizePt":32,"color":"#F4FFF9","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"查看供餐人次、经费收支与设备状态，再按点位核查采集时间。","fontSizePt":18,"color":"#C6DFE1","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/cockpit.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"定位设备","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":92,"text":"在九区示意图上关联设备，\n也可导入现场三维模型。\n浏览器不支持时可改看平面图。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"查看监测记录","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":63,"text":"查看消毒设备运行时长、库房温湿度，\n以及燃气、烟感和挡鼠板状态。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"复查告警","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":92,"text":"按授权调阅视频和抓拍记录，\n核对日管控、周排查和月调度进度。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "请从原料仓点位进入，先看最后采集时间，再判断是否需要现场检查。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/canteen-cockpit.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"区域监管中心","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"查看、维护、审批与导出分别按权限开放。","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"06","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"发现留样缺口，查到具体学校","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"从辖区汇总进入一所学校，核实哪些餐次还缺记录。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/region.png"},
+        {"x":779,"y":241,"width":464,"height":35,"text":"先看覆盖率","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":280,"width":463,"height":92,"text":"示例中，5 所学校共供餐 20 次。\n其中 19 次有留样记录，覆盖率为 95%。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":449,"width":464,"height":35,"text":"再核对明细","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":488,"width":463,"height":92,"text":"示范第四幼儿园的覆盖率为 75%。\n监管人员可查看该校台账，\n核实缺少记录的餐次和原因。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "总覆盖率会掩盖校际差异。请听众在图中找出需要优先联系的学校。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/regional-supervision.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"学校管理中心","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"早期版本的食堂工作台演示界面","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"07","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"每个岗位都能找到下一项工作","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"学校按岗位分配菜单和数据范围，负责人沿本周进度查看各环节。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/canteen-workbench.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"学校管理员","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":63,"text":"维护部门、班级和人员，给教师分配班级，\n给库管员限定食堂与仓库。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"经办人员","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":63,"text":"查看到期任务，打开对应食谱、\n订单或配送批次，继续处理。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"业务复核人","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":63,"text":"核查来源单据和经办记录。\n需独立复核时，由另一位授权人员办理。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "先介绍一名班级教师的可见范围，再切换到库管员，说明岗位与数据范围如何共同生效。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/school-center.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"膳食与食堂","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"此页采用独立的 12 人试用案例。营养报告反映计划供应量。","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"08","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"按就餐人数编排带量食谱","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"保健人员根据供餐周和班级安排菜品，系统按配方计算计划用量。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/weekly-menu.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"按人数换算用量","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":92,"text":"以小米南瓜粥为例，每人用小米 22 克，\n12 人合计需要 264 克。\n采购前还要核对库存。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"区分计划与估算","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":92,"text":"查看能量、蛋白质等指标。\n估算值有标记，缺失项会列为待核对。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"公示前再复核","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":92,"text":"核对供餐日期、班级和菜品，\n按校内流程审核，再选择公示内容。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "演示如何从菜品进入配方，再查看估算来源。这个 12 人例子与全日演练使用两套资料。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/meal-demo.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"采购申请与报价","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"早期版本的采购申请界面示例","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"09","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"按库存缺口采购，按报价明细下单","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"先核对可用库存，再把食材缺口和需求日期写入采购申请。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/purchase-request.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"保健岗核需求","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":63,"text":"逐餐核对人数、配方与用量，\n把需要补充的食材和日期写入申请。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"采购岗核价格","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":63,"text":"审核申请后，向供应商询价比价。\n缺少可比历史价格时，单独核实。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"双方核到货日","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":63,"text":"报价确认后生成订单草稿。\n若需用日期已过，先与供应商确认\n新的预计到货日。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "可用一次改期说明为什么要同时保留原需求日期和供应商确认的到货日期。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/supplier-center.md"
+    },
+    {
+      "background": "#EFF9F3",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"验收与仓储","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"报损与供餐耗用分别核算，演练按当日领料全部耗用处理。","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"10","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"一批食材，入库和领用都有记录","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"示范园当天除了使用新到的食材，还领用了 0.900 千克库存面粉。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/meal-procurement-ingredients.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"验收入库","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":92,"text":"当日 20 行收货明细涉及 17 种食材。\n验收时核对重量、质量和票证，\n发现差异单独记录。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"厨房领料","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":92,"text":"除当日收货的 27.093 千克外，\n厨房从原库存领用 0.900 千克面粉，\n合计耗用 27.993 千克。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"盘点与报损","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":92,"text":"另有 28 批过期库存，共 1.525 千克。\n库管员单独盘点、隔离并申请报损，\n复核后留存记录。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "用面粉的旧库存批次说明收货明细和领料明细为什么会出现不同的食材种数。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/day-in-the-kitchen.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"食品安全管理","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"150 克为本次演练设定，每所学校应按适用要求执行。","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"11","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"每份留样都能查到对应餐次","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"留样随餐登记，到期另行办理处置。日结后仍可跟踪待处置记录。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":58,"y":221,"width":361,"height":82,"text":"10 份","fontSizePt":34,"color":"#106749","bold":true,"align":"left","role":"正文"},
+        {"x":60,"y":302,"width":363,"height":64,"text":"早餐 3 份，早点 1 份，\n午餐 4 份，午点 2 份","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":453,"y":221,"width":361,"height":82,"text":"1,500 克","fontSizePt":34,"color":"#106749","bold":true,"align":"left","role":"正文"},
+        {"x":455,"y":302,"width":363,"height":64,"text":"每份 150 克，共 10 份","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":848,"y":221,"width":361,"height":82,"text":"12 次","fontSizePt":34,"color":"#106749","bold":true,"align":"left","role":"正文"},
+        {"x":850,"y":302,"width":363,"height":64,"text":"6 人各做一次晨检和午检","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":60,"y":428,"width":547,"height":37,"text":"留样交接","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":60,"y":474,"width":547,"height":122,"text":"逐份登记菜品、位置、照片和经办人。\n到期后核实处置情况。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":652,"y":428,"width":547,"height":37,"text":"食安巡查","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":652,"y":474,"width":547,"height":122,"text":"核对消毒、陪餐和废弃物台账。缺报保留原记录，\n由另一人复核整改。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "结束日结后仍有到期处置责任。可以请食安员说明交班时怎样保证待办不遗漏。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/day-in-the-kitchen.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"膳食经费管理","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"仅计算食材成本。演练登记了模拟发票，未实际付款。","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"12","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"收货和耗用为何相差 5.40 元？","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"2026 年 12 月 28 日示范园演练中，厨房还领用了原库存的面粉。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":59,"y":238,"width":337,"height":47,"text":"当日收货金额","fontSizePt":18,"color":"#324F49","bold":true,"align":"left","role":"Panel heading"},
+        {"x":58,"y":296,"width":344,"height":94,"text":"¥264.52","fontSizePt":39,"color":"#106749","bold":true,"align":"left","role":"正文"},
+        {"x":457,"y":238,"width":337,"height":47,"text":"原库存面粉成本","fontSizePt":18,"color":"#324F49","bold":true,"align":"left","role":"Panel heading"},
+        {"x":456,"y":296,"width":344,"height":94,"text":"¥5.40","fontSizePt":39,"color":"#106749","bold":true,"align":"left","role":"正文"},
+        {"x":855,"y":238,"width":337,"height":47,"text":"当日食材耗用成本","fontSizePt":18,"color":"#324F49","bold":true,"align":"left","role":"Panel heading"},
+        {"x":854,"y":296,"width":344,"height":94,"text":"¥269.92","fontSizePt":39,"color":"#106749","bold":true,"align":"left","role":"正文"},
+        {"x":60,"y":458,"width":1160,"height":54,"text":"财务按验收明细对账，厨房按当天实际耗用计算成本。","fontSizePt":23,"color":"#0B4033","bold":true,"align":"left","role":"正文"},
+        {"x":60,"y":528,"width":1160,"height":54,"text":"30 人各用 4 餐，平均每人每天约 9.00 元，每人每餐约 2.25 元。","fontSizePt":20,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "269.92 元除以 120 人餐约为 2.25 元，除以 30 人约为 9.00 元。两个结果均不含人工和水电。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/day-in-the-kitchen.md"
+    },
+    {
+      "background": "#0D3535",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"AI 智能管理中心","fontSizePt":15,"color":"#70E1B7","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"智能总览界面示例，图中提醒均为虚构数据。","fontSizePt":11,"color":"#C6DFE1","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"13","fontSizePt":14,"color":"#70E1B7","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"先看今天有哪些事需要人来核对","fontSizePt":32,"color":"#F4FFF9","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"先看哪些数据已经收齐，再查哪些事项触发了规则。","fontSizePt":18,"color":"#C6DFE1","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/management.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"本地检查","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":92,"text":"检查采购缺口、配送进度、\n供餐日结和食安记录。\n可按需运行，也可启用定时检查。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"人工跟进","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":63,"text":"点击提醒核对来源，留下处理说明。\n原单的审批与整改仍由责任岗位完成。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"按需分析","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":92,"text":"开通原生 Frappe Flow 后，\n授权人员可对汇总数据继续提问。\n外部模型服务另行配置。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "从一条配送提醒讲起。明确数据没有覆盖的食堂，再说明操作员如何回到原单。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/ai-center.md"
+    },
+    {
+      "background": "#092333",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"AI 智能巡检中心","fontSizePt":15,"color":"#70E1B7","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"需配置授权视频源与模型服务。遮挡和采集间隔可能影响识别结果。","fontSizePt":11,"color":"#C6DFE1","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"14","fontSizePt":14,"color":"#70E1B7","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"一条后厨提醒，怎样跟进到复核？","fontSizePt":32,"color":"#F4FFF9","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"系统从授权画面提取疑似问题，值班人员根据现场情况决定是否需要整改。","fontSizePt":18,"color":"#C6DFE1","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/patrol.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"采集画面","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":63,"text":"可按时段或画面变化抽帧，\n也可手动发起检查。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"核实线索","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":63,"text":"结合时间、点位和画面判断，\n必要时安排现场复查。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"复核整改","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":63,"text":"责任人提交整改材料，复核人核对\n整改前后的画面，记录处理结论。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "试用时先用合成图检查规则。模糊、遮挡等情况需要人来判断，模型结果不能自动用于处罚。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/ai-patrol.md"
+    },
+    {
+      "background": "#0A2936",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"AI 视觉核验中心","fontSizePt":15,"color":"#70E1B7","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"视觉核验界面示例，示范数据未使用真实人员影像。","fontSizePt":11,"color":"#C6DFE1","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"15","fontSizePt":14,"color":"#70E1B7","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"班级报了 10 人，画面里只有 9 人","fontSizePt":32,"color":"#F4FFF9","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"先核对班级、餐次和拍摄时间，再检查遮挡、临时离席或反馈错误。","fontSizePt":18,"color":"#C6DFE1","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/verification.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"班级就餐","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":63,"text":"把教师反馈和视觉计数放在一起，\n逐项查看差异并保留核实记录。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"教职工通行","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":63,"text":"在教职工专用区域使用授权终端，\n按名单和时段核实入岗、离岗记录。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"授权与边界","fontSizePt":18,"color":"#70E1B7","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":92,"text":"两项采集默认关闭，可按食堂分别启用。\n核验结果不会自动改写正式考勤、\n工资或财务凭证。","fontSizePt":17,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "请注意图中两个班的差异。可能是拍摄时机造成的，不能直接据此修改学生出勤记录。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/ai-visual.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"移动工作台","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"扫码和拍摄需使用支持相机的终端、HTTPS 和相应授权。","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"16","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"把食堂工作台装进口袋","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"用手机浏览器打开移动工作台，选择学校、食堂和业务日期。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":58,"y":205,"width":207,"height":443,"image":"assets/mobile-home.png"},
+        {"x":287,"y":205,"width":207,"height":443,"image":"assets/mobile-tasks.png"},
+        {"x":516,"y":205,"width":207,"height":443,"image":"assets/mobile-apps.png"},
+        {"x":791,"y":228,"width":443,"height":37,"text":"值班首页","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":791,"y":274,"width":443,"height":60,"text":"查看待办理、待审批和需关注的事项。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":791,"y":363,"width":443,"height":37,"text":"我的待办","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":791,"y":409,"width":443,"height":60,"text":"按状态筛选，打开任务，\n核对来源和处理进度。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":791,"y":498,"width":443,"height":37,"text":"现场应用","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":791,"y":544,"width":443,"height":60,"text":"扫码验收、登记留样，\n上传陪餐和晒饭照片。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "可从首页打开食品留样，再演示如何从待办找到尚未提交的工作。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/mobile-work.md"
+    },
+    {
+      "background": "#EFF9F3",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"供应商协同中心","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"供应商企业可按订单、配送和财务等岗位分工。","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"17","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"供应商接单后，学校能跟进每批配送","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"供应商在独立门户办理业务，学校按实际批次收货。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/receiving-produce-crate.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"报价与接单","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":63,"text":"供应商逐项报价，学校审核后下单。\n供应商核对订单明细并确认接单。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"分批配送","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":92,"text":"供应商分批登记配送信息。\n采购员跟进待送食材，验收员核对\n实收数量并记录异常。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"对账与发票","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":63,"text":"双方按验收记录核对金额。\n供应商确认对账并上传发票，\n学校复核后继续办理结算。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "以同一张订单分两天配送为例，演示第一批验收后如何找到剩余供货明细。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/supplier-center.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"家长监督中心","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"公示前应检查照片和附件，遮挡无关人员面部、证件号及联系方式。","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"18","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"家长看得见餐食，也能预约陪餐","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"学校选择公示范围并分岗复核。家长按监护关系查看已开放的内容。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/kitchen-service-tray.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"了解每天吃什么","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":63,"text":"家长查阅学校发布的食谱、\n晒饭照片和食安信息。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"参与陪餐","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":63,"text":"家长提交预约，学校审核并安排陪餐，\n相关人员记录实际执行情况。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"查看反馈进度","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":63,"text":"提交意见或投诉后，家长可在个人页面\n查看办理进度和答复。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "用学校发布审核和监护人查看两个视角，说明为什么家长看到的是经复核的公示内容。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/family-center.md"
+    },
+    {
+      "background": "#FFFFFF",
+      "elements": [
+        {"x":60,"y":28,"width":920,"height":32,"text":"第三方集成中心与部署","fontSizePt":15,"color":"#106749","bold":true,"align":"left","role":"章节"},
+        {"x":60,"y":662,"width":32,"height":32,"image":"assets/logo.png"},
+        {"x":106,"y":660,"width":1070,"height":34,"text":"实施前核对版本、网络、硬件协议、授权范围与备份恢复方案。","fontSizePt":11,"color":"#324F49","bold":false,"align":"left","role":"说明"},
+        {"x":1178,"y":659,"width":46,"height":35,"text":"19","fontSizePt":14,"color":"#106749","bold":true,"align":"right","role":"页码"},
+        {"x":58,"y":73,"width":1180,"height":63,"text":"保留学校原有账号，按需接入钉钉","fontSizePt":32,"color":"#0B4033","bold":true,"align":"left","role":"Title"},
+        {"x":60,"y":141,"width":1174,"height":46,"text":"学校可以自托管，未接入钉钉的学校也能在本地管理人员。","fontSizePt":18,"color":"#324F49","bold":false,"align":"left","role":"Subtitle"},
+        {"x":55,"y":205,"width":685,"height":435,"image":"assets/login-classroom.png"},
+        {"x":779,"y":205,"width":464,"height":35,"text":"核对组织","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":244,"width":463,"height":63,"text":"核实外部组织和接收学校，再匹配部门、\n人员、班级和任教关系。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":351,"width":464,"height":35,"text":"确认权限","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":390,"width":463,"height":63,"text":"关联现有账号。开通新账号前核实身份、\n岗位和数据范围。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"},
+        {"x":779,"y":497,"width":464,"height":35,"text":"分阶段接入","fontSizePt":18,"color":"#106749","bold":true,"align":"left","role":"Panel heading"},
+        {"x":779,"y":536,"width":463,"height":63,"text":"学校可基于 Frappe 和 ERPNext 部署，\n再按需接入名册、网关和模型服务。","fontSizePt":17,"color":"#324F49","bold":false,"align":"left","role":"正文"}
+      ],
+      "notes": "建议先用一所学校的一周食谱核对账号、权限和台账，再决定其他学校的接入顺序。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/dingtalk-school-sync.md"
+    },
+    {
+      "background": "#0C493A",
+      "elements": [
+        {"x":63,"y":66,"width":64,"height":64,"image":"assets/logo.png"},
+        {"x":145,"y":65,"width":263,"height":64,"text":"童健云","fontSizePt":28,"color":"#F4FFF9","bold":true,"align":"left","role":"品牌"},
+        {"x":58,"y":200,"width":720,"height":100,"text":"从一周食谱开始试用","fontSizePt":38,"color":"#F4FFF9","bold":true,"align":"left","role":"Title"},
+        {"x":62,"y":339,"width":690,"height":146,"text":"用示范数据完成一次采购、验收和日结。\n把一张收货单和一份食材耗用记录放在一起，\n看看学校能否查清两笔金额的差异。","fontSizePt":19,"color":"#C6DFE1","bold":false,"align":"left","role":"正文"},
+        {"x":811,"y":163,"width":269,"height":269,"image":"assets/qr.png"},
+        {"x":742,"y":461,"width":406,"height":40,"text":"扫码查看项目与试用指南","fontSizePt":19,"color":"#F4FFF9","bold":true,"align":"center","role":"Panel heading"},
+        {"x":63,"y":593,"width":830,"height":48,"text":"github.com/jerry317395616/tongjianyun","fontSizePt":17,"color":"#70E1B7","bold":false,"align":"left","role":"项目主页"}
+      ],
+      "notes": "邀请学校选择一个食堂，从一个供餐周开始试用。公开演示为早期版本，新功能覆盖范围请参照当前项目文档。",
+      "source": "https://github.com/jerry317395616/tongjianyun/blob/develop/docs/install.md"
+    }
+  ]
+}
